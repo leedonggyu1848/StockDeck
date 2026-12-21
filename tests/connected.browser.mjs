@@ -150,6 +150,8 @@ test('로컬 서버는 캐시만으로 일·주·월봉 전략과 패턴을 계�
   const status = await (await fetch(api + 'status')).json()
   assert.equal(status.dartConfigured, false)
   assert.equal(status.sessions, 240)
+  assert.ok(status.bytes > 0)
+  assert.equal((await fetch(api + 'sync?days=99999', { method: 'POST' })).status, 400)
   assert.equal(status.latest, latest)
   assert.match(status.sync.error, /인증키/)
   const post = async (path, data) =>
@@ -232,6 +234,11 @@ test('React에서 Rust 시세·공시·재무·비교·백테스트·패턴·채
   assert.equal(requests.filter((r) => r.url().includes('005930/candles')).length, 1)
   assert.equal(await page.getByText('목데이터').count(), 0)
   assert.equal(await button('5분').count(), 0)
+  await button('데이터 관리').click()
+  const settings = page.locator('dialog')
+  await settings.getByText(/240거래일/).waitFor()
+  await settings.getByLabel('시세 수집 기간').selectOption('1095')
+  await button('데이터 관리 닫기').click()
   await page.getByRole('tab', { name: '공시', exact: true }).click()
   assert.equal(
     await page.locator('.filing').getAttribute('href'),

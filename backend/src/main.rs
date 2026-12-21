@@ -40,7 +40,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let dart = dart::Dart::new(db.clone(), dart);
     let market = Market::new(db.clone(), krx, config.days);
-    market.refresh().map_err(|e| e.message())?;
+    market.refresh(None).map_err(|e| e.message())?;
     let app = api::router(api::App { db, market, dart });
     axum::serve(listener, app)
         .with_graceful_shutdown(async {

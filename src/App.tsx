@@ -117,7 +117,7 @@ export function App() {
             {failed ? '저장 불가 · 현재 창에서만 유지' : '로컬 자동 저장'}
           </span>
           <span className="divider" />
-          KRX · KRW
+          <span className="market-currency">KRX · KRW</span>
         </footer>
       </div>
     </Commands.Provider>

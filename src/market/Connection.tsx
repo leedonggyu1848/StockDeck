@@ -1,3 +1,4 @@
+import { Dialog } from '../ui/Dialog.tsx'
 import { useEffect, useState, type ReactNode } from 'react'
 import { api, message, type Catalog, type Status } from './api.ts'
 import { installCatalog } from './catalog.ts'
@@ -71,6 +72,9 @@ export function MarketStatus() {
   const [status, setStatus] = useState<Status>()
   const [error, fail] = useState('')
   const [attempt, retry] = useState(0)
+  const [open, show] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [days, choose] = useState(0)
   const { oldest, latest } = currentPeriod()
   useEffect(() => {
     let active = true
@@ -94,46 +98,164 @@ export function MarketStatus() {
   }, [attempt])
   const sync = status?.sync
   const warning = error || sync?.error
-  const changed =
-    status?.oldest !== null &&
-    status?.oldest !== undefined &&
-    (status.oldest < oldest || status.latest !== latest)
+  const changed = status?.oldest != null && (status.oldest < oldest || status.latest !== latest)
   const hint =
     warning ||
     (status?.dartConfigured === false ? 'OpenDART 인증키 미설정' : 'KRX 일별매매정보 · 비수정 종가')
+  async function syncRequest(path: string) {
+    setBusy(true)
+    try {
+      await api<void>(path, { method: 'POST' })
+      retry((v) => v + 1)
+    } catch (e) {
+      fail(message(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const apply = () => location.reload()
+  const summary = sync?.running
+    ? '수집 중 ' + sync.completed + '/' + sync.total
+    : sync?.stopped
+      ? '수집 중지'
+      : warning
+        ? '갱신 실패'
+        : '데이터 관리'
   return (
     <>
-      <span className={warning ? 'status-dot offline' : 'status-dot'} title={hint} />
+      <span className={warning ? 'status-dot offline' : 'status-dot online'} title={hint} />
       <span title={hint}>KRX 일봉 · {day(latest)} 기준</span>
-      {warning && (
-        <span className="status-error" title={warning}>
-          {warning}
-        </span>
-      )}
-      {sync?.running && (
-        <span>
-          과거 시세 수집 {sync.completed}/{sync.total}
-        </span>
-      )}
+      <button
+        className="status-link"
+        aria-label="데이터 관리"
+        title={hint}
+        onClick={() => {
+          show(true)
+          retry((v) => v + 1)
+        }}
+      >
+        {summary}
+      </button>
       {changed && (
-        <button className="status-link" onClick={() => location.reload()}>
+        <button className="status-link" onClick={apply}>
           {status.sessions}거래일 반영
         </button>
       )}
-      {!sync?.running && (
-        <button
-          className="status-link"
-          onClick={async () => {
-            try {
-              await refresh()
-              retry((v) => v + 1)
-            } catch (e) {
-              fail(message(e))
-            }
-          }}
-        >
-          시세 갱신
-        </button>
+      {open && (
+        <Dialog title="데이터 관리" close={() => show(false)}>
+          <div className="form-stack">
+            <div className="field">
+              차트에 적용된 시세{' '}
+              <b>
+                {day(oldest)} – {day(latest)}
+              </b>
+            </div>
+            {!!status?.latest && !!status.oldest && (
+              <>
+                <div className="field">
+                  저장된 KRX 일봉{' '}
+                  <b>
+                    {day(status.oldest)} – {day(status.latest)}
+                  </b>
+                </div>
+                <div className="field">
+                  로컬 데이터베이스{' '}
+                  <b>
+                    {status.sessions}거래일 · {(status.bytes / 1024 / 1024).toFixed(1)} MB
+                  </b>
+                </div>
+              </>
+            )}
+            <small>
+              코스피·코스닥 일별매매정보를 저장해요. 차트를 그리거나 백테스트하는 동안에는 적용된
+              기간이 바뀌지 않아요.
+            </small>
+            <hr />
+            <label className="field">
+              조회 기간
+              <select
+                aria-label="시세 수집 기간"
+                disabled={busy || sync?.running}
+                value={days}
+                onChange={(event) => choose(Number(event.target.value))}
+              >
+                <option value={0}>기본 설정</option>
+                {[1, 3, 5, 10].map((n) => (
+                  <option key={n} value={365 * n}>
+                    최근 {n}년
+                  </option>
+                ))}
+              </select>
+            </label>
+            <small>
+              저장하지 않은 평일마다 KRX에 두 시장을 각각 요청해요. 긴 기간은 시간이 더 걸리고 API
+              호출 한도를 사용할 수 있어요. 기간을 줄여도 기존 자료는 유지돼요.
+            </small>
+            {warning && (
+              <div role="alert" className="status-error">
+                {warning}
+              </div>
+            )}
+            {!warning && sync && (
+              <>
+                <div className="field" role="status">
+                  <span>
+                    {sync.running
+                      ? sync.stopped
+                        ? '중지 중…'
+                        : '수집 중'
+                      : sync.stopped
+                        ? '수집을 중지했어요'
+                        : sync.total
+                          ? '수집 완료'
+                          : '추가로 확인할 날짜가 없어요'}
+                  </span>
+                  <small>
+                    최근 {sync.days}일 · {sync.completed}/{sync.total}일 확인
+                  </small>
+                </div>
+                {sync.running && (
+                  <progress
+                    className="sync-progress"
+                    max={sync.total || 1}
+                    value={sync.completed}
+                  />
+                )}
+              </>
+            )}
+            <div className="form-actions">
+              {sync?.running ? (
+                <button disabled={busy || sync.stopped} onClick={() => syncRequest('sync/stop')}>
+                  수집 중지
+                </button>
+              ) : (
+                <button
+                  className={changed ? '' : 'primary'}
+                  disabled={busy}
+                  onClick={() => syncRequest(days ? 'sync?days=' + days : 'sync')}
+                >
+                  시세 갱신
+                </button>
+              )}
+              {changed && (
+                <button className="primary" onClick={apply}>
+                  {status.sessions}거래일 반영
+                </button>
+              )}
+            </div>
+            <hr />
+            <div className="field">
+              OpenDART{' '}
+              <b>
+                {!status ? '확인 중' : status.dartConfigured ? '인증키 설정됨' : '인증키 미설정'}
+              </b>
+            </div>
+            <small>
+              기업 개요와 공시는 1시간, 연간 재무제표는 24시간 동안 저장한 응답을 사용해요. 시세
+              갱신과 별도로 종목을 열 때 조회해요.
+            </small>
+          </div>
+        </Dialog>
       )}
     </>
   )

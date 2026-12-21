@@ -24,9 +24,7 @@
   background: var(--gold);
 }
 .status-error {
-  max-width: 34vw;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.6;
   color: var(--gold);
 }
 .status .status-link {
@@ -34,4 +32,24 @@
   font-size: inherit;
   padding: 0 4px;
   height: auto;
+}
+
+.status .status-dot.online {
+  background: var(--mint);
+}
+.sync-progress {
+  width: 100%;
+  height: 7px;
+  accent-color: var(--accent);
+}
+@media (max-width: 540px) {
+  .status .market-currency,
+  .status .divider:last-of-type {
+    display: none;
+  }
+  .status .push {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }

@@ -25,6 +25,8 @@ pub struct Market {
 #[derive(Default, Copy, Clone, Serialize)]
 pub struct Progress {
     pub running: bool,
+    stopped: bool,
+    days: u32,
     completed: usize,
     total: usize,
     error: Option<&'static str>,
@@ -35,6 +37,7 @@ pub struct Snapshot {
     pub oldest: Option<i64>,
     pub latest: Option<i64>,
     pub sessions: i64,
+    pub bytes: i64,
 }
 
 #[derive(Serialize)]
@@ -70,6 +73,11 @@ pub struct Bounds {
 }
 
 pub fn snapshot(db: &Connection) -> Result<Snapshot> {
+    let bytes = db.query_row(
+        "SELECT page_count*page_size FROM pragma_page_count,pragma_page_size",
+        [],
+        |r| r.get(0),
+    )?;
     Ok(db.query_row(
         "SELECT min(day),max(day),count(*) FROM sessions WHERE count>0",
         [],
@@ -78,6 +86,7 @@ pub fn snapshot(db: &Connection) -> Result<Snapshot> {
                 oldest: r.get(0)?,
                 latest: r.get(1)?,
                 sessions: r.get(2)?,
+                bytes,
             })
         },
     )?)
@@ -124,7 +133,15 @@ pub fn candles(db: &Connection, code: &str, bounds: Bounds) -> Result<Vec<Candle
 }
 
 fn write_session(db: &mut Connection, day: i64, quotes: Vec<Quote>) -> Result<()> {
-    let tx = db.transaction()?;
+    let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    // 개발 창과 앱 창을 동시에 실행하더라도 먼저 완료된 날짜는 덮어쓰지 않는다.
+    if tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sessions WHERE day=? AND count>0)",
+        [day],
+        |row| row.get(0),
+    )? {
+        return Ok(());
+    }
     let count = quotes.len();
     let mut stmt=tx.prepare("INSERT INTO prices (code,day,market,name,open,high,low,close,delta,volume,amount,cap,shares) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")?;
     for q in quotes {
@@ -156,23 +173,37 @@ impl Market {
         *self.progress.read().unwrap()
     }
 
-    pub fn refresh(&self) -> Result<()> {
+    pub fn stop(&self) {
+        let mut progress = self.progress.write().unwrap();
+        if progress.running {
+            progress.stopped = true
+        }
+    }
+
+    pub fn refresh(&self, days: Option<u32>) -> Result<()> {
+        let days = days.unwrap_or(self.days);
+        if !(7..=3650).contains(&days) {
+            return Err(Error::BadRequest);
+        }
         let mut state = self.progress.write().unwrap();
         if state.running {
             return Err(Error::Busy);
         }
         *state = Progress {
             running: true,
+            days,
             ..Progress::default()
         };
         let task = self.clone();
         tokio::spawn(async move {
-            let result = task.import().await;
+            let result = task.import(days).await;
             let mut progress = task.progress.write().unwrap();
             progress.running = false;
             if let Err(e) = result {
                 warn!(error=?e,completed=progress.completed,"KRX sync paused");
                 progress.error = Some(e.message());
+            } else if progress.stopped {
+                info!(completed = progress.completed, "KRX sync stopped")
             } else {
                 info!(completed = progress.completed, "KRX sync complete");
             }
@@ -180,7 +211,7 @@ impl Market {
         Ok(())
     }
 
-    async fn missing_days(&self, today: NaiveDate) -> Result<Vec<NaiveDate>> {
+    async fn missing_days(&self, today: NaiveDate, days: u32) -> Result<Vec<NaiveDate>> {
         // 휴장일도 저장한다. 최근 미공개 응답만 재확인한다.
         let known = self
             .db
@@ -197,20 +228,23 @@ impl Market {
                 Ok(rows.collect::<rusqlite::Result<HashSet<_>>>()?)
             })
             .await?;
-        Ok((0..self.days)
+        Ok((0..days)
             .map(|i| today - Duration::days(i.into()))
             .filter(|d| d.weekday().number_from_monday() <= 5 && !known.contains(&stamp(*d)))
             .collect())
     }
 
-    async fn import(&self) -> Result<()> {
+    async fn import(&self, days: u32) -> Result<()> {
         if !self.krx.configured() {
             return Err(Error::MissingKey);
         }
-        let dates = self.missing_days(dates::today()).await?;
+        let dates = self.missing_days(dates::today(), days).await?;
         self.progress.write().unwrap().total = dates.len();
-        info!(pending = dates.len(), days = self.days, "KRX sync started");
+        info!(pending = dates.len(), days, "KRX sync started");
         for (i, date) in dates.into_iter().enumerate() {
+            if self.progress().stopped {
+                break;
+            }
             let quotes = krx::quotes(&self.krx, date)
                 .await
                 .inspect_err(|error| warn!(%date,?error,"KRX daily quotes failed"))?;
@@ -255,7 +289,9 @@ mod tests {
         db.execute_batch(include_str!("schema.sql")).unwrap();
         write_session(&mut db, 1, vec![]).unwrap();
         write_session(&mut db, 2, vec![quote("000001", 123), quote("000002", 0)]).unwrap();
+        write_session(&mut db, 2, vec![]).unwrap();
         let status = snapshot(&db).unwrap();
+        assert!(status.bytes > 0);
         assert_eq!(status.sessions, 1);
         assert_eq!(status.oldest, Some(2));
         let stocks = catalog(&db, status.latest).unwrap();

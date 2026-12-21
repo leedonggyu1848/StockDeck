@@ -5,8 +5,16 @@ export type Status = {
   oldest: number | null
   latest: number | null
   sessions: number
+  bytes: number
   dartConfigured: boolean
-  sync: { running: boolean; total: number; completed: number; error: string | null }
+  sync: {
+    days: number
+    stopped: boolean
+    running: boolean
+    total: number
+    completed: number
+    error: string | null
+  }
 }
 
 export type Catalog = { status: Status; listings: Quote[] }

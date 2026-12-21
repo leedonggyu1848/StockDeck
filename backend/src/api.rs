@@ -6,7 +6,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::time::Instant;
 use tower_http::{compression::CompressionLayer, services::ServeDir};
 use tracing::info;
@@ -34,6 +34,7 @@ pub fn router(app: App) -> Router {
         .route("/backtest", post(simulate))
         .route("/patterns", post(search))
         .route("/sync", post(refresh))
+        .route("/sync/stop", post(stop))
         .route("/stocks/{code}/candles", get(candles))
         .route("/stocks/{code}/company", get(company))
         .route("/stocks/{code}/financials", get(financials))
@@ -145,8 +146,18 @@ async fn simulate(
         .map(Json)
 }
 
-async fn refresh(State(app): State<App>) -> Result<StatusCode> {
-    app.market.refresh()?;
+#[derive(Deserialize)]
+struct SyncOptions {
+    days: Option<u32>,
+}
+
+async fn stop(State(app): State<App>) -> StatusCode {
+    app.market.stop();
+    StatusCode::ACCEPTED
+}
+
+async fn refresh(State(app): State<App>, Query(options): Query<SyncOptions>) -> Result<StatusCode> {
+    app.market.refresh(options.days)?;
     Ok(StatusCode::ACCEPTED)
 }
 
