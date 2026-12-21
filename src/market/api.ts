@@ -63,7 +63,7 @@ export type StockFlow = {
 }
 export type FlowHistory = { records: StockFlow[]; warnings: string[] }
 
-export type Annual = {
+export type Earnings = {
   year: number
   time: number
   consolidated: boolean
@@ -71,9 +71,12 @@ export type Annual = {
   sales: number | null
   profit: number | null
   net: number | null
+  margin: number | null
+}
+export type Quarter = Earnings & { quarter: number }
+export type Annual = Earnings & {
   eps: number | null
   bps: number | null
-  margin: number | null
   roe: number | null
   dividend: number | null
 }

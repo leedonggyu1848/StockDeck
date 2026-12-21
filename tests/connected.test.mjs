@@ -243,3 +243,25 @@ test('장중 갱신은 한국 평일 장전 거래부터 장후 마감 직후까
     assert.equal(inSession(Date.parse(date + ':00+09:00')), ok)
   }
 })
+
+test('최근 4분기 합계는 회계 기준과 연속성을 검사하고 늦은 접수와 누락값을 유지한다', async () => {
+  const { trailingEarnings } = await import('../src/market/earnings.ts')
+  const reports = [3, 4, 1, 2, 3].map((quarter, i) => ({
+    quarter,
+    year: i < 2 ? 2024 : 2025,
+    consolidated: true,
+    time: i === 1 ? 7 : i,
+    sales: 100,
+    profit: 5,
+    net: i === 0 ? null : 6,
+  }))
+  const [first, last] = trailingEarnings(reports)
+  assert.equal(first.time, 7)
+  assert.equal(first.sales, 400)
+  assert.equal(first.margin, 5)
+  assert.equal(first.net, null)
+  assert.equal(last.net, 24)
+  assert.deepEqual(trailingEarnings(reports.filter((r) => r.quarter !== 1)), [])
+  reports[1].consolidated = false
+  assert.deepEqual(trailingEarnings(reports), [])
+})

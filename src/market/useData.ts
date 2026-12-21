@@ -10,7 +10,7 @@ export function useResource<T>(source: Resource<T>, enabled: boolean) {
   useEffect(() => {
     if (enabled) source.load()
   }, [enabled, source])
-  return { ...state, retry: source.refresh }
+  return { ...state, retry: source.refresh, load: source.load }
 }
 
 export function useStock(code: string) {
@@ -18,7 +18,8 @@ export function useStock(code: string) {
   const candles = useResource(data.candles, live)
   const profile = useResource(data.profile, live)
   const financials = useResource(data.financials, live)
-  return { candles, profile, financials }
+  const quarters = useResource(data.quarters, false)
+  return { candles, profile, financials, quarters }
 }
 export type StockData = ReturnType<typeof useStock>
 

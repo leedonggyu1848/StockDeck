@@ -494,3 +494,15 @@
     font-size: 11px;
   }
 }
+
+.income-table {
+  font-variant-numeric: tabular-nums;
+}
+@container (max-width:410px) {
+  .company-content .income-table {
+    font-size: 11px;
+  }
+  .company-content .income-table :is(th, td):last-child {
+    display: none;
+  }
+}

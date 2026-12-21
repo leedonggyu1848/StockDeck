@@ -13,7 +13,7 @@ use tracing::info;
 
 use crate::{
     analysis::{backtest, patterns},
-    dart::{Cached, Dart, Profile, financials::Annual},
+    dart::{Cached, Dart, Profile, financials::Annual, quarters::Quarter},
     db::Db,
     error::Result,
     market::{self, Bounds, Market},
@@ -40,6 +40,7 @@ pub fn router(app: App) -> Router {
         .route("/stocks/{code}/candles", get(candles))
         .route("/stocks/{code}/company", get(company))
         .route("/stocks/{code}/financials", get(financials))
+        .route("/stocks/{code}/quarters", get(quarters))
         .merge(crate::toss::routes())
         .route(
             "/chat",
@@ -189,6 +190,13 @@ async fn company(
     Path(code): Path<String>,
 ) -> Result<Json<Cached<Profile>>> {
     app.dart.company(&code).await.map(Json)
+}
+
+async fn quarters(
+    State(app): State<App>,
+    Path(code): Path<String>,
+) -> Result<Json<Cached<Vec<Quarter>>>> {
+    app.dart.quarters(&code).await.map(Json)
 }
 
 async fn financials(

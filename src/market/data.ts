@@ -1,5 +1,13 @@
 import type { FlowHistory, StockInfo } from './api.ts'
-import { api, message, type Annual, type Bounds, type Cached, type Profile } from './api.ts'
+import {
+  api,
+  message,
+  type Annual,
+  type Bounds,
+  type Cached,
+  type Profile,
+  type Quarter,
+} from './api.ts'
 import type { Listing } from './catalog.ts'
 import { getBars as sampleBars } from './mock.ts'
 import {
@@ -95,6 +103,7 @@ function stockResources(code: string) {
     flows: resource(() => fetchFlows(code, flowStart())),
     profile: resource(() => api<Cached<Profile>>(path + 'company')),
     financials: resource(() => api<Cached<Annual[]>>(path + 'financials')),
+    quarters: resource(() => api<Cached<Quarter[]>>(path + 'quarters')),
   }
 }
 

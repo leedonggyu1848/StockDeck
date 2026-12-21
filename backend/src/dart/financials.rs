@@ -35,7 +35,7 @@ fn number(value: &Value) -> Option<f64> {
     n.is_finite().then_some(n)
 }
 
-fn ratio(value: Option<f64>, base: Option<f64>) -> Option<f64> {
+pub(super) fn ratio(value: Option<f64>, base: Option<f64>) -> Option<f64> {
     Some(value? / base.filter(|n| *n > 0.0)?)
 }
 
@@ -56,6 +56,42 @@ fn account<'a>(
         })
 }
 
+#[derive(Debug, Serialize, Deserialize)]
+pub(super) struct Income {
+    pub sales: Option<f64>,
+    pub profit: Option<f64>,
+    pub net: Option<f64>,
+}
+
+fn income(rows: &[Value], id: &str, names: &[&str], field: &str) -> Option<f64> {
+    account(rows, &["IS", "CIS"], &[id], names).and_then(|v| number(&v[field]))
+}
+
+impl Income {
+    // 3개월·누적·연간 모두 같은 원화 손익계정에서 억 원으로 변환한다.
+    pub fn read(rows: &[Value], field: &str) -> Self {
+        let amount = |id, names: &[&str]| income(rows, id, names, field).map(|n| n / 1e8);
+        Self {
+            sales: amount(
+                "ifrs-full_Revenue",
+                &["매출액", "영업수익", "매출액(영업수익)"],
+            ),
+            profit: amount("dart_OperatingIncomeLoss", &["영업이익", "영업이익(손실)"]),
+            net: amount(
+                "ifrs-full_ProfitLoss",
+                &[
+                    "당기순이익",
+                    "당기순이익(손실)",
+                    "분기순이익",
+                    "반기순이익",
+                    "분기순이익(손실)",
+                    "반기순이익(손실)",
+                ],
+            ),
+        }
+    }
+}
+
 pub fn summarize(
     year: i32,
     consolidated: bool,
@@ -65,19 +101,13 @@ pub fn summarize(
 ) -> Result<Annual> {
     let receipt = super::receipt(&rows.first().ok_or(Error::InvalidData)?["rcept_no"])?;
     let time = stamp(parse(&receipt[..8])?);
-    let income = |id: &str, names: &[&str]| {
-        account(rows, &["IS", "CIS"], &[id], names).and_then(|v| number(&v["thstrm_amount"]))
-    };
-    let sales = income(
-        "ifrs-full_Revenue",
-        &["매출액", "영업수익", "매출액(영업수익)"],
-    );
-    let profit = income("dart_OperatingIncomeLoss", &["영업이익", "영업이익(손실)"]);
+    let Income { sales, profit, net } = Income::read(rows, "thstrm_amount");
     let eps = income(
+        rows,
         "ifrs-full_BasicEarningsLossPerShare",
         &["기본주당이익", "기본주당순이익", "기본주당이익(손실)"],
+        "thstrm_amount",
     );
-    let net = income("ifrs-full_ProfitLoss", &["당기순이익", "당기순이익(손실)"]);
 
     // 지배기업 소유주 기준을 우선하되 분자와 분모의 범위를 섞지 않는다.
     let parent = account(
@@ -88,9 +118,14 @@ pub fn summarize(
     );
     let equity = parent.or_else(|| account(rows, &["BS"], &["ifrs-full_Equity"], &["자본총계"]));
     let earnings = if parent.is_some() {
-        income("ifrs-full_ProfitLossAttributableToOwnersOfParent", &[])
+        income(
+            rows,
+            "ifrs-full_ProfitLossAttributableToOwnersOfParent",
+            &[],
+            "thstrm_amount",
+        )
     } else {
-        net
+        net.map(|n| n * 1e8)
     };
     let current = equity.and_then(|v| number(&v["thstrm_amount"]));
     let previous = equity.and_then(|v| number(&v["frmtrm_amount"]));
@@ -115,9 +150,9 @@ pub fn summarize(
         receipt,
         year,
         consolidated,
-        sales: sales.map(|v| v / 1e8),
-        profit: profit.map(|v| v / 1e8),
-        net: net.map(|v| v / 1e8),
+        sales,
+        profit,
+        net,
         eps,
         bps: ratio(current, shares),
         dividend,

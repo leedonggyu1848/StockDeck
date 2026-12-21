@@ -106,6 +106,17 @@ async function seed() {
   for (const code of ['005930', '01999K']) {
     for (const [key, data] of [
       ['annual', annual],
+      [
+        'quarters',
+        [1, 2, 3, 4].map((quarter) => ({
+          ...annual[0],
+          quarter,
+          sales: 100 + quarter,
+          profit: quarter,
+          net: null,
+          margin: (quarter * 100) / (100 + quarter),
+        })),
+      ],
       ['company', profile],
     ]) {
       const updated = code === '005930' ? Math.floor(Date.now() / 1000) : 1
@@ -267,6 +278,12 @@ test('React에서 Rust 시세·공시·재무·비교·백테스트·패턴·채
   )
   await page.getByRole('tab', { name: '재무', exact: true }).click()
   assert.match(await page.locator('.company-content table').innerText(), /1,234/)
+  await button('분기').click()
+  await page.locator('.income-table').getByText('24.4Q 연결 ↗').waitFor()
+  await button('최근 4분기').click()
+  await page.locator('.income-table').getByText('410', { exact: true }).waitFor()
+  assert.equal(await page.locator('.income-table tbody tr').count(), 1)
+  await button('연간').click()
   await select('회사정보', '01999K')
   await page
     .locator('.company-content')

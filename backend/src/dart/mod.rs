@@ -1,5 +1,6 @@
 mod directory;
 pub mod financials;
+pub mod quarters;
 
 use crate::{
     dates::{self, stamp},
@@ -24,6 +25,7 @@ pub struct Dart {
     // 같은 종류의 중복 요청은 먼저 끝난 응답의 캐시를 재사용한다.
     profiles: Arc<Mutex<()>>,
     reports: Arc<Mutex<()>>,
+    interim: Arc<Mutex<()>>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -85,6 +87,7 @@ impl Dart {
             directory: Default::default(),
             profiles: Default::default(),
             reports: Default::default(),
+            interim: Default::default(),
         }
     }
     pub fn configured(&self) -> bool {
@@ -236,6 +239,32 @@ impl Dart {
         .await
     }
 
+    async fn statement(
+        &self,
+        corp: &str,
+        year: i32,
+        report: &str,
+    ) -> Result<Option<(bool, Vec<Value>)>> {
+        let year = year.to_string();
+        for basis in ["CFS", "OFS"] {
+            let rows = self
+                .list(
+                    "fnlttSinglAcntAll.json",
+                    &[
+                        ("corp_code", corp),
+                        ("bsns_year", &year),
+                        ("reprt_code", report),
+                        ("fs_div", basis),
+                    ],
+                )
+                .await?;
+            if !rows.is_empty() {
+                return Ok(Some((basis == "CFS", rows)));
+            }
+        }
+        Ok(None)
+    }
+
     async fn annual(&self, corp: &str, year: i32) -> Result<Option<Annual>> {
         let year_text = year.to_string();
         let params = [
@@ -243,21 +272,14 @@ impl Dart {
             ("bsns_year", year_text.as_str()),
             ("reprt_code", "11011"),
         ];
-        for basis in ["CFS", "OFS"] {
-            let mut query = params.to_vec();
-            query.push(("fs_div", basis));
-            let rows = self.list("fnlttSinglAcntAll.json", &query).await?;
-            if rows.is_empty() {
-                continue;
-            }
-            let (shares, dividend) = tokio::try_join!(
-                self.list("stockTotqySttus.json", &params),
-                self.list("alotMatter.json", &params),
-            )?;
-            return financials::summarize(year, basis == "CFS", &rows, &shares, &dividend)
-                .map(Some);
-        }
-        Ok(None)
+        let Some((consolidated, rows)) = self.statement(corp, year, "11011").await? else {
+            return Ok(None);
+        };
+        let (shares, dividend) = tokio::try_join!(
+            self.list("stockTotqySttus.json", &params),
+            self.list("alotMatter.json", &params),
+        )?;
+        financials::summarize(year, consolidated, &rows, &shares, &dividend).map(Some)
     }
 
     pub async fn financials(&self, code: &str) -> Result<Cached<Vec<Annual>>> {

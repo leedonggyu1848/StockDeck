@@ -1,11 +1,12 @@
+import { Statements } from './Statements.tsx'
 import { OrderBook } from './OrderBook.tsx'
 import { useResource } from '../market/useData.ts'
 import { Investors } from './Investors.tsx'
 import { useState } from 'react'
-import { receiptUrl, type Annual, type Filing, type Profile } from '../market/api.ts'
+import { receiptUrl, type Filing, type Profile } from '../market/api.ts'
 import type { Listing, Quote } from '../market/catalog.ts'
 import { getBars, resources, hasToss } from '../market/data.ts'
-import { day, eok, number, tone, won } from '../market/format.ts'
+import { day, eok, number, won } from '../market/format.ts'
 import { dayMs } from '../market/series.ts'
 import type { StockData } from '../market/useData.ts'
 import { Notice } from '../market/Notice.tsx'
@@ -127,8 +128,6 @@ function Overview({ stock, quote, data }: { stock: Listing; quote: Quote; data: 
 
 const money = (n: number | null) => (n === null ? '—' : won(n))
 const ratio = (n: number | null) => (n === null ? '—' : n.toFixed(2) + '%')
-const earnings = (n: number | null) => (n === null ? '—' : number(n))
-
 function ListingDetails({ code }: { code: string }) {
   const { data, error, retry } = useResource(resources(code).info, true)
   if (!data)
@@ -200,78 +199,6 @@ function CompanyProfile({ profile: p }: { profile: Profile }) {
   )
 }
 
-function Statements({ rows }: { rows: Annual[] }) {
-  const [metric, set] = useState<'sales' | 'profit' | 'net'>('sales')
-  const labels = { sales: '매출액', profit: '영업이익', net: '순이익' } as const
-  if (!rows.length) return <p>최근 4개 사업연도의 연간 재무제표가 없어요.</p>
-  const max = Math.max(1, ...rows.map((row) => Math.abs(row[metric] ?? 0)))
-  return (
-    <>
-      <h3>
-        연간 실적 <small>OpenDART · 억 원</small>
-      </h3>
-      <div className="row period-switch">
-        {(['sales', 'profit', 'net'] as const).map((k) => (
-          <button key={k} aria-pressed={metric === k} onClick={() => set(k)}>
-            {labels[k]}
-          </button>
-        ))}
-      </div>
-      <div className="financial-bars">
-        {rows.map((row) => {
-          const value = row[metric]
-          return (
-            <div key={row.year}>
-              <small>{earnings(value)}</small>
-              <i
-                style={{
-                  height: (Math.abs(value ?? 0) / max) * 74,
-                  background: (value ?? 0) < 0 ? 'var(--blue)' : 'var(--accent)',
-                }}
-              />
-              <span>{row.year}</span>
-            </div>
-          )
-        })}
-      </div>
-      <table>
-        <thead>
-          <tr>
-            <th>사업보고서</th>
-            <th>매출액</th>
-            <th>영업이익</th>
-            <th>순이익</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.toReversed().map((r) => (
-            <tr key={r.year}>
-              <td>
-                <a
-                  title={day(r.time) + ' 접수'}
-                  href={receiptUrl(r.receipt)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {r.year} {r.consolidated ? '연결' : '별도'} ↗
-                </a>
-              </td>
-              <td>{earnings(r.sales)}</td>
-              <td className={tone(Math.min(0, r.profit ?? 0))}>{earnings(r.profit)}</td>
-              <td>{earnings(r.net)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p>
-        연결 우선, 미공시 값은 —로 표시해요. ROE는 순이익을 기초·기말 평균 자본으로, BPS는 기말
-        자본을 자기주식 제외 유통주식 총수로 나눠요. 지배주주 지분이 있으면 해당 지분과 순이익을
-        사용해요.
-      </p>
-    </>
-  )
-}
-
 export function CompanyData({
   stock,
   quote,
@@ -286,13 +213,7 @@ export function CompanyData({
   if (section === '호가') return <OrderBook code={stock.code} />
   if (section === '수급') return <Investors stock={stock} />
   if (section === '개요') return <Overview stock={stock} quote={quote} data={data} />
-  if (section === '재무')
-    return (
-      <>
-        <Notice state={data.financials} />
-        {data.financials.data && <Statements rows={data.financials.data.data} />}
-      </>
-    )
+  if (section === '재무') return <Statements data={data} />
   const profile = data.profile.data?.data
   return (
     <>
