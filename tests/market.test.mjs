@@ -33,6 +33,7 @@ test('모든 차트가 회사정보와 종가 및 전일 종가를 공유한다'
       )
     }
     const intraday = getBars(stock, '5분')
+    assert.deepEqual(aggregate(getBars(stock, '1분'), '5분'), intraday)
     assert.equal(clock(intraday[0].time), '09:00')
     assert.equal(clock(intraday.at(-1).time), '15:25')
     assert.deepEqual(aggregate(intraday, '일'), daily.slice(-40))
@@ -72,6 +73,10 @@ test('수정과 원주가의 권리락, 월봉 집계, 하이킨아시 연속성
   assert.deepEqual(raw.at(-1), bars.at(-1))
   assert.deepEqual(aggregate(raw, '월'), marketBars(samsung, '월', false))
   assert.deepEqual(aggregate(marketBars(samsung, '5분', false), '일'), raw.slice(-40))
+  assert.deepEqual(
+    aggregate(marketBars(samsung, '1분', false), '5분'),
+    marketBars(samsung, '5분', false),
+  )
   const ha = heikinAshi(bars)
   assert.equal(ha[1].open, (ha[0].open + ha[0].close) / 2)
 })

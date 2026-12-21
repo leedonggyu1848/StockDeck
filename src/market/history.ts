@@ -75,7 +75,7 @@ export function marketBars(
   const key = stock.code + interval
   const known = cache.get(key)
   if (known) return known
-  const base = interval === '1분' ? '1분' : isIntraday(interval) ? '5분' : '일'
+  const base = isIntraday(interval) ? '1분' : '일'
   const bars =
     interval === base
       ? unadjusted(stock, getBars(stock, base))
