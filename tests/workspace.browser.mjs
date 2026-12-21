@@ -247,3 +247,21 @@ test('영역 위아래와 좌우 가장자리에는 해당 방향의 창을 만�
     await button(p, '기본 배치로 정리').click()
   }
 })
+
+test('브라우저가 저장소를 차단해도 탭과 종목 검색을 쓸 수 있다', async (t) => {
+  const p = await openPage(t)
+  await p.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new DOMException('Blocked', 'SecurityError')
+      },
+    })
+  })
+  await p.reload()
+  await p.getByText('저장 불가 · 현재 창에서만 유지').waitFor()
+  await typeStock(firstChart(p), '현대차')
+  assert.equal(await firstChart(p).inputValue(), '현대차')
+  await button(chart(p), '탭 추가').click()
+  await button(p, '회사정보').click()
+  assert.equal(await search(company(p), '회사정보').inputValue(), '현대차')
+})

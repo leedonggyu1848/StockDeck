@@ -236,3 +236,12 @@
     cursor: pointer;
   }
 }
+@media (max-width: 390px) {
+  .status .divider:last-of-type {
+    display: none;
+  }
+  .status {
+    font-size: 10px;
+    gap: 4px;
+  }
+}

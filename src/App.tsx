@@ -93,7 +93,7 @@ export function App() {
           <span className="divider" />
           {day(sampleEnd)} 기준
           <span className="push" role="status">
-            {failed ? '저장 공간을 확인하세요' : '로컬 자동 저장'}
+            {failed ? '저장 불가 · 현재 창에서만 유지' : '로컬 자동 저장'}
           </span>
           <span className="divider" />
           KRX · KRW
