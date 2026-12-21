@@ -1,3 +1,4 @@
+import { investorDay, quarterReports } from './history.ts'
 import type { Listing } from './catalog.ts'
 import { day, percent, won, number } from './format.ts'
 import { getBars, sampleEnd } from './mock.ts'
@@ -19,27 +20,19 @@ export function fundamentals(stock: Listing) {
 }
 
 export function annualResults(stock: Listing) {
-  return [2022, 2023, 2024, 2025].map((year, index) => {
-    const factor = Math.cos(year + Number(stock.code)) * 0.12
-    const sales =
-      index === 3 ? stock.sales : Math.round(stock.sales * (0.78 + index * 0.06 + factor))
-    const profit =
-      index === 3 ? stock.profit : Math.round(stock.profit * (0.58 + index * 0.09 + factor * 3))
-    return { year, sales, profit, margin: (profit / sales) * 100 }
-  })
+  return quarterReports(stock)
+    .filter((row) => row.quarter === 4)
+    .slice(-4)
 }
 
 export function flows(stock: Listing) {
   return getBars(stock)
     .slice(-20)
     .reverse()
-    .map((b, i) => {
-      const amount = (b.volume * b.close) / 1e8
-      const phase = (Number(stock.code) % 83) + i * 0.76
-      const foreign = Math.round(amount * (0.018 + 0.082 * Math.sin(phase)))
-      const institute = Math.round(amount * (0.012 + 0.051 * Math.cos(phase * 0.7)))
-      return { date: day(b.time).slice(5), foreign, institute, retail: -foreign - institute }
-    })
+    .map((bar, i) => ({
+      date: day(bar.time).slice(5),
+      ...investorDay(stock, bar, i),
+    }))
 }
 
 export function flowTotal(rows: ReturnType<typeof flows>) {

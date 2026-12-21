@@ -53,3 +53,33 @@ test('회사정보의 연간 값, 가격 범위, 수급 합계를 검증한다',
     assert.equal(total.foreign + total.institute + total.retail, 0)
   }
 })
+
+import {
+  actions,
+  marketBars,
+  heikinAshi,
+  alignHistory,
+  dailyHistory,
+  quarterReports,
+} from '../src/market/history.ts'
+test('수정과 원주가의 권리락, 월봉 집계, 하이킨아시 연속성', () => {
+  const bars = getBars(samsung)
+  const raw = marketBars(samsung, '일', false)
+  const event = actions(samsung).find((x) => x.kind === 'split')
+  const i = raw.findIndex((b) => b.time === event.time)
+  assert.ok(raw[i - 1].close / raw[i].close > 1.8)
+  assert.ok(bars[i - 1].close / bars[i].close < 1.2)
+  assert.deepEqual(raw.at(-1), bars.at(-1))
+  assert.deepEqual(aggregate(raw, '월'), marketBars(samsung, '월', false))
+  assert.deepEqual(aggregate(marketBars(samsung, '5분', false), '일'), raw.slice(-40))
+  const ha = heikinAshi(bars)
+  assert.equal(ha[1].open, (ha[0].open + ha[0].close) / 2)
+})
+test('분봉에 당일 종가 수급과 미발표 실적이 섞이지 않는다', () => {
+  const bars = getBars(samsung, '5분')
+  const daily = dailyHistory(samsung)
+  const aligned = alignHistory(daily, bars, '5분', true)
+  assert.equal(aligned.at(-1).time, daily.at(-2).time)
+  const reports = alignHistory(quarterReports(samsung), bars, '5분')
+  assert.ok(reports.every((r, i) => !r || r.time <= bars[i].time))
+})
