@@ -44,8 +44,10 @@ async function ready(url) {
 
 const lines = createInterface({ input: backend.stdout })
 lines.on('line', (line) => {
-  console.log(line)
-  if (!/^http:\/\/127\.0\.0\.1:\d+\/$/.test(line)) return
+  const isAddress = /^http:\/\/127\.0\.0\.1:\d+\/$/.test(line)
+  // 개발할 때는 프록시가 연결된 Vite 주소만 사용자에게 안내한다.
+  if (!dev || !isAddress) console.log(line)
+  if (!isAddress) return
   ready(line).catch((error) => {
     console.error(error.message)
     process.exitCode = 1
