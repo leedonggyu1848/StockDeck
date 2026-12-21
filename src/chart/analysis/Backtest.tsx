@@ -1,6 +1,6 @@
 import { live } from '../../market/mode.ts'
 import type { Bounds } from '../../market/api.ts'
-import { seriesPeriod } from '../../market/data.ts'
+import { selection } from './selection.ts'
 import { useAnalysis } from './useAnalysis.ts'
 import { useMemo, useState } from 'react'
 import { clock, day, percent, tone, won } from '../../market/format.ts'
@@ -44,15 +44,7 @@ export function Backtest({
     () =>
       live && active && !error
         ? {
-            selection: {
-              code,
-              range,
-              interval,
-              adjusted,
-              unified,
-              expected: bars.length,
-              bounds: seriesPeriod(interval, { adjusted, unified }, minutePeriod),
-            },
+            selection: selection(code, interval, range, { adjusted, unified }, minutePeriod, bars),
             costPercent: Number(cost),
             buy: parseFormula(rules.buy),
             sell: parseFormula(rules.sell),

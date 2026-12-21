@@ -1,6 +1,6 @@
 import { useAnalysis } from './useAnalysis.ts'
 import { usesToss } from '../../market/series.ts'
-import { seriesPeriod } from '../../market/data.ts'
+import { selection } from './selection.ts'
 import { live } from '../../market/mode.ts'
 import { useEffect, useMemo, useState } from 'react'
 import { findListing, listings } from '../../market/catalog.ts'
@@ -137,20 +137,19 @@ export function PatternSearch(props: Props) {
     display: { adjusted, unified },
   } = chart
   const single = live && usesToss(interval, chart.display)
-  const total = marketBars(stock, interval, chart.display, chart.minutePeriod).length
+  const bars = marketBars(stock, interval, chart.display, chart.minutePeriod)
   const payload = useMemo(
     () =>
       live && !short
         ? {
-            selection: {
-              code: stock.code,
+            selection: selection(
+              stock.code,
               interval,
               range,
-              adjusted,
-              unified,
-              expected: total,
-              bounds: seriesPeriod(interval, { adjusted, unified }, chart.minutePeriod),
-            },
+              { adjusted, unified },
+              chart.minutePeriod,
+              bars,
+            ),
             all: all && !single,
             horizon,
             volumeWeight: weight / 100,
@@ -165,7 +164,7 @@ export function PatternSearch(props: Props) {
       horizon,
       weight,
       single,
-      total,
+      bars,
       adjusted,
       unified,
       chart.minutePeriod,

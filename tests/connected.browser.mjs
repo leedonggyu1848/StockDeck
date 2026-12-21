@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { chromium } from 'playwright-core'
 import { backtest, strategies } from '../src/chart/analysis/backtest.ts'
+import { seriesChecksum } from '../src/chart/analysis/selection.ts'
 import { parseFormula } from '../src/chart/studies/formula.ts'
 import { aggregate, dayMs, tradingDay } from '../src/market/series.ts'
 
@@ -198,7 +199,7 @@ test('로컬 서버는 캐시만으로 일·주·월봉 전략과 패턴을 계�
     ]) {
       const expected = backtest(bars, range, rules, 0.13)
       const request = {
-        selection: { code: '005930', interval, range, bounds },
+        selection: { code: '005930', interval, range, bounds, checksum: seriesChecksum(bars) },
         costPercent: 0.13,
         buy: parseFormula(rules.buy),
         sell: parseFormula(rules.sell),
@@ -206,6 +207,12 @@ test('로컬 서버는 캐시만으로 일·주·월봉 전략과 패턴을 계�
       const res = await post('backtest', request)
       assert.equal(res.status, 200)
       const actual = await res.json()
+      const updated = [{ ...bars[0], volume: bars[0].volume + 1 }, ...bars.slice(1)]
+      const stale = await post('backtest', {
+        ...request,
+        selection: { ...request.selection, checksum: seriesChecksum(updated) },
+      })
+      assert.equal(stale.status, 409)
       assert.deepEqual(actual.fills, expected.fills)
       for (const key of ['active', 'hold']) {
         assert.equal(actual[key].curve.length, expected[key].curve.length)

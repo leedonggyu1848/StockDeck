@@ -65,6 +65,8 @@ pub struct Selection {
     unified: bool,
     #[serde(default)]
     expected: Option<usize>,
+    #[serde(default)]
+    checksum: Option<u32>,
 }
 
 impl Selection {
@@ -85,7 +87,11 @@ impl Selection {
             market::candles(db, &self.code, self.bounds)?
         };
         let bars = aggregate(source, self.interval);
-        if self.expected.is_some_and(|n| n != bars.len()) {
+        if self.expected.is_some_and(|n| n != bars.len())
+            || self
+                .checksum
+                .is_some_and(|expected| expected != series_checksum(&bars))
+        {
             return Err(Error::Changed);
         }
         let [start, end] = self.range;
@@ -94,6 +100,26 @@ impl Selection {
         }
         Ok(bars)
     }
+}
+
+// 클라이언트가 본 OHLCV가 여전히 같은지 확인하는 변경 감지용 FNV-1a.
+fn series_checksum(bars: &[Candle]) -> u32 {
+    let mut value = 0x811c9dc5u32;
+    for b in bars {
+        for n in [
+            b.time as f64,
+            b.open,
+            b.high,
+            b.low,
+            b.close,
+            b.volume as f64,
+        ] {
+            for byte in n.to_le_bytes() {
+                value = (value ^ u32::from(byte)).wrapping_mul(0x01000193);
+            }
+        }
+    }
+    value
 }
 
 fn aggregate(daily: Vec<Candle>, interval: Interval) -> Vec<Candle> {
