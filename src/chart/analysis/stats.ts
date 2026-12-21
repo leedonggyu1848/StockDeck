@@ -29,6 +29,8 @@ export function statistics(bars: readonly Bar[]) {
   if (!first || !last) return null
   let peak = first.open,
     trough = first.open,
+    low = first.low,
+    high = first.high,
     mdd = 0,
     rally = 0
   const changes: number[] = []
@@ -36,6 +38,8 @@ export function statistics(bars: readonly Bar[]) {
   for (const bar of bars) {
     changes.push(rate(previous, bar.close))
     previous = bar.close
+    low = Math.min(low, bar.low)
+    high = Math.max(high, bar.high)
     peak = Math.max(peak, bar.close)
     trough = Math.min(trough, bar.close)
     mdd = Math.min(mdd, rate(peak, bar.close))
@@ -48,8 +52,8 @@ export function statistics(bars: readonly Bar[]) {
     count: bars.length,
     open: first.open,
     close: last.close,
-    low: Math.min(...bars.map((b) => b.low)),
-    high: Math.max(...bars.map((b) => b.high)),
+    low,
+    high,
     profit: rate(first.open, last.close),
     mdd,
     rally,

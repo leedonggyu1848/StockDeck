@@ -71,14 +71,16 @@ export function compareMetrics(
   const profit = rate(base, latest),
     other = rate(first, last)
   const changes = returns(reference.slice(start, end + 1))
-  const co = pearson(changes, returns(closes.slice(start, end + 1)))
+  const compared = closes.slice(start, end + 1)
+  const co = pearson(changes, returns(compared))
+  const peak = compared.reduce((high, price) => Math.max(high, price), first)
   return {
     profit,
     other,
     strength: (100 * (latest / base)) / (last / first),
     excess: profit - other,
     correlation: co,
-    drawdown: rate(Math.max(...closes.slice(start, end + 1)), last),
+    drawdown: rate(peak, last),
     deviation: end < 19 ? null : rate(mean(closes.slice(end - 19, end + 1)), last),
   }
 }

@@ -7,7 +7,7 @@ import { number, percent } from '../market/format.ts'
 import { bucket, type Bar, type Interval } from '../market/series.ts'
 import type { ChartState, Drawing, Point } from './model.ts'
 import type { AnchoredLine } from './drawings/avwap.ts'
-import type { StudyValues } from './indicators.ts'
+import type { Series, StudyValues } from './indicators.ts'
 
 export type Viewport = Pick<ChartState, 'offset' | 'count'>
 export type Size = { width: number; height: number }
@@ -80,7 +80,7 @@ export function geometry(
   const { width, height } = size
   const { count, offset } = viewport(view, bars.length)
   const start = bars.length - offset - count
-  const visible = bars.slice(start, start + count)
+  const visible = count === bars.length ? bars : bars.slice(start, start + count)
   const side = display.axis ? (width > 520 ? 78 : 63) : 0
   const plotWidth = Math.max(1, width - side),
     plotHeight = Math.max(1, height - (display.axis ? 25 : 0))
@@ -102,18 +102,19 @@ export function geometry(
     bottom = Math.min(bottom, n)
     top = Math.max(top, n)
   }
+  function includeSeries(values: Series) {
+    for (let i = start; i < start + count; i++) include(values[i] ?? null)
+  }
   for (const bar of visible) {
     include(bar.low)
     include(bar.high)
   }
   for (const study of overlays) {
     if (study.def.display === 'profile') continue
-    for (const series of study.lines) for (const v of series.slice(start, start + count)) include(v)
+    for (const series of study.lines) includeSeries(series)
   }
-  for (const { prices } of comparisons)
-    for (const v of prices.slice(start, start + count)) include(v)
-  for (const { values } of avwaps.values())
-    for (const v of values.slice(start, start + count)) include(v)
+  for (const { prices } of comparisons) includeSeries(prices)
+  for (const { values } of avwaps.values()) includeSeries(values)
   if (bottom === Infinity) {
     bottom = 0
     top = 1

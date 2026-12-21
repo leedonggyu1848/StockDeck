@@ -27,6 +27,26 @@ test('구간 통계는 시가를 기준으로 이전 고점 낙폭과 저점 상
   assert.equal(priceCsv(data).split('\r\n').length, 5)
   assert.equal(statistics([]), null)
 })
+
+test('16만 봉 전체 구간에서도 가격·거래량 범위와 비교 종목의 낙폭을 계산한다', async () => {
+  const { compareMetrics } = await import('../src/chart/analysis/compare.ts')
+  const { profile } = await import('../src/chart/studies/technical.ts')
+  const { studyBounds } = await import('../src/chart/studies/paintStudies.ts')
+  const bars = Array(160_000).fill(data[0])
+  bars[0] = { ...data[0], low: 60, volume: 20 }
+  bars[bars.length - 1] = { ...data[0], high: 200, volume: 10 }
+  const stats = statistics(bars)
+  assert.deepEqual([stats.count, stats.low, stats.high], [bars.length, 60, 200])
+  assert.equal(profile(bars, 10).step, 14)
+  const volume = { key: 'vol', def: {}, lines: [bars.map((bar) => bar.volume)] }
+  assert.deepEqual(studyBounds(volume, 0, bars.length), [0, 20])
+  assert.deepEqual(studyBounds(volume, 1, bars.length - 1), [0, 10])
+  const closes = bars.map((bar) => bar.close)
+  closes[0] = 330
+  closes[1] = 220
+  assert.equal(compareMetrics(bars, closes, 1, bars.length - 1).drawdown, -50)
+})
+
 test('구간의 거래일은 실제 일봉을 세고 마지막 주·월봉의 끝과 분봉의 시각을 보존한다', () => {
   const daily = getBars(samsung)
   const weekly = getBars(samsung, '주')

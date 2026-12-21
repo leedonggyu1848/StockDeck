@@ -86,15 +86,21 @@ export function paintStudies(c: Pen, g: Geometry, s: StudyValues, project: (n: n
   })
 }
 
-function bounds(g: Geometry, s: StudyValues) {
+export function studyBounds(s: StudyValues, start: number, count: number) {
   if (s.def.domain) return s.def.domain
-  const values = s.lines
-    .flatMap((series) => series.slice(g.start, g.start + g.count))
-    .filter((v) => v != null)
-  if (s.key === 'vol' || s.key === 'macd') values.push(0)
-  if (!values.length) return [0, 1] as const
-  const lo = Math.min(...values),
-    hi = Math.max(...values)
+  const includeZero = s.key === 'vol' || s.key === 'macd'
+  let lo = includeZero ? 0 : Infinity,
+    hi = includeZero ? 0 : -Infinity
+  const end = start + count
+  for (const series of s.lines) {
+    for (let i = start; i < end; i++) {
+      const v = series[i]
+      if (v == null) continue
+      lo = Math.min(lo, v)
+      hi = Math.max(hi, v)
+    }
+  }
+  if (lo === Infinity) return [0, 1] as const
   const pad = hi === lo ? Math.max(1, Math.abs(hi) * 0.04) : 0
   return [lo - pad, hi + pad] as const
 }
@@ -106,7 +112,7 @@ export function paintBands(c: Pen, g: Geometry, p: Palette) {
     const inner = Math.max(1, height - (height < 70 ? 23 : 35))
     const bottom = top + height - (height < 70 ? 3 : 7)
     items.forEach((study, i) => {
-      const [low, high] = bounds(g, study)
+      const [low, high] = studyBounds(study, g.start, g.count)
       const project = (n: number) => bottom - ((n - low) / (high - low)) * inner
       c.save()
       clip(c, g.width, top + 1, height - 1)

@@ -247,8 +247,12 @@ export function mfi(bars: readonly Bar[], n: number) {
 }
 
 export function profile(bars: readonly Bar[], bins: number) {
-  const low = Math.min(...bars.map((b) => b.low))
-  const high = Math.max(...bars.map((b) => b.high))
+  let low = Infinity,
+    high = -Infinity
+  for (const b of bars) {
+    low = Math.min(low, b.low)
+    high = Math.max(high, b.high)
+  }
   const step = Math.max(0.0001, (high - low) / bins)
   const levels = Array.from({ length: bins }, (_, i) => ({
     price: low + (i + 0.5) * step,
