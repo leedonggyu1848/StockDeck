@@ -165,7 +165,7 @@ export function MarketStatus() {
         <Dialog title="데이터 관리" close={() => show(false)}>
           <div className="form-stack">
             <div className="field">
-              차트에 적용된 시세{' '}
+              적용된 KRX 일봉{' '}
               <b>
                 {day(oldest)} – {day(latest)}
               </b>

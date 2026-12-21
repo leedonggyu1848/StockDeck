@@ -1,5 +1,6 @@
 import { MarketStatus } from './market/Connection.tsx'
 import { live } from './market/mode.ts'
+import { hasToss } from './market/data.ts'
 import { useEffect, useInsertionEffect, useReducer, useState } from 'react'
 import { day } from './market/format.ts'
 import { sampleEnd } from './market/mock.ts'
@@ -91,9 +92,11 @@ export function App() {
                     백테스트에서 매매 조건을 입력하고 차트에 체결을 표시해 보세요.
                   </p>
                   <p>
-                    {live
-                      ? 'KRX 비수정 일봉과 OpenDART 공시를 사용해요. 분봉·투자자별 수급·뉴스는 지원하지 않아요.'
-                      : '예시 데이터 모드예요.'}{' '}
+                    {!live
+                      ? '예시 데이터 모드예요.'
+                      : hasToss
+                        ? '차트 유형에서 KRX 원주가와 토스 통합 시세를 고를 수 있어요. 분봉은 기간 버튼으로 조회하고, 회사정보에서 호가·수급·공시를 확인하세요.'
+                        : 'KRX 일봉을 사용해요. 분봉·호가·수급을 보려면 토스증권 인증 정보를 설정하세요.'}{' '}
                     창 구성과 대화가 이 브라우저에 저장돼요.
                   </p>
                 </>
@@ -117,7 +120,7 @@ export function App() {
             {failed ? '저장 불가 · 현재 창에서만 유지' : '로컬 자동 저장'}
           </span>
           <span className="divider" />
-          <span className="market-currency">KRX · KRW</span>
+          <span className="market-currency">{live && hasToss ? '국내 주식' : 'KRX'} · KRW</span>
         </footer>
       </div>
     </Commands.Provider>
