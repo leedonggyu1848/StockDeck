@@ -1,0 +1,249 @@
+import { after, before, test } from 'node:test'
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+import { preview } from 'vite'
+import { storageKey } from '../src/workspace/storage.ts'
+
+let server, browser
+before(async () => {
+  server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
+  browser = await chromium.launch(
+    process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' },
+  )
+})
+after(async () => {
+  await browser?.close()
+  await server?.close()
+})
+
+async function openPage(t) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const errors = []
+  const url = server.resolvedUrls.local[0]
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text())
+  })
+  page.on('request', (request) => {
+    if (!request.url().startsWith(url)) errors.push(request.url())
+  })
+  t.after(async () => {
+    await page.close()
+    assert.deepEqual(errors, [])
+  })
+  page.setDefaultTimeout(4000)
+  await page.goto(url)
+  await page.locator('.desk').waitFor()
+  return page
+}
+
+const button = (area, name) => area.getByRole('button', { name, exact: true })
+const chart = (p) => p.locator('.pane[data-kind=chart]').first()
+const company = (p) => p.locator('.pane[data-kind=company]').first()
+const search = (area, name) => area.getByRole('combobox', { name: name + ' 종목 검색' })
+const firstChart = (p) => search(chart(p), '차트')
+async function typeStock(input, query) {
+  await input.click()
+  await input.fill(query)
+  await input.press('Enter')
+}
+async function drag(p, source, a, b) {
+  const rect = await source.boundingBox()
+  assert.ok(rect)
+  await p.mouse.move(rect.x + a[0], rect.y + a[1])
+  await p.mouse.down()
+  await p.mouse.move(rect.x + b[0], rect.y + b[1], { steps: 7 })
+  await p.mouse.up()
+}
+async function readState(p) {
+  return p.evaluate((key) => JSON.parse(localStorage.getItem(key)), storageKey)
+}
+
+test('앱 상단에 통합 검색이 없고 각 종목 선택, 복제 및 테마가 독립적으로 유지된다', async (t) => {
+  const p = await openPage(t)
+  assert.equal(await p.locator('header input, aside').count(), 0)
+  const companySearch = search(company(p), '회사정보')
+  await typeStock(companySearch, '네이버')
+  assert.equal(await companySearch.inputValue(), 'NAVER')
+  assert.equal(await firstChart(p).inputValue(), '삼성전자')
+  await button(chart(p), '창 메뉴').click()
+  await button(p, '탭 복제').click()
+  await typeStock(firstChart(p), '000660')
+  assert.equal(await firstChart(p).inputValue(), 'SK하이닉스')
+  assert.equal(await companySearch.inputValue(), 'NAVER')
+  await button(p, '라이트 모드').click()
+  await p.reload()
+  await firstChart(p).waitFor()
+  assert.equal(await p.locator('html').getAttribute('data-theme'), 'light')
+  assert.equal(await firstChart(p).inputValue(), 'SK하이닉스')
+  assert.equal(await companySearch.inputValue(), 'NAVER')
+  await chart(p).getByRole('tab', { name: '삼성전자 · 차트' }).click()
+  assert.equal(await firstChart(p).inputValue(), '삼성전자')
+  await firstChart(p).click()
+  await firstChart(p).fill('없는종목')
+  await p.getByText('일치하는 예시 종목이 없어요.').waitFor()
+  await p.keyboard.press('Escape')
+  assert.equal(await firstChart(p).inputValue(), '삼성전자')
+})
+
+test('플러스 메뉴, 분할·합치기, 최대화, 크기 변경과 닫기', async (t) => {
+  const p = await openPage(t)
+  const panes = p.locator('.pane')
+  const tabs = p.locator('.tab-main')
+  await button(p, '창 추가').click()
+  await button(p, '오른쪽').click()
+  await button(p, '차트').click()
+  assert.equal(await panes.count(), 4)
+  const before = (await chart(p).boundingBox()).width
+  await tabs.nth(1).dragTo(panes.first(), { targetPosition: { x: 200, y: 400 } })
+  assert.equal(await panes.count(), 3)
+  assert.equal(await tabs.count(), 4)
+  assert.ok((await chart(p).boundingBox()).width > before)
+  await tabs.nth(1).dragTo(chart(p), { targetPosition: { x: 850, y: 300 } })
+  assert.equal(await panes.count(), 4)
+  await tabs.first().dblclick()
+  assert.equal(await panes.count(), 1)
+  await button(p, '창 복원').click()
+  await button(p, '레이아웃').click()
+  await button(p, '기본 배치로 정리').click()
+  const width = (await chart(p).boundingBox()).width
+  await drag(p, p.getByRole('separator', { name: '창 너비 조절' }), [2, 60], [-80, 60])
+  assert.ok((await chart(p).boundingBox()).width < width - 50)
+  await button(p, '레이아웃').click()
+  await button(p, '한 그룹에 모으기').click()
+  assert.equal(await panes.count(), 1)
+  assert.equal(await tabs.count(), 4)
+  for (let i = 0; i < 4; i++) await p.locator('.tab-close').first().click()
+  assert.equal(await panes.count(), 0)
+  await button(p.locator('header'), '창 추가').click()
+  await button(p, '회사정보').click()
+  assert.equal(await company(p).count(), 1)
+})
+
+test('차트 그리기, 지표 편집, 확대, 이전 구간 이동과 복원', async (t) => {
+  const p = await openPage(t)
+  const plot = p.locator('canvas[tabindex]')
+  await button(p, '추세선').click()
+  await drag(p, plot, [140, 280], [530, 142])
+  await button(p, '수평선').click()
+  await plot.click({ position: { x: 100, y: 230 } })
+  await button(p, '실행 취소').click()
+  await button(p, '보조지표').click()
+  await p.getByRole('checkbox', { name: '이동평균 수렴·확산' }).click()
+  await button(p, '상대강도지수 설정').click()
+  await p.getByRole('spinbutton', { name: '기간' }).fill('9')
+  await button(p, '적용').click()
+  await p.keyboard.press('Escape')
+  await p.locator('.band-label').filter({ hasText: 'RSI 9' }).waitFor()
+  await p.locator('.band-label').filter({ hasText: 'MACD' }).waitFor()
+  await button(p, '차트 확대').click()
+  await drag(p, plot, [120, 110], [205, 110])
+  await p.reload()
+  await plot.waitFor()
+  const state = await readState(p)
+  const data = state.panels['tab-chart']
+  assert.ok(data.count < 120)
+  assert.ok(data.offset > 0)
+  assert.equal(data.drawings.length, 1)
+  assert.equal(data.drawings[0].kind, 'trend')
+  assert.equal(data.studies.length, 4)
+  assert.deepEqual(data.studies.find((s) => s.key === 'rsi').periods, [9])
+  await button(p, '주').click()
+  assert.equal(await button(p, '현재 차트 도형 모두 삭제').isDisabled(), true)
+  await button(p, '일').click()
+  assert.equal(await button(p, '현재 차트 도형 모두 삭제').isEnabled(), true)
+  await button(p, '현재 차트 도형 모두 삭제').click()
+  assert.equal(await button(p, '현재 차트 도형 모두 삭제').isDisabled(), true)
+})
+
+test('회사정보에서 재무·수급과 모의 공시를 살펴보고 같은 종목 차트를 연다', async (t) => {
+  const p = await openPage(t)
+  await typeStock(search(company(p), '회사정보'), 'ㅅㅌㄹㅇ')
+  assert.equal(await search(company(p), '회사정보').inputValue(), '셀트리온')
+  await p.getByRole('tab', { name: '재무', exact: true }).click()
+  await button(p, '영업이익').click()
+  assert.equal(await company(p).locator('tbody tr').count(), 4)
+  await p.getByRole('tab', { name: '수급', exact: true }).click()
+  await button(p, '20일').click()
+  assert.equal(await company(p).locator('tbody tr').count(), 20)
+  await p.getByRole('tab', { name: '뉴스·공시', exact: true }).click()
+  await company(p).locator('summary').first().click()
+  assert.equal(await company(p).locator('details[open]').count(), 1)
+  await button(p, '차트 열기').click()
+  assert.equal(await search(p, '차트').count(), 2)
+  assert.equal(await search(p, '차트').last().inputValue(), '셀트리온')
+})
+
+test('대화별 맥락과 입력 중인 메시지를 보존하며 모의 전략 결과를 보여준다', async (t) => {
+  const p = await openPage(t)
+  const chat = p.locator('.pane[data-kind=chat]')
+  const input = p.getByRole('textbox', { name: 'AI 메시지' })
+  await input.fill('SK하이닉스 재무 분석')
+  await input.press('Enter')
+  await button(p, 'SK하이닉스 회사정보 열기').waitFor()
+  assert.equal(await search(chat, '대화').inputValue(), 'SK하이닉스')
+  await input.fill('작성 중인 질문')
+  await button(chat, '백테스트').click()
+  await button(p, '1년').click()
+  await button(p, '이동평균 전략 · 단순 보유 비교').click()
+  const report = chat.locator('.comparison').last()
+  await report.locator('summary').click()
+  assert.ok((await report.locator('.trade').count()) > 0)
+  assert.match(await report.innerText(), /1년 · 일봉/)
+  await button(chat, '탭 추가').click()
+  await button(p, 'AI 채팅').click()
+  assert.equal(await input.inputValue(), '')
+  await button(p, '주가 요약').click()
+  await p.reload()
+  await chat.locator('.tab-main').first().click()
+  assert.equal(await input.inputValue(), '작성 중인 질문')
+  assert.equal(await chat.locator('.exchange').count(), 3)
+})
+
+test('좁은 화면에서도 도구와 탭 목록이 화면 안에 남고 넓히면 배치가 유지된다', async (t) => {
+  const p = await openPage(t)
+  for (const width of [1280, 800, 390, 320]) {
+    await p.setViewportSize({ width, height: 740 })
+    await p.waitForFunction(
+      (compact) => document.querySelectorAll('.pane').length === (compact ? 1 : 3),
+      width <= 760,
+    )
+    const overflow = await p
+      .locator('.chart-panel,.chart-tools,.desk,.topbar')
+      .evaluateAll((els) =>
+        els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.className),
+      )
+    assert.deepEqual(overflow, [])
+  }
+  await button(p, '열린 탭 목록').click()
+  await p.locator('.popup .menu-item').last().click()
+  await p.getByRole('textbox', { name: 'AI 메시지' }).waitFor()
+  await p.setViewportSize({ width: 1366, height: 768 })
+  await p.locator('.pane').nth(2).waitFor()
+})
+
+test('영역 위아래와 좌우 가장자리에는 해당 방향의 창을 만든다', async (t) => {
+  const p = await openPage(t)
+  for (const [x, y, axis, side] of [
+    [0.5, 0.06, 'column', 'first'],
+    [0.5, 0.94, 'column', 'second'],
+    [0.09, 0.5, 'row', 'first'],
+    [0.91, 0.5, 'row', 'second'],
+  ]) {
+    const target = chart(p).locator('.pane-content')
+    const { width, height } = await target.boundingBox()
+    await company(p)
+      .locator('.tab-main')
+      .dragTo(target, { targetPosition: { x: x * width, y: y * height } })
+    await p.waitForFunction(
+      ({ key, axis, side }) => {
+        const state = JSON.parse(localStorage.getItem(key))
+        const pair = state?.layout.first
+        return pair?.axis === axis && pair[side].active === 'tab-company'
+      },
+      { key: storageKey, axis, side },
+    )
+    await button(p, '레이아웃').click()
+    await button(p, '기본 배치로 정리').click()
+  }
+})
