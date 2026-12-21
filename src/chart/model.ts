@@ -2,6 +2,7 @@ import type { Listing } from '../market/catalog.ts'
 import { intervals, type Interval } from '../market/series.ts'
 import { oneOf, isRecord } from '../validation.ts'
 
+import { isEvents, defaultEvents, type Events } from './events/model.ts'
 import { isDisplay, standard, type Display } from './options.ts'
 import { definitions } from './studies/registry.ts'
 import { defaultStudy, readStudies, type Study } from './studies/config.ts'
@@ -20,6 +21,7 @@ export type ChartState = {
   stock: Listing
   interval: Interval
   count: number
+  events: Events
   display: Display
   offset: number
   studies: readonly Study[]
@@ -35,6 +37,7 @@ export function chartState(stock: Listing): ChartState {
     count: 120,
     offset: 0,
     display: standard,
+    events: defaultEvents,
     studies: definitions.filter((d) => ['ma', 'vol', 'rsi'].includes(d.key)).map(defaultStudy),
     drawings: [],
     drawingPrefs: defaults,
@@ -42,7 +45,7 @@ export function chartState(stock: Listing): ChartState {
 }
 
 export function restoreChart(value: Record<string, unknown>, stock: Listing): ChartState | null {
-  const { interval, count, offset, drawingPrefs = defaults } = value
+  const { interval, count, offset, drawingPrefs = defaults, events = defaultEvents } = value
   const drawings = readDrawings(value.drawings)
   const display = value.display === undefined ? standard : value.display
   const studies = readStudies(value.studies)
@@ -56,11 +59,23 @@ export function restoreChart(value: Record<string, unknown>, stock: Listing): Ch
     !Number.isInteger(offset) ||
     offset < 0 ||
     offset > 10000 ||
+    !isEvents(events) ||
     !isDisplay(display) ||
     !studies ||
     !drawings ||
     !isPrefs(drawingPrefs)
   )
     return null
-  return { kind: 'chart', stock, interval, count, offset, display, studies, drawings, drawingPrefs }
+  return {
+    kind: 'chart',
+    stock,
+    interval,
+    count,
+    offset,
+    display,
+    studies,
+    drawings,
+    drawingPrefs,
+    events,
+  }
 }

@@ -1,3 +1,4 @@
+import { eventGroups, styles } from './events/events.ts'
 import { day, won } from '../market/format.ts'
 import { palette } from './canvas.ts'
 import { drawShape } from './drawings/paintDrawing.ts'
@@ -63,6 +64,16 @@ export function exportChart(g: Geometry, state: ChartState, lines: readonly Draw
       band.top + (g.maximized ? 38 : 13),
       g.plotWidth - 20,
     )
+  }
+  for (const { x, kind, items } of eventGroups(g, g.events)) {
+    const style = styles[kind]
+    c.fillStyle = style.color
+    c.beginPath()
+    c.arc(x, g.priceBottom - 18, 9, 0, 2 * Math.PI)
+    c.fill()
+    c.fillStyle = p.panel
+    c.textAlign = 'center'
+    c.fillText(items.length > 1 ? String(items.length) : style.symbol, x, g.priceBottom - 18, 14)
   }
   surface.toBlob((blob) => {
     if (blob) download(blob, name + '.png')

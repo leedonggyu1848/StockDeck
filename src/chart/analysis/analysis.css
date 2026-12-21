@@ -21,3 +21,18 @@
   font-size: 15px;
   font-weight: 600;
 }
+.analysis-trend {
+  height: 120px;
+  padding: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.fill-list {
+  max-height: 160px;
+  overflow: auto;
+}
+.fill-list .row {
+  border-bottom: 1px solid var(--line);
+  padding: 5px;
+}

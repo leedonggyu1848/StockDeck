@@ -1,3 +1,4 @@
+import type { ChartEvent } from './events/events.ts'
 import { standard, type Display } from './options.ts'
 import { studyLayout } from './studies/lanes.ts'
 import { number, percent } from '../market/format.ts'
@@ -47,6 +48,7 @@ type Options = {
   focus?: string
   comparisons?: Comparison[]
   basePrice?: number
+  events?: readonly ChartEvent[]
 }
 
 export function geometry(
@@ -98,7 +100,8 @@ export function geometry(
   }
   const legend = priceBottom < 165 ? 35 : priceBottom < 210 ? 54 : 83
   const priceTop = legend + (comparisons.length && priceBottom > 275 ? 21 : 0)
-  const plotPixels = Math.max(1, priceBottom - priceTop - 15)
+  const events = options.events?.filter((e) => e.index >= start && e.index < start + count) ?? []
+  const plotPixels = Math.max(1, priceBottom - priceTop - (events.length ? 33 : 15))
   const span =
     Math.max(scale === '로그' ? 0.0001 : 1, transform(top) - transform(bottom)) / display.yZoom
   const mid = (transform(top) + transform(bottom)) / 2 + span * display.yShift
@@ -127,6 +130,7 @@ export function geometry(
     width,
     height,
     bars,
+    events,
     plotWidth,
     plotHeight,
     innerWidth,

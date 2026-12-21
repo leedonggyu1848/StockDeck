@@ -1,0 +1,49 @@
+.event-list {
+  max-height: min(380px, 48dvh);
+  overflow: auto;
+}
+.event-list summary {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  flex-wrap: wrap;
+  padding: 12px 6px;
+  cursor: pointer;
+}
+.event-list summary span {
+  flex: 1;
+  min-width: 130px;
+}
+.event-list details {
+  border-bottom: 1px solid var(--line);
+}
+.event-list details[open] {
+  background: var(--field);
+  border-radius: 8px;
+}
+.event-list p {
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.65;
+  padding: 5px 10px 8px;
+  color: var(--dim);
+}
+.event-list .row {
+  padding: 2px 7px 7px;
+}
+.event-mark {
+  position: absolute;
+  width: 19px;
+  height: 19px;
+  border: 1px solid;
+  border-radius: 50%;
+  font:
+    600 11px Arial,
+    sans-serif;
+  letter-spacing: 0;
+  cursor: pointer;
+  padding: 0;
+}
+.event-mark:hover:enabled {
+  transform: scale(1.14);
+}

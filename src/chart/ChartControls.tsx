@@ -20,6 +20,7 @@ export type Controls = {
   toggleFull: () => void
   full: boolean
   snapshot: () => void
+  events: () => void
 }
 
 function ChartTypes({
@@ -159,6 +160,10 @@ export function ChartHeader({
               <button className="menu-item" onClick={action(() => show('date'))}>
                 <Icon name="calendar" />
                 날짜로 이동
+              </button>
+              <button className="menu-item" onClick={action(controls.events)}>
+                <Icon name="book" />
+                이벤트 · 노트
               </button>
               <button className="menu-item" onClick={action(() => show('saved'))}>
                 <Icon name="save" />

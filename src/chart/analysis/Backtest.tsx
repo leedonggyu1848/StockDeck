@@ -1,0 +1,125 @@
+import { useMemo, useState } from 'react'
+import { clock, day, percent, tone, won } from '../../market/format.ts'
+import { isIntraday, type Bar, type Interval } from '../../market/series.ts'
+import { Trend } from '../../ui/Trend.tsx'
+import { FormulaHelp } from '../studies/StudyForm.tsx'
+import { formulaError } from '../studies/formula.ts'
+import { backtest, strategies, type Fill } from './backtest.ts'
+import type { Period } from './stats.ts'
+import { Metrics } from './Metrics.tsx'
+
+type Props = {
+  bars: readonly Bar[]
+  range: Period
+  interval: Interval
+  mark: (fills: Fill[]) => void
+}
+export function Backtest({ bars, range, interval, mark }: Props) {
+  const [rules, set] = useState(strategies.RSI)
+  const [cost, setCost] = useState('0')
+  const error =
+    formulaError(rules.buy) ||
+    formulaError(rules.sell) ||
+    (!cost || Number(cost) < 0 || Number(cost) >= 100
+      ? '거래 비용을 0% 이상 100% 미만으로 지정하세요.'
+      : '')
+  const result = useMemo(
+    () => (error ? null : backtest(bars, range, rules, Number(cost))),
+    [error, bars, range, rules, cost],
+  )
+  return (
+    <div className="form-stack">
+      <div className="row wrap">
+        <b>매매 조건</b>
+        {(['RSI', '이동평균'] as const).map((id) => (
+          <button
+            key={id}
+            aria-pressed={rules === strategies[id]}
+            onClick={() => set(strategies[id])}
+          >
+            {id} 예시
+          </button>
+        ))}
+        <label className="row push">
+          편도 비용 (%)
+          <input
+            type="number"
+            min="0"
+            max="99.9999"
+            step=".01"
+            value={cost}
+            onChange={(e) => setCost(e.target.value)}
+          />
+        </label>
+      </div>
+      {(['buy', 'sell'] as const).map((side) => (
+        <label className="row" key={side}>
+          {side === 'buy' ? '매수' : '매도'} 조건
+          <input
+            className="flex-input"
+            maxLength={300}
+            value={rules[side]}
+            onChange={(e) => set({ ...rules, [side]: e.target.value })}
+          />
+        </label>
+      ))}
+      <FormulaHelp />
+      {error && (
+        <small role="alert" className="up">
+          {error}
+        </small>
+      )}
+      {result && (
+        <>
+          <Metrics
+            rows={[
+              ['전략 수익률', percent(result.active.profit), tone(result.active.profit)],
+              ['단순 보유', percent(result.hold.profit), tone(result.hold.profit)],
+              ['전략 최대 낙폭', percent(result.active.drawdown), 'down'],
+              ['단순 보유 낙폭', percent(result.hold.drawdown), 'down'],
+            ]}
+          />
+          <div className="analysis-trend">
+            <Trend
+              label="구간 전략과 단순 보유 비교"
+              lines={[
+                { values: result.hold.curve, color: 'var(--muted)' },
+                { values: result.active.curve, color: 'var(--accent)' },
+              ]}
+            />
+          </div>
+          <div className="row">
+            <span style={{ color: 'var(--accent)' }}>전략</span>
+            <small>단순 보유</small>
+            <button
+              className="primary push"
+              disabled={!result.fills.length}
+              onClick={() => mark(result.fills)}
+            >
+              체결 {result.fills.length}건 차트에 표시
+            </button>
+          </div>
+          <details className="hint">
+            <summary>모의 거래 내역 · {result.fills.length}건</summary>
+            <div className="fill-list">
+              {result.fills.map((fill) => (
+                <div className="row" key={fill.time}>
+                  {day(fill.time)} {isIntraday(interval) && clock(fill.time)}
+                  <b className={fill.side === 'buy' ? 'up' : 'down'}>
+                    {fill.side === 'buy' ? '매수' : '매도'}
+                  </b>
+                  <span className="push">{won(fill.price)}</span>
+                </div>
+              ))}
+            </div>
+          </details>
+        </>
+      )}
+      <small>
+        직전 봉 신호에 따라 다음 시가에 전액 매매해요. 두 조건이 동시에 참이면 대기해요. 단순 보유는
+        첫 시가에 매수하고 둘 다 마지막 종가로 평가해요. 소수점 수량을 허용하며 입력한 비용 외
+        세금·슬리피지는 제외해요.
+      </small>
+    </div>
+  )
+}

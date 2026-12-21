@@ -1,3 +1,4 @@
+import { eventGroups, styles, type ChartEvent } from './events/events.ts'
 import {
   useImperativeHandle,
   type RefObject,
@@ -23,6 +24,8 @@ import type { ChartState } from './model.ts'
 import type { Theme } from '../workspace/state.ts'
 
 type Props = {
+  events: readonly ChartEvent[]
+  showEvents: (items: ChartEvent[]) => void
   actions: StudyActions
   focus: string
   state: ChartState
@@ -35,6 +38,8 @@ type Props = {
   changeView: (v: ViewChange) => void
 }
 export function ChartPlot({
+  events,
+  showEvents,
   image,
   menu,
   actions,
@@ -57,8 +62,15 @@ export function ChartPlot({
     [bars, studies, state.stock, interval],
   )
   const g = useMemo(
-    () => geometry(size, bars, calculated, { offset, count }, { display: state.display, focus }),
-    [size, bars, calculated, offset, count, state.display, focus],
+    () =>
+      geometry(
+        size,
+        bars,
+        calculated,
+        { offset, count },
+        { display: state.display, focus, events },
+      ),
+    [size, bars, calculated, offset, count, state.display, focus, events],
   )
 
   const pointer = usePlotPointer({ g, d, menu, changeView, analyze })
@@ -139,6 +151,28 @@ export function ChartPlot({
           }
         }}
       />
+      {eventGroups(g, g.events).map(({ x, items, kind }) => {
+        const many = items.length > 1
+        const title = items.map((e) => e.kind + ' · ' + e.title).join(', ')
+        return (
+          <button
+            key={x}
+            className="event-mark"
+            title={title}
+            aria-label={title}
+            style={{
+              top: g.priceBottom - 27,
+              left: x - 9,
+              color: styles[kind].color,
+              background: state.display.background || 'var(--panel)',
+              pointerEvents: d.tool === 'cursor' ? 'auto' : 'none',
+            }}
+            onClick={() => showEvents(items)}
+          >
+            {many ? items.length : styles[kind].symbol}
+          </button>
+        )
+      })}
       <Legend
         actions={actions}
         g={g}

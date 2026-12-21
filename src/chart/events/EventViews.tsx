@@ -1,0 +1,154 @@
+import { useState } from 'react'
+import { day } from '../../market/format.ts'
+import { Dialog } from '../../ui/Dialog.tsx'
+import { IconButton } from '../../ui/Icon.tsx'
+import { eventKinds, type Events, type Memo } from './model.ts'
+import { dateTime, styles, type ChartEvent } from './events.ts'
+import './events.css'
+
+type ListProps = {
+  items: readonly ChartEvent[]
+  jump?: (time: number) => void
+  edit?: (m: Memo) => void
+  remove?: (m: Memo) => void
+}
+export function EventList({ items, jump, edit, remove }: ListProps) {
+  return (
+    <div className="event-list">
+      {!items.length && <p className="empty-message">이 기간에 해당하는 이벤트가 없어요.</p>}
+      {items.map(({ kind, time, title, body, memo }, i) => (
+        <details key={memo?.id ?? title + time + i} open={items.length === 1}>
+          <summary>
+            <b style={{ color: styles[kind].color }}>{kind}</b>
+            <small>{day(time)}</small>
+            <span>{title}</span>
+          </summary>
+          <p>{body}</p>
+          <div className="row">
+            {jump && <button onClick={() => jump(time)}>이 날짜로 이동</button>}
+            {memo && edit && (
+              <IconButton
+                className="push"
+                icon="pen"
+                label="노트 수정"
+                onClick={() => edit(memo)}
+              />
+            )}
+            {memo && remove && (
+              <IconButton icon="trash" label="노트 삭제" onClick={() => remove(memo)} />
+            )}
+          </div>
+        </details>
+      ))}
+    </div>
+  )
+}
+
+type EventProps = {
+  events: Events
+  change: (v: Events) => void
+  close: () => void
+  filter?: boolean
+} & ListProps
+export function EventDialog({ events, change, close, items, filter, jump, edit }: EventProps) {
+  const { visible } = events
+  return (
+    <Dialog title={filter ? '이벤트 표시 설정' : '차트 이벤트'} close={close} wide>
+      <div className="form-stack">
+        {filter && (
+          <>
+            <div className="row wrap">
+              {eventKinds.map((kind) => {
+                const checked = visible.includes(kind)
+                return (
+                  <button
+                    key={kind}
+                    aria-pressed={checked}
+                    onClick={() =>
+                      change({
+                        ...events,
+                        visible: checked ? visible.filter((k) => k !== kind) : [...visible, kind],
+                      })
+                    }
+                  >
+                    <b style={{ color: styles[kind].color }}>{styles[kind].symbol}</b>
+                    {kind}
+                  </button>
+                )
+              })}
+            </div>
+            <div className="row wrap">
+              <button onClick={() => change({ ...events, visible: eventKinds })}>전체 표시</button>
+              <button onClick={() => change({ ...events, visible: [] })}>전체 숨김</button>
+              {events.trades && (
+                <button className="push" onClick={() => change({ ...events, trades: null })}>
+                  체결 표시 지우기
+                </button>
+              )}
+            </div>
+          </>
+        )}
+        <small>
+          실적·뉴스·공시는 가상 자료예요. 매수와 매도는 마지막 구간 백테스트에서 저장한 모의
+          체결이에요.
+        </small>
+        <EventList
+          items={items}
+          jump={jump}
+          edit={edit}
+          remove={(memo) => {
+            change({ ...events, memos: events.memos.filter((m) => m.id !== memo.id) })
+            close()
+          }}
+        />
+      </div>
+    </Dialog>
+  )
+}
+
+export function MemoDialog({
+  memo,
+  close,
+  save,
+}: {
+  memo: Memo
+  close: () => void
+  save: (m: Memo) => void
+}) {
+  const [text, set] = useState(memo.text)
+  return (
+    <Dialog title="리서치 노트" close={close}>
+      <form
+        className="form-stack"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (text.trim()) save({ ...memo, text: text.trim() })
+        }}
+      >
+        <b>
+          {dateTime(memo.time, memo.interval)}
+          {memo.end !== memo.time ? ' – ' + dateTime(memo.end, memo.interval) : ''} ·{' '}
+          {memo.interval}봉
+        </b>
+        <textarea
+          required
+          autoFocus
+          maxLength={2000}
+          aria-label="노트 내용"
+          rows={6}
+          value={text}
+          onChange={(e) => set(e.target.value)}
+          placeholder="이 구간에서 관찰한 점을 적어 보세요."
+        />
+        <div className="form-actions">
+          <button type="button" onClick={close}>
+            취소
+          </button>
+          <button type="submit" className="primary" disabled={!text.trim()}>
+            노트 저장
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  )
+}

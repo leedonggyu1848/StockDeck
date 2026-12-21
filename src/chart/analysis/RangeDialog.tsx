@@ -1,3 +1,8 @@
+import { useState } from 'react'
+import { Backtest } from './Backtest.tsx'
+import type { Fill } from './backtest.ts'
+import type { ChartEvent } from '../events/events.ts'
+import { EventList } from '../events/EventViews.tsx'
 import { clock, day, number, percent, tone, won } from '../../market/format.ts'
 import { isIntraday, type Bar } from '../../market/series.ts'
 import { Dialog } from '../../ui/Dialog.tsx'
@@ -7,19 +12,7 @@ import { download } from '../export.ts'
 import { statistics, priceCsv, type Period } from './stats.ts'
 import './analysis.css'
 
-export function Metrics({ rows }: { rows: readonly (readonly [string, string, string?])[] }) {
-  return (
-    <dl className="analysis-grid">
-      {rows.map(([title, value, cls]) => (
-        <div key={title}>
-          <dt>{title}</dt>
-          <dd className={cls}>{value}</dd>
-        </div>
-      ))}
-    </dl>
-  )
-}
-
+import { Metrics } from './Metrics.tsx'
 export function Summary({ bars }: { bars: readonly Bar[] }) {
   const info = statistics(bars)
   if (!info) return null
@@ -47,8 +40,17 @@ export function Summary({ bars }: { bars: readonly Bar[] }) {
   )
 }
 
-type Props = { chart: ChartState; bars: readonly Bar[]; range: Period; close: () => void }
-export function RangeDialog({ chart, bars, range, close }: Props) {
+type Props = {
+  events: readonly ChartEvent[]
+  mark: (fills: Fill[]) => void
+  note: (a: number, b: number) => void
+  chart: ChartState
+  bars: readonly Bar[]
+  range: Period
+  close: () => void
+}
+export function RangeDialog({ chart, bars, range, close, mark, events, note }: Props) {
+  const [tab, setTab] = useState('통계')
   const [a, b] = range
   const selected = bars.slice(a, b + 1)
   const first = selected[0],
@@ -79,7 +81,42 @@ export function RangeDialog({ chart, bars, range, close }: Props) {
             CSV 저장
           </button>
         </div>
-        <Summary bars={selected} />
+        <div className="dialog-tabs">
+          {['통계', '백테스트', '관련 뉴스·공시'].map((key) => (
+            <button key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>
+              {key}
+            </button>
+          ))}
+          <button
+            className="push"
+            onClick={() => {
+              note(first.time, last.time)
+              close()
+            }}
+          >
+            <Icon name="pen" size={14} />
+            리서치 노트
+          </button>
+        </div>
+        {tab === '통계' && <Summary bars={selected} />}
+        {tab === '백테스트' && (
+          <Backtest
+            bars={bars}
+            interval={chart.interval}
+            range={range}
+            mark={(fills) => {
+              mark(fills)
+              close()
+            }}
+          />
+        )}
+        {tab === '관련 뉴스·공시' && (
+          <EventList
+            items={events.filter(
+              (v) => v.index >= a && v.index <= b && !['매수', '매도', '노트'].includes(v.kind),
+            )}
+          />
+        )}
       </div>
     </Dialog>
   )

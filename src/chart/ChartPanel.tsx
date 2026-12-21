@@ -1,3 +1,4 @@
+import { useEvents } from './events/useEvents.tsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ChartHeader,
@@ -75,7 +76,9 @@ export function ChartPanel({ state, update, open, theme }: Props) {
       display: next.display ? { ...state.display, ...next.display } : state.display,
     })
   }
+  const events = useEvents(state, raw, update, jump)
   const controls = {
+    events: () => events.show('filter'),
     state,
     update,
     changeView,
@@ -93,7 +96,18 @@ export function ChartPanel({ state, update, open, theme }: Props) {
   const last = bars[bars.length - view.offset - 1]
   return (
     <div className="chart-panel" ref={container} onKeyDown={d.onKeyDown}>
-      {range && <RangeDialog chart={state} bars={raw} range={range} close={() => setRange(null)} />}
+      {events.dialogs}
+      {range && (
+        <RangeDialog
+          events={events.items}
+          note={events.create}
+          mark={events.mark}
+          chart={state}
+          bars={raw}
+          range={range}
+          close={() => setRange(null)}
+        />
+      )}
       {failure && (
         <button role="alert" onClick={() => setFailure('')}>
           {failure}
@@ -122,6 +136,16 @@ export function ChartPanel({ state, update, open, theme }: Props) {
       )}
       {context && (
         <ContextMenu target={context} controls={controls} close={() => menu(null)}>
+          <button
+            className="menu-item"
+            onClick={() => {
+              events.create(context.point.time)
+              menu(null)
+            }}
+          >
+            <Icon name="book" />
+            리서치 노트 추가
+          </button>
           <button
             className="menu-item"
             onClick={() => {
@@ -189,6 +213,8 @@ export function ChartPanel({ state, update, open, theme }: Props) {
       <div className="chart-body">
         <DrawingToolbar d={d} />
         <ChartPlot
+          events={events.visible}
+          showEvents={events.show}
           image={image}
           menu={menu}
           actions={{ studies, change: changeStudies, edit, focus: focusLane }}

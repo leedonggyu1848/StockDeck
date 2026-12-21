@@ -15,7 +15,7 @@ export const dayMs = 86_400_000
 export const minuteMs = 60_000
 
 // 한국 장 시작 09:00은 UTC 00:00이다. 분봉은 각 세션 시작부터 묶는다.
-function bucket(time: number, interval: Interval) {
+export function bucket(time: number, interval: Interval) {
   const date = new Date(time)
   switch (interval) {
     case '월':
