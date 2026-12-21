@@ -1,3 +1,4 @@
+import { Investors } from './Investors.tsx'
 import { useState } from 'react'
 import { receiptUrl, type Annual, type Filing, type Profile } from '../market/api.ts'
 import type { Listing, Quote } from '../market/catalog.ts'
@@ -232,6 +233,7 @@ export function CompanyData({
   section: CompanyState['section']
   data: StockData
 }) {
+  if (section === '수급') return <Investors stock={stock} />
   if (section === '개요') return <Overview stock={stock} quote={quote} data={data} />
   if (section === '재무')
     return (

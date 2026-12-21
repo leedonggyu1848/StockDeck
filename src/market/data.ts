@@ -1,3 +1,4 @@
+import type { FlowHistory } from './api.ts'
 import { api, message, type Annual, type Bounds, type Cached, type Profile } from './api.ts'
 import type { Listing } from './catalog.ts'
 import { getBars as sampleBars } from './mock.ts'
@@ -79,6 +80,7 @@ function stockResources(code: string) {
         ['월', aggregate(daily, '월')],
       ])
     }),
+    flows: resource(() => fetchFlows(code, flowStart())),
     profile: resource(() => api<Cached<Profile>>(path + 'company')),
     financials: resource(() => api<Cached<Annual[]>>(path + 'financials')),
   }
@@ -92,6 +94,23 @@ export function resources(code: string) {
     byCode.set(code, found)
   }
   return found
+}
+
+function flowStart() {
+  return Math.min(period.oldest, today - 45 * dayMs)
+}
+function fetchFlows(code: string, oldest: number) {
+  return api<FlowHistory>('stocks/' + code + '/flows?oldest=' + oldest + '&latest=' + today)
+}
+const earlierFlows = new Map<string, Resource<FlowHistory>>()
+export function flowSource(code: string, from?: number) {
+  if (!hasToss || !from || from >= flowStart()) return resources(code).flows
+  const key = code + '.' + from
+  const current = earlierFlows.get(key)
+  if (current) return current
+  const source = resource(() => fetchFlows(code, from))
+  earlierFlows.set(key, source)
+  return source
 }
 
 type Series = Map<Interval, readonly Bar[]>

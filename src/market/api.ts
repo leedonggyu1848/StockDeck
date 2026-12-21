@@ -32,6 +32,25 @@ export type Profile = {
   homepage: string
   filings: Filing[]
 }
+export type StockFlow = {
+  time: number
+  foreign: number | null
+  retail: number | null
+  institute: number | null
+  pension: number | null
+  fund: number | null
+  other: number | null
+  program: number | null
+  foreignRate: number | null
+  shortRatio: number | null
+  shortVolume: number | null
+  shortBalance?: number | null
+  credit: number | null
+  creditRate: number | null
+  loan: number | null
+}
+export type FlowHistory = { records: StockFlow[]; warnings: string[] }
+
 export type Annual = {
   year: number
   time: number

@@ -1,3 +1,4 @@
+import { hasToss } from '../market/data.ts'
 import { live } from '../market/mode.ts'
 import { useState } from 'react'
 import { Icon, IconButton } from '../ui/Icon.tsx'
@@ -127,7 +128,9 @@ function StudyPicker({ studies, change, selectVwap }: PickerProps) {
   const clean = (s: string) => s.toLowerCase().replaceAll(/\s/g, '')
   const matches = definitions.filter(
     (d) =>
-      (!live || ((d.category !== '수급' || d.key === 'amount') && d.key !== 'consensus')) &&
+      (!live ||
+        ((d.category !== '수급' || d.key === 'amount' || (hasToss && d.key !== 'shortBalance')) &&
+          d.key !== 'consensus')) &&
       (category === '전체' ||
         category === d.category ||
         (category === '즐겨찾기' && stars.includes(d.key))) &&
@@ -165,11 +168,17 @@ function StudyPicker({ studies, change, selectVwap }: PickerProps) {
             >
               {['전체', '즐겨찾기', ...categories].map((t) => (
                 <option key={t} value={t}>
-                  {live && t === '수급' ? '거래대금' : t}
+                  {live && !hasToss && t === '수급' ? '거래대금' : t}
                 </option>
               ))}
             </select>
           </div>
+          {live && hasToss && category === '수급' && (
+            <small className="hint">
+              토스증권 일별 자료 · 순매수와 신용융자는 주 단위예요. 프로그램은 KRX 기준이며 분봉에는
+              전 거래일 수급을 표시해요.
+            </small>
+          )}
           {error && <small role="alert">즐겨찾기를 저장하지 못했어요.</small>}
           <div className="study-list">
             {!matches.length && !showVwap && (
@@ -250,7 +259,7 @@ function StudyPicker({ studies, change, selectVwap }: PickerProps) {
             storageKey="orbit.studies.templates"
             current={studies}
             decode={readStudies}
-            defaults={studyTemplates}
+            defaults={studyTemplates()}
             apply={(list) => {
               change(list)
               setTab('사용 중')

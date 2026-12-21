@@ -1,3 +1,4 @@
+import type { StockFlow } from '../market/api.ts'
 import type { Benchmark } from './analysis/compare.ts'
 import type { Bar, Interval } from '../market/series.ts'
 import { samsung, type Listing } from '../market/catalog.ts'
@@ -13,12 +14,19 @@ export function calculate(
   stock: Listing = samsung,
   interval: Interval = '일',
   reference?: Benchmark,
+  trends?: readonly StockFlow[],
 ): StudyValues[] {
-  const ctx = priceContext(stock, interval, bars, reference)
+  const ctx = priceContext(stock, interval, bars, reference, trends)
   return studies
     .filter((s) => !s.hidden)
     .map((s) => {
-      const def = definition(s.key)
+      const base = definition(s.key)
+      const shares =
+        stock.quote &&
+        ['foreigner', 'individual', 'institution', 'institutes', 'program', 'credit'].includes(
+          s.key,
+        )
+      const def = shares ? { ...base, unit: '주' } : base
       const [a = 1, b = 1, c = 1] = s.periods
       const lines = def.compute(ctx, a, b, c, s.expression)
       return { ...s, def, lines, color: s.strokes[0]?.color ?? def.color }

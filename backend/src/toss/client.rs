@@ -37,6 +37,7 @@ pub(super) enum Group {
     Stock,
     Chart,
     Index,
+    Trends,
 }
 
 pub(super) struct Transport {
@@ -48,6 +49,7 @@ pub(super) struct Transport {
     stock: RateLimit,
     chart: RateLimit,
     index: RateLimit,
+    trends: RateLimit,
     #[cfg(test)]
     base: String,
 }
@@ -63,6 +65,7 @@ impl Transport {
             stock: RateLimit::new(210),
             chart: RateLimit::new(55),
             index: RateLimit::new(210),
+            trends: RateLimit::new(105),
             #[cfg(test)]
             base: BASE.into(),
         }
@@ -133,6 +136,7 @@ impl Transport {
             Group::Stock => &self.stock,
             Group::Chart => &self.chart,
             Group::Index => &self.index,
+            Group::Trends => &self.trends,
         };
         let mut renewed = false;
         for attempt in 0..3 {

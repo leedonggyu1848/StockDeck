@@ -1,4 +1,5 @@
 mod client;
+mod flows;
 mod quotes;
 mod series;
 pub(crate) use series::stored_bars;
@@ -43,5 +44,6 @@ pub fn routes() -> Router<App> {
         .route("/stocks/{code}/price", get(quotes::price))
         .route("/stocks/{code}/orderbook", get(quotes::orderbook))
         .route("/stocks/{code}/info", get(quotes::info))
+        .route("/stocks/{code}/flows", get(flows::history))
         .route("/series/{symbol}", get(series::chart))
 }

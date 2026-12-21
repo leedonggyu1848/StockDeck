@@ -197,3 +197,37 @@ test('통합시세 분봉은 한국 장전부터 같은 날로 묶고 조회 구
   assert.equal(source.read().data.get('1시간')[0].time, before)
   setPeriod(dates, false)
 })
+
+test('일별 투자자 수급은 주 단위로 누적하고 미공개 잔고를 0이나 전날 값으로 채우지 않는다', async () => {
+  const { calculate } = await import('../src/chart/indicators.ts')
+  const { definition } = await import('../src/chart/studies/registry.ts')
+  const { defaultStudy } = await import('../src/chart/studies/config.ts')
+  const first = Date.UTC(2026, 0, 5)
+  const bars = [0, 1, 2].map((i) => ({
+    time: first + i * dayMs,
+    open: 10,
+    close: 10,
+    high: 10,
+    low: 10,
+    volume: 2,
+  }))
+  const rows = [
+    { time: first, foreign: -20, credit: 12000 },
+    { time: first + dayMs, foreign: 5, credit: null },
+  ]
+  const studies = ['foreigner', 'credit', 'loan', 'amount', 'cap'].map((id) =>
+    defaultStudy(definition(id)),
+  )
+  const stock = { code: '005930', quote: {}, price: 10, capitalization: 20 }
+  const values = calculate(bars, studies, stock, '일', undefined, rows)
+  assert.deepEqual(values[0].lines[0], [-20, -15, null])
+  assert.deepEqual(values[1].lines[0], [12000, null, null])
+  assert.deepEqual(
+    values.map((m) => m.def.unit),
+    ['주', '주', '억', '억', '억'],
+  )
+  assert.deepEqual(values[3].lines[0], [null, null, null])
+  assert.deepEqual(values[4].lines[0], [null, null, null])
+  const intraday = calculate(bars, studies, stock, '5분', undefined, rows)
+  assert.deepEqual(intraday[0].lines[0], [null, -20, -15])
+})

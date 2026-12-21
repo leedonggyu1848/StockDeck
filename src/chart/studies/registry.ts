@@ -1,3 +1,4 @@
+import type { StockFlow } from '../../market/api.ts'
 import { resources } from '../../market/data.ts'
 import { benchmark, rollingComparison, type Benchmark } from '../analysis/compare.ts'
 import type { Listing } from '../../market/catalog.ts'
@@ -102,10 +103,10 @@ function rollingStrength(ctx: PriceContext, n: number) {
     n,
   ).map((x, i) => (i < n ? null : x))
 }
-type Flow = ReturnType<typeof dailyHistory>[number] & {
-  foreignTotal: number
-  instituteTotal: number
-  retailTotal: number
+type Flow = StockFlow & {
+  foreignTotal: number | null
+  instituteTotal: number | null
+  retailTotal: number | null
 }
 function flow<K extends string>(key: K, name: string, field: keyof Flow, unit: string) {
   return study(
@@ -452,7 +453,11 @@ export const definitions = [
     '수급',
     'strip',
     {},
-    (ctx) => [ctx.bars.map((b) => (b.amount ?? b.volume * typical(b)) / 1e8)],
+    (ctx) => [
+      ctx.bars.map((b) =>
+        b.amount == null && ctx.stock.quote ? null : (b.amount ?? b.volume * typical(b)) / 1e8,
+      ),
+    ],
     { unit: '억' },
   ),
   study(
@@ -466,7 +471,9 @@ export const definitions = [
       ctx.bars.map((bar) =>
         bar.cap !== undefined
           ? bar.cap / 1e8
-          : (bar.close * ctx.stock.capitalization) / ctx.stock.price,
+          : ctx.stock.quote
+            ? null
+            : (bar.close * ctx.stock.capitalization) / ctx.stock.price,
       ),
     ],
     { unit: '억' },
@@ -573,6 +580,7 @@ export function priceContext(
   interval: Interval,
   bars: readonly Bar[],
   reference?: Benchmark,
+  trends?: readonly StockFlow[],
 ): PriceContext {
   let daily: PriceContext['flows'] | undefined
   let accounts: PriceContext['accounts'] | undefined
@@ -591,13 +599,18 @@ export function priceContext(
         let foreignTotal = 0,
           instituteTotal = 0,
           retailTotal = 0
-        const cumulative = dailyHistory(stock).map((row) => ({
+        const rows: readonly StockFlow[] = stock.quote ? (trends ?? []) : dailyHistory(stock)
+        const cumulative = rows.map((row) => ({
           ...row,
-          foreignTotal: (foreignTotal += row.foreign),
-          instituteTotal: (instituteTotal += row.institute),
-          retailTotal: (retailTotal += row.retail),
+          foreignTotal: row.foreign == null ? null : (foreignTotal += row.foreign),
+          instituteTotal: row.institute == null ? null : (instituteTotal += row.institute),
+          retailTotal: row.retail == null ? null : (retailTotal += row.retail),
         }))
         daily = alignHistory(cumulative, bars, interval, true)
+        if (stock.quote && !isIntraday(interval))
+          daily = daily.map((row, i) =>
+            row?.time === (bars[i]?.endTime ?? bars[i]?.time) ? row : undefined,
+          )
       }
       return daily
     },

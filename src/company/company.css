@@ -396,3 +396,37 @@
     grid-template-columns: 1fr;
   }
 }
+
+.stock-trends .flow-cards > div {
+  align-items: flex-start;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.stock-trends table {
+  font-variant-numeric: tabular-nums;
+}
+.trend-details > div,
+.trend-details dd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.trend-details > div {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.trend-details dt {
+  color: var(--muted);
+}
+.trend-details dd small {
+  font-size: 10px;
+}
+.stock-trends > small {
+  line-height: 1.6;
+}
+.refresh-trends {
+  color: var(--accent);
+  background: var(--field);
+}

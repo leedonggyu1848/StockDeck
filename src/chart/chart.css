@@ -333,3 +333,17 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
+
+.study-load {
+  position: absolute;
+  bottom: 30px;
+  left: 9px;
+  right: 8px;
+  padding: 5px 8px;
+  background: var(--panel);
+  font-size: 11px;
+  color: var(--dim);
+}
+.study-load button {
+  color: var(--accent);
+}

@@ -1,4 +1,7 @@
-import { resources } from '../market/data.ts'
+import { useResource } from '../market/useData.ts'
+import { isIntraday } from '../market/series.ts'
+import { definition } from './studies/registry.ts'
+import { resources, flowSource, hasToss } from '../market/data.ts'
 import type { Color } from '../workspace/links.ts'
 import { useLinkedCursor } from './useLinkedCursor.ts'
 import { highlights } from './analysis/rules.ts'
@@ -69,9 +72,17 @@ export function ChartPlot({
   const { offset, count, interval, studies } = state
   const { basePrice, lines: comparisons, reference } = comparison
   const financials = resources(state.stock.code).financials.read().data
+  const requiresFlows =
+    hasToss &&
+    studies.some((s) => !s.hidden && s.key !== 'amount' && definition(s.key).category === '수급')
+  const trends = useResource(
+    flowSource(state.stock.code, isIntraday(interval) ? state.minutePeriod?.oldest : undefined),
+    requiresFlows,
+  )
+  const trendError = trends.error || trends.data?.warnings.join(' · ')
   const calculated = useMemo(
-    () => calculate(bars, studies, state.stock, interval, reference),
-    [bars, studies, state.stock, interval, reference, financials],
+    () => calculate(bars, studies, state.stock, interval, reference, trends.data?.records),
+    [bars, studies, state.stock, interval, reference, financials, trends.data],
   )
   const signals = useMemo(() => highlights(bars, state.rules), [bars, state.rules])
   const avwaps = useMemo(() => anchoredLines(bars, interval, lines), [bars, interval, lines])
@@ -204,6 +215,18 @@ export function ChartPlot({
           }
         }}
       />
+      {requiresFlows && (trendError || trends.loading || !trends.data?.records.length) && (
+        <div className="study-load" role="status">
+          {trends.loading ? (
+            '토스증권 수급 조회 중…'
+          ) : (
+            <>
+              {trendError || '조회 기간에 수급 자료가 없어요.'}{' '}
+              <button onClick={trends.retry}>다시 시도</button>
+            </>
+          )}
+        </div>
+      )}
       {eventGroups(g, g.events).map(({ x, items, kind }) => {
         const many = items.length > 1
         const title = items.map((e) => e.kind + ' · ' + e.title).join(', ')
