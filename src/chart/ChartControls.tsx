@@ -1,5 +1,5 @@
 import { useId, useRef, type ReactNode } from 'react'
-import { day, won } from '../market/format.ts'
+import { day, number, won } from '../market/format.ts'
 import { intervals, type Bar } from '../market/series.ts'
 import { Icon, IconButton } from '../ui/Icon.tsx'
 import { StockSearch } from '../ui/StockSearch.tsx'
@@ -230,25 +230,35 @@ export function ChartFooter({
   const view = viewport(state, bars.length)
   const first = bars[bars.length - view.offset - view.count],
     last = bars[bars.length - view.offset - 1]
+  const all = view.count === bars.length
+  const showRange = (count: number) =>
+    changeView({ ...viewport({ count, offset: 0 }, bars.length), display: autoPrice })
   return (
     <div className="chart-footer row">
       {[30, 60, 120, 240].map((n) => (
         <button
           key={n}
           className="quick-range"
-          aria-pressed={n === view.count && n <= bars.length}
+          aria-pressed={n === view.count && !all}
           disabled={n > bars.length}
-          onClick={() =>
-            changeView({ ...viewport({ count: n, offset: 0 }, bars.length), display: autoPrice })
-          }
+          onClick={() => showRange(n)}
         >
           {n}봉
         </button>
       ))}
+      <button
+        aria-label="전체 기간 보기"
+        title={'전체 기간 보기 · ' + number(bars.length) + '봉'}
+        aria-pressed={all}
+        onClick={() => showRange(bars.length)}
+      >
+        전체
+      </button>
       <span className="divider" />
       <IconButton
         icon="minus"
         label="차트 축소"
+        disabled={all}
         onClick={() => changeView(zoom(view, bars.length, 1.3, 0.5))}
       />
       <IconButton

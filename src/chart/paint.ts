@@ -1,6 +1,6 @@
 import { paintMarks } from './analysis/rules.ts'
 import { clock, day } from '../market/format.ts'
-import { isIntraday, type Interval } from '../market/series.ts'
+import { dayMs, isIntraday, type Interval } from '../market/series.ts'
 import { badge, clip, context, line, path, type Palette, type Pen } from './canvas.ts'
 import type { Geometry } from './geometry.ts'
 import { stroke } from './studies/config.ts'
@@ -8,6 +8,8 @@ import { paintBands, paintStudies } from './studies/paintStudies.ts'
 
 function drawDates(c: Pen, g: Geometry, p: Palette, interval: Interval) {
   const n = Math.max(2, Math.floor(g.innerWidth / (isIntraday(interval) ? 112 : 94)))
+  const span = (g.visible.at(-1)?.time ?? 0) - (g.visible[0]?.time ?? 0)
+  const showMonth = interval === '월' || interval === '주' || span >= 365 * dayMs
   c.textAlign = 'center'
   for (let i = 0; i < n; i++) {
     const position = Math.floor(((i + 0.5) * g.count) / n)
@@ -19,7 +21,7 @@ function drawDates(c: Pen, g: Geometry, p: Palette, interval: Interval) {
     const date = day(bar.time)
     const label = isIntraday(interval)
       ? date.slice(5) + ' ' + clock(bar.time)
-      : interval === '월' || interval === '주'
+      : showMonth
         ? date.slice(0, 7)
         : date.slice(5)
     c.fillStyle = p.muted
@@ -78,7 +80,8 @@ function prices(c: Pen, g: Geometry, p: Palette) {
   } else {
     const width = Math.max(1, Math.floor(g.step * 0.69))
     g.visible.forEach((bar, i) => {
-      const x = Math.round(g.x(g.start + i)) + 0.5,
+      // 한 픽셀에 여러 봉이 들어가도 마지막 봉이 오른쪽 경계 밖으로 밀리지 않게 한다.
+      const x = Math.floor(g.x(g.start + i)) + 0.5,
         y = g.y(bar.open),
         end = g.y(bar.close)
       const color =

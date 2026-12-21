@@ -156,6 +156,7 @@ export function ChartPlot({
         Math.max(0, (e.clientX - target.getBoundingClientRect().left) / g.innerWidth),
       )
       if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        if (e.deltaY > 0 && g.count === bars.length) return
         changeView(zoom(g, bars.length, e.deltaY > 0 ? 1.16 : 0.86, anchor))
       } else {
         changeView(

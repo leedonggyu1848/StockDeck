@@ -314,6 +314,52 @@ test('노트북에서 차트를 위아래로 나눠도 지표와 하단 도구�
   }
 })
 
+test('버튼·휠·시간 축으로 끝까지 축소하고 새로고침과 구간 분석에서도 전체 이력을 유지한다', async (t) => {
+  const p = await openPage(t)
+  const plot = p.locator('canvas[tabindex]')
+  const out = button(p, '차트 축소')
+  const all = button(p, '전체 기간 보기')
+  const range = p.locator('.chart-range')
+  const full = async (dates) => {
+    await p.getByText(dates, { exact: true }).waitFor()
+    assert.ok(await out.isDisabled())
+    assert.equal(await all.getAttribute('aria-pressed'), 'true')
+  }
+
+  await button(p, '240봉').click()
+  for (let i = 0; i < 15 && (await out.isEnabled()); i++) await out.click()
+  const daily = '2016.12.13 – 2026.11.30'
+  await full(daily)
+  await p.reload()
+  await full(daily)
+  assert.equal((await readState(p)).panels['tab-chart'].count, 2600)
+
+  await button(p, '차트 확대').click()
+  assert.ok(await out.isEnabled())
+  await plot.hover({ position: { x: 300, y: 230 } })
+  const before = await range.textContent()
+  await p.mouse.wheel(0, 120)
+  await p.waitForFunction(
+    (date) => document.querySelector('.chart-range').textContent !== date,
+    before,
+  )
+  await p.mouse.wheel(0, 120)
+  await full(daily)
+
+  await button(p, '5분').click()
+  await button(p, '240봉').click()
+  const { width, height } = await plot.boundingBox()
+  await drag(p, plot, [40, height - 10], [width - 110, height - 10])
+  const intraday = '2026.10.06 – 2026.11.30'
+  await full(intraday)
+  await button(p, '최신 봉으로 초기화').click()
+  assert.ok(await out.isEnabled())
+  await all.click()
+  await full(intraday)
+  await button(p, '현재 구간 백테스트').click()
+  await p.getByText(/5분봉 3120개 · 40거래일/).waitFor()
+})
+
 test('차트 유형·좌표·우클릭, 전체 화면, PNG 내보내기와 저장 차트 적용', async (t) => {
   const p = await openPage(t)
   const plot = p.locator('canvas[tabindex]')
