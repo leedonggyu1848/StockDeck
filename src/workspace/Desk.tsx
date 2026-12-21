@@ -78,7 +78,7 @@ export function Desk({ state }: { state: Workspace }) {
   if (!layout || !current)
     return (
       <main className="empty-desk">
-        <img width={42} src="/orbit.svg" alt="" />
+        <img width={42} src="/stockdeck.svg" alt="" />
         <h2>새 탭을 열어 보세요</h2>
         <AddButton anchor={null} global />
       </main>

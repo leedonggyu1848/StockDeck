@@ -9,7 +9,7 @@ import { AddButton, TabOptions } from './Menus.tsx'
 import { useCommands } from './commands.tsx'
 import { PanelView } from './PanelView.tsx'
 
-const dragType = 'application/x-orbit-tab'
+const dragType = 'application/x-stockdeck-tab'
 type Area = Exclude<Destination, 'before' | 'after'>
 const hints = {
   center: '탭으로 이동',

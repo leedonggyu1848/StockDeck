@@ -78,6 +78,9 @@ async function splitActiveChart(p, edge) {
 
 test('앱 상단에 통합 검색이 없고 각 종목 선택, 복제 및 테마가 독립적으로 유지된다', async (t) => {
   const p = await openPage(t)
+  assert.equal(await p.title(), 'StockDeck · 투자 워크스페이스')
+  assert.equal(await p.locator('.brand').innerText(), 'StockDeck')
+  assert.ok(await p.locator('.brand img').evaluate((img) => img.naturalWidth > 0))
   assert.equal(await p.locator('header input, aside').count(), 0)
   const companySearch = search(company(p), '회사정보')
   await typeStock(companySearch, '네이버')

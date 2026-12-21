@@ -89,10 +89,8 @@ function Exchange({ question, open }: { question: Question; open: Props['open'] 
     <article className="exchange">
       <div className="bubble">{question.text}</div>
       <div className="row bot-label">
-        <span>
-          <Icon name="chat" />
-        </span>
-        <strong>Orbit AI</strong>
+        <img src="/stockdeck.svg" alt="" width="24" height="24" />
+        <strong>StockDeck AI</strong>
         <small>모의 응답 · {question.stock.name}</small>
       </div>
       {answer.kind === 'simulation' ? (

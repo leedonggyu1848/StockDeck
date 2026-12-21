@@ -19,7 +19,7 @@ export function AddButton({ anchor, active, global = false }: AddProps) {
       trigger={
         <>
           <Icon name="plus" />
-          {global && '창 추가'}
+          {global && <span>창 추가</span>}
         </>
       }
       popupClass="add-popup"

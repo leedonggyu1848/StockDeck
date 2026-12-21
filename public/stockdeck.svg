@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <title>StockDeck</title>
+  <defs>
+    <linearGradient id="violet" x2=".8" y2="1">
+      <stop stop-color="#a437ff"/>
+      <stop offset=".52" stop-color="#6526ed"/>
+      <stop offset="1" stop-color="#3113ae"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#violet)"/>
+  <path fill="white" d="M13 22 36 11l4.5 2.25L13 26.5z
+    M13 29l27-13 1.4.7 3.6-4.6 3 1.5L52.5 8H57l-7.5 9.8-3-1.5-3 3.8L13 34z
+    M15 35.5 22 32.2l17 7L13 51v-4.5l17-7.1z
+    M25.5 30.5l6-2.9L50 35.3v6.1l-30 14-5-2.2L46 38.8z
+    M24 56 50 44v4.6L29 58.2z"/>
+</svg>

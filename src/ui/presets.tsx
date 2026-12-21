@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { isRecord } from '../validation.ts'
 import { IconButton } from './Icon.tsx'
 
-const changed = 'orbit:storage'
+const changed = 'stockdeck:storage'
 function read(key: string) {
   try {
     const encoded = localStorage.getItem(key)

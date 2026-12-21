@@ -33,15 +33,6 @@
 .bot-label {
   gap: 7px;
 }
-.bot-label span {
-  background: linear-gradient(135deg, #b799ff, #5e39df);
-  border-radius: 7px;
-  color: white;
-  width: 24px;
-  height: 24px;
-  display: grid;
-  place-items: center;
-}
 .bot-label small {
   font-size: 11px;
 }

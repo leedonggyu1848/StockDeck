@@ -44,8 +44,8 @@ export function App() {
       <div className="app">
         <header className="topbar row">
           <div className="brand row">
-            <img src="/orbit.svg" alt="" width="28" height="28" />
-            Orbit
+            <img src="/stockdeck.svg" alt="" width="28" height="28" />
+            StockDeck
           </div>
           <span className="divider" />
           <span className="workspace-title">투자 워크스페이스</span>

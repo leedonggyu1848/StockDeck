@@ -244,6 +244,14 @@
     gap: 4px;
   }
 }
+@media (max-width: 355px) {
+  .topbar .add-window span {
+    display: none;
+  }
+  .topbar .add-window {
+    padding-inline: 8px;
+  }
+}
 .link-menu {
   width: 240px;
   padding: 9px;
