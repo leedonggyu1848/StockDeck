@@ -155,6 +155,7 @@ test('차트 그리기, 지표 편집, 확대, 이전 구간 이동과 복원', 
   await button(p, '수평선').click()
   await plot.click({ position: { x: 100, y: 230 } })
   await button(p, '실행 취소').click()
+  await button(p, '커서 · 이동').click()
   await button(p, '보조지표').click()
   await p.getByRole('checkbox', { name: '이동평균 수렴·확산' }).click()
   await button(p, '상대강도지수 설정').click()
@@ -370,6 +371,55 @@ test('차트 유형·좌표·우클릭, 전체 화면, PNG 내보내기와 저�
   assert.equal((await state()).display.type, '영역')
 })
 
+test('한 번 고른 도구로 연속 작도하고 실행 취소와 선택 해제 뒤에도 계속 그린다', async (t) => {
+  const p = await openPage(t)
+  const plot = p.locator('canvas[tabindex]')
+  const active = async (name) =>
+    assert.equal(await button(p, name).getAttribute('aria-pressed'), 'true')
+  const point = (x, y) => plot.click({ position: { x, y } })
+  await button(p, '추세선').click()
+  await drag(p, plot, [120, 260], [265, 154])
+  await active('추세선')
+  await button(p, '도형 선택 해제').click()
+  await active('추세선')
+  await point(290, 200)
+  await point(400, 244)
+  await p.keyboard.press('Control+z')
+  await active('추세선')
+  await p.keyboard.press('Control+Shift+z')
+  await active('추세선')
+  await point(570, 218)
+  await p.keyboard.press('Escape')
+  await active('커서 · 이동')
+  await button(p, '수평선').click()
+  await point(180, 180)
+  await point(210, 202)
+  await active('수평선')
+  await button(p, '수평선').click()
+  await active('커서 · 이동')
+  await button(p, '텍스트').click()
+  for (const [x, text] of [
+    [170, '첫째'],
+    [384, '둘째'],
+  ]) {
+    await point(x, 279)
+    await p.getByLabel('도형 내용').fill(text)
+    await button(p, '적용').click()
+    await active('텍스트')
+  }
+  await button(p, '커서 · 이동').click()
+  await active('커서 · 이동')
+  await drag(p, plot, [310, 121], [411, 121])
+  await p.reload()
+  await plot.waitFor()
+  const data = (await readState(p)).panels['tab-chart']
+  assert.ok(data.offset > 0)
+  assert.deepEqual(
+    data.drawings.map((d) => d.kind),
+    ['trend', 'trend', 'horizontal', 'horizontal', 'text', 'text'],
+  )
+})
+
 test('그리기 도구 전체를 마우스로 사용하고 새로고침 후 레이어와 주석을 복원한다', async (t) => {
   const p = await openPage(t)
   const plot = p.locator('canvas[tabindex]')
@@ -388,7 +438,9 @@ test('그리기 도구 전체를 마우스로 사용하고 새로고침 후 레�
         await button(p, '적용').click()
       }
     }
+    assert.equal(await button(p, '커서 · 이동').getAttribute('aria-pressed'), 'false', tools[kind])
     await p.keyboard.press('Escape')
+    assert.equal(await button(p, '커서 · 이동').getAttribute('aria-pressed'), 'true', tools[kind])
   }
   await p.reload()
   await button(p, '도형 레이어').click()
@@ -453,6 +505,8 @@ test('선택 구간의 CSV·조건 백테스트와 체결 마커 및 리서치 �
   await dialog.getByLabel('매수 조건').fill('1')
   await dialog.getByLabel('매도 조건').fill('0')
   await button(p, '체결 1건 차트에 표시').click()
+  assert.equal(await button(p, '구간 분석').getAttribute('aria-pressed'), 'true')
+  await button(p, '커서 · 이동').click()
   assert.ok(await p.locator('.event-mark[title*="백테스트 매수"]').count())
   await plot.click({ button: 'right', position: { x: 220, y: 130 } })
   await button(p, '리서치 노트 추가').click()

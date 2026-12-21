@@ -67,7 +67,8 @@ export function usePlotPointer({ g, d, menu, changeView, analyze }: Props) {
       mark([origin.x, origin.x])
       return
     }
-    if (tool !== 'cursor') {
+    const multiSelect = !pending && (e.shiftKey || e.metaKey || e.ctrlKey)
+    if (tool !== 'cursor' && !multiSelect) {
       if (origin.y > g.priceBottom) return
       const n = anchorCount(tool)
       if (pending) {
@@ -92,6 +93,7 @@ export function usePlotPointer({ g, d, menu, changeView, analyze }: Props) {
         else wait({ ...pending, points })
         return
       }
+      d.select([])
       const line = d.create(tool, point)
       if (n === 1) d.finish(line)
       else if (n > 2) {
@@ -107,7 +109,7 @@ export function usePlotPointer({ g, d, menu, changeView, analyze }: Props) {
       for (const item of lines.toReversed()) {
         const handle = hit(g, item, origin)
         if (handle === null) continue
-        if (e.shiftKey || e.metaKey || e.ctrlKey) {
+        if (multiSelect) {
           d.selectOne(item, true)
           return
         }
@@ -179,7 +181,6 @@ export function usePlotPointer({ g, d, menu, changeView, analyze }: Props) {
     if (action.kind === 'range') {
       mark(null)
       analyze(g.indexAt(action.origin.x), g.indexAt(pos.x))
-      d.cancel()
     }
     if (action.kind === 'move' && moved)
       d.move(action.items.map((s) => moveDrawing(g, s, action.handle, action.origin, pos, snap)))

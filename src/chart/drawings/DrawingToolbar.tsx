@@ -94,7 +94,7 @@ export function DrawingToolbar({ d }: { d: DrawingController }) {
   return (
     <>
       {d.layers && <Layers d={d} />}
-      {d.editor && <DrawingEditor value={d.editor} save={d.save} close={d.cancel} />}
+      {d.editor && <DrawingEditor value={d.editor} save={d.save} close={() => d.edit(null)} />}
       <div className="drawing-tools" role="toolbar" aria-label="드로잉 도구">
         {direct.map((key) => (
           <IconButton
@@ -123,7 +123,7 @@ export function DrawingToolbar({ d }: { d: DrawingController }) {
                       key={key}
                       aria-pressed={tool === key}
                       onClick={() => {
-                        d.choose(key)
+                        d.choose(key === tool ? 'cursor' : key)
                         close()
                       }}
                     >
@@ -190,7 +190,8 @@ export function DrawingToolbar({ d }: { d: DrawingController }) {
               <b>드로잉 도구</b>
               <p>
                 선을 드래그하거나 지점을 차례로 찍으세요. 다각형은 더블클릭이나 Enter 키로 완성해요.
-                Esc 키로 취소해요.
+                같은 도구로 계속 그릴 수 있어요. Esc를 누르거나 커서 도구를 선택하면 이동 모드로
+                돌아가요.
               </p>
               <p>
                 Shift를 누르고 도형을 클릭해 여러 개를 선택하고, 선이나 끝점을 끌어 옮기세요. 자석은
@@ -225,7 +226,7 @@ export function DrawingToolbar({ d }: { d: DrawingController }) {
             onClick={() => d.patch(selected, { locked: !locked })}
           />
           <IconButton label="도형 복제" icon="duplicate" onClick={() => d.duplicate()} />
-          <IconButton label="도형 선택 해제" icon="close" onClick={d.cancel} />
+          <IconButton label="도형 선택 해제" icon="close" onClick={() => d.select([])} />
         </div>
       )}
     </>

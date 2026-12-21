@@ -56,7 +56,6 @@ export function useDrawings(
   function replace(next: Lines, selection: string[] = [], show = false) {
     record({ past: [...history.past.slice(-59), drawings], current: next, future: [] })
     update({ ...state, drawings: next, drawingPrefs: show ? { ...prefs, hidden: false } : prefs })
-    setTool('cursor')
     select(selection)
   }
   function travel(redo: boolean) {
@@ -69,7 +68,7 @@ export function useDrawings(
       future: redo ? future.slice(0, -1) : [...future, drawings],
     })
     update({ ...state, drawings: next })
-    cancel()
+    select([])
   }
   function save(next: Drawing) {
     replace(

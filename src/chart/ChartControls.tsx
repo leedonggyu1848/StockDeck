@@ -258,7 +258,7 @@ export function ChartFooter({
       <IconButton icon="reset" label="최신 봉으로 초기화" onClick={() => changeView(resetView)} />
       <IconButton icon="calendar" label="날짜로 이동" onClick={() => show('date')} />
       <small className="push chart-range">
-        {help || (first && last && day(first.time) + ' – ' + day(last.time))}
+        {help ? help + ' · Esc로 종료' : first && last && day(first.time) + ' – ' + day(last.time)}
       </small>
       <Popover
         label="가격 축 표시"
