@@ -1,7 +1,7 @@
 import type { ChartState } from '../chart/model.ts'
 import { atDate, indexForTime, viewport } from '../chart/geometry.ts'
 import { autoPrice } from '../chart/options.ts'
-import { getBars } from '../market/mock.ts'
+import { getBars } from '../market/data.ts'
 import { isRecord, oneOf } from '../validation.ts'
 import { isTabId, tabIds, type TabId } from './layout.ts'
 import type { Panel, Workspace } from './state.ts'
@@ -111,6 +111,7 @@ function synchronize(
     const anchor = rightEdge(source)
     if (anchor !== undefined) {
       const bars = getBars(next.stock, next.interval)
+      if (!bars.length) return next
       const index = indexForTime(bars, anchor, next.interval)
       next = {
         ...next,

@@ -21,7 +21,8 @@ export function StockSearch({ stock, onSelect, label }: Props) {
   const [open, setOpen] = useState(false)
   const [index, setIndex] = useState(0)
   const id = useId()
-  const results = searchStocks(query)
+  const matches = open ? searchStocks(query) : []
+  const results = matches.slice(0, 40)
   function close() {
     setOpen(false)
     setQuery('')
@@ -76,7 +77,8 @@ export function StockSearch({ stock, onSelect, label }: Props) {
       {open && (
         <Floating id={id + '-popup'} anchor={shell} close={close} className="search-results">
           <div className="menu-label">
-            {query ? '검색 결과' : '종목 선택'} · {results.length}
+            {query ? '검색 결과' : '종목 선택'} · {matches.length}
+            {matches.length > results.length && ' (상위 40개)'}
           </div>
           <div role="listbox" id={id} aria-label={label}>
             {results.map((s, i) => (
@@ -107,7 +109,7 @@ export function StockSearch({ stock, onSelect, label }: Props) {
               </button>
             ))}
           </div>
-          {!results.length && <p className="empty-message">일치하는 예시 종목이 없어요.</p>}
+          {!results.length && <p className="empty-message">일치하는 종목이 없어요.</p>}
         </Floating>
       )}
     </div>

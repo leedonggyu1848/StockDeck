@@ -1,3 +1,4 @@
+import { localKey } from '../market/mode.ts'
 import { useEffect, useState } from 'react'
 import { isRecord } from '../validation.ts'
 import { IconButton } from './Icon.tsx'
@@ -15,7 +16,8 @@ function read(key: string) {
 }
 
 // 같은 로컬 창 안에 독립된 탭 여러 개가 열려 있어도 목록을 함께 갱신한다.
-export function useLocal<T>(key: string, decode: (data: unknown) => T) {
+export function useLocal<T>(id: string, decode: (data: unknown) => T) {
+  const key = localKey(id.replace(/^orbit\./, ''))
   const [value, set] = useState(() => decode(read(key)))
   const [error, setError] = useState(false)
   useEffect(() => {

@@ -5,6 +5,10 @@ export type Bar = {
   low: number
   close: number
   volume: number
+  amount?: number
+  cap?: number
+  shares?: number
+  endTime?: number
 }
 
 export const intervals = ['5분', '15분', '1시간', '일', '주', '월'] as const
@@ -47,6 +51,10 @@ export function aggregate(bars: readonly Bar[], interval: Interval): Bar[] {
       tail.low = Math.min(tail.low, bar.low)
       tail.close = bar.close
       tail.volume += bar.volume
+      if (bar.amount != null) tail.amount = (tail.amount ?? 0) + bar.amount
+      if (bar.cap != null) tail.cap = bar.cap
+      if (bar.shares != null) tail.shares = bar.shares
+      if (bar.endTime != null) tail.endTime = bar.endTime
     }
   }
   return result

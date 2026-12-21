@@ -3,9 +3,10 @@ const integer = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 })
 export const number = (n: number) => integer.format(n)
 export const won = (n: number) => number(n) + '원'
 export const signed = (n: number) => (n > 0 ? '+' : '') + number(n)
-export const percent = (p: number) => (p > 0 ? '+' : '') + p.toFixed(2) + '%'
+export const percent = (p: number) =>
+  Number.isFinite(p) ? (p > 0 ? '+' : '') + p.toFixed(2) + '%' : '—'
 export const tone = (n: number) => (n > 0 ? 'up' : n < 0 ? 'down' : '')
-export const change = (s: Listing) => (s.price / s.previous - 1) * 100
+export const change = (s: Listing) => (s.previous > 0 ? (s.price / s.previous - 1) * 100 : NaN)
 export const volume = (amount: number) =>
   amount >= 1e8
     ? (amount / 1e8).toFixed(2) + '억'

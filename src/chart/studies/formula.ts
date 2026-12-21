@@ -32,10 +32,10 @@ const rank: Record<string, number> = {
 }
 type Expr =
   | { kind: 'number'; value: number }
-  | { kind: 'field'; field: keyof Bar }
+  | { kind: 'field'; field: 'open' | 'high' | 'low' | 'close' | 'volume' }
   | { kind: 'op'; symbol: string; left: Expr; right: Expr }
   | { kind: 'function'; name: string; input: Expr; period: number }
-const fields = new Map<string, keyof Bar>([
+const fields = new Map<string, 'open' | 'high' | 'low' | 'close' | 'volume'>([
   ['O', 'open'],
   ['H', 'high'],
   ['L', 'low'],

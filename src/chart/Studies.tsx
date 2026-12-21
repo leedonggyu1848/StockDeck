@@ -1,3 +1,4 @@
+import { live } from '../market/mode.ts'
 import { useState } from 'react'
 import { Icon, IconButton } from '../ui/Icon.tsx'
 import { Popover } from '../ui/Popover.tsx'
@@ -126,6 +127,7 @@ function StudyPicker({ studies, change, selectVwap }: PickerProps) {
   const clean = (s: string) => s.toLowerCase().replaceAll(/\s/g, '')
   const matches = definitions.filter(
     (d) =>
+      (!live || ((d.category !== '수급' || d.key === 'amount') && d.key !== 'consensus')) &&
       (category === '전체' ||
         category === d.category ||
         (category === '즐겨찾기' && stars.includes(d.key))) &&
@@ -162,7 +164,9 @@ function StudyPicker({ studies, change, selectVwap }: PickerProps) {
               onChange={(e) => filter(e.target.value)}
             >
               {['전체', '즐겨찾기', ...categories].map((t) => (
-                <option key={t}>{t}</option>
+                <option key={t} value={t}>
+                  {live && t === '수급' ? '거래대금' : t}
+                </option>
               ))}
             </select>
           </div>

@@ -1,3 +1,4 @@
+import { live } from '../../market/mode.ts'
 import { useState } from 'react'
 import { day } from '../../market/format.ts'
 import { Dialog } from '../../ui/Dialog.tsx'
@@ -58,24 +59,26 @@ export function EventDialog({ events, change, close, items, filter, jump, edit }
         {filter && (
           <>
             <div className="row wrap">
-              {eventKinds.map((kind) => {
-                const checked = visible.includes(kind)
-                return (
-                  <button
-                    key={kind}
-                    aria-pressed={checked}
-                    onClick={() =>
-                      change({
-                        ...events,
-                        visible: checked ? visible.filter((k) => k !== kind) : [...visible, kind],
-                      })
-                    }
-                  >
-                    <b style={{ color: styles[kind].color }}>{styles[kind].symbol}</b>
-                    {kind}
-                  </button>
-                )
-              })}
+              {eventKinds
+                .filter((kind) => !live || !['뉴스', '분할', '배당'].includes(kind))
+                .map((kind) => {
+                  const checked = visible.includes(kind)
+                  return (
+                    <button
+                      key={kind}
+                      aria-pressed={checked}
+                      onClick={() =>
+                        change({
+                          ...events,
+                          visible: checked ? visible.filter((k) => k !== kind) : [...visible, kind],
+                        })
+                      }
+                    >
+                      <b style={{ color: styles[kind].color }}>{styles[kind].symbol}</b>
+                      {kind}
+                    </button>
+                  )
+                })}
             </div>
             <div className="row wrap">
               <button onClick={() => change({ ...events, visible: eventKinds })}>전체 표시</button>
@@ -89,8 +92,8 @@ export function EventDialog({ events, change, close, items, filter, jump, edit }
           </>
         )}
         <small>
-          실적·뉴스·공시는 가상 자료예요. 매수와 매도는 마지막 구간 백테스트에서 저장한 모의
-          체결이에요.
+          {live ? '실적·공시는 OpenDART 접수일에 표시해요.' : '실적·뉴스·공시는 가상 자료예요.'}{' '}
+          매수와 매도는 마지막 구간 백테스트에서 저장한 모의 체결이에요.
         </small>
         <EventList
           items={items}

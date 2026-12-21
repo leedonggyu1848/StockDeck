@@ -1,3 +1,4 @@
+import { live } from '../market/mode.ts'
 import { useState } from 'react'
 import { day } from '../market/format.ts'
 import type { Bar } from '../market/series.ts'
@@ -53,14 +54,18 @@ export function ChartSettings({ value, save, close }: SettingsProps) {
             ))}
           </div>
         </div>
-        <label className="field">
-          분할·배당 반영 수정주가
-          <input
-            type="checkbox"
-            checked={draft.adjusted}
-            onChange={(e) => set({ ...draft, adjusted: e.target.checked })}
-          />
-        </label>
+        {live ? (
+          <small>KRX 비수정 주가예요. 분할·배당락이 그대로 반영돼요.</small>
+        ) : (
+          <label className="field">
+            분할·배당 반영 수정주가
+            <input
+              type="checkbox"
+              checked={draft.adjusted}
+              onChange={(e) => set({ ...draft, adjusted: e.target.checked })}
+            />
+          </label>
+        )}
         <small>
           현재 보이는 첫 봉의 종가를 기준으로 등락률을 표시해요. 하이킨 아시에서는 합성 시세와 그에
           따른 지표가 표시돼요.

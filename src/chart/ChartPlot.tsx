@@ -1,3 +1,4 @@
+import { resources } from '../market/data.ts'
 import type { Color } from '../workspace/links.ts'
 import { useLinkedCursor } from './useLinkedCursor.ts'
 import { highlights } from './analysis/rules.ts'
@@ -67,9 +68,10 @@ export function ChartPlot({
   const size = useSize(container)
   const { offset, count, interval, studies } = state
   const { basePrice, lines: comparisons, reference } = comparison
+  const financials = resources(state.stock.code).financials.read().data
   const calculated = useMemo(
     () => calculate(bars, studies, state.stock, interval, reference),
-    [bars, studies, state.stock, interval, reference],
+    [bars, studies, state.stock, interval, reference, financials],
   )
   const signals = useMemo(() => highlights(bars, state.rules), [bars, state.rules])
   const avwaps = useMemo(() => anchoredLines(bars, interval, lines), [bars, interval, lines])

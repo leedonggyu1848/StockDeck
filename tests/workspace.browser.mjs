@@ -33,7 +33,7 @@ async function openPage(t) {
     assert.deepEqual(errors, [])
   })
   page.setDefaultTimeout(4000)
-  await page.goto(url)
+  await page.goto(url + '?demo=1')
   await page.locator('.desk').waitFor()
   return page
 }
@@ -104,7 +104,7 @@ test('앱 상단에 통합 검색이 없고 각 종목 선택, 복제 및 테마
   assert.equal(await firstChart(p).inputValue(), '삼성전자')
   await firstChart(p).click()
   await firstChart(p).fill('없는종목')
-  await p.getByText('일치하는 예시 종목이 없어요.').waitFor()
+  await p.getByText('일치하는 종목이 없어요.').waitFor()
   await p.keyboard.press('Escape')
   assert.equal(await firstChart(p).inputValue(), '삼성전자')
 })

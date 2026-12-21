@@ -1,3 +1,4 @@
+import { live } from '../market/mode.ts'
 import { eventGroups, styles } from './events/events.ts'
 import { day, won } from '../market/format.ts'
 import { palette } from './canvas.ts'
@@ -29,7 +30,12 @@ export function exportChart(g: Geometry, state: ChartState, lines: readonly Draw
   const name = state.stock.name + ' · ' + state.interval + '봉 · ' + day(last.time)
   c.fillStyle = p.text
   c.font = 'bold 14px sans-serif'
-  c.fillText(name + '   ' + won(last.close) + '   · 목데이터', 12, 17, g.plotWidth - 20)
+  c.fillText(
+    name + '   ' + won(last.close) + (live ? '   · KRX 원주가' : '   · 목데이터'),
+    12,
+    17,
+    g.plotWidth - 20,
+  )
   c.font = '12px sans-serif'
   c.fillStyle = p.dim
   const i = g.start + g.count - 1

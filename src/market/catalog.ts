@@ -1,16 +1,32 @@
+export type Quote = {
+  code: string
+  name: string
+  market: 'KOSPI' | 'KOSDAQ'
+  price: number
+  previous: number
+  capitalization: number
+  volume: number
+  amount: number
+  shares: number
+}
+
 export type Listing = {
   code: string
   name: string
   alias: string
   market: 'KOSPI' | 'KOSDAQ'
   sector: string
-  description: string
   color: string
   mark: string
   price: number
   previous: number
   // 시가총액, 연간 매출, 영업이익 단위는 억 원
   capitalization: number
+  quote?: Quote
+}
+
+type SampleListing = Listing & {
+  description: string
   sales: number
   profit: number
   per: number
@@ -18,7 +34,7 @@ export type Listing = {
   dividend: number
 }
 
-export const samsung: Listing = {
+const demoSamsung: SampleListing = {
   code: '005930',
   name: '삼성전자',
   alias: 'Samsung Electronics',
@@ -37,8 +53,8 @@ export const samsung: Listing = {
   dividend: 1444,
 }
 
-export const listings: readonly Listing[] = [
-  samsung,
+const samples: readonly SampleListing[] = [
+  demoSamsung,
   {
     code: '000660',
     name: 'SK하이닉스',
@@ -311,8 +327,37 @@ export const listings: readonly Listing[] = [
   },
 ]
 
+export let samsung: Listing = demoSamsung
+export let listings: readonly Listing[] = samples
+let byCode = new Map(listings.map((stock) => [stock.code, stock]))
+
+export function sampleDetails(stock: Listing) {
+  const sample = samples.find((item) => item.code === stock.code)
+  if (!sample || stock.quote) throw Error('예시 종목에서만 사용할 수 있어요.')
+  return sample
+}
+
+export function installCatalog(quotes: Quote[]) {
+  if (!quotes.length) throw Error('저장된 KRX 시세가 없어요.')
+  const palette = ['#4961cd', '#278391', '#b05370', '#9762cc', '#298763', '#cf7434']
+  listings = quotes.map((quote, i) => {
+    const logo = samples.find((s) => s.code === quote.code)
+    return {
+      ...quote,
+      quote,
+      alias: logo?.alias ?? '',
+      mark: logo?.mark ?? quote.name.charAt(0),
+      color: logo?.color ?? palette[i % palette.length] ?? '#4961cd',
+      sector: '',
+    }
+  })
+  byCode = new Map(listings.map((stock) => [stock.code, stock]))
+  samsung = byCode.get('005930') ?? listings[0]!
+  index = makeIndex()
+}
+
 export function findListing(code: unknown) {
-  return listings.find((stock) => stock.code === code)
+  return typeof code === 'string' ? byCode.get(code) : undefined
 }
 
 const normalize = (text: string) => text.toLowerCase().replace(/[\s.]/g, '')
@@ -323,11 +368,26 @@ function initialSound(text: string) {
   )
 }
 
+function makeIndex() {
+  return listings.map((stock) => {
+    const { code, name, alias, market } = stock
+    return {
+      stock,
+      terms: [code, name, alias, market, initialSound(name), initialSound(alias)].map(normalize),
+    }
+  })
+}
+let index = makeIndex()
 export function searchStocks(text: string) {
   const query = normalize(text)
-  return listings.filter(({ name, code, alias, market }) =>
-    [code, name, alias, market, initialSound(name), initialSound(alias)].some((term) =>
-      normalize(term).includes(query),
-    ),
-  )
+  if (!query) return listings
+  const exact: Listing[] = [],
+    prefix: Listing[] = [],
+    other: Listing[] = []
+  for (const { stock, terms } of index) {
+    if (terms.includes(query)) exact.push(stock)
+    else if (terms.some((v) => v.startsWith(query))) prefix.push(stock)
+    else if (terms.some((v) => v.includes(query))) other.push(stock)
+  }
+  return [...exact, ...prefix, ...other]
 }

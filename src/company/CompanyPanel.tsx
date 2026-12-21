@@ -1,6 +1,10 @@
+import { Metrics } from './Metrics.tsx'
+import { CompanyData } from './CompanyData.tsx'
+import { useStock } from '../market/useData.ts'
+import { sampleDetails } from '../market/catalog.ts'
 import { useState } from 'react'
 import type { Listing } from '../market/catalog.ts'
-import { getBars } from '../market/mock.ts'
+import { getBars } from '../market/data.ts'
 import { annualResults, flows, flowTotal, fundamentals, reports } from '../market/company.ts'
 import { change, eok, number, percent, signed, tone, volume, won } from '../market/format.ts'
 import { StockSearch, Mark } from '../ui/StockSearch.tsx'
@@ -12,19 +16,6 @@ import { sections, type CompanyState } from './model.ts'
 import './company.css'
 
 type Props = { stock: Listing }
-
-function Metrics({ items }: { items: [string, string][] }) {
-  return (
-    <dl className="metrics">
-      {items.map(([label, value]) => (
-        <div key={label}>
-          <dt>{label}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-    </dl>
-  )
-}
 
 function Quote({ stock }: Props) {
   const delta = stock.price - stock.previous
@@ -38,7 +29,7 @@ function Quote({ stock }: Props) {
         <div className="row">
           <b>{stock.name}</b>
           <small>
-            {stock.market} · {stock.sector}
+            {stock.market} · {stock.sector || stock.code}
           </small>
         </div>
         <div className="row">
@@ -48,18 +39,20 @@ function Quote({ stock }: Props) {
           </span>
         </div>
       </div>
-      <div className="spark push" title="최근 45거래일">
-        <Trend
-          fill
-          label={stock.name + ' 45거래일 가격'}
-          lines={[
-            {
-              values: trend,
-              color: trend[0] && trend[0] > stock.price ? 'var(--blue)' : 'var(--red)',
-            },
-          ]}
-        />
-      </div>
+      {trend.length > 1 && (
+        <div className="spark push" title="최근 45거래일">
+          <Trend
+            fill
+            label={stock.name + ' 45거래일 가격'}
+            lines={[
+              {
+                values: trend,
+                color: trend[0] && trend[0] > stock.price ? 'var(--blue)' : 'var(--red)',
+              },
+            ]}
+          />
+        </div>
+      )}
     </div>
   )
 }
@@ -82,7 +75,8 @@ function FlowCards({ stock, period = 5 }: Props & { period?: number }) {
     </div>
   )
 }
-function Overview({ stock }: Props) {
+function Overview({ stock: listing }: Props) {
+  const stock = sampleDetails(listing)
   const f = fundamentals(stock)
   return (
     <div className="company-overview">
@@ -124,7 +118,8 @@ function Overview({ stock }: Props) {
     </div>
   )
 }
-function Profile({ stock }: Props) {
+function Profile({ stock: listing }: Props) {
+  const stock = sampleDetails(listing)
   const f = fundamentals(stock)
   return (
     <div className="company-block">
@@ -269,6 +264,7 @@ const views = {
 export function CompanyPanel({ state, update, open }: ViewProps<CompanyState>) {
   const { stock, section } = state
   const Content = views[section]
+  const data = useStock(stock.code)
   return (
     <div className="company-panel">
       <div className="company-tools row">
@@ -285,19 +281,25 @@ export function CompanyPanel({ state, update, open }: ViewProps<CompanyState>) {
       <div className="company-scroll" key={stock.code + section}>
         <Quote stock={stock} />
         <div className="company-nav" role="tablist" aria-label="회사정보 항목">
-          {sections.map((name) => (
-            <button
-              role="tab"
-              key={name}
-              aria-selected={name === section}
-              onClick={() => update({ ...state, section: name })}
-            >
-              {name}
-            </button>
-          ))}
+          {sections
+            .filter((name) => !stock.quote || name !== '수급')
+            .map((name) => (
+              <button
+                role="tab"
+                key={name}
+                aria-selected={name === section}
+                onClick={() => update({ ...state, section: name })}
+              >
+                {stock.quote && name === '뉴스·공시' ? '공시' : name}
+              </button>
+            ))}
         </div>
         <div className="company-content" role="tabpanel">
-          <Content stock={stock} />
+          {stock.quote ? (
+            <CompanyData section={section} stock={stock} quote={stock.quote} data={data} />
+          ) : (
+            <Content stock={stock} />
+          )}
         </div>
       </div>
     </div>

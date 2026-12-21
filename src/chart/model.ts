@@ -1,7 +1,7 @@
 import { isRule, type Rule } from './analysis/rules.ts'
 import { isCompare, noCompare, type Compare } from './analysis/compare.ts'
 import type { Listing } from '../market/catalog.ts'
-import { intervals, type Interval } from '../market/series.ts'
+import { isIntraday, intervals, type Interval } from '../market/series.ts'
 import { oneOf, isRecord } from '../validation.ts'
 
 import { isEvents, defaultEvents, type Events } from './events/model.ts'
@@ -60,7 +60,7 @@ export function restoreChart(value: Record<string, unknown>, stock: Listing): Ch
     !oneOf(interval, intervals) ||
     typeof count !== 'number' ||
     !Number.isSafeInteger(count) ||
-    count < 10 ||
+    count < 1 ||
     typeof offset !== 'number' ||
     !Number.isSafeInteger(offset) ||
     offset < 0 ||
@@ -77,10 +77,10 @@ export function restoreChart(value: Record<string, unknown>, stock: Listing): Ch
   return {
     kind: 'chart',
     stock,
-    interval,
+    interval: stock.quote && isIntraday(interval) ? '일' : interval,
     count,
     offset,
-    display,
+    display: stock.quote ? { ...display, adjusted: false } : display,
     studies,
     drawings,
     drawingPrefs,

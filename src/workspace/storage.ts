@@ -1,3 +1,4 @@
+import { localKey } from '../market/mode.ts'
 import { readLinks, unlinked } from './links.ts'
 import { restoreChart } from '../chart/model.ts'
 import { restoreChat } from '../chat/model.ts'
@@ -7,7 +8,7 @@ import { isRecord, oneOf } from '../validation.ts'
 import { isTabId, locate, readLayout, tabIds } from './layout.ts'
 import { initialWorkspace, type Panel, type Workspace } from './state.ts'
 
-export const storageKey = 'orbit.workspace.v1'
+export const storageKey = localKey('workspace.v1')
 
 function restorePanel(value: unknown): Panel | null {
   if (!isRecord(value)) return null

@@ -1,0 +1,37 @@
+.connecting {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  height: 100dvh;
+  gap: 14px;
+  padding: 24px;
+}
+.connecting :is(h1, p) {
+  margin: 0;
+  text-align: center;
+}
+.connecting p {
+  color: var(--dim);
+}
+.connecting button {
+  padding: 8px 14px;
+}
+.connecting a {
+  color: var(--accent);
+  margin-left: 10px;
+}
+.status .status-dot.offline {
+  background: var(--gold);
+}
+.status-error {
+  max-width: 34vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--gold);
+}
+.status .status-link {
+  color: var(--accent);
+  font-size: inherit;
+  padding: 0 4px;
+  height: auto;
+}

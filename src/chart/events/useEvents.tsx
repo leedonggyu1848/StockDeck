@@ -1,3 +1,4 @@
+import { resources } from '../../market/data.ts'
 import { useMemo, useState } from 'react'
 import type { Bar } from '../../market/series.ts'
 import type { ChartState } from '../model.ts'
@@ -20,9 +21,12 @@ export function useEvents(
   } = state
   const [active, set] = useState<'filter' | readonly ChartEvent[] | null>(null)
   const [note, edit] = useState<Memo | null>(null)
+  const source = resources(stock.code)
+  const filings = source.profile.read().data
+  const reports = source.financials.read().data
   const items = useMemo(
     () => eventsFor(stock, bars, interval, adjusted, events),
-    [stock, bars, interval, adjusted, events],
+    [stock, bars, interval, adjusted, events, filings, reports],
   )
   const visible = useMemo(
     () => items.filter((item) => events.visible.includes(item.kind)),

@@ -1,3 +1,5 @@
+import { MarketStatus } from './market/Connection.tsx'
+import { live } from './market/mode.ts'
 import { useEffect, useInsertionEffect, useReducer, useState } from 'react'
 import { day } from './market/format.ts'
 import { sampleEnd } from './market/mock.ts'
@@ -88,7 +90,12 @@ export function App() {
                     구간 분석 도구로 기간을 드래그하면 통계와 유사 패턴을 볼 수 있어요. 상단
                     백테스트에서 매매 조건을 입력하고 차트에 체결을 표시해 보세요.
                   </p>
-                  <p>모든 시세와 대화는 로컬 예시예요. 창 구성과 대화가 이 브라우저에 저장돼요.</p>
+                  <p>
+                    {live
+                      ? 'KRX 비수정 일봉과 OpenDART 공시를 사용해요. 분봉·투자자별 수급·뉴스는 지원하지 않아요.'
+                      : '예시 데이터 모드예요.'}{' '}
+                    창 구성과 대화가 이 브라우저에 저장돼요.
+                  </p>
                 </>
               )}
             </Popover>
@@ -96,10 +103,16 @@ export function App() {
         </header>
         <Desk state={state} />
         <footer className="status row">
-          <span className="status-dot" />
-          목데이터
-          <span className="divider" />
-          {day(sampleEnd)} 기준
+          {live ? (
+            <MarketStatus />
+          ) : (
+            <>
+              <span className="status-dot" />
+              목데이터
+              <span className="divider" />
+              {day(sampleEnd)} 기준
+            </>
+          )}
           <span className="push" role="status">
             {failed ? '저장 불가 · 현재 창에서만 유지' : '로컬 자동 저장'}
           </span>

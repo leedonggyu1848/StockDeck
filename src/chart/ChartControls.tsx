@@ -1,6 +1,7 @@
+import { live } from '../market/mode.ts'
 import { useId, useRef, type ReactNode } from 'react'
 import { day, number, won } from '../market/format.ts'
-import { intervals, type Bar } from '../market/series.ts'
+import { intervals as allIntervals, isIntraday, type Bar } from '../market/series.ts'
 import { Icon, IconButton } from '../ui/Icon.tsx'
 import { StockSearch } from '../ui/StockSearch.tsx'
 import { Floating, Popover } from '../ui/Popover.tsx'
@@ -10,6 +11,8 @@ import { Studies } from './Studies.tsx'
 import { viewport, zoom, type Location } from './geometry.ts'
 import { resetView, type ViewChange } from './navigation.ts'
 import './controls.css'
+
+const intervals = live ? allIntervals.filter((i) => !isIntraday(i)) : allIntervals
 
 export type ChartSheet = 'display' | 'date' | 'saved' | 'compare' | 'rules'
 export type Controls = {
@@ -48,15 +51,21 @@ function ChartTypes({
         </button>
       ))}
       <hr />
-      <button
-        className="menu-item"
-        role="checkbox"
-        aria-checked={state.display.adjusted}
-        onClick={() => changeView({ display: { adjusted: !state.display.adjusted, ...autoPrice } })}
-      >
-        <span className="tick">{state.display.adjusted && <Icon name="check" size={13} />}</span>
-        수정주가
-      </button>
+      {live ? (
+        <div className="menu-label">KRX 원주가 · 일봉 기준</div>
+      ) : (
+        <button
+          className="menu-item"
+          role="checkbox"
+          aria-checked={state.display.adjusted}
+          onClick={() =>
+            changeView({ display: { adjusted: !state.display.adjusted, ...autoPrice } })
+          }
+        >
+          <span className="tick">{state.display.adjusted && <Icon name="check" size={13} />}</span>
+          수정주가
+        </button>
+      )}
     </>
   )
 }
@@ -141,9 +150,9 @@ export function ChartHeader({
         <Icon name="flask" size={16} />
         <span>백테스트</span>
       </button>
-      <button className="ask-chart" title="AI 채팅으로 분석" onClick={ask}>
+      <button className="ask-chart" aria-label="AI 채팅 열기" title="AI 채팅 열기" onClick={ask}>
         <Icon name="chat" />
-        AI 분석
+        AI 채팅
       </button>
       <IconButton
         icon="sliders"

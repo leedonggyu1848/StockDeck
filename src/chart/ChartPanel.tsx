@@ -1,3 +1,5 @@
+import { useStock } from '../market/useData.ts'
+import { StockSearch } from '../ui/StockSearch.tsx'
 import type { Color } from '../workspace/links.ts'
 import { RuleDialog } from './analysis/RuleDialog.tsx'
 import { CompareDialog, useComparisons } from './analysis/CompareDialog.tsx'
@@ -35,6 +37,8 @@ import './chart.css'
 
 type Props = ViewProps<ChartState> & { theme: Theme; crosshair?: Color }
 export function ChartPanel(props: Props) {
+  const { stock, interval } = props.state
+  const { candles } = useStock(stock.code)
   const container = useRef<HTMLDivElement>(null)
   const [full, setFull] = useState(false)
   const [failure, setFailure] = useState('')
@@ -59,12 +63,42 @@ export function ChartPanel(props: Props) {
         </button>
       )}
 
-      <ChartContent
-        key={props.state.stock.code + props.state.interval}
-        {...props}
-        full={full}
-        toggleFull={toggleFull}
-      />
+      {stock.quote && !candles.data?.get(interval)?.length ? (
+        <div className="chart-panel">
+          <div className="chart-tools row">
+            <StockSearch
+              label="차트 종목 검색"
+              stock={stock}
+              onSelect={(next) =>
+                props.update({
+                  ...props.state,
+                  stock: next,
+                  offset: 0,
+                  display: { ...props.state.display, ...autoPrice },
+                })
+              }
+            />
+          </div>
+          <p className="empty-message" role="status">
+            {candles.error ? (
+              <>
+                {candles.error} <button onClick={candles.retry}>다시 시도</button>
+              </>
+            ) : candles.data ? (
+              '저장된 기간에 거래가 있는 봉이 없어요.'
+            ) : (
+              'KRX 일봉을 불러오고 있어요…'
+            )}
+          </p>
+        </div>
+      ) : (
+        <ChartContent
+          key={props.state.stock.code + props.state.interval}
+          {...props}
+          full={full}
+          toggleFull={toggleFull}
+        />
+      )}
     </div>
   )
 }
@@ -301,8 +335,8 @@ function ChartContent({
           open({
             kind: 'chat',
             stock,
-            draft: '',
-            questions: [{ stock, text: stock.name + '의 최근 주가 흐름을 요약해 줘.' }],
+            draft: stock.name + '의 최근 주가 흐름을 요약해 줘.',
+            questions: [],
           })
         }
       />

@@ -1,17 +1,21 @@
+import { sampleDetails } from './catalog.ts'
+import { getBars } from './data.ts'
 import type { Listing } from './catalog.ts'
-import { getBars, sampleEnd } from './mock.ts'
+import { sampleEnd } from './mock.ts'
 import { aggregate, dayMs, isIntraday, type Bar, type Interval } from './series.ts'
 
 export type Action = { kind: 'split' | 'dividend'; time: number; amount: number }
 const cache = new Map<string, readonly Bar[]>()
 export function actions(stock: Listing): Action[] {
+  if (stock.quote) return []
   const daily = getBars(stock)
+  const { dividend } = sampleDetails(stock)
   const schedule: Action[] = []
   for (const [index, bar] of daily.entries()) {
     const age = daily.length - 1 - index
     if (age === 78) schedule.push({ time: bar.time, kind: 'split', amount: 2 })
-    if (stock.dividend > 0 && age % 260 === 36)
-      schedule.push({ time: bar.time, kind: 'dividend', amount: stock.dividend })
+    if (dividend > 0 && age % 260 === 36)
+      schedule.push({ time: bar.time, kind: 'dividend', amount: dividend })
   }
   return schedule
 }
@@ -49,7 +53,7 @@ function unadjusted(stock: Listing, base: readonly Bar[]) {
 }
 
 export function marketBars(stock: Listing, interval: Interval, adjusted = true): readonly Bar[] {
-  if (adjusted) return getBars(stock, interval)
+  if (stock.quote || adjusted) return getBars(stock, interval)
   const key = stock.code + interval
   const known = cache.get(key)
   if (known) return known
@@ -110,12 +114,14 @@ export function investorDay(stock: Listing, b: Bar, age: number) {
 }
 
 export function dailyHistory(stock: Listing) {
+  if (stock.quote) return []
   const rows = getBars(stock)
   return rows.map((bar, i) => ({ time: bar.time, ...investorDay(stock, bar, rows.length - 1 - i) }))
 }
 
 // 발표가 반영되는 날은 분기 종료 뒤 45일, 최근 연도 말은 3월 31일로 가정한다.
-export function quarterReports(stock: Listing) {
+export function quarterReports(listing: Listing) {
+  const stock = sampleDetails(listing)
   const reports = []
   for (let year = 2015; year <= new Date(sampleEnd).getUTCFullYear(); year++) {
     for (let quarter = 1; quarter <= 4; quarter++) {
@@ -169,7 +175,7 @@ export function alignHistory<T extends { time: number }>(
     const intraday = isIntraday(interval)
     const end = intraday
       ? tradingDay(bar.time) - (afterClose ? dayMs : 0)
-      : (bars[i + 1]?.time ?? sampleEnd + dayMs) - 1
+      : (bar.endTime ?? (bars[i + 1]?.time ?? sampleEnd + dayMs) - 1)
     while (next < rows.length && (rows[next]?.time ?? Infinity) <= end) next++
     return rows[next - 1]
   })

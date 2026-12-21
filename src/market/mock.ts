@@ -93,6 +93,7 @@ function intradayBars(daily: readonly Bar[], stock: Listing) {
 
 const cache = new Map<string, readonly Bar[]>()
 export function getBars(stock: Listing, interval: Interval = '일'): readonly Bar[] {
+  if (stock.quote) throw Error('실제 종목에 예시 봉을 생성할 수 없어요.')
   const key = stock.code + interval
   const cached = cache.get(key)
   if (cached) return cached

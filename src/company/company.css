@@ -363,3 +363,36 @@
     padding-block: 5px;
   }
 }
+.company-content a {
+  color: var(--accent);
+  text-decoration: none;
+}
+.company-content a:hover {
+  text-decoration: underline;
+}
+.filing {
+  display: grid;
+  gap: 4px;
+  padding: 10px 0;
+  line-height: 1.5;
+  border-bottom: 1px solid var(--line);
+}
+.filing span {
+  color: var(--text);
+}
+.filing-search {
+  width: 100%;
+  margin-bottom: 4px;
+}
+.company-content .metrics dd {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.company-content .metrics dt {
+  flex-shrink: 0;
+}
+@container (max-width:365px) {
+  .company-content .metrics {
+    grid-template-columns: 1fr;
+  }
+}

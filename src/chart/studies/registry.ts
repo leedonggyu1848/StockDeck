@@ -1,3 +1,4 @@
+import { resources } from '../../market/data.ts'
 import { benchmark, rollingComparison, type Benchmark } from '../analysis/compare.ts'
 import type { Listing } from '../../market/catalog.ts'
 import { alignHistory, dailyHistory, quarterReports } from '../../market/history.ts'
@@ -120,7 +121,17 @@ function flow<K extends string>(key: K, name: string, field: keyof Flow, unit: s
     { unit },
   )
 }
-type Report = ReturnType<typeof quarterReports>[number]
+type Report = {
+  time: number
+  eps: number | null
+  bps: number | null
+  sales: number | null
+  profit: number | null
+  margin: number | null
+  roe: number | null
+  dividend: number | null
+  consensus?: number | null
+}
 function accounting<K extends string>(key: K, name: string, field: keyof Report, unit: string) {
   return study(
     key,
@@ -134,7 +145,9 @@ function accounting<K extends string>(key: K, name: string, field: keyof Report,
   )
 }
 const multiples = (accounts: (Report | undefined)[], field: 'eps' | 'bps', multipliers: number[]) =>
-  multipliers.map((n) => accounts.map((row) => (row && row[field] > 0 ? row[field] * n : null)))
+  multipliers.map((n) =>
+    accounts.map((row) => (row && row[field] !== null && row[field] > 0 ? row[field] * n : null)),
+  )
 
 export const definitions = [
   study(
@@ -439,7 +452,7 @@ export const definitions = [
     '수급',
     'strip',
     {},
-    (ctx) => [ctx.bars.map((b) => (b.volume * typical(b)) / 1e8)],
+    (ctx) => [ctx.bars.map((b) => (b.amount ?? b.volume * typical(b)) / 1e8)],
     { unit: '억' },
   ),
   study(
@@ -449,7 +462,13 @@ export const definitions = [
     '재무',
     'strip',
     {},
-    (ctx) => [ctx.close.map((v) => (v * ctx.stock.capitalization) / ctx.stock.price)],
+    (ctx) => [
+      ctx.bars.map((bar) =>
+        bar.cap !== undefined
+          ? bar.cap / 1e8
+          : (bar.close * ctx.stock.capitalization) / ctx.stock.price,
+      ),
+    ],
     { unit: '억' },
   ),
   study(
@@ -485,7 +504,11 @@ export const definitions = [
     '재무',
     'strip',
     {},
-    (ctx) => [ctx.accounts.map((r, i) => (r ? (100 * r.dividend) / (ctx.close[i] ?? 1) : null))],
+    (ctx) => [
+      ctx.accounts.map((r, i) =>
+        r?.dividend != null ? (100 * r.dividend) / (ctx.close[i] ?? 1) : null,
+      ),
+    ],
     { unit: '%' },
   ),
   study(
@@ -579,7 +602,13 @@ export function priceContext(
       return daily
     },
     get accounts() {
-      accounts ??= alignHistory(quarterReports(stock), bars, interval)
+      accounts ??= alignHistory<Report>(
+        stock.quote
+          ? (resources(stock.code).financials.read().data?.data ?? [])
+          : quarterReports(stock),
+        bars,
+        interval,
+      )
       return accounts
     },
   }

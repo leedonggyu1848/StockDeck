@@ -1,9 +1,11 @@
+import { sampleDetails } from './catalog.ts'
 import { investorDay, quarterReports } from './history.ts'
 import type { Listing } from './catalog.ts'
 import { day, percent, won, number } from './format.ts'
 import { getBars, sampleEnd } from './mock.ts'
 
-export function fundamentals(stock: Listing) {
+export function fundamentals(listing: Listing) {
+  const stock = sampleDetails(listing)
   const data = getBars(stock)
   const year = data.slice(-52 * 5)
   const volume = data.at(-1)?.volume ?? 0
@@ -52,7 +54,8 @@ export function periodReturn(stock: Listing, period: number) {
   return (stock.price / previous - 1) * 100
 }
 
-export function reports(stock: Listing) {
+export function reports(listing: Listing) {
+  const stock = sampleDetails(listing)
   const f = fundamentals(stock)
   return [
     {

@@ -1,3 +1,4 @@
+import { live } from '../market/mode.ts'
 import { chartState, defaultStudy, type ChartState } from '../chart/model.ts'
 import { definition, type StudyId } from '../chart/studies/registry.ts'
 import { findListing, samsung, type Listing } from '../market/catalog.ts'
@@ -20,11 +21,14 @@ function join(ids: readonly TabId[], fields = defaults): Links {
 function fourCharts(stock: Listing, theme: Theme): Workspace {
   const [five, hour, day, week] = panelsForTime
   const panels: Workspace['panels'] = {}
-  const periods = ['5분', '1시간', '일', '주'] as const
+  const periods = live
+    ? (['일', '월', '일', '주'] as const)
+    : (['5분', '1시간', '일', '주'] as const)
   panelsForTime.forEach((id, i) => {
     panels[id] = {
       ...chartState(stock),
       interval: periods[i] ?? '일',
+      ...(live && i === 0 ? { count: 30 } : {}),
       studies: studyList('ma', 'vol'),
     }
   })
@@ -46,7 +50,10 @@ function chips(theme: Theme): Workspace {
   const second = chartState(findListing('000660') ?? samsung)
   const setup = (chart: ChartState): ChartState => ({
     ...chart,
-    compare: { codes: ['KOSPI', 'sector'], anchor: null },
+    compare: {
+      codes: live ? [chart === first ? second.stock.code : first.stock.code] : ['KOSPI', 'sector'],
+      anchor: null,
+    },
     studies: studyList('ma', 'vol', 'relative'),
   })
   return {
@@ -79,7 +86,10 @@ function financial(stock: Listing, theme: Theme): Workspace {
 export function workspacePresets(stock: Listing, theme: Theme) {
   return [
     { name: '기본 · 차트와 회사정보, 채팅', state: { ...initialWorkspace(), theme } },
-    { name: '4분할 · 5분 · 1시간 · 일 · 주', state: fourCharts(stock, theme) },
+    {
+      name: live ? '4분할 · 최근 30봉 · 월 · 일 · 주' : '4분할 · 5분 · 1시간 · 일 · 주',
+      state: fourCharts(stock, theme),
+    },
     { name: '반도체 비교 · 삼성전자와 SK하이닉스', state: chips(theme) },
     { name: '재무 분석 · 실적과 밸류에이션', state: financial(stock, theme) },
   ]
