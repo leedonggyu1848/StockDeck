@@ -1,0 +1,40 @@
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { IconButton } from './Icon.tsx'
+import './dialog.css'
+
+type Props = { title: string; close: () => void; children: ReactNode; wide?: boolean }
+
+export function Dialog({ title, close, children, wide }: Props) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const id = useId()
+  useLayoutEffect(() => {
+    const element = ref.current
+    element?.showModal()
+    return () => element?.close()
+  }, [])
+  return createPortal(
+    <dialog
+      ref={ref}
+      aria-labelledby={id}
+      className={'dialog' + (wide ? ' wide' : '')}
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
+      onClick={(e) => {
+        if (e.target !== e.currentTarget) return
+        const r = e.currentTarget.getBoundingClientRect()
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+          close()
+      }}
+    >
+      <div className="row dialog-heading">
+        <h2 id={id}>{title}</h2>
+        <IconButton className="push" icon="close" label={title + ' 닫기'} onClick={close} />
+      </div>
+      <div className="dialog-content">{children}</div>
+    </dialog>,
+    document.fullscreenElement ?? document.body,
+  )
+}

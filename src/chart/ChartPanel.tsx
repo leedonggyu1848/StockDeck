@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react'
 import { day } from '../market/format.ts'
-import { getBars } from '../market/mock.ts'
+import { marketBars, heikinAshi } from '../market/history.ts'
+import { Dialog } from '../ui/Dialog.tsx'
+import { StudyForm } from './studies/StudyForm.tsx'
+import type { Study } from './model.ts'
 import { intervals } from '../market/series.ts'
 import { Icon, IconButton } from '../ui/Icon.tsx'
 import { StockSearch } from '../ui/StockSearch.tsx'
@@ -25,7 +28,17 @@ const empty: Drawing[] = []
 
 export function ChartPanel({ state, update, open, theme }: Props) {
   const { stock, interval, drawings, studies } = state
-  const bars = getBars(stock, interval)
+  const raw = marketBars(stock, interval, state.display.adjusted)
+  const bars = useMemo(
+    () => (state.display.type === '하이킨 아시' ? heikinAshi(raw) : raw),
+    [raw, state.display.type],
+  )
+  const [editor, edit] = useState<Study | null>(null)
+  const [focus, focusLane] = useState('')
+  function changeStudies(next: readonly Study[]) {
+    if (focus && !next.some((s) => s.lane === focus && !s.hidden)) focusLane('')
+    update({ ...state, studies: next })
+  }
   const view = viewport(state, bars.length)
   const [tool, setTool] = useState<DrawingKind | 'cursor'>('cursor')
   const [color, setColor] = useState('#17b6aa')
@@ -68,6 +81,18 @@ export function ChartPanel({ state, update, open, theme }: Props) {
   const last = bars[bars.length - view.offset - 1]
   return (
     <div className="chart-panel">
+      {editor && (
+        <Dialog title="보조지표 편집" close={() => edit(null)}>
+          <StudyForm
+            value={editor}
+            cancel={() => edit(null)}
+            save={(s) => {
+              changeStudies(studies.map((v) => (v.id === s.id ? s : v)))
+              edit(null)
+            }}
+          />
+        </Dialog>
+      )}
       <div className="chart-tools row">
         <StockSearch
           label="차트 종목 검색"
@@ -102,7 +127,7 @@ export function ChartPanel({ state, update, open, theme }: Props) {
           ))}
         </select>
         <span className="divider" />
-        <Studies studies={studies} change={(studies) => update({ ...state, studies })} />
+        <Studies studies={studies} change={changeStudies} />
         <button
           className="ask-chart push"
           title="AI 채팅으로 분석"
@@ -191,6 +216,8 @@ export function ChartPanel({ state, update, open, theme }: Props) {
           </Popover>
         </div>
         <ChartPlot
+          actions={{ studies, change: changeStudies, edit, focus: focusLane }}
+          focus={focus}
           {...{
             state,
             bars,

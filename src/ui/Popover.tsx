@@ -89,7 +89,7 @@ export function Floating({
     <div className={'popup ' + className} id={id} ref={ref}>
       {children}
     </div>,
-    document.body,
+    document.fullscreenElement ?? document.body,
   )
 }
 

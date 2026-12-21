@@ -1,0 +1,48 @@
+import { isRecord, oneOf } from '../validation.ts'
+import { between, isColor } from './studies/config.ts'
+
+export const chartTypes = ['캔들', '선', '영역', '하이킨 아시'] as const
+export const scales = ['일반', '로그', '백분율'] as const
+export type Display = {
+  type: (typeof chartTypes)[number]
+  scale: (typeof scales)[number]
+  adjusted: boolean
+  grid: boolean
+  axis: boolean
+  lastPrice: boolean
+  background: string
+  rising: string
+  falling: string
+  padding: number
+  yZoom: number
+  yShift: number
+}
+export const autoPrice = { yZoom: 1, yShift: 0 }
+export const standard: Display = {
+  type: '캔들',
+  scale: '일반',
+  adjusted: true,
+  grid: true,
+  axis: true,
+  lastPrice: true,
+  background: '',
+  rising: '',
+  falling: '',
+  padding: 0.035,
+  ...autoPrice,
+}
+export function isDisplay(v: unknown): v is Display {
+  return (
+    isRecord(v) &&
+    oneOf(v.type, chartTypes) &&
+    oneOf(v.scale, scales) &&
+    typeof v.adjusted === 'boolean' &&
+    typeof v.grid === 'boolean' &&
+    typeof v.axis === 'boolean' &&
+    typeof v.lastPrice === 'boolean' &&
+    [v.background, v.rising, v.falling].every((color) => color === '' || isColor(color)) &&
+    between(v.padding, 0, 0.6) &&
+    between(v.yZoom, 0.2, 8) &&
+    between(v.yShift, -3, 3)
+  )
+}

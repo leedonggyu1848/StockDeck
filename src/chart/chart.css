@@ -186,9 +186,6 @@
 .chart-range {
   font-size: 11px;
 }
-.study-popup {
-  width: 267px;
-}
 .study-row {
   gap: 3px;
 }
@@ -216,24 +213,6 @@
   background: var(--solid);
   border-color: var(--solid);
   color: white;
-}
-.study-form {
-  padding: 6px;
-  display: grid;
-  gap: 12px;
-}
-.study-form label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.study-form input {
-  width: 88px;
-  height: 30px;
-  background: var(--field);
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  padding: 4px;
 }
 @container (max-width:700px) {
   .chart-tools {

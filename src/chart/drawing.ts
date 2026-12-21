@@ -2,7 +2,7 @@ import { clock, day, number, percent } from '../market/format.ts'
 import { isIntraday, type Bar, type Interval } from '../market/series.ts'
 import { barIndex, type Geometry, type Location } from './geometry.ts'
 import type { Drawing } from './model.ts'
-import { badge, context, line, type Palette } from './paint.ts'
+import { badge, context, line, type Palette } from './canvas.ts'
 
 export type Handle = 'start' | 'end' | 'body'
 
@@ -139,10 +139,11 @@ export function paintOverlay(canvas: HTMLCanvasElement, g: Geometry, p: Palette,
   line(c, p.muted, x, 0, x, g.plotHeight)
   line(c, p.muted, 0, cursor.y, g.plotWidth, cursor.y)
   c.setLineDash([])
+  if (!g.display.axis) return
   if (cursor.y < g.priceBottom)
     badge(
       c,
-      number(g.priceAt(cursor.y)),
+      g.formatPrice(g.priceAt(cursor.y)),
       g.plotWidth,
       cursor.y,
       p.dim,

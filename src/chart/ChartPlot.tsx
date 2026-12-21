@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import type { Bar } from '../market/series.ts'
 import { useSize } from '../ui/useSize.ts'
-import { Legend } from './Legend.tsx'
-import { auxiliary, geometry, viewport, zoom, type Location, type Viewport } from './geometry.ts'
+import { Legend, type StudyActions } from './Legend.tsx'
+import { geometry, viewport, zoom, type Location, type Viewport } from './geometry.ts'
 import { hit, moveDrawing, paintOverlay, type Handle } from './drawing.ts'
 import { calculate } from './indicators.ts'
-import { paintChart, palette } from './paint.ts'
+import { palette } from './canvas.ts'
+import { paintChart } from './paint.ts'
 import type { ChartState, Drawing, DrawingKind } from './model.ts'
 import type { Theme } from '../workspace/state.ts'
 
@@ -14,6 +15,8 @@ type Gesture =
   | { kind: 'create'; origin: Location; line: Drawing }
   | { kind: 'move'; origin: Location; line: Drawing; handle: Handle }
 type Props = {
+  actions: StudyActions
+  focus: string
   state: ChartState
   bars: readonly Bar[]
   theme: Theme
@@ -28,6 +31,8 @@ type Props = {
   remove: () => void
 }
 export function ChartPlot({
+  actions,
+  focus,
   state,
   bars,
   theme,
@@ -55,16 +60,23 @@ export function ChartPlot({
     [bars, studies, state.stock, interval],
   )
   const g = useMemo(
-    () => geometry(size, bars, calculated, { offset, count }),
-    [size, bars, calculated, offset, count],
+    () => geometry(size, bars, calculated, { offset, count }, { display: state.display, focus }),
+    [size, bars, calculated, offset, count, state.display, focus],
   )
 
   useLayoutEffect(() => {
-    if (main.current && size.width > 0) paintChart(main.current, g, interval, palette())
+    if (main.current && size.width > 0)
+      paintChart(main.current, g, interval, palette(state.display))
   }, [g, interval, theme, size])
   useLayoutEffect(() => {
     if (overlay.current && size.width > 0)
-      paintOverlay(overlay.current, g, palette(), { cursor, lines, selected, preview, interval })
+      paintOverlay(overlay.current, g, palette(state.display), {
+        cursor,
+        lines,
+        selected,
+        preview,
+        interval,
+      })
   }, [g, interval, theme, size, cursor, lines, selected, preview])
 
   useEffect(() => {
@@ -193,7 +205,7 @@ export function ChartPlot({
       className="price-plot"
       data-density={g.priceTop < 40 ? 'short' : g.priceTop < 60 ? 'medium' : 'full'}
       ref={container}
-      style={{ minHeight: 138 + calculated.filter(auxiliary).length * 43 }}
+      style={{ minHeight: 138 + g.bands.length * 43 }}
     >
       <canvas aria-hidden="true" ref={main} />
       <canvas
@@ -223,7 +235,14 @@ export function ChartPlot({
           }
         }}
       />
-      <Legend g={g} stock={state.stock} bars={bars} index={index} interval={interval} />
+      <Legend
+        actions={actions}
+        g={g}
+        stock={state.stock}
+        bars={bars}
+        index={index}
+        interval={interval}
+      />
     </div>
   )
 }

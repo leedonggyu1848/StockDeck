@@ -1,3 +1,6 @@
+import { standard, type Display } from './options.ts'
+import { studyLayout } from './studies/lanes.ts'
+import { number, percent } from '../market/format.ts'
 import type { Bar } from '../market/series.ts'
 import type { ChartState, Point } from './model.ts'
 import type { StudyValues } from './indicators.ts'
@@ -5,10 +8,7 @@ import type { StudyValues } from './indicators.ts'
 export type Viewport = Pick<ChartState, 'offset' | 'count'>
 export type Size = { width: number; height: number }
 export type Location = { x: number; y: number }
-type Strip = { top: number; height: number; values: StudyValues }
-export const auxiliary = (s: { key: string }) =>
-  s.key === 'vol' || s.key === 'macd' || s.key === 'rsi'
-const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v))
+export const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v))
 
 export function viewport(view: Viewport, total: number) {
   const count = clamp(Math.round(view.count), Math.min(total, 15), Math.min(total, 500))
@@ -33,56 +33,96 @@ export function barIndex(bars: readonly Bar[], time: number) {
   return Math.min(lo, bars.length - 1)
 }
 
-export function geometry(size: Size, bars: readonly Bar[], studies: StudyValues[], view: Viewport) {
+export function atDate(bars: readonly Bar[], count: number, time: number, position = 0.5) {
+  const index = barIndex(bars, time)
+  return viewport(
+    { count, offset: bars.length - 1 - index - Math.round((count - 1) * (1 - position)) },
+    bars.length,
+  )
+}
+
+export type Comparison = { code: string; name: string; color: string; prices: readonly number[] }
+type Options = {
+  display?: Display
+  focus?: string
+  comparisons?: Comparison[]
+  basePrice?: number
+}
+
+export function geometry(
+  size: Size,
+  bars: readonly Bar[],
+  studies: StudyValues[],
+  view: Viewport,
+  options: Options = {},
+) {
+  const { display = standard, focus, comparisons = [] } = options
   const { width, height } = size
   const { count, offset } = viewport(view, bars.length)
   const start = bars.length - offset - count
   const visible = bars.slice(start, start + count)
-  const side = width > 520 ? 78 : 63
-  const plotWidth = width - side,
-    plotHeight = height - 25
-  const innerWidth = plotWidth - (width > 480 ? 24 : 9)
-  const step = innerWidth / count
-  const strips = studies.filter(auxiliary)
-  const overlays = studies.filter((s) => !auxiliary(s))
-  const band = Math.max(
-    43,
-    Math.floor(plotHeight * Math.min(0.2, 0.49 / Math.max(1, strips.length))),
-  )
-  const priceBottom = plotHeight - band * strips.length
-  const bands: Strip[] = strips.map((values, i) => ({
-    values,
-    top: priceBottom + i * band,
-    height: band,
-  }))
-
-  let min = Infinity,
-    max = -Infinity
-  for (const bar of visible) {
-    min = Math.min(min, bar.low)
-    max = Math.max(max, bar.high)
+  const side = display.axis ? (width > 520 ? 78 : 63) : 0
+  const plotWidth = Math.max(1, width - side),
+    plotHeight = Math.max(1, height - (display.axis ? 25 : 0))
+  const innerWidth = plotWidth * (1 - display.padding)
+  const step = innerWidth / Math.max(1, count)
+  const { priceBottom, bands, maximized } = studyLayout(studies, plotHeight, focus)
+  const overlays = studies.filter((s) => s.lane === 'price')
+  const basePrice = options.basePrice ?? visible[0]?.close ?? 1
+  const scale = comparisons.length ? '백분율' : display.scale
+  const formatPrice = (price: number) =>
+    scale === '백분율' ? percent((price / basePrice - 1) * 100) : number(price)
+  const transform =
+    scale === '로그' ? (v: number) => Math.log(Math.max(0.001, v)) : (v: number) => v
+  const inverse = scale === '로그' ? (v: number) => Math.exp(clamp(v, -12, 40)) : (v: number) => v
+  let bottom = Infinity,
+    top = -Infinity
+  function include(n: number | null) {
+    if (n === null || !Number.isFinite(n) || (scale === '로그' && n <= 0)) return
+    bottom = Math.min(bottom, n)
+    top = Math.max(top, n)
   }
-  for (const study of overlays)
-    for (const line of study.lines) {
-      for (const v of line.slice(start, start + count))
-        if (v !== null) {
-          min = Math.min(min, v)
-          max = Math.max(max, v)
-        }
-    }
-  const range = Math.max(1, max - min)
-  const priceTop = priceBottom < 165 ? 35 : priceBottom < 210 ? 54 : 83
+  for (const bar of visible) {
+    include(bar.low)
+    include(bar.high)
+  }
+  for (const study of overlays) {
+    if (study.def.display === 'profile') continue
+    for (const series of study.lines) for (const v of series.slice(start, start + count)) include(v)
+  }
+  for (const { prices } of comparisons)
+    for (const v of prices.slice(start, start + count)) include(v)
+  if (bottom === Infinity) {
+    bottom = 0
+    top = 1
+  }
+  const legend = priceBottom < 165 ? 35 : priceBottom < 210 ? 54 : 83
+  const priceTop = legend + (comparisons.length && priceBottom > 275 ? 21 : 0)
   const plotPixels = Math.max(1, priceBottom - priceTop - 15)
+  const span =
+    Math.max(scale === '로그' ? 0.0001 : 1, transform(top) - transform(bottom)) / display.yZoom
+  const mid = (transform(top) + transform(bottom)) / 2 + span * display.yShift
+  const lower = mid - span / 2,
+    upper = mid + span / 2
+  const min = inverse(lower),
+    max = inverse(upper)
   const x = (i: number) => (i - start + 0.5) * step
-  const y = (price: number) => priceTop + ((max - price) * plotPixels) / range
-  const priceAt = (pixel: number) => max - ((pixel - priceTop) * range) / plotPixels
+  const y = (price: number) => priceTop + ((upper - transform(price)) * plotPixels) / span
+  const priceAt = (pixel: number) => inverse(upper - ((pixel - priceTop) * span) / plotPixels)
   const indexAt = (pixel: number) =>
     clamp(start + Math.floor(pixel / step), start, start + count - 1)
   const project = (point: Point) => ({ x: x(barIndex(bars, point.time)), y: y(point.price) })
-  const unproject = ({ x, y }: Location): Point => ({
-    time: bars[indexAt(x)]?.time ?? 0,
-    price: Math.max(1, Math.round(priceAt(clamp(y, 0, priceBottom)))),
-  })
+  function unproject({ x, y }: Location, snap = false): Point {
+    const bar = bars[indexAt(x)]
+    const price = priceAt(clamp(y, 0, priceBottom))
+    const nearest =
+      bar && snap
+        ? [bar.open, bar.high, bar.low, bar.close].reduce((best, next) =>
+            Math.abs(next - price) < Math.abs(best - price) ? next : best,
+          )
+        : price
+    return { time: bar?.time ?? 0, price: Math.max(1, Math.round(nearest)) }
+  }
   return {
     width,
     height,
@@ -91,8 +131,10 @@ export function geometry(size: Size, bars: readonly Bar[], studies: StudyValues[
     innerWidth,
     priceBottom,
     priceTop,
+    plotPixels,
     bands,
     overlays,
+    maximized,
     start,
     visible,
     step,
@@ -104,9 +146,13 @@ export function geometry(size: Size, bars: readonly Bar[], studies: StudyValues[
     unproject,
     min,
     max,
-    range,
+    range: max - min,
     count,
     offset,
+    display,
+    formatPrice,
+    comparisons,
+    scale,
   }
 }
 export type Geometry = ReturnType<typeof geometry>

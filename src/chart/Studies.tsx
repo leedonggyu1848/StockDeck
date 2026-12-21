@@ -1,126 +1,245 @@
 import { useState } from 'react'
 import { Icon, IconButton } from '../ui/Icon.tsx'
 import { Popover } from '../ui/Popover.tsx'
-import { defaultStudy, definitions, validPeriods, type Study, type Definition } from './model.ts'
-
-type SettingsProps = {
-  definition: Definition
-  value: Study
-  save: (s: Study) => void
-  cancel: () => void
-}
-function Settings({ definition, value, save, cancel }: SettingsProps) {
-  const [inputs, setInputs] = useState(value.periods.map(String))
-  const [color, setColor] = useState(value.strokes[0]?.color ?? definition.color)
-  const periods = inputs.map(Number)
-  const valid = validPeriods(definition, periods)
-  return (
-    <form
-      className="study-form"
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (valid)
-          save({
-            ...value,
-            periods,
-            strokes: value.strokes.map((s, i) => (i ? s : { ...s, color })),
-          })
-      }}
-    >
-      <div className="row">
-        <b>{definition.name} 설정</b>
-        <IconButton className="push" label="지표 목록" icon="close" onClick={cancel} />
-      </div>
-      {definition.fields.map((field, i) => (
-        <label key={field}>
-          {field}
-          <input
-            type="number"
-            min={1}
-            max={250}
-            step={1}
-            value={inputs[i]}
-            required
-            onChange={(e) =>
-              setInputs(inputs.map((v, index) => (index === i ? e.target.value : v)))
-            }
-          />
-        </label>
-      ))}
-      <label>
-        기준선 색상
-        <input type="color" value={color} onChange={(e) => setColor(e.target.value)} />
-      </label>
-      {!valid && (
-        <small className="up">
-          {definition.key === 'macd'
-            ? '1~250 사이에서 장기 기간을 단기보다 길게 설정하세요.'
-            : '1~250 사이의 정수를 입력하세요.'}
-        </small>
-      )}
-      <div className="row">
-        <button
-          type="button"
-          onClick={() => {
-            setInputs(definition.defaults.map(String))
-            setColor(definition.color)
-          }}
-        >
-          기본값
-        </button>
-        <button type="submit" className="primary push" disabled={!valid}>
-          적용
-        </button>
-      </div>
-    </form>
-  )
-}
+import { Presets, useLocal } from '../ui/presets.tsx'
+import { copyStudy, defaultStudy, readStudies, studyCaption, type Study } from './studies/config.ts'
+import { categories, definition, definitions, type StudyId } from './studies/registry.ts'
+import { StudyForm } from './studies/StudyForm.tsx'
+import { studyTemplates } from './studies/templates.ts'
+import { studyGroups } from './studies/lanes.ts'
+import './studies/studies.css'
 
 type Props = { studies: readonly Study[]; change: (studies: readonly Study[]) => void }
-function StudyPicker({ studies, change }: Props) {
-  const [edit, setEdit] = useState<Definition | null>(null)
-  const current = studies.find((s) => s.key === edit?.key)
-  if (edit)
-    return (
-      <Settings
-        definition={edit}
-        value={current ?? defaultStudy(edit)}
-        cancel={() => setEdit(null)}
-        save={(s) => {
-          change(current ? studies.map((old) => (old === current ? s : old)) : [...studies, s])
-          setEdit(null)
-        }}
-      />
-    )
+type ManageProps = Props & { edit: (s: Study) => void }
+function StudyList({ studies, change, edit }: ManageProps) {
+  const groups = studyGroups(studies)
+  function move(i: number, delta: number) {
+    const all = [...studies]
+    const item = all.splice(i, 1)[0]
+    if (item) all.splice(i + delta, 0, item)
+    change(all)
+  }
+  function patch(s: Study, update: Partial<Study>) {
+    change(studies.map((item) => (item.id === s.id ? { ...s, ...update } : item)))
+  }
   return (
     <>
-      <div className="menu-label">차트에 표시할 지표</div>
-      {definitions.map((def) => {
-        const study = studies.find((s) => s.key === def.key)
+      {!studies.length && <p className="empty-message">추가한 지표가 없어요.</p>}
+      {studies.map((s, i) => {
+        const title = studyCaption(s)
         return (
-          <div key={def.key} className="row study-row">
-            <button
-              role="checkbox"
-              aria-checked={!!study}
-              aria-label={def.name}
-              onClick={() =>
-                change(study ? studies.filter((s) => s !== study) : [...studies, defaultStudy(def)])
-              }
-            >
-              <span className="tick">{study && <Icon name="check" size={13} />}</span>
-              <span>
-                {def.name}
-                <small>
-                  {def.symbol} {(study?.periods ?? def.defaults).join(' · ')}
-                </small>
-              </span>
-            </button>
-            {def.fields.length > 0 && (
-              <IconButton label={def.name + ' 설정'} icon="sliders" onClick={() => setEdit(def)} />
+          <div key={s.id} className="active-study">
+            <div className="row">
+              <IconButton
+                icon={s.hidden ? 'hidden' : 'eye'}
+                label={title + (s.hidden ? ' 표시' : ' 숨기기')}
+                onClick={() => patch(s, { hidden: !s.hidden })}
+              />
+              <b className="flex-input" title={definition(s.key).name}>
+                {title}
+              </b>
+              <IconButton
+                icon="up"
+                label={title + ' 위로'}
+                disabled={i === 0}
+                onClick={() => move(i, -1)}
+              />
+              <IconButton
+                icon="down"
+                label={title + ' 아래로'}
+                disabled={i === studies.length - 1}
+                onClick={() => move(i, 1)}
+              />
+              <IconButton icon="sliders" label={title + ' 설정'} onClick={() => edit(s)} />
+              <IconButton
+                icon="duplicate"
+                label={title + ' 복제'}
+                onClick={() => change([...studies, copyStudy(s)])}
+              />
+              <IconButton
+                icon="close"
+                label={title + ' 삭제'}
+                onClick={() => change(studies.filter((x) => x !== s))}
+              />
+            </div>
+            {s.lane !== 'price' && (
+              <select
+                className="input"
+                aria-label={title + ' 표시 창'}
+                value={s.lane}
+                onChange={(e) => {
+                  const lane = e.target.value || crypto.randomUUID()
+                  patch(s, { lane, height: groups.get(lane)?.[0]?.height ?? 0 })
+                }}
+              >
+                {!groups.has(s.lane) && <option value={s.lane}>숨긴 창</option>}
+                {[...groups].map(([id, items], index) => (
+                  <option key={id} value={id}>
+                    {index + 1}번 창 · {items.map(studyCaption).join(' / ')}
+                  </option>
+                ))}
+                <option value="">독립 창으로 분리</option>
+              </select>
             )}
           </div>
         )
       })}
+      {groups.size > 0 && (
+        <small className="hint">
+          같은 창을 선택하면 각 지표를 고유 범위로 겹쳐 그려요. 오른쪽 눈금은 첫 지표 기준이에요.
+        </small>
+      )}
+    </>
+  )
+}
+
+function favoriteIds(data: unknown): StudyId[] {
+  return definitions
+    .filter((def) => Array.isArray(data) && data.includes(def.key))
+    .map((def) => def.key)
+}
+
+function StudyPicker({ studies, change }: Props) {
+  const [edit, setEdit] = useState<Study | null>(null)
+  const [tab, setTab] = useState('지표 찾기')
+  const [query, search] = useState('')
+  const [category, filter] = useState('전체')
+  const { value: stars, save, error } = useLocal('orbit.studies.favorites', favoriteIds)
+  if (edit)
+    return (
+      <div className="study-main">
+        <StudyForm
+          value={edit}
+          cancel={() => setEdit(null)}
+          save={(s) => {
+            change(
+              studies.some((x) => s.id === x.id)
+                ? studies.map((x) => (s.id === x.id ? s : x))
+                : [...studies, s],
+            )
+            setEdit(null)
+          }}
+        />
+      </div>
+    )
+  const clean = (s: string) => s.toLowerCase().replaceAll(/\s/g, '')
+  const matches = definitions.filter(
+    (d) =>
+      (category === '전체' ||
+        category === d.category ||
+        (category === '즐겨찾기' && stars.includes(d.key))) &&
+      clean([d.symbol, d.name, d.key, d.category].join(' ')).includes(clean(query)),
+  )
+  return (
+    <>
+      <div className="dialog-tabs">
+        {['지표 찾기', '사용 중', '템플릿'].map((t) => (
+          <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
+            {t}
+            {t === '사용 중' ? ' ' + studies.length : ''}
+          </button>
+        ))}
+      </div>
+      {tab === '지표 찾기' ? (
+        <>
+          <div className="row study-search">
+            <input
+              className="input flex-input"
+              aria-label="지표 검색"
+              type="search"
+              placeholder="이름 또는 약어로 검색"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+            />
+            <select
+              className="input"
+              aria-label="지표 분류"
+              value={category}
+              onChange={(e) => filter(e.target.value)}
+            >
+              {['전체', '즐겨찾기', ...categories].map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+          </div>
+          {error && <small role="alert">즐겨찾기를 저장하지 못했어요.</small>}
+          <div className="study-list">
+            {!matches.length && (
+              <div className="empty-message">
+                {category === '즐겨찾기'
+                  ? '별표를 눌러 자주 쓰는 지표를 모아 보세요.'
+                  : '일치하는 지표가 없어요.'}
+              </div>
+            )}
+            {matches.map((def) => {
+              const active = studies.filter((s) => s.key === def.key)
+              const study = active[0]
+              const starred = stars.includes(def.key)
+              const fresh = defaultStudy(def)
+              function add() {
+                const next = study ? copyStudy(fresh) : fresh
+                if (def.key === 'custom') setEdit(next)
+                else change([...studies, next])
+              }
+              return (
+                <div key={def.key} className="row study-row">
+                  <IconButton
+                    className="favorite"
+                    size={15}
+                    label={def.name + ' 즐겨찾기'}
+                    icon="star"
+                    aria-pressed={starred}
+                    onClick={() =>
+                      save(starred ? stars.filter((x) => x !== def.key) : [...stars, def.key])
+                    }
+                  />
+                  <button
+                    role="checkbox"
+                    aria-checked={!!study}
+                    aria-label={def.name}
+                    onClick={() =>
+                      study ? change(studies.filter((s) => s.key !== def.key)) : add()
+                    }
+                  >
+                    <span className="tick">{study && <Icon name="check" size={13} />}</span>
+                    <span>
+                      {def.name}
+                      {active.length > 1 && ' ×' + active.length}
+                      <small>
+                        {def.symbol} {(study?.periods ?? def.defaults).join(' · ')}
+                      </small>
+                    </span>
+                  </button>
+                  <IconButton
+                    label={def.name + ' 설정'}
+                    icon="sliders"
+                    onClick={() => setEdit(study ?? fresh)}
+                  />
+                  <IconButton label={def.name + ' 추가'} icon="plus" onClick={add} />
+                </div>
+              )
+            })}
+          </div>
+        </>
+      ) : tab === '사용 중' ? (
+        <div className="study-main study-list">
+          <StudyList studies={studies} change={change} edit={setEdit} />
+        </div>
+      ) : (
+        <div className="study-main">
+          <Presets<readonly Study[]>
+            label="지표 템플릿"
+            storageKey="orbit.studies.templates"
+            current={studies}
+            decode={readStudies}
+            defaults={studyTemplates}
+            apply={(list) => {
+              change(list)
+              setTab('사용 중')
+            }}
+          />
+        </div>
+      )}
     </>
   )
 }
@@ -135,7 +254,7 @@ export function Studies(props: Props) {
       trigger={
         <>
           <Icon name="indicator" size={17} />
-          보조지표 <span>{props.studies.length}</span>
+          <em>보조지표</em> <span>{props.studies.length}</span>
           <Icon name="chevron" size={12} />
         </>
       }

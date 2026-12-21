@@ -79,3 +79,27 @@ test('전체 등록 지표의 기본값을 읽고 음수·양수 유한값과 �
   assert.deepEqual(readStudies(two), two)
   assert.equal(readStudies([all[0], all[0]]), null)
 })
+
+test('지표 복제와 병합, 높이 조절, 최대화, 이전 저장 형식 복원', async () => {
+  const { defaultStudy, copyStudy, readStudies } = await import('../src/chart/studies/config.ts')
+  const { definition } = await import('../src/chart/studies/registry.ts')
+  const { studyLayout, resizeStudies } = await import('../src/chart/studies/lanes.ts')
+  const a = defaultStudy(definition('rsi'))
+  const b = copyStudy(a)
+  assert.notEqual(a.id, b.id)
+  assert.notEqual(a.lane, b.lane)
+  assert.deepEqual(readStudies([a, b]), [a, b])
+  assert.equal(readStudies([a, a]), null)
+  assert.equal(
+    readStudies([{ key: 'rsi', periods: [10], color: '#123abc' }])[0].strokes[0].color,
+    '#123abc',
+  )
+  const v = [a, b, { ...defaultStudy(definition('stoch')), lane: b.lane }]
+  const first = studyLayout(v, 600)
+  assert.equal(first.priceBottom, 360)
+  const second = studyLayout(resizeStudies(v, first.bands, 600, 1, 40), 600)
+  assert.equal(second.bands[1].height, 80)
+  assert.equal(second.bands[0].height, 160)
+  assert.equal(second.bands[1].items.length, 2)
+  assert.equal(studyLayout(v, 600, b.lane).bands[0].height, 600)
+})
