@@ -103,3 +103,46 @@ pub(super) async fn info(State(app): State<App>, Path(code): Path<String>) -> Re
     app.toss.db.save(name, &info).await?;
     Ok(Json(info))
 }
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Limits {
+    timestamp: String,
+    upper_limit_price: Option<String>,
+    lower_limit_price: Option<String>,
+    currency: String,
+}
+
+pub(super) async fn limits(
+    State(app): State<App>,
+    Path(code): Path<String>,
+) -> Result<Json<Limits>> {
+    check_stock(&code)?;
+    let result: Limits = app
+        .toss
+        .http
+        .get(Group::Quotes, "price-limits", &[("symbol", &code)])
+        .await?;
+    if result.currency != "KRW" {
+        return Err(Error::InvalidData);
+    }
+    Ok(Json(result))
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Warning {
+    warning_type: String,
+    exchange: Option<String>,
+    start_date: Option<String>,
+    end_date: Option<String>,
+}
+
+pub(super) async fn warnings(
+    State(app): State<App>,
+    Path(code): Path<String>,
+) -> Result<Json<Vec<Warning>>> {
+    check_stock(&code)?;
+    let path = format!("stocks/{code}/warnings");
+    app.toss.http.get(Group::Stock, &path, &[]).await.map(Json)
+}

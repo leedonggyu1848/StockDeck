@@ -9,6 +9,10 @@ import {
   type Filing,
   type Quarter,
   type Trading,
+  type Calendar,
+  type MarketDay,
+  type StockWarning,
+  type PriceLimits,
 } from './api.ts'
 import type { Listing } from './catalog.ts'
 import { getBars as sampleBars } from './mock.ts'
@@ -114,6 +118,11 @@ function stockResources(code: string) {
       ])
     }),
     info: resource(() => api<StockInfo>(path + 'info')),
+    limits: resource(() => api<PriceLimits>(path + 'limits')),
+    warnings: resource(async () => ({
+      items: await api<StockWarning[]>(path + 'warnings'),
+      checked: new Date().toISOString(),
+    })),
     flows: resource(() => fetchFlows(code, flowStart())),
     recentFlows: resource(() => fetchFlows(code, today - 45 * dayMs)),
     profile: resource(() => api<Cached<Profile>>(path + 'company')),
@@ -168,14 +177,22 @@ export function flowSource(code: string, from?: number) {
 type Series = Map<Interval, readonly Bar[]>
 const seriesCache = new Map<string, Resource<Series>>()
 
-// 체결 스트림은 현재가에만 쓴다. 로컬 분석과의 일치를 위해 완료된 분봉은 공급자에서 다시 읽는다.
-export function inSession(time: number) {
+export const calendar = resource(() => api<Calendar>('calendar'))
+
+// 통합 시장의 휴장·특별 개장을 반영한다. 일정 조회 실패 시에만 평일의 통상 시간을 쓴다.
+export function inSession(time: number, schedule?: MarketDay) {
+  if (schedule && Date.parse(schedule.date) === tradingDay(time)) {
+    if (!schedule.integrated) return false
+    return Object.values(schedule.integrated).some(
+      (s) => s && Date.parse(s.startTime) <= time && time < Date.parse(s.endTime) + 2 * minuteMs,
+    )
+  }
   const date = new Date(time + kstOffset)
   const minute = date.getUTCHours() * 60 + date.getUTCMinutes()
   return date.getUTCDay() >= 1 && date.getUTCDay() <= 5 && minute >= 8 * 60 && minute <= 20 * 60 + 1
 }
 
-function refreshMinutes(source: Resource<Series>): Resource<Series> {
+function refreshSession(source: Resource<Series>): Resource<Series> {
   let timer: number | undefined
   function schedule() {
     // 매 분 5초에 방금 종료된 분봉을 요청한다.
@@ -183,7 +200,11 @@ function refreshMinutes(source: Resource<Series>): Resource<Series> {
     const wait = minuteMs - ((now - 5000) % minuteMs)
     timer = window.setTimeout(() => {
       if (tradingDay(Date.now()) !== today) return
-      if (inSession(Date.now()) && !document.hidden && !document.querySelector('dialog[open]'))
+      if (
+        inSession(Date.now(), calendar.read().data?.today) &&
+        !document.hidden &&
+        !document.querySelector('dialog[open]')
+      )
         source.refresh()
       schedule()
     }, wait)
@@ -222,7 +243,7 @@ export function priceSource(
     if (!item.active() && !item.read().loading) seriesCache.delete(id)
   }
   const source = resource<Series>(async (progress, previous) => {
-    const prior = minute && latest === today ? previous?.get('1분') : undefined
+    const prior = latest === today ? previous?.get(minute ? '1분' : '일') : undefined
     const begin = prior ? latest : oldest
     const raw: Bar[] = prior?.filter((b) => tradingDay(b.time) < latest) ?? []
     const days = minute ? 7 : 3660
@@ -251,7 +272,7 @@ export function priceSource(
     }
     return data
   })
-  const result = minute && latest === today ? refreshMinutes(source) : source
+  const result = latest === today ? refreshSession(source) : source
   seriesCache.set(key, result)
   return result
 }

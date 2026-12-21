@@ -34,6 +34,7 @@ struct Token {
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Group {
     Quotes,
+    Calendar,
     Stock,
     Chart,
     Index,
@@ -46,6 +47,7 @@ pub(super) struct Transport {
     token: Mutex<Option<Token>>,
     auth: RateLimit,
     quotes: RateLimit,
+    calendar: RateLimit,
     stock: RateLimit,
     chart: RateLimit,
     index: RateLimit,
@@ -62,6 +64,7 @@ impl Transport {
             token: Mutex::new(None),
             auth: RateLimit::new(210),
             quotes: RateLimit::new(70),
+            calendar: RateLimit::new(500),
             stock: RateLimit::new(210),
             chart: RateLimit::new(55),
             index: RateLimit::new(210),
@@ -133,6 +136,7 @@ impl Transport {
     ) -> Result<T> {
         let limit = match group {
             Group::Quotes => &self.quotes,
+            Group::Calendar => &self.calendar,
             Group::Stock => &self.stock,
             Group::Chart => &self.chart,
             Group::Index => &self.index,

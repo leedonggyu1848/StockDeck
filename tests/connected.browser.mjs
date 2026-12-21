@@ -386,6 +386,20 @@ test('토스증권 체결·호가를 창끼리 공유하고 수급 단위 및 �
     await route.fulfill({ json })
   })
   const timestamp = '2026-09-02T09:12:00+09:00'
+  await page.route('**/api/v1/stocks/005930/limits', (route) =>
+    route.fulfill({ json: { timestamp, upperLimitPrice: '16200', lowerLimitPrice: '8750' } }),
+  )
+  await page.route('**/api/v1/stocks/005930/warnings', (route) =>
+    route.fulfill({ json: [{ warningType: 'VI_STATIC', exchange: 'KRX' }] }),
+  )
+  await page.route('**/api/v1/calendar', (route) =>
+    route.fulfill({
+      json: {
+        today: { date: '2026-09-02', integrated: null },
+        nextBusinessDay: { date: '2026-09-03' },
+      },
+    }),
+  )
   let reads = 0
   await page.route('**/api/v1/stocks/005930/price', (route) => {
     reads++
@@ -472,6 +486,11 @@ test('토스증권 체결·호가를 창끼리 공유하고 수급 단위 및 �
   assert.equal(reads, 1)
   await tab('호가').click()
   await page.locator('.book-table').waitFor()
+  await page.locator('.book-limits').getByText('16,200원').waitFor()
+  await page
+    .locator('.warning-stock')
+    .getByText(/정적 VI/)
+    .waitFor()
   assert.equal(await page.locator('.book-table .price').first().textContent(), '12,500')
   await page.waitForFunction(() => window.feed.url.endsWith('book=005930'))
   await page.evaluate(() => {

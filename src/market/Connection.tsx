@@ -2,8 +2,10 @@ import { Dialog } from '../ui/Dialog.tsx'
 import { useEffect, useState, type ReactNode } from 'react'
 import { api, message, type Catalog, type Status } from './api.ts'
 import { installCatalog } from './catalog.ts'
-import { currentPeriod, setPeriod } from './data.ts'
-import { day } from './format.ts'
+import { useResource } from './useData.ts'
+import { tradingDay, minuteMs } from './series.ts'
+import { currentPeriod, setPeriod, calendar, hasToss, today } from './data.ts'
+import { day, clock } from './format.ts'
 import './connection.css'
 
 const refresh = () => api<void>('sync', { method: 'POST' })
@@ -78,6 +80,17 @@ export function MarketStatus() {
   const [busy, setBusy] = useState(false)
   const [days, choose] = useState(0)
   const { oldest, latest } = currentPeriod()
+  const sessions = useResource(calendar, hasToss)
+  const [todayChanged, setChanged] = useState(false)
+  useEffect(() => {
+    const check = () => setChanged(tradingDay(Date.now()) !== today)
+    const timer = window.setInterval(check, minuteMs)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [])
   useEffect(() => {
     let active = true
     let timer: number
@@ -138,7 +151,12 @@ export function MarketStatus() {
       >
         {summary}
       </button>
-      {changed && (
+      {todayChanged && (
+        <button className="status-link" onClick={apply}>
+          새 날짜 반영
+        </button>
+      )}
+      {changed && !todayChanged && (
         <button className="status-link" onClick={apply}>
           {status.sessions}거래일 반영
         </button>
@@ -239,7 +257,12 @@ export function MarketStatus() {
                   시세 갱신
                 </button>
               )}
-              {changed && (
+              {todayChanged && (
+                <button className="status-link" onClick={apply}>
+                  새 날짜 반영
+                </button>
+              )}
+              {changed && !todayChanged && (
                 <button className="primary" onClick={apply}>
                   {status.sessions}거래일 반영
                 </button>
@@ -257,9 +280,38 @@ export function MarketStatus() {
               </b>
             </div>
             <small>
-              분봉과 수정주가는 종목을 열 때 조회해요. 토스증권 시세에는 NXT 거래가 포함될 수 있어
-              KRX 일봉과 가격·거래량이 다를 수 있어요.
+              토스 통합 시세에는 NXT 거래가 포함될 수 있어요. 분봉과 통합 일봉은 조회 기간에 오늘이
+              포함되면 거래 시간 동안 분 단위로 갱신해요.
             </small>
+            {sessions.data && (
+              <div className="market-hours">
+                <b>{sessions.data.today.date} 통합 시장 거래 일정</b>
+                {sessions.data.today.integrated ? (
+                  (['preMarket', 'regularMarket', 'afterMarket'] as const).map((key, i) => {
+                    const h = sessions.data!.today.integrated?.[key]
+                    return (
+                      h && (
+                        <div className="row" key={key}>
+                          {['장전', '정규장', '장후'][i]}
+                          <span className="push">
+                            {clock(Date.parse(h.startTime))} – {clock(Date.parse(h.endTime))}
+                          </span>
+                        </div>
+                      )
+                    )
+                  })
+                ) : (
+                  <p>휴장</p>
+                )}
+                <small>다음 거래일 {sessions.data.nextBusinessDay.date} · 한국 시간</small>
+              </div>
+            )}
+            {hasToss && sessions.error && (
+              <small>
+                거래 일정 조회 실패 · 평일 기본 시간으로 갱신해요.{' '}
+                <button onClick={sessions.retry}>다시 시도</button>
+              </small>
+            )}
             <div className="field">
               OpenDART{' '}
               <b>
@@ -267,8 +319,8 @@ export function MarketStatus() {
               </b>
             </div>
             <small>
-              기업 개요와 공시는 1시간, 연간 재무제표는 24시간 동안 저장한 응답을 사용해요. 시세
-              갱신과 별도로 종목을 열 때 조회해요.
+              기업 개요와 최근 공시는 1시간, 과거 연도 공시와 연간·분기 실적은 24시간 동안 저장한
+              응답을 사용해요.
             </small>
           </div>
         </Dialog>

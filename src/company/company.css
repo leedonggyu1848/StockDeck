@@ -552,3 +552,14 @@
 .stock-trends section > small {
   line-height: 1.6;
 }
+
+.book-limits {
+  margin: 10px 0;
+  gap: 8px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.company-panel p.warning-stock {
+  color: var(--gold);
+  font-weight: 600;
+}

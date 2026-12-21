@@ -33,6 +33,32 @@ export type Profile = {
   filingCount?: number | null
   filings: Filing[]
 }
+type Hours = { startTime: string; endTime: string }
+export type MarketDay = {
+  date: string
+  integrated: {
+    preMarket: Hours | null
+    regularMarket: Hours | null
+    afterMarket: Hours | null
+  } | null
+}
+export type Calendar = {
+  today: MarketDay
+  previousBusinessDay: MarketDay
+  nextBusinessDay: MarketDay
+}
+export type PriceLimits = {
+  timestamp: string
+  upperLimitPrice: string | null
+  lowerLimitPrice: string | null
+}
+export type StockWarning = {
+  warningType: string
+  exchange: string | null
+  startDate: string | null
+  endDate: string | null
+}
+
 export type StockInfo = {
   englishName: string
   isinCode: string

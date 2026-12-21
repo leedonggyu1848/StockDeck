@@ -297,3 +297,21 @@ test('수정주가에 KRX 일봉이 덜 채워진 주의 거래대금은 부분�
   assert.equal(last.cap, 800)
   assert.equal(last.shares, 40)
 })
+
+test('국내 시장 일정의 평일 휴장, 특별 개장과 마지막 분봉 갱신을 반영한다', () => {
+  const date = '2026-12-21'
+  const moment = (hh) => Date.parse(date + 'T' + hh + ':00+09:00')
+  const schedule = {
+    date,
+    integrated: {
+      regularMarket: { startTime: date + 'T10:00:00+09:00', endTime: date + 'T16:30:00+09:00' },
+      preMarket: null,
+      afterMarket: null,
+    },
+  }
+  assert.equal(inSession(moment('09:30'), schedule), false)
+  assert.equal(inSession(moment('10:10'), schedule), true)
+  assert.equal(inSession(moment('16:31'), schedule), true)
+  assert.equal(inSession(moment('16:35'), schedule), false)
+  assert.equal(inSession(moment('12:30'), { date, integrated: null }), false)
+})

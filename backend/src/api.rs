@@ -254,6 +254,9 @@ mod tests {
             ("stocks/005930/filings", 503),
             ("stocks/005930/quarters", 503),
             ("markets/KOSPI/investors", 503),
+            ("calendar", 503),
+            ("stocks/005930/limits", 503),
+            ("stocks/005930/warnings", 503),
             ("markets/005930/investors", 400),
         ] {
             let response = call(
