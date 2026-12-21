@@ -1,0 +1,86 @@
+import { useState } from 'react'
+import { type Profile, receiptUrl } from '../market/api.ts'
+import { hasMoreFilings, resources, today } from '../market/data.ts'
+import { day, number } from '../market/format.ts'
+import { Notice } from '../market/Notice.tsx'
+import { useResource } from '../market/useData.ts'
+
+const current = new Date(today).getUTCFullYear()
+const years = Array.from({ length: current - 1999 + 1 }, (_, i) => current - i)
+const size = 50
+
+export function Disclosures({ code, profile }: { code: string; profile: Profile }) {
+  const [query, setQuery] = useState('')
+  const [year, setYear] = useState(0)
+  const [limit, setLimit] = useState(size)
+  const stock = resources(code)
+  const full = !!year || hasMoreFilings(profile)
+  const history = useResource(year ? stock.archive(year) : stock.filings, full)
+  const available = history.data?.data ?? (year ? [] : profile.filings)
+  const term = query.trim().toLowerCase()
+  const filtered = term
+    ? available.filter((row) => (row.title + ' ' + row.filer).toLowerCase().includes(term))
+    : available
+  const loading = full && !history.data
+  return (
+    <section>
+      <div className="row filing-controls">
+        <h3>
+          공시{' '}
+          <small>
+            {number(filtered.length)}건{loading && !year ? ' · 일부 조회됨' : ''}
+          </small>
+        </h3>
+        <select
+          aria-label="공시 조회 기간"
+          value={year}
+          onChange={(e) => {
+            setYear(Number(e.target.value))
+            setLimit(size)
+          }}
+        >
+          <option value={0}>최근 1년</option>
+          {years.map((n) => (
+            <option key={n} value={n}>
+              {n}년
+            </option>
+          ))}
+        </select>
+      </div>
+      <input
+        type="search"
+        className="filing-search"
+        aria-label="공시 검색"
+        placeholder="공시명 또는 제출인 검색"
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value)
+          setLimit(size)
+        }}
+      />
+      {full && <Notice state={history} source="OpenDART 전체 공시" />}
+      {!loading && !filtered.length && (
+        <p>{term ? '일치하는 공시가 없어요.' : '이 기간에 접수된 공시가 없어요.'}</p>
+      )}
+      {filtered.slice(0, limit).map((f) => (
+        <a
+          key={f.receipt}
+          className="filing"
+          href={receiptUrl(f.receipt)}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <small>
+            {day(f.time)} · {f.filer}
+          </small>
+          <span>{f.title} ↗</span>
+        </a>
+      ))}
+      {filtered.length > limit && (
+        <button className="more-filings" onClick={() => setLimit((n) => n + size)}>
+          공시 더 보기 · {number(filtered.length - limit)}건 남음
+        </button>
+      )}
+    </section>
+  )
+}

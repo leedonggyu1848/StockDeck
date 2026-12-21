@@ -30,6 +30,7 @@ export type Profile = {
   established: string
   fiscalMonth: string
   homepage: string
+  filingCount?: number | null
   filings: Filing[]
 }
 export type StockInfo = {

@@ -1,15 +1,17 @@
 mod directory;
+pub mod filings;
 pub mod financials;
 pub mod quarters;
 
 use crate::{
-    dates::{self, stamp},
+    dates,
     db::{Db, valid_code},
     error::{Error, Result},
     net::Provider,
 };
-use chrono::{Datelike, Duration, Utc};
+use chrono::{Datelike, Utc};
 use directory::Directory;
+use filings::Filing;
 use financials::Annual;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -26,6 +28,7 @@ pub struct Dart {
     profiles: Arc<Mutex<()>>,
     reports: Arc<Mutex<()>>,
     interim: Arc<Mutex<()>>,
+    archives: Arc<Mutex<()>>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -46,15 +49,8 @@ pub struct Profile {
     established: String,
     fiscal_month: String,
     homepage: String,
+    filing_count: Option<usize>,
     filings: Vec<Filing>,
-}
-
-#[derive(Serialize, Deserialize)]
-struct Filing {
-    time: i64,
-    title: String,
-    filer: String,
-    receipt: String,
 }
 
 fn receipt(value: &Value) -> Result<String> {
@@ -88,6 +84,7 @@ impl Dart {
             profiles: Default::default(),
             reports: Default::default(),
             interim: Default::default(),
+            archives: Default::default(),
         }
     }
     pub fn configured(&self) -> bool {
@@ -197,33 +194,11 @@ impl Dart {
 
     pub async fn company(&self, code: &str) -> Result<Cached<Profile>> {
         self.cached(code, "company", 3600, &self.profiles, async |corp| {
-            let today = dates::today();
-            let begin = (today - Duration::days(365)).format("%Y%m%d").to_string();
-            let end = today.format("%Y%m%d").to_string();
             let info = self.json("company.json", &[("corp_code", &corp)]).await?;
             if info["status"] == "013" {
                 return Err(Error::NotFound);
             }
-            let rows = self
-                .list(
-                    "list.json",
-                    &[
-                        ("corp_code", &corp),
-                        ("bgn_de", &begin),
-                        ("end_de", &end),
-                        ("page_count", "100"),
-                    ],
-                )
-                .await?;
-            let mut filings = Vec::with_capacity(rows.len());
-            for row in rows {
-                filings.push(Filing {
-                    time: stamp(dates::parse(&text(&row["rcept_dt"]))?),
-                    title: text(&row["report_nm"]),
-                    filer: text(&row["flr_nm"]),
-                    receipt: receipt(&row["rcept_no"])?,
-                });
-            }
+            let first = self.latest(&corp).await?;
             Ok(Profile {
                 name: text(&info["corp_name"]),
                 english: text(&info["corp_name_eng"]),
@@ -233,7 +208,8 @@ impl Dart {
                 industry_code: text(&info["induty_code"]),
                 fiscal_month: text(&info["acc_mt"]),
                 established: text(&info["est_dt"]),
-                filings,
+                filing_count: Some(first.total),
+                filings: first.rows,
             })
         })
         .await

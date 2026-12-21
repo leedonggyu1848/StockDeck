@@ -29,6 +29,12 @@ export const styles: Record<EventKind, { symbol: string; color: string }> = {
 export function dateTime(time: number, interval: Interval) {
   return day(time) + (isIntraday(interval) ? ' ' + clock(time) : '')
 }
+export function filingKind(title: string): EventKind {
+  const normalized = title.replace(/[\sㆍ·,]/g, '')
+  if (/(현금현물|현금|현물|주식)배당결정/.test(normalized)) return '배당'
+  if (/주식(분할|병합)결정/.test(normalized)) return '분할'
+  return '공시'
+}
 export function eventsFor(
   stock: Listing,
   bars: readonly Bar[],
@@ -52,11 +58,33 @@ export function eventsFor(
     list.push({ time, kind, title, body, ...detail, index })
   }
   if (stock.quote) {
-    const { profile, financials } = resources(stock.code)
-    for (const f of profile.read().data?.data.filings ?? []) {
-      add(f.time, '공시', f.title, f.filer + ' · OpenDART 접수번호 ' + f.receipt, {
+    const { profile, financials, filings, quarters } = resources(stock.code)
+    for (const f of filings.read().data?.data ?? profile.read().data?.data.filings ?? []) {
+      const kind = filingKind(f.title)
+      const note =
+        kind === '배당'
+          ? '배당 결정 접수일 · 배당락일 별도'
+          : kind === '분할'
+            ? '주식 수 변경 결정 접수일 · 효력 발생일 별도'
+            : '공시 접수일'
+      add(f.time, kind, f.title, f.filer + ' · ' + note + ' · OpenDART 접수번호 ' + f.receipt, {
         receipt: f.receipt,
       })
+    }
+    for (const r of quarters.read().data?.data ?? []) {
+      if (r.quarter === 4) continue // 사업보고서는 연간 실적으로 한 번만 표시한다.
+      const items = [
+        r.sales === null ? '' : '매출 ' + eok(r.sales),
+        r.profit === null ? '' : '영업이익 ' + eok(r.profit),
+        r.net === null ? '' : '순이익 ' + eok(r.net),
+      ].filter(Boolean)
+      add(
+        r.time,
+        '실적',
+        r.year + '년 ' + r.quarter + '분기 실적 접수',
+        items.join(' · ') || 'OpenDART',
+        { receipt: r.receipt },
+      )
     }
     for (const r of financials.read().data?.data ?? []) {
       const items = [

@@ -13,7 +13,7 @@ use tracing::info;
 
 use crate::{
     analysis::{backtest, patterns},
-    dart::{Cached, Dart, Profile, financials::Annual, quarters::Quarter},
+    dart::{Cached, Dart, Profile, filings::Filing, financials::Annual, quarters::Quarter},
     db::Db,
     error::Result,
     market::{self, Bounds, Market},
@@ -39,6 +39,7 @@ pub fn router(app: App) -> Router {
         .route("/sync/stop", post(stop))
         .route("/stocks/{code}/candles", get(candles))
         .route("/stocks/{code}/company", get(company))
+        .route("/stocks/{code}/filings", get(filings))
         .route("/stocks/{code}/financials", get(financials))
         .route("/stocks/{code}/quarters", get(quarters))
         .merge(crate::toss::routes())
@@ -192,6 +193,19 @@ async fn company(
     app.dart.company(&code).await.map(Json)
 }
 
+#[derive(Deserialize)]
+struct FilingQuery {
+    year: Option<i32>,
+}
+
+async fn filings(
+    State(app): State<App>,
+    Path(code): Path<String>,
+    Query(query): Query<FilingQuery>,
+) -> Result<Json<Cached<Vec<Filing>>>> {
+    app.dart.filings(&code, query.year).await.map(Json)
+}
+
 async fn quarters(
     State(app): State<App>,
     Path(code): Path<String>,
@@ -236,6 +250,9 @@ mod tests {
             ("stocks/005930/price", 503),
             ("stocks/005930/orderbook", 503),
             ("stocks/005930/info", 503),
+            ("stocks/005930/filings?year=1800", 400),
+            ("stocks/005930/filings", 503),
+            ("stocks/005930/quarters", 503),
         ] {
             let response = call(
                 Request::get(format!("/api/v1/{path}"))

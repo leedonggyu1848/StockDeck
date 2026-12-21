@@ -2,8 +2,8 @@ import { Statements } from './Statements.tsx'
 import { OrderBook } from './OrderBook.tsx'
 import { useResource } from '../market/useData.ts'
 import { Investors } from './Investors.tsx'
-import { useState } from 'react'
-import { receiptUrl, type Filing, type Profile } from '../market/api.ts'
+import { Disclosures } from './Disclosures.tsx'
+import type { Profile } from '../market/api.ts'
 import type { Listing, Quote } from '../market/catalog.ts'
 import { getBars, resources, hasToss } from '../market/data.ts'
 import { day, eok, number, won } from '../market/format.ts'
@@ -12,43 +12,6 @@ import type { StockData } from '../market/useData.ts'
 import { Notice } from '../market/Notice.tsx'
 import type { CompanyState } from './model.ts'
 import { Metrics } from './Metrics.tsx'
-
-function Disclosures({ filings }: { filings: Filing[] }) {
-  const [query, setQuery] = useState('')
-  const filtered = filings.filter((f) =>
-    (f.title + ' ' + f.filer).toLowerCase().includes(query.trim().toLowerCase()),
-  )
-  return (
-    <section>
-      <h3>
-        공시 <small>최근 1년 · 최대 100건</small>
-      </h3>
-      <input
-        type="search"
-        className="filing-search"
-        aria-label="공시 검색"
-        placeholder="공시명 또는 제출인 검색"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
-      {!filtered.length && <p>일치하는 공시가 없어요.</p>}
-      {filtered.map((f) => (
-        <a
-          key={f.receipt}
-          className="filing"
-          href={receiptUrl(f.receipt)}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <small>
-            {day(f.time)} · {f.filer}
-          </small>
-          <span>{f.title} ↗</span>
-        </a>
-      ))}
-    </section>
-  )
-}
 
 function Overview({ stock, quote, data }: { stock: Listing; quote: Quote; data: StockData }) {
   const latest = quote.time
@@ -223,7 +186,7 @@ export function CompanyData({
         (section === '기업정보' ? (
           <CompanyProfile profile={profile} />
         ) : (
-          <Disclosures filings={profile.filings} />
+          <Disclosures key={stock.code} code={stock.code} profile={profile} />
         ))}
     </>
   )

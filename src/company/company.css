@@ -506,3 +506,23 @@
     display: none;
   }
 }
+
+.filing-controls {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.filing-controls select {
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--field);
+  padding: 4px 6px;
+  color: var(--text);
+}
+.more-filings {
+  width: 100%;
+  font-size: 12px;
+  padding: 10px;
+  color: var(--accent);
+  background: var(--field);
+}

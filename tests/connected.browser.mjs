@@ -489,3 +489,51 @@ test('토스증권 체결·호가를 창끼리 공유하고 수급 단위 및 �
     .getByText(/수정주가/)
     .waitFor()
 })
+
+test('첫 100건 이후의 공시도 검색하고 연도와 차트 이벤트 필터를 바꾼다', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  t.after(() => page.close())
+  page.setDefaultTimeout(7000)
+  const rows = Array.from({ length: 101 }, (_, i) => ({
+    receipt: String(20250505000000 + i),
+    time: latest - i * dayMs,
+    title: i === 100 ? '현금ㆍ현물배당결정' : '기타보고 ' + i,
+    filer: '테스트',
+  }))
+  const envelope = (data) => ({ data, updated: 1, warning: null })
+  await page.route('**/api/v1/stocks/005930/company', async (route) => {
+    const result = await (await route.fetch()).json()
+    result.data.filings = rows.slice(0, 100)
+    result.data.filingCount = rows.length
+    await route.fulfill({ json: result })
+  })
+  let count = 0
+  await page.route('**/api/v1/stocks/005930/filings*', (route) => {
+    const year = new URL(route.request().url()).searchParams.get('year')
+    if (!year) count++
+    return route.fulfill({
+      json: envelope(year ? [{ ...rows[0], title: year + '년 보고서' }] : rows),
+    })
+  })
+  await page.goto(root)
+  await page.getByRole('tab', { name: '공시', exact: true }).click()
+  await page.locator('.filing-controls').getByText(/101건/).waitFor()
+  assert.equal(await page.locator('.filing').count(), 50)
+  await page.getByLabel('공시 검색').fill('배당결정')
+  await page.locator('.filing').getByText('현금ㆍ현물배당결정').waitFor()
+  await page.getByLabel('공시 검색').fill('')
+  await page.getByLabel('공시 조회 기간').selectOption('1999')
+  await page
+    .locator('.filing')
+    .getByText(/1999년 보고서/)
+    .waitFor()
+  await page.getByLabel('공시 조회 기간').selectOption('0')
+  assert.equal(count, 1)
+  await page.getByRole('button', { name: '현재 구간 백테스트' }).click()
+  await page.getByRole('button', { name: '관련 공시', exact: true }).click()
+  await page.locator('.event-list .more-filings').click()
+  const entry = page.locator('.event-list details').filter({ hasText: '현금ㆍ현물배당결정' })
+  await entry.locator('summary').click()
+  assert.match(await entry.innerText(), /배당락일 별도/)
+  assert.equal(count, 1)
+})

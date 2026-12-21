@@ -19,7 +19,8 @@ export function useStock(code: string) {
   const profile = useResource(data.profile, live)
   const financials = useResource(data.financials, live)
   const quarters = useResource(data.quarters, false)
-  return { candles, profile, financials, quarters }
+  const filings = useResource(data.filings, false)
+  return { candles, profile, financials, quarters, filings }
 }
 export type StockData = ReturnType<typeof useStock>
 

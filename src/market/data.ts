@@ -6,6 +6,7 @@ import {
   type Bounds,
   type Cached,
   type Profile,
+  type Filing,
   type Quarter,
 } from './api.ts'
 import type { Listing } from './catalog.ts'
@@ -86,8 +87,16 @@ export function sourceLabel(interval: Interval, adjusted: boolean) {
   return '토스 통합 · ' + (adjusted ? '수정주가' : '원주가')
 }
 
+export function hasMoreFilings(profile?: Profile) {
+  if (!profile) return false
+  return profile.filingCount == null
+    ? profile.filings.length >= 100
+    : profile.filingCount > profile.filings.length
+}
+
 function stockResources(code: string) {
   const path = 'stocks/' + code + '/'
+  const archives = new Map<number, Resource<Cached<Filing[]>>>()
   return {
     candles: resource(async () => {
       const { oldest, latest } = currentPeriod()
@@ -102,6 +111,15 @@ function stockResources(code: string) {
     info: resource(() => api<StockInfo>(path + 'info')),
     flows: resource(() => fetchFlows(code, flowStart())),
     profile: resource(() => api<Cached<Profile>>(path + 'company')),
+    filings: resource(() => api<Cached<Filing[]>>(path + 'filings')),
+    archive(year: number) {
+      let value = archives.get(year)
+      if (!value) {
+        value = resource(() => api<Cached<Filing[]>>(path + 'filings?year=' + year))
+        archives.set(year, value)
+      }
+      return value
+    },
     financials: resource(() => api<Cached<Annual[]>>(path + 'financials')),
     quarters: resource(() => api<Cached<Quarter[]>>(path + 'quarters')),
   }

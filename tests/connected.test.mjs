@@ -265,3 +265,12 @@ test('최근 4분기 합계는 회계 기준과 연속성을 검사하고 늦은
   reports[1].consolidated = false
   assert.deepEqual(trailingEarnings(reports), [])
 })
+
+test('배당 및 주식 수 변경 결정의 공시 제목과 일반 회사분할을 구분한다', async () => {
+  const { filingKind } = await import('../src/chart/events/events.ts')
+  assert.equal(filingKind('현금ㆍ현물배당결정'), '배당')
+  assert.equal(filingKind('[기재정정]주식분할결정'), '분할')
+  assert.equal(filingKind('주식 병합 결정'), '분할')
+  assert.equal(filingKind('회사분할결정'), '공시')
+  assert.equal(filingKind('배당기준일안내'), '공시')
+})

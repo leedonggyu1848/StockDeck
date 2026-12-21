@@ -1,5 +1,6 @@
 import { live } from '../../market/mode.ts'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { hasMoreFilings } from '../../market/data.ts'
 import { receiptUrl } from '../../market/api.ts'
 import { Notice } from '../../market/Notice.tsx'
 import type { StockData } from '../../market/useData.ts'
@@ -19,19 +20,38 @@ type ListProps = {
 }
 export function EventList({ items, data, jump, edit, remove }: ListProps) {
   const dart = live ? data : undefined
-  const complete = !dart || (dart.profile.data && dart.financials.data)
+  const [limit, setLimit] = useState(80)
+  const full = hasMoreFilings(dart?.profile.data?.data)
+  const fetchFilings = full ? dart?.filings.load : undefined
+  const fetchQuarters = dart?.financials.data ? dart.quarters.load : undefined
+  useEffect(() => {
+    fetchFilings?.()
+    fetchQuarters?.()
+  }, [fetchFilings, fetchQuarters])
+  const complete =
+    !dart ||
+    (dart.profile.data &&
+      dart.financials.data &&
+      (!full || dart.filings.data) &&
+      (!fetchQuarters || dart.quarters.data))
   return (
     <div className="event-list">
       {dart && (
         <>
           <Notice source="OpenDART 공시" state={dart.profile} />
-          <Notice source="OpenDART 실적" state={dart.financials} />
+          {full && <Notice source="OpenDART 최근 1년 전체 공시" state={dart.filings} />}
+          <Notice source="OpenDART 연간 실적" state={dart.financials} />
+          {fetchQuarters && <Notice source="OpenDART 분기 실적" state={dart.quarters} />}
+          <small>
+            공시는 최근 1년 기준이에요. 이전 공시는 회사정보의 공시 탭에서 연도별로 검색할 수
+            있어요.
+          </small>
         </>
       )}
       {complete && !items.length && (
         <p className="empty-message">이 기간에 해당하는 이벤트가 없어요.</p>
       )}
-      {items.map(({ kind, time, title, body, memo, receipt }, i) => (
+      {items.slice(0, limit).map(({ kind, time, title, body, memo, receipt }, i) => (
         <details key={memo?.id ?? title + time + i} open={items.length === 1}>
           <summary>
             <b style={{ color: styles[kind].color }}>{kind}</b>
@@ -60,6 +80,11 @@ export function EventList({ items, data, jump, edit, remove }: ListProps) {
           </div>
         </details>
       ))}
+      {items.length > limit && (
+        <button className="more-filings" onClick={() => setLimit((v) => v + 80)}>
+          이벤트 더 보기 · {items.length - limit}건 남음
+        </button>
+      )}
     </div>
   )
 }
@@ -88,7 +113,7 @@ export function EventDialog({
           <>
             <div className="row wrap">
               {eventKinds
-                .filter((kind) => !live || !['뉴스', '분할', '배당'].includes(kind))
+                .filter((kind) => !live || kind !== '뉴스')
                 .map((kind) => {
                   const checked = visible.includes(kind)
                   return (
@@ -120,7 +145,9 @@ export function EventDialog({
           </>
         )}
         <small>
-          {live ? '실적·공시는 OpenDART 접수일에 표시해요.' : '실적·뉴스·공시는 가상 자료예요.'}{' '}
+          {live
+            ? '실적과 배당·주식분할 결정 공시는 OpenDART 접수일에 표시해요. 정확한 접수 시각과 효력 발생일은 원문을 확인하세요.'
+            : '실적·뉴스·공시는 가상 자료예요.'}{' '}
           매수와 매도는 마지막 구간 백테스트에서 저장한 모의 체결이에요.
         </small>
         <EventList

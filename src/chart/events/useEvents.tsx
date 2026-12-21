@@ -24,9 +24,11 @@ export function useEvents(
   const [note, edit] = useState<Memo | null>(null)
   const filings = data.profile.data
   const reports = data.financials.data
+  const archive = data.filings.data
+  const interim = data.quarters.data
   const items = useMemo(
     () => eventsFor(stock, bars, interval, adjusted, events),
-    [stock, bars, interval, adjusted, events, filings, reports],
+    [stock, bars, interval, adjusted, events, filings, reports, archive, interim],
   )
   const visible = useMemo(
     () => items.filter((item) => events.visible.includes(item.kind)),
