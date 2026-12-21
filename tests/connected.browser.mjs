@@ -1,0 +1,298 @@
+import { test, before, after } from 'node:test'
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { createInterface } from 'node:readline'
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { chromium } from 'playwright-core'
+import { backtest, strategies } from '../src/chart/analysis/backtest.ts'
+import { parseFormula } from '../src/chart/studies/formula.ts'
+import { aggregate, dayMs } from '../src/market/series.ts'
+
+let dataDir, server, browser, root
+const start = Date.UTC(2025, 0, 6)
+const latest = start + 239 * dayMs
+const bounds = { oldest: start, latest }
+const secret = 'stockdeck-private-message'
+const daily = []
+
+async function seed() {
+  const db = new DatabaseSync(join(dataDir, 'stockdeck.sqlite3'))
+  db.exec(await readFile('backend/src/schema.sql', 'utf8'))
+  db.exec('BEGIN')
+  const price = db.prepare('INSERT INTO prices VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+  const session = db.prepare('INSERT INTO sessions VALUES (?,3,unixepoch())')
+  let previous = 1000
+  for (let i = 0; i < 240; i++) {
+    const time = start + i * dayMs
+    const close = Math.round(1000 + Math.sin(i / 5) * 150)
+    const volume = i * 5 + 10
+    const high = Math.max(close, previous) + 20,
+      low = Math.min(close, previous) - 10
+    session.run(time)
+    daily.push({ time, open: previous, low, high, close, volume })
+    price.run(
+      '005930',
+      time,
+      'KOSPI',
+      '삼성전자',
+      previous,
+      high,
+      low,
+      close,
+      close - previous,
+      volume,
+      close * volume,
+      close * 1e6,
+      1e6,
+    )
+    price.run(
+      '01999K',
+      time,
+      'KOSDAQ',
+      '테스트기업',
+      previous,
+      high,
+      low,
+      close,
+      close - previous,
+      volume,
+      close * volume,
+      close * 1e5,
+      1e5,
+    )
+    price.run('000003', time, 'KOSDAQ', '거래정지종목', 0, 0, 0, 1000, 0, 0, 0, 1000, 1)
+    previous = close
+  }
+  const profile = {
+    name: '테스트 주식회사',
+    english: 'Test Inc',
+    ceo: '홍길동',
+    established: '20011231',
+    address: '서울',
+    homepage: '',
+    fiscalMonth: '12',
+    industryCode: '1000',
+    filings: [{ time: latest, title: '사업보고서', filer: '테스트', receipt: '20250303000001' }],
+  }
+  const annual = [
+    {
+      year: 2024,
+      time: start,
+      receipt: '20250303000001',
+      consolidated: true,
+      sales: 1234,
+      profit: 234,
+      net: null,
+      eps: 120,
+      bps: 330,
+      margin: 18.96,
+      roe: null,
+      dividend: 10,
+    },
+  ]
+  const cache = db.prepare('INSERT INTO cache VALUES (?,unixepoch(),?)')
+  for (const code of ['005930', '01999K']) {
+    for (const [key, data] of [
+      ['annual', annual],
+      ['company', profile],
+    ]) {
+      const updated = code === '005930' ? Math.floor(Date.now() / 1000) : 1
+      cache.run('dart.' + key + '.' + code, JSON.stringify({ data, updated, warning: null }))
+    }
+  }
+  db.exec('COMMIT')
+  db.close()
+}
+
+before(async () => {
+  dataDir = await mkdtemp(join(tmpdir(), 'stockdeck-test-'))
+  await seed()
+  server = spawn('cargo', ['run', '--locked', '--manifest-path', 'backend/Cargo.toml'], {
+    env: {
+      ...process.env,
+      STOCKDECK_DATA_DIR: dataDir,
+      STOCKDECK_PORT: '0',
+      STOCKDECK_LOG: 'debug',
+      KRX_API_KEY: '',
+      OPENDART_API_KEY: '',
+    },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  })
+  const lines = createInterface({ input: server.stdout })
+  root = await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.once('exit', () => reject(Error('테스트 서버 실행 실패')))
+    lines.on('line', (line) => {
+      if (/^http:\/\/127\.0\.0\.1:\d+\/$/.test(line)) resolve(line)
+    })
+  })
+  browser = await chromium.launch(
+    process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' },
+  )
+})
+
+after(async () => {
+  await browser?.close()
+  if (server?.pid && server.exitCode === null && server.signalCode === null) {
+    const exited = once(server, 'exit')
+    server.kill('SIGINT')
+    await exited
+  }
+  if (dataDir) await rm(dataDir, { recursive: true, force: true })
+})
+
+test('로컬 서버는 캐시만으로 일·주·월봉 전략과 패턴을 계산하고 로그에 본문이나 쿼리를 기록하지 않는다', async () => {
+  const api = root + 'api/v1/'
+  const status = await (await fetch(api + 'status')).json()
+  assert.equal(status.dartConfigured, false)
+  assert.equal(status.sessions, 240)
+  assert.equal(status.latest, latest)
+  assert.match(status.sync.error, /인증키/)
+  const post = async (path, data) =>
+    fetch(api + path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(data),
+    })
+  for (const interval of ['일', '주', '월']) {
+    const bars = aggregate(daily, interval)
+    const range = [1, bars.length - 1]
+    for (const rules of [
+      strategies.RSI,
+      strategies.이동평균,
+      { buy: 'C > LAG(C, 1) AND V > 0', sell: 'ABS(EMA(C, 3) - C) > 25 OR MIN(C, 2) = C' },
+    ]) {
+      const expected = backtest(bars, range, rules, 0.13)
+      const request = {
+        selection: { code: '005930', interval, range, bounds },
+        costPercent: 0.13,
+        buy: parseFormula(rules.buy),
+        sell: parseFormula(rules.sell),
+      }
+      const res = await post('backtest', request)
+      assert.equal(res.status, 200)
+      const actual = await res.json()
+      assert.deepEqual(actual.fills, expected.fills)
+      for (const key of ['active', 'hold']) {
+        assert.equal(actual[key].curve.length, expected[key].curve.length)
+        assert.ok(actual[key].curve.every((v, i) => Math.abs(v - expected[key].curve[i]) < 1e-10))
+        assert.ok(Math.abs(actual[key].drawdown - expected[key].drawdown) < 1e-9)
+      }
+    }
+  }
+  const query = {
+    selection: { code: '005930', interval: '일', bounds, range: [210, 239] },
+    all: true,
+    horizon: 5,
+    volumeWeight: 0.25,
+  }
+  const hits = await (await post('patterns', query)).json()
+  assert.ok(hits.length > 0 && hits.length <= 30)
+  assert.ok(hits.every((v) => v.to + 5 < 210 && v.sample.length === 30))
+  assert.equal((await post('patterns', { ...query, horizon: 0 })).status, 400)
+  assert.deepEqual(await (await post('chat?token=' + secret, { message: secret })).json(), {
+    reply: 'hello world',
+  })
+  const logDir = join(dataDir, 'logs')
+  const logs = await Promise.all(
+    (await readdir(logDir)).map((f) => readFile(join(logDir, f), 'utf8')),
+  )
+  assert.match(logs.join(''), /StockDeck ready/)
+  assert.ok(!logs.join('').includes(secret))
+})
+
+test('React에서 Rust 시세·공시·재무·비교·백테스트·패턴·채팅과 미거래 종목 전환이 동작한다', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  page.setDefaultTimeout(8000)
+  const errors = [],
+    requests = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('request', (r) => {
+    if (!r.url().startsWith(root)) errors.push('외부 요청')
+    if (r.url().includes('/api/v1/')) requests.push(r)
+  })
+  t.after(async () => {
+    await page.close()
+    assert.deepEqual(errors, [])
+  })
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  const select = async (label, code) => {
+    const input = page.getByRole('combobox', { name: label + ' 종목 검색' })
+    await input.click()
+    await input.fill(code)
+    await input.press('Enter')
+  }
+  await page.goto(root)
+  await page.locator('canvas[tabindex]').waitFor()
+  await page.getByText('120원', { exact: true }).waitFor()
+  assert.equal(requests.filter((r) => r.url().includes('005930/candles')).length, 1)
+  assert.equal(await page.getByText('목데이터').count(), 0)
+  assert.equal(await button('5분').count(), 0)
+  await page.getByRole('tab', { name: '공시', exact: true }).click()
+  assert.equal(
+    await page.locator('.filing').getAttribute('href'),
+    'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20250303000001',
+  )
+  await page.getByRole('tab', { name: '재무', exact: true }).click()
+  assert.match(await page.locator('.company-content table').innerText(), /1,234/)
+  await select('회사정보', '01999K')
+  await page
+    .locator('.company-content')
+    .getByText(/저장한 자료/)
+    .waitFor()
+  await button('종목 비교').click()
+  await button('KOSPI 동일가중').click()
+  await page.locator('.compare-table tbody button').waitFor()
+  await button('차트 보기').click()
+  await button('30봉').click()
+  await button('현재 구간 백테스트').click()
+  const dialog = page.locator('dialog')
+  await dialog.getByLabel('매수 조건').fill('1')
+  await dialog.getByLabel('매도 조건').fill('0')
+  await button('체결 1건 차트에 표시').waitFor()
+  await button('유사 패턴').click()
+  await dialog.getByLabel('패턴 검색 범위').selectOption('all')
+  await dialog.locator('.pattern-row').first().click()
+  await page.locator('canvas[tabindex]').waitFor()
+  await select('차트', '000003')
+  await page.getByText('저장된 기간에 거래가 있는 봉이 없어요.').waitFor()
+  await select('차트', '005930')
+  await page.locator('canvas[tabindex]').waitFor()
+  const input = page.getByLabel('AI 메시지')
+  await input.fill(secret)
+  await input.press('Enter')
+  await page.getByText('hello world', { exact: true }).waitFor()
+  const chat = requests.find((r) => r.url().endsWith('/chat'))
+  assert.ok(chat)
+  assert.equal(chat.postData(), null)
+  await page.reload()
+  await page.getByText('hello world', { exact: true }).waitFor()
+  assert.ok(await page.evaluate(() => !!localStorage.getItem('stockdeck.krx.workspace.v1')))
+})
+
+test('시세가 하나도 없을 때 키 오류를 알리고 사용자가 선택해야 데모를 연다', async (t) => {
+  const p = await browser.newPage()
+  t.after(() => p.close())
+  p.setDefaultTimeout(5000)
+  await p.route('**/api/v1/market', (route) =>
+    route.fulfill({
+      json: {
+        status: {
+          latest: null,
+          oldest: null,
+          sync: { error: '인증키를 확인하세요.', running: false },
+        },
+        listings: [],
+      },
+    }),
+  )
+  await p.goto(root)
+  await p.getByRole('alert').waitFor()
+  assert.equal(await p.locator('canvas').count(), 0)
+  await p.getByText('예시 데이터로 열기').click()
+  await p.getByText('목데이터', { exact: false }).waitFor()
+})
