@@ -205,30 +205,27 @@ test('회사정보에서 재무·수급과 모의 공시를 살펴보고 같은 
   assert.equal(await search(p, '차트').last().inputValue(), '셀트리온')
 })
 
-test('대화별 맥락과 입력 중인 메시지를 보존하며 모의 전략 결과를 보여준다', async (t) => {
+test('임의 메시지에 hello world만 표시하고 대화와 초안을 탭별로 보존한다', async (t) => {
   const p = await openPage(t)
   const chat = p.locator('.pane[data-kind=chat]')
   const input = p.getByRole('textbox', { name: 'AI 메시지' })
-  await input.fill('SK하이닉스 재무 분석')
-  await input.press('Enter')
-  await button(p, 'SK하이닉스 회사정보 열기').waitFor()
-  assert.equal(await search(chat, '대화').inputValue(), 'SK하이닉스')
+  await typeStock(search(chat, '대화'), '000660')
+  for (const question of ['SK하이닉스 재무 분석', '백테스트 해줘']) {
+    await input.fill(question)
+    await input.press('Enter')
+    await chat.getByText(question, { exact: true }).waitFor()
+    assert.equal(await chat.locator('.exchange p').last().innerText(), 'hello world')
+  }
   await input.fill('작성 중인 질문')
-  await button(chat, '백테스트').click()
-  await button(p, '1년').click()
-  await button(p, '이동평균 전략 · 단순 보유 비교').click()
-  const report = chat.locator('.comparison').last()
-  await report.locator('summary').click()
-  assert.ok((await report.locator('.trade').count()) > 0)
-  assert.match(await report.innerText(), /1년 · 일봉/)
   await button(chat, '탭 추가').click()
   await button(p, 'AI 채팅').click()
   assert.equal(await input.inputValue(), '')
-  await button(p, '주가 요약').click()
+  await input.fill('hello')
+  await input.press('Enter')
   await p.reload()
   await chat.locator('.tab-main').first().click()
   assert.equal(await input.inputValue(), '작성 중인 질문')
-  assert.equal(await chat.locator('.exchange').count(), 3)
+  assert.equal(await chat.locator('.exchange').count(), 2)
 })
 
 test('좁은 화면에서도 도구와 탭 목록이 화면 안에 남고 넓히면 배치가 유지된다', async (t) => {

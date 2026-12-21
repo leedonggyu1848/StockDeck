@@ -41,72 +41,6 @@
   color: var(--dim);
   word-break: keep-all;
 }
-.exchange p b,
-.link-btn {
-  color: var(--accent);
-}
-.link-btn {
-  background: var(--tint);
-}
-.comparison {
-  background: var(--field);
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  padding: 10px 13px;
-  font-size: 12px;
-}
-.comparison small {
-  font-size: 11px;
-}
-.sim-plot {
-  height: clamp(61px, 15cqw, 180px);
-  margin: 7px 0 6px;
-  background: linear-gradient(to bottom, transparent 49%, var(--line) 50%, transparent 51%);
-}
-.compare-key {
-  font-weight: 600;
-  font-size: 12px;
-  margin-bottom: 7px;
-}
-.compare-key span {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--muted);
-}
-.compare-key span:first-child {
-  color: var(--accent);
-}
-.compare-key span::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.comparison details {
-  border-top: 1px solid var(--border);
-  padding-top: 6px;
-  font-size: 11px;
-}
-.comparison summary {
-  cursor: pointer;
-  color: var(--muted);
-  user-select: none;
-}
-.comparison summary:hover {
-  color: var(--accent);
-}
-.sim-info {
-  font-size: 12px;
-}
-.sim-info .trade {
-  padding: 6px 0;
-  border-top: 1px solid var(--border);
-}
-.sim-info .row {
-  margin: 6px 0;
-}
 .composer {
   background: var(--field);
   border: 1px solid var(--border);
@@ -141,11 +75,6 @@
 .composer .search > span {
   display: none;
 }
-.composer .strategies {
-  padding: 4px 5px;
-  font-size: 12px;
-  gap: 4px;
-}
 .composer .icon-btn {
   border-radius: 50%;
 }
@@ -162,16 +91,6 @@
 .welcome svg {
   color: var(--accent);
 }
-.welcome .row {
-  flex-wrap: wrap;
-  justify-content: center;
-  margin-top: 6px;
-}
-.welcome button {
-  border: 1px solid var(--border);
-  font-size: 12px;
-  border-radius: 20px;
-}
 @container (max-width:400px) {
   .chat-panel {
     --chat-gap: 10px;
@@ -182,9 +101,6 @@
   }
   .composer .search {
     width: 106px;
-  }
-  .compare-key {
-    font-size: 11px;
   }
 }
 @container (min-width:760px) {
@@ -198,15 +114,6 @@
   .composer textarea {
     min-height: 52px;
   }
-  .comparison {
-    padding: 18px;
-    font-size: 14px;
-  }
-  .comparison details,
-  .compare-key,
-  .comparison small {
-    font-size: 13px;
-  }
 }
 @container (max-height:435px) {
   .chat-panel {
@@ -219,13 +126,6 @@
   }
   .exchange p {
     margin: 6px 0;
-  }
-  .sim-plot {
-    height: 47px;
-    margin: 5px 0;
-  }
-  .comparison {
-    padding: 6px 10px;
   }
   .composer {
     margin-block: 5px 9px;

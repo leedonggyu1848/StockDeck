@@ -56,12 +56,7 @@ export function initialWorkspace(): Workspace {
     panels: {
       'tab-chart': createPanel('chart'),
       'tab-company': createPanel('company'),
-      'tab-chat': {
-        kind: 'chat',
-        stock: samsung,
-        draft: '',
-        questions: [{ stock: samsung, text: '삼성전자 RSI 전략과 단순 보유를 비교해 줘.' }],
-      },
+      'tab-chat': createPanel('chat'),
     },
   }
 }

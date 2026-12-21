@@ -1,0 +1,74 @@
+import type { Quote } from './catalog.ts'
+
+export type Bounds = { oldest: number; latest: number }
+export type Status = {
+  oldest: number | null
+  latest: number | null
+  sessions: number
+  dartConfigured: boolean
+  sync: { running: boolean; total: number; completed: number; error: string | null }
+}
+
+export type Catalog = { status: Status; listings: Quote[] }
+export type Cached<T> = { updated: number; warning: string | null; data: T }
+export type Filing = { time: number; title: string; filer: string; receipt: string }
+export type Profile = {
+  name: string
+  english: string
+  ceo: string
+  address: string
+  industryCode: string
+  established: string
+  fiscalMonth: string
+  homepage: string
+  filings: Filing[]
+}
+export type Annual = {
+  year: number
+  time: number
+  consolidated: boolean
+  receipt: string
+  sales: number | null
+  profit: number | null
+  net: number | null
+  eps: number | null
+  bps: number | null
+  margin: number | null
+  roe: number | null
+  dividend: number | null
+}
+
+export function message(error: unknown) {
+  return error instanceof Error ? error.message : '데이터를 가져오지 못했어요.'
+}
+
+export async function api<T>(path: string, options?: RequestInit): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch('/api/v1/' + path, {
+      ...options,
+      signal: options?.signal ?? AbortSignal.timeout(60_000),
+    })
+  } catch {
+    throw Error('로컬 서버에 연결할 수 없어요. StockDeck 실행 상태를 확인하세요.')
+  }
+  if (!res.ok) {
+    const body: unknown = await res.json().catch(() => null)
+    if (body && typeof body === 'object' && 'message' in body && typeof body.message === 'string')
+      throw Error(body.message)
+    throw Error('로컬 서버 요청이 실패했어요. (HTTP ' + res.status + ')')
+  }
+  if (res.status === 202 || res.status === 204) return undefined as T
+  if (!res.headers.get('content-type')?.includes('application/json'))
+    throw Error('Rust 서버를 연결하려면 ./stockdeck.sh로 실행하세요.')
+  return res.json()
+}
+
+export function post<T>(path: string, payload: unknown, signal?: AbortSignal) {
+  return api<T>(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal,
+  })
+}
