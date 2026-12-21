@@ -82,18 +82,18 @@ export function resize(node: Layout, path: string, ratio: number): Layout {
   return { ...node, [side]: resize(node[side], path.slice(1), ratio) }
 }
 
-export function defaultLayout(chart: TabId, company: TabId, chat: TabId): Layout {
+export function defaultLayout(chart: Group, company: Group, chat: Group): Layout {
   return {
     kind: 'split',
     axis: 'row',
     ratio: 0.66,
-    first: group(chart),
+    first: chart,
     second: {
       kind: 'split',
       axis: 'column',
       ratio: 0.43,
-      first: group(company),
-      second: group(chat),
+      first: company,
+      second: chat,
     },
   }
 }

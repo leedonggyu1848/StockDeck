@@ -1,0 +1,170 @@
+import { type ChartState, chartState } from '../chart/model.ts'
+import type { CompanyState } from '../company/model.ts'
+import type { ChatState } from '../chat/model.ts'
+import { samsung, type Listing } from '../market/catalog.ts'
+import {
+  activate,
+  defaultLayout,
+  group,
+  groups,
+  insertTab,
+  locate,
+  removeTab,
+  resize,
+  tabIds,
+  type Group,
+  type Destination,
+  type Layout,
+  type TabId,
+} from './layout.ts'
+
+export type Panel = ChartState | CompanyState | ChatState
+export type Kind = Panel['kind']
+export const labels = { chart: '차트', company: '회사정보', chat: 'AI 채팅' } satisfies Record<
+  Kind,
+  string
+>
+export type Theme = 'dark' | 'light'
+export type Workspace = {
+  layout: Layout | null
+  panels: Partial<Record<TabId, Panel>>
+  current: TabId | null
+  maximized: boolean
+  theme: Theme
+}
+
+export function createPanel(kind: Kind, stock: Listing = samsung): Panel {
+  switch (kind) {
+    case 'chart':
+      return chartState(stock)
+    case 'company':
+      return { kind, stock, section: '개요' }
+    case 'chat':
+      return { kind, stock, draft: '', questions: [] }
+  }
+}
+
+export function initialWorkspace(): Workspace {
+  return {
+    layout: defaultLayout(group('tab-chart'), group('tab-company'), group('tab-chat')),
+    current: 'tab-chart',
+    maximized: false,
+    theme: 'dark',
+    panels: {
+      'tab-chart': createPanel('chart'),
+      'tab-company': createPanel('company'),
+      'tab-chat': {
+        kind: 'chat',
+        stock: samsung,
+        draft: '',
+        questions: [{ stock: samsung, text: '삼성전자 RSI 전략과 단순 보유를 비교해 줘.' }],
+      },
+    },
+  }
+}
+
+export type Action =
+  | { type: 'select' | 'close' | 'maximize'; id: TabId }
+  | { type: 'edit'; id: TabId; panel: Panel }
+  | { type: 'open'; id: TabId; anchor: TabId | null; where: Destination; panel: Panel }
+  | { type: 'move'; id: TabId; anchor: TabId; where: Destination }
+  | { type: 'resize'; path: string; ratio: number }
+  | { type: 'theme' | 'merge' | 'arrange' }
+
+export function newTab(): TabId {
+  return `tab-${crypto.randomUUID()}`
+}
+
+function arrange(state: Workspace): Workspace {
+  const panels = { ...state.panels }
+  const ids = tabIds(state.layout)
+  const byKind = (kind: Kind) => ids.filter((id) => panels[id]?.kind === kind)
+  function forKind(kind: Kind): Group {
+    const related = byKind(kind)
+    const id: TabId = `tab-${kind}`
+    if (!related.length) {
+      panels[id] = createPanel(kind)
+      return group(id)
+    }
+    return {
+      kind: 'group',
+      tabs: related,
+      active: related.find((t) => t === state.current) ?? related[0] ?? id,
+    }
+  }
+  const chart = forKind('chart'),
+    company = forKind('company'),
+    chat = forKind('chat')
+  return {
+    ...state,
+    layout: defaultLayout(chart, company, chat),
+    panels,
+    current: state.current ?? chart.active,
+    maximized: false,
+  }
+}
+export function reduceWorkspace(state: Workspace, action: Action): Workspace {
+  const { layout, current } = state
+  switch (action.type) {
+    case 'theme':
+      return { ...state, theme: state.theme === 'dark' ? 'light' : 'dark' }
+    case 'edit':
+      if (state.panels[action.id]?.kind !== action.panel.kind) return state
+      return { ...state, panels: { ...state.panels, [action.id]: action.panel } }
+    case 'open':
+      return {
+        ...state,
+        layout: insertTab(layout, action.id, action.anchor, action.where),
+        panels: { ...state.panels, [action.id]: action.panel },
+        current: action.id,
+        maximized: state.maximized && action.where === 'center',
+      }
+    case 'move': {
+      if (!locate(layout, action.id) || !locate(layout, action.anchor)) return state
+      return {
+        ...state,
+        layout: insertTab(layout, action.id, action.anchor, action.where),
+        current: action.id,
+        maximized: false,
+      }
+    }
+    case 'close': {
+      if (!layout || !state.panels[action.id]) return state
+      const remaining = removeTab(layout, action.id)
+      const panels = { ...state.panels }
+      delete panels[action.id]
+      const neighbor = locate(layout, action.id)?.tabs.find((id) => id !== action.id)
+      const next = neighbor ? locate(remaining, neighbor)?.active : groups(remaining)[0]?.active
+      return {
+        ...state,
+        layout: remaining,
+        panels,
+        current: current === action.id ? (next ?? null) : current,
+        maximized: state.maximized && !!remaining,
+      }
+    }
+    case 'maximize':
+    case 'select': {
+      if (!layout || !state.panels[action.id]) return state
+      if (action.type === 'select' && action.id === current) return state
+      return {
+        ...state,
+        current: action.id,
+        layout: activate(layout, action.id),
+        maximized: action.type === 'maximize' ? !state.maximized : state.maximized,
+      }
+    }
+    case 'resize':
+      return layout ? { ...state, layout: resize(layout, action.path, action.ratio) } : state
+    case 'merge':
+      return current
+        ? {
+            ...state,
+            layout: { kind: 'group', tabs: tabIds(layout), active: current },
+            maximized: false,
+          }
+        : state
+    case 'arrange':
+      return arrange(state)
+  }
+}

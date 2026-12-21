@@ -12,7 +12,7 @@ import {
   resize,
   tabIds,
 } from '../src/workspace/layout.ts'
-const initial = defaultLayout('tab-a', 'tab-b', 'tab-c')
+const initial = defaultLayout(group('tab-a'), group('tab-b'), group('tab-c'))
 
 test('그룹 간 이동 후 빈 그룹을 합치고 탭 재정렬과 선택을 보존한다', () => {
   let tree = insertTab(initial, 'tab-c', 'tab-b', 'before')
