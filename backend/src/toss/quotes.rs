@@ -55,6 +55,25 @@ struct Details {
     liquidation_trading: Option<bool>,
 }
 
+pub(super) fn valid_number(s: &str) -> bool {
+    s.parse::<f64>().is_ok_and(|n| n.is_finite() && n >= 0.)
+}
+
+impl Orderbook {
+    pub(super) fn validate(&self) -> Result<()> {
+        if self.currency != "KRW"
+            || self
+                .asks
+                .iter()
+                .chain(&self.bids)
+                .any(|r| !valid_number(&r.price) || !valid_number(&r.volume))
+        {
+            return Err(Error::InvalidData);
+        }
+        Ok(())
+    }
+}
+
 pub(super) async fn price(State(app): State<App>, Path(code): Path<String>) -> Result<Json<Price>> {
     check_stock(&code)?;
     let prices: Vec<Price> = app
@@ -62,11 +81,14 @@ pub(super) async fn price(State(app): State<App>, Path(code): Path<String>) -> R
         .http
         .get(Group::Quotes, "prices", &[("symbols", &code)])
         .await?;
-    prices
+    let price = prices
         .into_iter()
-        .find(|p| p.symbol == code && p.currency == "KRW")
-        .map(Json)
-        .ok_or(Error::NotFound)
+        .find(|p| p.symbol == code)
+        .ok_or(Error::NotFound)?;
+    if price.currency != "KRW" || !valid_number(&price.last_price) {
+        return Err(Error::InvalidData);
+    }
+    Ok(Json(price))
 }
 
 pub(super) async fn orderbook(
@@ -79,9 +101,7 @@ pub(super) async fn orderbook(
         .http
         .get(Group::Quotes, "orderbook", &[("symbol", &code)])
         .await?;
-    if book.currency != "KRW" {
-        return Err(Error::InvalidData);
-    }
+    book.validate()?;
     Ok(Json(book))
 }
 

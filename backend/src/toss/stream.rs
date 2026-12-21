@@ -1,6 +1,9 @@
 //! 모든 탭에서 시세 전용 웹소켓 하나를 공유한다. 브라우저에는 검증된 체결가와
 //! 호가만 SSE로 전달하고, 마지막 구독이 끊기면 외부 연결도 닫는다.
-use super::{Transport, check_stock, quotes::Orderbook};
+use super::{
+    Transport, check_stock,
+    quotes::{Orderbook, valid_number},
+};
 use crate::{
     api::App,
     error::{Error, Result},
@@ -147,6 +150,10 @@ pub(super) async fn subscribe(
         return Err(Error::MissingKey);
     }
     let lease = app.toss.feed.join(topics)?;
+    Ok(events(lease))
+}
+
+fn events(lease: Lease) -> Sse<impl Stream<Item = std::result::Result<Event, Infallible>>> {
     let events = stream::unfold(lease, |mut lease| async move {
         loop {
             let update = match lease.rx.recv().await {
@@ -172,7 +179,7 @@ pub(super) async fn subscribe(
             return Some((Ok(event), lease));
         }
     });
-    Ok(Sse::new(events).keep_alive(KeepAlive::default()))
+    Sse::new(events).keep_alive(KeepAlive::default())
 }
 
 fn declaration(topics: &Topics) -> Message {
@@ -210,6 +217,12 @@ fn frame(text: &str) -> Result<Option<Update>> {
                     let data = &json["data"];
                     let price = data["price"].as_str().ok_or(Error::InvalidData)?;
                     let timestamp = data["timestamp"].as_str().ok_or(Error::InvalidData)?;
+                    if data["currency"] != "KRW"
+                        || !valid_number(price)
+                        || chrono::DateTime::parse_from_rfc3339(timestamp).is_err()
+                    {
+                        return Err(Error::InvalidData);
+                    }
                     Ok(Some(Update::Trade {
                         code,
                         price: price.to_owned(),
@@ -217,8 +230,9 @@ fn frame(text: &str) -> Result<Option<Update>> {
                     }))
                 }
                 "orderbook:kr" => {
-                    let book = serde_json::from_value(json["data"].take())
+                    let book: Orderbook = serde_json::from_value(json["data"].take())
                         .map_err(|_| Error::InvalidData)?;
+                    book.validate()?;
                     Ok(Some(Update::Book { code, book }))
                 }
                 _ => Ok(None),
@@ -267,7 +281,7 @@ async fn session(
     let socket = timeout(Duration::from_secs(10), connect_async(request))
         .await
         .map_err(|_| Error::Unavailable)?;
-    let (mut ws, _) = match socket {
+    let (ws, _) = match socket {
         Ok(res) => res,
         Err(tokio_tungstenite::tungstenite::Error::Http(response)) if response.status() == 401 => {
             http.invalidate(&token).await;
@@ -275,6 +289,18 @@ async fn session(
         }
         _ => return Err(Error::Unavailable),
     };
+    let result = drive(ws, topics, updates).await;
+    if matches!(result, Err(Error::Unauthorized)) {
+        http.invalidate(&token).await;
+    }
+    result
+}
+
+async fn drive<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
+    mut ws: tokio_tungstenite::WebSocketStream<S>,
+    topics: &mut watch::Receiver<Topics>,
+    updates: &Updates,
+) -> Result<()> {
     let keep = Duration::from_secs(60);
     let mut heartbeat = interval_at(Instant::now() + keep, keep);
     let rate = RateLimit::new(220);
@@ -306,14 +332,8 @@ async fn session(
                 match msg{
                     Some(Ok(Message::Text(v)))=>{
                         last=Instant::now();
-                        match frame(v.as_str()){
-                            Ok(Some(event))=>{let _=updates.send(Arc::new(event));}
-                            Ok(None)=>{}
-                            Err(Error::Unauthorized)=>{
-                                http.invalidate(&token).await;
-                                return Err(Error::Unauthorized)
-                            }
-                            Err(e)=>return Err(e),
+                        if let Some(event)=frame(v.as_str())? {
+                            let _=updates.send(Arc::new(event));
                         }
                     }
                     Some(Ok(Message::Close(_)))|Some(Err(_))|None=>return Err(Error::Unavailable),
@@ -359,9 +379,62 @@ mod tests {
         drop(b);
         assert!(hub.topics.borrow().is_empty());
     }
+    #[tokio::test]
+    async fn websocket_to_sse_filters_symbols_and_closes_the_last_subscription() {
+        use axum::response::IntoResponse;
+        use tokio_tungstenite::{WebSocketStream, tungstenite::protocol::Role};
+        let hub = Hub::new(Arc::new(Transport::new(reqwest::Client::new(), None)));
+        let lease = hub
+            .join(
+                Symbols {
+                    trade: "005930".into(),
+                    book: "005930".into(),
+                }
+                .topics()
+                .unwrap(),
+            )
+            .unwrap();
+        let mut topics = hub.topics.subscribe();
+        let updates = hub.updates.clone();
+        let (client, server) = tokio::io::duplex(8192);
+        let client = WebSocketStream::from_raw_socket(client, Role::Client, None).await;
+        let mut server = WebSocketStream::from_raw_socket(server, Role::Server, None).await;
+        let task = tokio::spawn(async move { drive(client, &mut topics, &updates).await });
+        let limit = Duration::from_secs(3);
+        let declared = timeout(limit, server.next())
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap()
+            .into_text()
+            .unwrap();
+        assert!(declared.contains("trade:kr") && declared.contains("orderbook:kr"));
+        let body = events(lease).into_response().into_body();
+        let mut seen = hub.updates.subscribe();
+        for msg in [
+            json!({"type":"subscriptions","subscribed":["trade:kr:005930","orderbook:kr:005930"]}),
+            json!({"type":"message","topic":"trade:kr:000660","data":{"currency":"KRW","price":"150001","timestamp":"2026-12-21T09:01:00+09:00"}}),
+            json!({"type":"message","topic":"trade:kr:005930","data":{"currency":"KRW","price":"72000","timestamp":"2026-12-21T09:01:00+09:00","volume":"120"}}),
+            json!({"type":"message","topic":"orderbook:kr:005930","data":{"currency":"KRW","asks":[{"price":"72100","volume":"8500"}],"bids":[],"timestamp":"2026-12-21T09:01:01+09:00"}}),
+        ] {
+            server.send(Message::text(msg.to_string())).await.unwrap();
+            timeout(limit, seen.recv()).await.unwrap().unwrap();
+        }
+        hub.stop();
+        let bytes = timeout(limit, axum::body::to_bytes(body, 8192))
+            .await
+            .unwrap()
+            .unwrap();
+        let text = std::str::from_utf8(&bytes).unwrap();
+        assert_eq!(text.matches("data:").count(), 3);
+        assert!(text.contains("72000") && text.contains("72100") && !text.contains("000660"));
+        assert!(timeout(limit, task).await.unwrap().unwrap().is_ok());
+        assert!(hub.topics.borrow().is_empty());
+    }
+
     #[test]
     fn only_passes_public_quote_fields_to_browser() {
-        let trade = r#"{"type":"message","topic":"trade:kr:005930","data":{"price":"21800","timestamp":"2026-12-21T09:15:00+09:00","ignored":"secret"}}"#;
+        let trade = r#"{"type":"message","topic":"trade:kr:005930","data":{"price":"21800","currency":"KRW","timestamp":"2026-12-21T09:15:00+09:00","ignored":"secret"}}"#;
         let event = frame(trade).unwrap().unwrap();
         let result = serde_json::to_string(&event).unwrap();
         assert!(result.contains("21800") && !result.contains("secret"));
