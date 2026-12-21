@@ -35,3 +35,8 @@ test('명시한 종목과 기간으로 모의 응답을 계산한다', () => {
   assert.equal(result.report.strategy, '이동평균')
   assert.ok(result.report.fills.length > 0)
 })
+
+test('백테스트 붙여쓰기와 띄어쓰기를 모두 인식한다', () => {
+  for (const text of ['백테스트', '백 테스트'])
+    assert.equal(reply({ stock: samsung, text }).kind, 'simulation')
+})

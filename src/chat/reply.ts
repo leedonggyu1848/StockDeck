@@ -21,7 +21,7 @@ type Reply =
   | { kind: 'help' }
 
 export function reply({ text, stock }: Question): Reply {
-  if (/rsi|백s*테스트|이동평균|이평선|골든크로스|전략/i.test(text)) {
+  if (/rsi|백\s*테스트|이동평균|이평선|골든크로스|전략/i.test(text)) {
     const strategy = /이동평균|이평선|골든크로스/.test(text) ? '이동평균' : 'RSI'
     const years = Number(text.match(/(?:^|\D)([1-5])\s*년/)?.[1] ?? 3)
     const report = simulate(getBars(stock), strategy, years)
