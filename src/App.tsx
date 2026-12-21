@@ -1,3 +1,105 @@
+import { useEffect, useLayoutEffect, useReducer, useState } from 'react'
+import { day } from './market/format.ts'
+import { sampleEnd } from './market/mock.ts'
+import { Icon, IconButton } from './ui/Icon.tsx'
+import { Popover } from './ui/Popover.tsx'
+import { Desk } from './workspace/Desk.tsx'
+import { AddButton, LayoutMenu } from './workspace/Menus.tsx'
+import { Commands } from './workspace/commands.tsx'
+import { reduceWorkspace, type Workspace } from './workspace/state.ts'
+import { loadWorkspace, serialize, storageKey } from './workspace/storage.ts'
+import './ui/base.css'
+import './workspace/workspace.css'
+
+function useWorkspaceSave(state: Workspace) {
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    const save = () => {
+      try {
+        localStorage.setItem(storageKey, serialize(state))
+        setFailed(false)
+      } catch {
+        setFailed(true)
+      }
+    }
+    const timer = window.setTimeout(save, 180)
+    window.addEventListener('pagehide', save)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('pagehide', save)
+    }
+  }, [state])
+  return failed
+}
+
 export function App() {
-  return <main>Orbit · 투자 워크스페이스</main>
+  const [state, dispatch] = useReducer(reduceWorkspace, undefined, loadWorkspace)
+  const failed = useWorkspaceSave(state)
+  const active = state.current ? state.panels[state.current] : undefined
+  const dark = state.theme === 'dark'
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = state.theme
+  }, [state.theme])
+  return (
+    <Commands.Provider value={dispatch}>
+      <div className="app">
+        <header className="topbar row">
+          <div className="brand row">
+            <img src="/orbit.svg" alt="" width="28" height="28" />
+            Orbit
+          </div>
+          <span className="divider" />
+          <span className="workspace-title">투자 워크스페이스</span>
+          <div className="push row">
+            <AddButton anchor={state.current} active={active} global />
+            <LayoutMenu />
+            <span className="divider" />
+            <IconButton
+              icon={dark ? 'sun' : 'moon'}
+              size={18}
+              label={dark ? '라이트 모드' : '다크 모드'}
+              onClick={() => dispatch({ type: 'theme' })}
+            />
+            <Popover
+              label="사용 방법"
+              align="right"
+              trigger={<Icon name="help" size={18} />}
+              popupClass="help"
+            >
+              {() => (
+                <>
+                  <b>워크스페이스 사용 방법</b>
+                  <p>
+                    창 추가에서 새 탭이나 분할 방향을 선택하세요. 탭을 다른 창 가운데로 끌면
+                    합쳐지고 가장자리에 놓으면 분할돼요.
+                  </p>
+                  <p>
+                    탭을 더블클릭하면 확대하거나 원래 배치로 돌아가요. 창 경계는 드래그하거나 화살표
+                    키로 조절할 수 있어요.
+                  </p>
+                  <p>
+                    차트에서 휠로 확대하고 드래그로 이동해요. 그리기 도구를 선택한 뒤 차트 위를
+                    드래그하세요.
+                  </p>
+                  <p>모든 시세와 대화는 로컬 예시예요. 창 구성과 대화가 이 브라우저에 저장돼요.</p>
+                </>
+              )}
+            </Popover>
+          </div>
+        </header>
+        <Desk state={state} />
+        <footer className="status row">
+          <span className="status-dot" />
+          목데이터
+          <span className="divider" />
+          {day(sampleEnd)} 기준
+          <span className="push" role="status">
+            {failed ? '저장 공간을 확인하세요' : '로컬 자동 저장'}
+          </span>
+          <span className="divider" />
+          KRX · KRW
+        </footer>
+      </div>
+    </Commands.Provider>
+  )
 }

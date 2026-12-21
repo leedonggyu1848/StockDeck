@@ -1,0 +1,189 @@
+import { useRef, useState, useLayoutEffect, type DragEvent } from 'react'
+import { Icon, IconButton } from '../ui/Icon.tsx'
+import { isTabId, type Group, type Destination, type TabId } from './layout.ts'
+import { labels, type Panel, type Workspace } from './state.ts'
+import { AddButton, TabOptions } from './Menus.tsx'
+import { useCommands } from './commands.tsx'
+import { PanelView } from './PanelView.tsx'
+
+const dragType = 'application/x-orbit-tab'
+
+function dropArea(e: DragEvent<HTMLElement>): Destination {
+  const rect = e.currentTarget.getBoundingClientRect()
+  const x = (e.clientX - rect.left) / rect.width
+  const y = (e.clientY - rect.top) / rect.height
+  if (y < 0.15) return 'center'
+  if (x < 0.22) return 'left'
+  if (x > 0.78) return 'right'
+  if (y < 0.32) return 'top'
+  if (y > 0.73) return 'bottom'
+  return 'center'
+}
+
+function tabTitle(panel: Panel) {
+  return panel.kind === 'chat' ? labels.chat : panel.stock.name + ' · ' + labels[panel.kind]
+}
+
+type Props = { group: Group; state: Workspace; compact: boolean }
+export function TabGroup({ group, state, compact }: Props) {
+  const dispatch = useCommands()
+  const [hint, setHint] = useState<Destination | null>(null)
+  const strip = useRef<HTMLDivElement>(null)
+  const id = group.active
+  const panel = state.panels[id]
+  const selected = state.current === id
+
+  useLayoutEffect(() => {
+    const container = strip.current
+    const active = container?.querySelector<HTMLElement>('.is-active')
+    if (container && active) {
+      if (active.offsetLeft < container.scrollLeft) container.scrollLeft = active.offsetLeft
+      else if (
+        active.offsetLeft + active.offsetWidth >
+        container.clientWidth + container.scrollLeft
+      )
+        container.scrollLeft = active.offsetLeft + active.offsetWidth - container.clientWidth
+    }
+  }, [id, group.tabs])
+  if (!panel) return null
+  const canDrag = !compact && !state.maximized
+
+  function drop(e: DragEvent, where: Destination, target: TabId) {
+    e.preventDefault()
+    e.stopPropagation()
+    setHint(null)
+    const source = e.dataTransfer.getData(dragType)
+    if (!isTabId(source)) return
+    const anchor = source === target ? group.tabs.find((tab) => tab !== source) : target
+    if (anchor) dispatch({ type: 'move', id: source, anchor, where })
+  }
+  return (
+    <section
+      data-kind={panel.kind}
+      className={'pane' + (selected ? ' focused' : '')}
+      aria-label={tabTitle(panel)}
+      onDragOver={(e) => {
+        if (!canDrag || !e.dataTransfer.types.includes(dragType)) return
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'move'
+        setHint(dropArea(e))
+      }}
+      onDragLeave={(e) => {
+        if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget))
+          setHint(null)
+      }}
+      onDrop={(e) => drop(e, dropArea(e), id)}
+    >
+      <div className="tab-bar">
+        <div
+          className="tabs"
+          role="tablist"
+          ref={strip}
+          aria-label="열린 탭"
+          onWheel={(e) => {
+            if (strip.current) strip.current.scrollLeft += e.deltaY
+          }}
+        >
+          {group.tabs.map((tab, index) => {
+            const doc = state.panels[tab]
+            if (!doc) return null
+            const title = tabTitle(doc)
+            return (
+              <div
+                className={'tab' + (id === tab ? ' is-active' : '')}
+                key={tab}
+                draggable={canDrag}
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = 'move'
+                  e.dataTransfer.setData(dragType, tab)
+                }}
+                onDrop={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect()
+                  if (e.dataTransfer.getData(dragType) === tab) {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    setHint(null)
+                    return
+                  }
+                  drop(e, e.clientX < rect.left + rect.width / 2 ? 'before' : 'after', tab)
+                }}
+                onDragOver={(e) => {
+                  if (e.dataTransfer.types.includes(dragType)) {
+                    e.stopPropagation()
+                    e.preventDefault()
+                    setHint(null)
+                  }
+                }}
+              >
+                <button
+                  className="tab-main"
+                  role="tab"
+                  aria-selected={id === tab}
+                  onClick={() => dispatch({ type: 'select', id: tab })}
+                  onDoubleClick={() => {
+                    if (!compact) dispatch({ type: 'maximize', id: tab })
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Delete') dispatch({ type: 'close', id: tab })
+                    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                      const next =
+                        (index + (e.key === 'ArrowRight' ? 1 : -1) + group.tabs.length) %
+                        group.tabs.length
+                      const target = group.tabs[next]
+                      if (target) {
+                        dispatch({ type: 'select', id: target })
+                        strip.current
+                          ?.querySelectorAll<HTMLButtonElement>('[role=tab]')
+                          [next]?.focus()
+                      }
+                    }
+                  }}
+                  title={title}
+                >
+                  <Icon name={doc.kind} size={15} />
+                  <span>{title}</span>
+                </button>
+                <IconButton
+                  className="tab-close"
+                  size={13}
+                  label={title + ' 닫기'}
+                  icon="close"
+                  onClick={() => dispatch({ type: 'close', id: tab })}
+                />
+              </div>
+            )
+          })}
+        </div>
+        <AddButton anchor={id} active={panel} />
+        <div className="push row pane-actions">
+          {!compact && (
+            <IconButton
+              size={14}
+              icon={state.maximized ? 'restore' : 'maximize'}
+              label={state.maximized ? '창 복원' : '창 확대'}
+              onClick={() => dispatch({ type: 'maximize', id })}
+            />
+          )}
+          {!compact && <TabOptions group={group} panel={panel} />}
+        </div>
+      </div>
+      <div
+        className="pane-content"
+        role="tabpanel"
+        onPointerDownCapture={() => {
+          if (!selected) dispatch({ type: 'select', id })
+        }}
+        onFocusCapture={() => {
+          if (!selected) dispatch({ type: 'select', id })
+        }}
+      >
+        <PanelView key={id} id={id} panel={panel} theme={state.theme} />
+      </div>
+      {hint && (
+        <div className={'drop-zone zone-' + hint}>
+          {hint === 'center' ? '탭으로 이동' : '창 분할'}
+        </div>
+      )}
+    </section>
+  )
+}
