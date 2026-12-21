@@ -43,6 +43,22 @@ test('모든 창을 닫아도 다시 열고 복구할 수 있다', () => {
   assert.deepEqual(deserialize(serialize(state)), state)
 })
 
+test('전체 구간이나 긴 과거 이력을 보고 저장한 차트의 봉 수와 위치를 복원한다', () => {
+  const state = initialWorkspace()
+  const id = 'tab-chart'
+  for (const view of [
+    { count: 2600, offset: 0 },
+    { count: 15000, offset: 11000 },
+  ]) {
+    const edited = reduceWorkspace(state, {
+      type: 'edit',
+      id,
+      panel: { ...state.panels[id], ...view },
+    })
+    assert.deepEqual(deserialize(serialize(edited)), edited)
+  }
+})
+
 test('비정상 저장 데이터는 거부한다', () => {
   const snapshot = serialize(initialWorkspace())
   for (const raw of [
@@ -50,6 +66,8 @@ test('비정상 저장 데이터는 거부한다', () => {
     '{}',
     snapshot.replace('"005930"', '"000000"'),
     snapshot.replace('"count":120', '"count":"110"'),
+    snapshot.replace('"count":120', '"count":9007199254740992'),
+    snapshot.replace('"offset":0', '"offset":-1'),
     snapshot.replace('"rsi"', '"bad"'),
     snapshot.replace('"questions":[', '"questions":[{},'),
   ])

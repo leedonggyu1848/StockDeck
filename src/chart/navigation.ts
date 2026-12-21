@@ -1,5 +1,5 @@
 import { clamp, viewport, zoom, type Geometry, type Location, type Viewport } from './geometry.ts'
-import { autoPrice, standard, type Display } from './options.ts'
+import { autoPrice, maxPadding, standard, type Display } from './options.ts'
 
 export type ViewChange = Partial<Viewport> & { display?: Partial<Display> }
 export type DragView = { kind: 'pan' | 'price' | 'time'; origin: Location; geometry: Geometry }
@@ -28,7 +28,7 @@ export function dragView(
       ? Math.min(movement, Math.round(margin / fraction))
       : 0
   const offset = overflow - recover
-  const space = clamp(padding + (Math.max(0, -overflow) - recover) * fraction, 0, 0.6)
+  const space = clamp(padding + (Math.max(0, -overflow) - recover) * fraction, 0, maxPadding)
   const count = Math.round(((1 - space) * g.plotWidth) / g.step)
   return {
     ...viewport({ offset, count }, total),

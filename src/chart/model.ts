@@ -59,13 +59,11 @@ export function restoreChart(value: Record<string, unknown>, stock: Listing): Ch
   if (
     !oneOf(interval, intervals) ||
     typeof count !== 'number' ||
-    !Number.isInteger(count) ||
+    !Number.isSafeInteger(count) ||
     count < 10 ||
-    count > 600 ||
     typeof offset !== 'number' ||
-    !Number.isInteger(offset) ||
+    !Number.isSafeInteger(offset) ||
     offset < 0 ||
-    offset > 10000 ||
     !Array.isArray(rules) ||
     !rules.every(isRule) ||
     !isCompare(compare) ||

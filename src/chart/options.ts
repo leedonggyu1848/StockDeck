@@ -3,6 +3,7 @@ import { between, isColor } from './studies/config.ts'
 
 export const chartTypes = ['캔들', '선', '영역', '하이킨 아시'] as const
 export const scales = ['일반', '로그', '백분율'] as const
+export const maxPadding = 0.6
 export type Display = {
   type: (typeof chartTypes)[number]
   scale: (typeof scales)[number]
@@ -41,7 +42,7 @@ export function isDisplay(v: unknown): v is Display {
     typeof v.axis === 'boolean' &&
     typeof v.lastPrice === 'boolean' &&
     [v.background, v.rising, v.falling].every((color) => color === '' || isColor(color)) &&
-    between(v.padding, 0, 0.6) &&
+    between(v.padding, 0, maxPadding) &&
     between(v.yZoom, 0.2, 8) &&
     between(v.yShift, -3, 3)
   )

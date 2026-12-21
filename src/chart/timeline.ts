@@ -1,4 +1,5 @@
 import { dayMs, minuteMs, type Bar, type Interval } from '../market/series.ts'
+import { maxPadding } from './options.ts'
 
 type Stamp = Pick<Bar, 'time'>
 
@@ -24,8 +25,9 @@ export function timeline(bars: readonly Bar[], interval: Interval): readonly Sta
   const times: Stamp[] = [...bars]
   let time = bars.at(-1)?.time
   if (time == null) return bars
-  // 500봉을 표시하고 60% 여백을 둔 경우에도 드로잉을 이어갈 수 있다.
-  for (let i = 0; i < 752; i++) {
+  // 전체 이력을 최대 여백과 함께 표시할 때 오른쪽 경계까지 좌표를 확보한다.
+  const lastIndex = Math.ceil(bars.length / (1 - maxPadding))
+  while (times.length <= lastIndex) {
     time = nextTime(time, interval)
     times.push({ time })
   }

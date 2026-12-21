@@ -7,7 +7,7 @@ import { findListing } from '../market/catalog.ts'
 import { isRecord } from '../validation.ts'
 import { palette } from './canvas.ts'
 import { restoreChart, type ChartState } from './model.ts'
-import { standard, scales, chartTypes, type Display } from './options.ts'
+import { standard, scales, chartTypes, maxPadding, type Display } from './options.ts'
 
 type SettingsProps = { value: Display; save: (display: Display) => void; close: () => void }
 export function ChartSettings({ value, save, close }: SettingsProps) {
@@ -97,7 +97,7 @@ export function ChartSettings({ value, save, close }: SettingsProps) {
             type="range"
             aria-label="오른쪽 여백"
             min={0}
-            max={60}
+            max={maxPadding * 100}
             step={0.5}
             value={draft.padding * 100}
             onChange={(e) => set({ ...draft, padding: Number(e.target.value) / 100 })}

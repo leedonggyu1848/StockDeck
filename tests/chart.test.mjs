@@ -2,8 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sma, ema, bollinger, macd, rsi, calculate } from '../src/chart/indicators.ts'
 import { geometry, viewport, zoom } from '../src/chart/geometry.ts'
+import { standard } from '../src/chart/options.ts'
 import { samsung } from '../src/market/catalog.ts'
 import { getBars } from '../src/market/mock.ts'
+import { intervals } from '../src/market/series.ts'
 import { definitions, defaultStudy } from '../src/chart/model.ts'
 
 test('지표의 초기 구간은 비우고 평균과 표준편차 및 RSI를 계산한다', () => {
@@ -27,6 +29,42 @@ test('확대 시 기준점과 과거 조회 범위를 유지한다', () => {
   assert.deepEqual(viewport({ count: 1, offset: 2000 }, 110), { count: 15, offset: 95 })
 })
 
+test('축소하면 모든 주기에서 과거 위치와 무관하게 첫 봉부터 마지막 봉까지 표시한다', () => {
+  for (const interval of intervals) {
+    const bars = getBars(samsung, interval)
+    const total = bars.length
+    for (const anchor of [0, 0.5, 1]) {
+      let view = viewport({ count: 60, offset: Math.floor(total / 3) }, total)
+      for (let i = 0; i < 40 && view.count < total; i++) view = zoom(view, total, 1.16, anchor)
+      assert.deepEqual(view, { count: total, offset: 0 })
+      assert.deepEqual(zoom(view, total, 1.3, anchor), view)
+      const g = geometry({ width: 380, height: 440 }, bars, [], view, { interval })
+      assert.equal(g.visible[0], bars[0])
+      assert.equal(g.visible.at(-1), bars.at(-1))
+      assert.equal(g.indexAt(g.x(total - 1)), total - 1)
+      assert.equal(g.indexAt(g.x(0)), 0)
+    }
+  }
+  assert.deepEqual(viewport({ count: 50000, offset: 1000 }, 48000), { count: 48000, offset: 0 })
+})
+
+test('전체 구간을 표시해도 오른쪽 최대 여백 끝까지 도형의 시간 좌표를 구분한다', () => {
+  const bars = getBars(samsung, '5분')
+  const g = geometry(
+    { width: 820, height: 480 },
+    bars,
+    [],
+    { count: bars.length, offset: 0 },
+    { interval: '5분', display: { ...standard, padding: 0.6 } },
+  )
+  const x = g.plotWidth - g.step / 2
+  const point = g.unproject({ x, y: 180 })
+  assert.ok(point.time > bars.at(-1).time)
+  assert.ok(Math.abs(g.project(point).x - x) < 1e-6)
+  assert.equal(g.timeIndexAt(x) - g.timeIndexAt(x - g.step), 1)
+  assert.equal(g.visible.length, bars.length)
+})
+
 test('도형 좌표는 너비와 보조지표 영역이 바뀌어도 같은 시점·가격으로 돌아온다', () => {
   const bars = getBars(samsung)
   const mark = { time: bars.at(-55).time, price: bars.at(-55).close }
@@ -39,7 +77,6 @@ test('도형 좌표는 너비와 보조지표 영역이 바뀌어도 같은 시�
 })
 
 test('로그·백분율 축과 여백, 가격 및 시간 축 드래그, 자석과 날짜 이동', async () => {
-  const { standard } = await import('../src/chart/options.ts')
   const { atDate } = await import('../src/chart/geometry.ts')
   const { dragView } = await import('../src/chart/navigation.ts')
   const data = getBars(samsung)
@@ -65,7 +102,6 @@ test('로그·백분율 축과 여백, 가격 및 시간 축 드래그, 자석�
 })
 
 test('오른쪽 여백에 그린 도형은 실제 시세와 분리되고 드래그를 되돌리면 배율이 유지된다', async () => {
-  const { standard } = await import('../src/chart/options.ts')
   const { nextTime } = await import('../src/chart/timeline.ts')
   const { dragView } = await import('../src/chart/navigation.ts')
   const data = getBars(samsung)

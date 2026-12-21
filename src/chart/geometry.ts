@@ -15,7 +15,7 @@ export type Location = { x: number; y: number }
 export const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v))
 
 export function viewport(view: Viewport, total: number) {
-  const count = clamp(Math.round(view.count), Math.min(total, 15), Math.min(total, 500))
+  const count = clamp(Math.round(view.count), Math.min(total, 15), total)
   const offset = clamp(Math.round(view.offset), 0, total - count)
   return { count, offset }
 }
