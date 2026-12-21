@@ -1,3 +1,5 @@
+import { WorkspaceDialog } from './WorkspaceDialog.tsx'
+import type { Workspace } from './state.ts'
 import { useState } from 'react'
 import { Icon } from '../ui/Icon.tsx'
 import { Popover } from '../ui/Popover.tsx'
@@ -112,45 +114,60 @@ export function TabOptions({ group, panel }: { group: Group; panel: Panel }) {
   )
 }
 
-export function LayoutMenu() {
+export function LayoutMenu({ state }: { state: Workspace }) {
+  const [manage, show] = useState(false)
   const dispatch = useCommands()
   return (
-    <Popover
-      label="레이아웃"
-      align="right"
-      className="layout-button"
-      trigger={
-        <>
-          <Icon name="layout" />
-          <span>레이아웃</span>
-          <Icon name="chevron" size={13} />
-        </>
-      }
-    >
-      {(close) => (
-        <>
-          <div className="menu-label">창 배치</div>
-          <button
-            className="menu-item"
-            onClick={() => {
-              dispatch({ type: 'arrange' })
-              close()
-            }}
-          >
+    <>
+      {manage && <WorkspaceDialog state={state} close={() => show(false)} />}
+      <Popover
+        label="레이아웃"
+        align="right"
+        className="layout-button"
+        trigger={
+          <>
             <Icon name="layout" />
-            기본 배치로 정리
-          </button>
-          <button
-            className="menu-item"
-            onClick={() => {
-              dispatch({ type: 'merge' })
-              close()
-            }}
-          >
-            <Icon name="layers" />한 그룹에 모으기
-          </button>
-        </>
-      )}
-    </Popover>
+            <span>레이아웃</span>
+            <Icon name="chevron" size={13} />
+          </>
+        }
+      >
+        {(close) => (
+          <>
+            <button
+              className="menu-item"
+              onClick={() => {
+                close()
+                show(true)
+              }}
+            >
+              <Icon name="save" />
+              작업공간 저장 · 불러오기
+            </button>
+            <hr />
+            <div className="menu-label">창 배치</div>
+            <button
+              className="menu-item"
+              onClick={() => {
+                dispatch({ type: 'arrange' })
+                close()
+              }}
+            >
+              <Icon name="layout" />
+              기본 배치로 정리
+            </button>
+            <button
+              className="menu-item"
+              onClick={() => {
+                dispatch({ type: 'merge' })
+                close()
+              }}
+            >
+              <Icon name="layers" />한 그룹에 모으기
+            </button>
+          </>
+        )}
+      </Popover>
+    </>
   )
 }

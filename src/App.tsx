@@ -51,7 +51,7 @@ export function App() {
           <span className="workspace-title">투자 워크스페이스</span>
           <div className="push row">
             <AddButton anchor={state.current} active={active} global />
-            <LayoutMenu />
+            <LayoutMenu state={state} />
             <span className="divider" />
             <IconButton
               icon={dark ? 'sun' : 'moon'}

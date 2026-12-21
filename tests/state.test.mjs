@@ -112,3 +112,14 @@ test('연결 색과 항목마다 종목·주기·이동·지표·도형을 독�
   send({ type: 'close', id: peer })
   assert.equal(state.links.members[peer], undefined)
 })
+
+test('작업공간 기본 프리셋 네 종류는 저장과 복원 후 그룹·패널 정보가 유지된다', async () => {
+  const { workspacePresets } = await import('../src/workspace/presets.ts')
+  const presets = workspacePresets(listings[4], 'light')
+  assert.equal(presets.length, 4)
+  for (const { state } of presets) {
+    assert.equal(state.theme, 'light')
+    assert.deepEqual(deserialize(serialize(state)), state)
+    assert.equal(tabIds(state.layout).length, Object.keys(state.panels).length)
+  }
+})
