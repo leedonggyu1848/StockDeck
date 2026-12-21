@@ -1,4 +1,5 @@
 mod api;
+mod benchmarks;
 mod dart;
 mod dates;
 mod db;

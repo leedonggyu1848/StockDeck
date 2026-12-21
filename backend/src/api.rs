@@ -29,6 +29,7 @@ pub fn router(app: App) -> Router {
     let api = Router::new()
         .route("/status", get(status))
         .route("/market", get(catalog))
+        .route("/benchmarks", get(benchmarks))
         .route("/sync", post(refresh))
         .route("/stocks/{code}/candles", get(candles))
         .route("/stocks/{code}/company", get(company))
@@ -99,6 +100,16 @@ async fn catalog(state: State<App>) -> Result<Json<Catalog>> {
     let latest = status.snapshot.latest;
     let listings = state.db.run(move |db| market::catalog(db, latest)).await?;
     Ok(Json(Catalog { status, listings }))
+}
+
+async fn benchmarks(
+    State(app): State<App>,
+    Query(bounds): Query<Bounds>,
+) -> Result<Json<crate::benchmarks::Benchmarks>> {
+    app.db
+        .run(move |db| crate::benchmarks::calculate(db, bounds))
+        .await
+        .map(Json)
 }
 
 async fn refresh(State(app): State<App>) -> Result<StatusCode> {

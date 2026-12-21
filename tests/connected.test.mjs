@@ -89,3 +89,19 @@ test('요청 실패는 명시적으로 노출하고 재시도할 수 있다', as
   await new Promise((resolve) => setImmediate(resolve))
   assert.deepEqual(source.read().data, [1])
 })
+
+test('상장 전과 거래정지 기간은 비교선과 상관계수에서 결측으로 보존한다', async () => {
+  const { alignCloses, comparisons, rollingComparison } =
+    await import('../src/chart/analysis/compare.ts')
+  const bars = [0, 1, 2, 3].map((i) => ({ time: Date.UTC(2025, 0, 6) + dayMs * i, close: 100 + i }))
+  const closes = alignCloses(bars, [bars[1], bars[3]], '일')
+  assert.deepEqual(closes, [null, 101, null, 103])
+  const [line] = comparisons([{ code: '000123', name: '비교', closes }], 101, 1)
+  assert.deepEqual(line.prices, closes)
+  assert.deepEqual(rollingComparison([1, 2, 3, 4], closes, 2, 'correlation'), [
+    null,
+    null,
+    null,
+    null,
+  ])
+})

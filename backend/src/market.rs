@@ -134,6 +134,7 @@ fn write_session(db: &mut Connection, day: i64, quotes: Vec<Quote>) -> Result<()
         ])?;
     }
     drop(stmt);
+    crate::benchmarks::record_day(&tx, day)?;
     tx.execute(
         "INSERT OR REPLACE INTO sessions(day,count,checked) VALUES(?,?,unixepoch())",
         params![day, count as i64],

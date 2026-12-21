@@ -1,5 +1,7 @@
+import { usePrices } from '../../market/useData.ts'
+import { live } from '../../market/mode.ts'
 import { useMemo, useState } from 'react'
-import { searchStocks } from '../../market/catalog.ts'
+import { findListing, searchStocks } from '../../market/catalog.ts'
 import { day, percent, tone } from '../../market/format.ts'
 import type { Bar } from '../../market/series.ts'
 import { Dialog } from '../../ui/Dialog.tsx'
@@ -24,21 +26,26 @@ export function useComparisons(chart: ChartState, bars: readonly Bar[]) {
     display: { adjusted, type },
     compare,
   } = chart
+  const useMarket = chart.studies.some(
+    (s) => !s.hidden && ['relative', 'excess', 'correlation'].includes(s.key),
+  )
+  const prices = usePrices(compare.codes, useMarket ? stock.market : undefined)
   const data = useMemo(() => {
     const source = { stock, interval, adjusted, ha: type === '하이킨 아시' }
     return compare.codes
       .filter((code) => code !== stock.code)
       .map((code) => benchmark(code, source))
-  }, [stock, compare.codes, interval, adjusted, type])
+  }, [stock, compare.codes, interval, adjusted, type, prices.version])
   const { count, offset } = viewport(chart, bars.length)
   const end = bars.length - 1 - offset
   const start = end + 1 - count
-  const anchor = compare.anchor === null ? start : Math.min(end, barIndex(bars, compare.anchor))
+  let anchor = compare.anchor === null ? start : Math.min(end, barIndex(bars, compare.anchor))
+  const ready = data.filter((row) => row.closes.some((v) => v !== null))
+  if (ready.length) {
+    while (anchor < end && ready.some((row) => !row.closes[anchor])) anchor++
+  }
   const basePrice = bars[anchor]?.close ?? 1
   const lines = useMemo(() => comparisons(data, basePrice, anchor), [data, basePrice, anchor])
-  const useMarket = chart.studies.some(
-    (s) => !s.hidden && ['relative', 'excess', 'correlation'].includes(s.key),
-  )
   const reference = useMemo(
     () =>
       data[0] ??
@@ -47,7 +54,7 @@ export function useComparisons(chart: ChartState, bars: readonly Bar[]) {
         : undefined),
     [data, useMarket, stock, interval, adjusted, type],
   )
-  return { data, lines, anchor, basePrice, end, reference }
+  return { data, lines, anchor, basePrice, end, reference, prices }
 }
 type Props = {
   chart: ChartState
@@ -75,11 +82,13 @@ export function CompareDialog({ chart, bars, value, change, close }: Props) {
     <Dialog title={stock.name + ' 종목 비교'} close={close} wide>
       <div className="form-stack">
         <div className="row wrap">
-          {markets.map((code) => (
-            <button key={code} aria-pressed={active.includes(code)} onClick={() => toggle(code)}>
-              {code === 'sector' ? stock.sector + ' 업종' : code}
-            </button>
-          ))}
+          {markets
+            .filter((code) => !live || code !== 'sector')
+            .map((code) => (
+              <button key={code} aria-pressed={active.includes(code)} onClick={() => toggle(code)}>
+                {code === 'sector' ? stock.sector + ' 업종' : code + (live ? ' 동일가중' : '')}
+              </button>
+            ))}
           <button className="push" onClick={() => change(noCompare)}>
             비교 초기화
           </button>
@@ -94,6 +103,7 @@ export function CompareDialog({ chart, bars, value, change, close }: Props) {
         <div className="compare-picks">
           {searchStocks(query)
             .filter((s) => s !== stock)
+            .slice(0, 40)
             .map((s) => (
               <button
                 key={s.code}
@@ -104,6 +114,22 @@ export function CompareDialog({ chart, bars, value, change, close }: Props) {
               </button>
             ))}
         </div>
+        {live && (
+          <div className="row wrap">
+            {active.map(
+              (code) =>
+                findListing(code) && (
+                  <button key={code} aria-pressed="true" onClick={() => toggle(code)}>
+                    {findListing(code)?.name} ×
+                  </button>
+                ),
+            )}
+            {value.prices.loading && <small>비교 시세를 불러오고 있어요…</small>}
+            {value.prices.error && (
+              <button onClick={value.prices.retry}>{value.prices.error} 다시 시도</button>
+            )}
+          </div>
+        )}
         <div className="row wrap">
           <label className="row">
             기준일
@@ -157,7 +183,17 @@ export function CompareDialog({ chart, bars, value, change, close }: Props) {
               <tbody>
                 {data.map((row, i) => {
                   const values = compareMetrics(bars, row.closes, anchor, end)
-                  if (!values) return null
+                  if (!values)
+                    return (
+                      <tr key={row.code}>
+                        <td>{row.name}</td>
+                        <td colSpan={7}>
+                          {value.prices.loading
+                            ? '시세를 불러오고 있어요…'
+                            : '비교할 공통 거래일이 부족해요.'}
+                        </td>
+                      </tr>
+                    )
                   const { other, strength, excess, correlation, drawdown, deviation } = values
                   return (
                     <tr key={row.code}>
@@ -189,8 +225,11 @@ export function CompareDialog({ chart, bars, value, change, close }: Props) {
           수익률 기준이에요.
         </small>
         <small>
-          지수는 목데이터 종목을 동일 비중으로 합산한 모의 지수예요. 비교 보조지표는{' '}
-          {data[0]?.name ?? stock.market} 기준으로 계산해요.
+          {live
+            ? '동일가중은 매일 거래된 종목의 등락률을 평균해 누적한 자체 계산값으로, 공식 지수와 달라요. 기준일에 시세가 없으면 다음 공통 거래일을 사용해요.'
+            : '지수는 목데이터 종목을 동일 비중으로 합산한 모의 지수예요.'}{' '}
+          비교 보조지표는 {data[0]?.name ?? stock.market + (live ? ' 동일가중' : '')} 기준으로
+          계산해요.
         </small>
         <div className="form-actions">
           <button className="primary" onClick={close}>

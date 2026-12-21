@@ -28,3 +28,11 @@ CREATE TABLE IF NOT EXISTS cache (
     updated INTEGER NOT NULL,
     value TEXT NOT NULL
 );
+
+-- 종목별 등락률의 일평균을 한 번만 계산한다.
+CREATE TABLE IF NOT EXISTS market_returns (
+    day INTEGER NOT NULL,
+    market TEXT NOT NULL,
+    mean_return REAL NOT NULL,
+    PRIMARY KEY (day, market)
+) WITHOUT ROWID;

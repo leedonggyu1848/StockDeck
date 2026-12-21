@@ -13,7 +13,9 @@ pub struct Db(PathBuf);
 impl Db {
     pub fn open(path: &Path) -> Result<Self> {
         let db = Self(path.to_owned());
-        db.connect()?.execute_batch(include_str!("schema.sql"))?;
+        let conn = db.connect()?;
+        conn.execute_batch(include_str!("schema.sql"))?;
+        crate::benchmarks::backfill(&conn)?;
         Ok(db)
     }
 

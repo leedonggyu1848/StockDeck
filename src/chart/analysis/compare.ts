@@ -1,6 +1,7 @@
+import { benchmarks } from '../../market/data.ts'
 import { findListing, listings, type Listing } from '../../market/catalog.ts'
 import { heikinAshi, marketBars } from '../../market/history.ts'
-import type { Bar, Interval } from '../../market/series.ts'
+import { bucket, type Bar, type Interval } from '../../market/series.ts'
 import { isRecord } from '../../validation.ts'
 import type { Comparison } from '../geometry.ts'
 import { pearson } from './patterns.ts'
@@ -20,10 +21,31 @@ export function isCompare(v: unknown): v is Compare {
 }
 const colors = ['#28b6b1', '#e79d32', '#e872c7', '#7497fb', '#b4a4fc', '#8bb867']
 type Source = { stock: Listing; interval: Interval; adjusted: boolean; ha: boolean }
-export type Benchmark = { code: string; name: string; closes: number[] }
+type Closes = readonly (number | null)[]
+export type Benchmark = { code: string; name: string; closes: Closes }
+
+// 거래정지와 상장일이 다를 수 있으므로 행 번호끼리 대응시키지 않는다.
+export function alignCloses(
+  base: readonly Bar[],
+  other: readonly Pick<Bar, 'time' | 'close'>[],
+  interval: Interval,
+) {
+  const values = new Map(other.map((b) => [bucket(b.time, interval), b.close]))
+  return base.map((b) => values.get(bucket(b.time, interval)) ?? null)
+}
 export function benchmark(code: string, source: Source): Benchmark {
   const { stock, interval, adjusted, ha } = source
   const listing = findListing(code)
+  if (stock.quote) {
+    const base = marketBars(stock, interval)
+    const bars = listing ? marketBars(listing, interval) : []
+    const points = listing ? (ha ? heikinAshi(bars) : bars) : (benchmarks.read().data?.[code] ?? [])
+    return {
+      code,
+      name: listing?.name ?? code + ' 동일가중',
+      closes: alignCloses(base, points, interval),
+    }
+  }
   function prices(s: Listing) {
     const data = marketBars(s, interval, adjusted)
     return (ha ? heikinAshi(data) : data).map((bar) => bar.close)
@@ -49,19 +71,16 @@ export function comparisons(
     code,
     name,
     color: colors[i % colors.length] ?? '#8560d9',
-    prices: closes.map((v) => (v * basePrice) / (closes[anchor] ?? 1)),
+    prices: closes.map((v) =>
+      v === null || !closes[anchor] ? null : (v * basePrice) / closes[anchor],
+    ),
   }))
 }
 
 function returns(values: readonly number[]) {
   return values.slice(1).map((value, i) => rate(values[i] ?? value, value))
 }
-export function compareMetrics(
-  main: readonly Bar[],
-  closes: readonly number[],
-  start: number,
-  end: number,
-) {
+export function compareMetrics(main: readonly Bar[], closes: Closes, start: number, end: number) {
   const reference = main.map((b) => b.close)
   const base = reference[start],
     latest = reference[end],
@@ -70,10 +89,15 @@ export function compareMetrics(
   if (!base || !latest || !first || !last) return null
   const profit = rate(base, latest),
     other = rate(first, last)
-  const changes = returns(reference.slice(start, end + 1))
-  const compared = closes.slice(start, end + 1)
+  const sessions = reference
+    .slice(start, end + 1)
+    .map((value, i) => ({ value, peer: closes[start + i] }))
+    .filter((s) => s.peer != null)
+  const changes = returns(sessions.map((s) => s.value))
+  const compared = sessions.map((s) => s.peer!)
   const co = pearson(changes, returns(compared))
   const peak = compared.reduce((high, price) => Math.max(high, price), first)
+  const recent = closes.slice(Math.max(0, end - 19), end + 1).filter((v) => v !== null)
   return {
     profit,
     other,
@@ -81,18 +105,17 @@ export function compareMetrics(
     excess: profit - other,
     correlation: co,
     drawdown: rate(peak, last),
-    deviation: end < 19 ? null : rate(mean(closes.slice(end - 19, end + 1)), last),
+    deviation: recent.length < 20 ? null : rate(mean(recent), last),
   }
 }
 
 export function rollingComparison(
   values: readonly number[],
-  index: readonly number[],
+  index: Closes,
   n: number,
   kind: 'strength' | 'excess' | 'correlation',
 ) {
-  const a = returns(values),
-    b = returns(index)
+  const a = returns(values)
   return values.map((v, i) => {
     const then = values[i - n],
       base = index[i - n],
@@ -100,6 +123,7 @@ export function rollingComparison(
     if (!then || !base || !other) return null
     if (kind === 'strength') return (100 * (v / then)) / (other / base)
     if (kind === 'excess') return rate(then, v) - rate(base, other)
-    return pearson(a.slice(i - n, i), b.slice(i - n, i))
+    const window = index.slice(i - n, i + 1).filter((x) => x !== null)
+    return window.length === n + 1 ? pearson(a.slice(i - n, i), returns(window)) : null
   })
 }

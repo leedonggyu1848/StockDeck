@@ -75,3 +75,10 @@ export function getBars(stock: Listing, interval: Interval = '일'): readonly Ba
   if (!stock.quote) return sampleBars(stock, interval)
   return resources(stock.code).candles.read().data?.get(interval) ?? empty
 }
+
+export const benchmarks = resource(() => {
+  const { oldest, latest } = currentPeriod()
+  return api<Record<string, Array<Pick<Bar, 'time' | 'close'>>>>(
+    'benchmarks?oldest=' + oldest + '&latest=' + latest,
+  )
+})

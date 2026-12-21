@@ -56,7 +56,12 @@ export function atDate(bars: readonly Bar[], count: number, time: number, positi
   )
 }
 
-export type Comparison = { code: string; name: string; color: string; prices: readonly number[] }
+export type Comparison = {
+  code: string
+  name: string
+  color: string
+  prices: readonly (number | null)[]
+}
 type Options = {
   display?: Display
   focus?: string
