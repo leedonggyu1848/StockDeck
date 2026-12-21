@@ -42,7 +42,7 @@ services:
         condition: service_healthy
     environment:
       STOCKDECK_BIND: 0.0.0.0
-      STOCKDECK_HISTORY_DAYS: ${STOCKDECK_HISTORY_DAYS:-365}
+      STOCKDECK_HISTORY_DAYS: ${STOCKDECK_HISTORY_DAYS:-3650}
       STOCKDECK_LOG: ${STOCKDECK_LOG:-info}
       KRX_API_KEY: ${KRX_API_KEY:-}
       OPENDART_API_KEY: ${OPENDART_API_KEY:-}

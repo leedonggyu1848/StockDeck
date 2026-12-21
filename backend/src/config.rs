@@ -40,7 +40,7 @@ impl Config {
             .parse()
             .map_err(|_| "STOCKDECK_PORT는 0~65535 범위여야 해요.")?;
         let days = get("STOCKDECK_HISTORY_DAYS")
-            .unwrap_or_else(|| "365".into())
+            .unwrap_or_else(|| "3650".into())
             .parse()
             .ok()
             .filter(|n| (7..=3650).contains(n))

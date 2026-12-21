@@ -86,7 +86,8 @@ export const today = tradingDay(Date.now())
 export const recentMinutes = { oldest: today - 6 * dayMs, latest: today }
 export function seriesPeriod(interval: Interval, choice: boolean | Pricing, selected?: Bounds) {
   if (isIntraday(interval)) return selected ?? recentMinutes
-  return usesToss(interval, choice) ? { oldest: period.oldest, latest: today } : period
+  // 통합 일봉은 KRX 저장 기간과 독립적으로 서버가 허용하는 첫날부터 조회한다.
+  return usesToss(interval, choice) ? { oldest: 0, latest: today } : period
 }
 
 export function sourceLabel(interval: Interval, choice: boolean | Pricing) {

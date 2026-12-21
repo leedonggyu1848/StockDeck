@@ -12,7 +12,7 @@
 | `OPENDART_API_KEY` | 없음 | 기업 개요, 공시, 연간·분기 재무제표 인증 |
 | `TOSS_CLIENT_ID` | 없음 | 토스증권 Open API 클라이언트 ID |
 | `TOSS_CLIENT_SECRET` | 없음 | 같은 클라이언트의 비밀 키. ID와 함께 설정한 경우에만 토스증권 기능을 엽니다. |
-| `STOCKDECK_HISTORY_DAYS` | `365` | 실행 시 과거 며칠까지 확인할지 지정합니다. 한국 날짜 기준 오늘을 포함한 7~3650일입니다. |
+| `STOCKDECK_HISTORY_DAYS` | `3650` | 실행 시 과거 며칠까지 확인할지 지정합니다. 한국 날짜 기준 오늘을 포함한 7~3650일입니다. |
 | `STOCKDECK_PORT` | `4173` | 릴리스 서버 포트입니다. 0이면 빈 포트를 배정합니다. 개발용 서버는 항상 빈 포트를 씁니다. |
 | `STOCKDECK_DATA_DIR` | `data` | 기존 SQLite 파일을 찾고 로그를 기록합니다. 상대 경로의 기준은 프로젝트 루트입니다. |
 | `STOCKDECK_DATABASE_URL` | 로컬 Docker 자동 구성 | 직접 운영하는 로컬 PostgreSQL의 전용 데이터베이스 연결 URL |

@@ -271,7 +271,7 @@ pub(crate) fn stored_bars(
     if bounds.oldest < 0
         || bounds.latest < bounds.oldest
         || bounds.latest > dates::stamp(dates::today())
-        || bounds.latest - bounds.oldest >= 3660 * DAY
+        || (minute && bounds.latest - bounds.oldest >= 3660 * DAY)
         || bounds.oldest % DAY != 0
         || bounds.latest % DAY != 0
     {
@@ -428,6 +428,51 @@ mod tests {
             .unwrap();
         assert_eq!(daily.time, day);
         assert!(price("NaN").is_err());
+    }
+
+    #[test]
+    fn daily_analysis_combines_multiple_request_windows() {
+        let mut db = crate::db::test_client();
+        let window = Window {
+            oldest: 0,
+            latest: 3660 * DAY,
+            minute: false,
+            adjusted: false,
+            cached: false,
+        };
+        assert!(window.validate("005930").is_err());
+        let bounds = Bounds {
+            oldest: 0,
+            latest: window.latest,
+        };
+        let bar = row("1980-01-09T00:00:00+09:00", "40")
+            .decode(false, false, window.latest)
+            .unwrap()
+            .unwrap();
+        store(
+            &mut db,
+            "005930",
+            Window {
+                latest: window.latest - DAY,
+                ..window
+            },
+            &[],
+        )
+        .unwrap();
+        store(
+            &mut db,
+            "005930",
+            Window {
+                oldest: window.latest,
+                ..window
+            },
+            &[bar],
+        )
+        .unwrap();
+        let bars = stored_bars(&mut db, "005930", false, false, bounds).unwrap();
+        assert_eq!(bars.len(), 1);
+        assert_eq!(bars[0].time, window.latest);
+        assert!(stored_bars(&mut db, "005930", true, false, bounds).is_err());
     }
 
     #[test]

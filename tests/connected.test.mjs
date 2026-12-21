@@ -332,3 +332,41 @@ test('최근 1년을 벗어난 공시만 한국 날짜에 맞춰 연도별로 �
   assert.deepEqual(years(Date.UTC(1997, 0, 1), Date.UTC(1999, 0, 1)), [1999])
   assert.deepEqual(years(Date.UTC(1997, 0, 1), Date.UTC(1998, 0, 1)), [])
 })
+
+test('통합 일·주·월봉은 KRX 기간과 관계없이 전체 이력을 공유하고 오늘만 갱신한다', async (t) => {
+  const { priceSource, seriesPeriod, today, recentMinutes } = await import('../src/market/data.ts')
+  const krx = { oldest: today - 30 * dayMs, latest: today - dayMs }
+  setPeriod(krx, true)
+  assert.deepEqual(seriesPeriod('일', false), krx)
+  assert.deepEqual(seriesPeriod('1시간', true), recentMinutes)
+  const raw = { adjusted: false, unified: true }
+  const source = priceSource('123456', '일', raw)
+  for (const interval of ['일', '주', '월']) {
+    assert.deepEqual(seriesPeriod(interval, true), { oldest: 0, latest: today })
+    assert.equal(priceSource('123456', interval, raw), source)
+  }
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (path) => {
+    const params = new URL(path, 'http://localhost').searchParams
+    const oldest = Number(params.get('oldest'))
+    const latest = Number(params.get('latest'))
+    calls.push({ oldest, latest })
+    return Response.json([{ time: latest, open: 1, close: 1, high: 1, low: 1, volume: 1 }])
+  })
+  source.load()
+  await new Promise((resolve) => setImmediate(resolve))
+  let next = 0
+  for (const { oldest, latest } of calls) {
+    assert.equal(oldest, next)
+    assert.ok(latest - oldest < 3660 * dayMs)
+    next = latest + dayMs
+  }
+  assert.equal(next, today + dayMs)
+  const count = calls.length
+  source.refresh()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.deepEqual(calls.slice(count), [{ oldest: today, latest: today }])
+  for (const interval of ['일', '주', '월']) {
+    assert.equal(source.read().data.get(interval).length, count)
+  }
+})
