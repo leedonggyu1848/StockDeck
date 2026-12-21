@@ -201,12 +201,13 @@ export function cloud(bars: readonly Bar[], fast: number, slow: number, long: nu
     ),
   ]
 }
-export function vwap(bars: readonly Bar[], intraday: boolean) {
+function volumeWeightedPrices(bars: readonly Bar[], first: number, resetDaily: boolean): Series {
   let turnover = 0,
     volume = 0,
     lastDay = -1
-  return bars.map((b) => {
-    if (intraday && tradingDay(b.time) !== lastDay) {
+  return bars.map((b, i) => {
+    if (i < first) return null
+    if (resetDaily && tradingDay(b.time) !== lastDay) {
       turnover = volume = 0
       lastDay = tradingDay(b.time)
     }
@@ -214,6 +215,12 @@ export function vwap(bars: readonly Bar[], intraday: boolean) {
     volume += b.volume
     return volume ? turnover / volume : null
   })
+}
+export function vwap(bars: readonly Bar[], intraday: boolean) {
+  return volumeWeightedPrices(bars, 0, intraday)
+}
+export function anchoredVwap(bars: readonly Bar[], first: number) {
+  return volumeWeightedPrices(bars, first, false)
 }
 export function obv(bars: readonly Bar[]) {
   let total = 0

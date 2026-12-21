@@ -2,10 +2,13 @@ import { timeline } from '../timeline.ts'
 import { useMemo, useState, type KeyboardEvent } from 'react'
 import type { Bar } from '../../market/series.ts'
 import type { ChartState, DrawingPrefs } from '../model.ts'
+import { barIndex, indexForTime } from '../geometry.ts'
+import { anchorPoint } from './avwap.ts'
 import { translate } from './math.ts'
 import {
   hasText,
   newDrawing,
+  withAnchors,
   type Drawing,
   type DrawingKind,
   type Point,
@@ -87,6 +90,10 @@ export function useDrawings(
     if (hasText(line.kind)) edit(line)
     else save(line)
   }
+  function addVwap(index: number) {
+    const bar = bars[index]
+    if (bar) save(create('avwap', anchorPoint(bar)))
+  }
   function selectOne(d: Drawing, multi = false) {
     if (!multi) select([d.id])
     else select(ids.includes(d.id) ? ids.filter((v) => v !== d.id) : [...ids, d.id])
@@ -116,10 +123,18 @@ export function useDrawings(
     if (items.some((d) => !d.locked))
       replace(drawings.filter((d) => !items.includes(d) || d.locked))
   }
+  function offsetCopy(d: Drawing) {
+    if (d.kind === 'avwap') {
+      const i = indexForTime(bars, d.start.time, interval) ?? barIndex(bars, d.start.time)
+      const bar = bars[i + 3] ?? bars[Math.max(0, i - 3)]
+      return bar ? withAnchors(d, [anchorPoint(bar)]) : d
+    }
+    return translate(timeline(bars, interval), d, 3, Math.max(1, Math.round(d.start.price * 0.01)))
+  }
   function duplicate(source: Lines = selected) {
     if (!source.length) return
     const copy = source.map((d) => ({
-      ...translate(timeline(bars, interval), d, 3, Math.max(1, Math.round(d.start.price * 0.01))),
+      ...offsetCopy(d),
       id: crypto.randomUUID(),
       code: stock.code,
       interval,
@@ -191,6 +206,7 @@ export function useDrawings(
     layers,
     showLayers,
     save,
+    addVwap,
     create,
     finish,
     move,

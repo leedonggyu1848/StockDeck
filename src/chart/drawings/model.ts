@@ -9,6 +9,7 @@ export const drawingKinds = [
   'infinite',
   'horizontal',
   'vertical',
+  'avwap',
   'parallel',
   'regression',
   'fib',
@@ -41,6 +42,7 @@ export const tools: Record<Tool, string> = {
   infinite: '무한 직선',
   horizontal: '수평선',
   vertical: '수직선',
+  avwap: 'Anchored VWAP',
   parallel: '평행 채널',
   regression: '선형회귀 채널',
   fib: '피보나치 되돌림',
@@ -75,7 +77,14 @@ export function isPosition(tool: Tool) {
   return tool === 'long' || tool === 'short'
 }
 export function anchorCount(tool: Tool) {
-  if (hasText(tool) || tool === 'price' || tool === 'horizontal' || tool === 'vertical') return 1
+  if (
+    hasText(tool) ||
+    tool === 'price' ||
+    tool === 'horizontal' ||
+    tool === 'vertical' ||
+    tool === 'avwap'
+  )
+    return 1
   if (tool === 'parallel' || tool === 'triangle' || tool === 'extension') return 3
   if (tool === 'abcd' || tool === 'correction') return 4
   if (tool === 'elliott') return 6
@@ -87,6 +96,7 @@ export function toolHelp(tool: Tool) {
   if (tool === 'cursor') return ''
   if (tool === 'polygon') return '꼭짓점을 클릭하고 더블클릭 또는 Enter로 완성'
   if (tool === 'range') return '분석할 구간을 드래그하세요'
+  if (tool === 'avwap') return 'Anchored VWAP · 시작 봉을 클릭하세요'
   if (isFreehand(tool)) return tools[tool] + ' · 드래그해서 그리세요'
   if (isPosition(tool)) return tools[tool] + ' · 진입가에서 목표가까지 드래그'
   return (

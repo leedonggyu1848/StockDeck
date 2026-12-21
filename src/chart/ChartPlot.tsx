@@ -12,6 +12,7 @@ import {
   useRef,
 } from 'react'
 import { usePlotPointer } from './drawings/usePlotPointer.ts'
+import { anchoredLines } from './drawings/avwap.ts'
 import type { DrawingController } from './drawings/useDrawings.ts'
 import type { Bar } from '../market/series.ts'
 import { useSize } from '../ui/useSize.ts'
@@ -71,6 +72,7 @@ export function ChartPlot({
     [bars, studies, state.stock, interval, reference],
   )
   const signals = useMemo(() => highlights(bars, state.rules), [bars, state.rules])
+  const avwaps = useMemo(() => anchoredLines(bars, interval, lines), [bars, interval, lines])
   const g = useMemo(
     () =>
       geometry(
@@ -78,7 +80,16 @@ export function ChartPlot({
         bars,
         calculated,
         { offset, count },
-        { display: state.display, focus, events, comparisons, basePrice, signals, interval },
+        {
+          display: state.display,
+          focus,
+          events,
+          comparisons,
+          basePrice,
+          signals,
+          interval,
+          avwaps,
+        },
       ),
     [
       interval,
@@ -93,6 +104,7 @@ export function ChartPlot({
       comparisons,
       basePrice,
       signals,
+      avwaps,
     ],
   )
 

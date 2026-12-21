@@ -12,10 +12,20 @@ const groups = [
   ['피보나치', ['fib', 'extension', 'zones']],
   ['도형 · 그리기', ['square', 'circle', 'triangle', 'polygon', 'pen', 'brush', 'highlight']],
   ['주석', ['text', 'note', 'bubble', 'price']],
-  ['측정 · 포지션', ['ruler', 'long', 'short']],
+  ['측정 · 포지션', ['avwap', 'ruler', 'long', 'short']],
   ['파동 · 패턴', ['elliott', 'correction', 'abcd']],
 ] as const satisfies readonly (readonly [string, readonly DrawingKind[]])[]
-const direct = ['cursor', 'trend', 'horizontal', 'square', 'pen', 'text', 'ruler', 'range'] as const
+const direct = [
+  'cursor',
+  'trend',
+  'horizontal',
+  'avwap',
+  'square',
+  'pen',
+  'text',
+  'ruler',
+  'range',
+] as const
 
 function Layers({ d }: { d: DrawingController }) {
   const { current, selected } = d

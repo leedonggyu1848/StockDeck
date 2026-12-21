@@ -70,6 +70,10 @@ export function usePlotPointer({ g, d, menu, changeView, analyze }: Props) {
     const multiSelect = !pending && (e.shiftKey || e.metaKey || e.ctrlKey)
     if (tool !== 'cursor' && !multiSelect) {
       if (origin.y > g.priceBottom) return
+      if (tool === 'avwap') {
+        if (origin.x < g.innerWidth) d.addVwap(g.indexAt(origin.x))
+        return
+      }
       const n = anchorCount(tool)
       if (pending) {
         if (tool === 'polygon' && e.detail > 1) {
@@ -218,9 +222,11 @@ export function usePlotPointer({ g, d, menu, changeView, analyze }: Props) {
       ? 'ew-resize'
       : cursor && cursor.x > g.plotWidth
         ? 'ns-resize'
-        : movable
-          ? 'move'
-          : 'crosshair'
+        : tool === 'avwap' && cursor && (cursor.x >= g.innerWidth || cursor.y > g.priceBottom)
+          ? 'not-allowed'
+          : movable
+            ? 'move'
+            : 'crosshair'
   return {
     cursor,
     preview,

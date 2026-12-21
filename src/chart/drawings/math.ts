@@ -1,5 +1,6 @@
 import { dayMs, minuteMs, type Bar } from '../../market/series.ts'
-import { barIndex, clamp, type Geometry, type Location } from '../geometry.ts'
+import { barIndex, clamp, indexForTime, type Geometry, type Location } from '../geometry.ts'
+import { anchorPoint } from './avwap.ts'
 import {
   anchorCount,
   anchors,
@@ -46,6 +47,12 @@ export function duration(from: number, to: number) {
 
 export type Handle = number | 'stop' | 'body'
 export function handles(g: Geometry, d: Drawing): { point: Location; handle: Handle }[] {
+  if (d.kind === 'avwap') {
+    const i = indexForTime(g.bars, d.start.time, g.interval ?? d.interval)
+    if (i === null || i < g.start || i >= g.start + g.count) return []
+    const bar = g.bars[i]
+    return bar ? [{ point: g.project(anchorPoint(bar)), handle: 0 }] : []
+  }
   const items = anchors(d)
   const result: { point: Location; handle: Handle }[] = []
   items.forEach((p, i) => {
@@ -84,6 +91,15 @@ export function moveDrawing(
   position: Location,
   snap = false,
 ): Drawing {
+  if (d.kind === 'avwap') {
+    const first = indexForTime(g.bars, d.start.time, g.interval ?? d.interval)
+    if (first === null) return d
+    const shift = Math.round((position.x - origin.x) / g.step)
+    const index =
+      handle === 0 ? g.indexAt(position.x) : clamp(first + shift, 0, g.start + g.count - 1)
+    const bar = g.bars[index]
+    return bar && index !== first ? withAnchors(d, [anchorPoint(bar)]) : d
+  }
   const p = g.unproject(position, snap)
   if (handle === 'body' || anchorCount(d.kind) === 1) {
     const steps = Math.round((position.x - origin.x) / g.step)

@@ -5,7 +5,8 @@ import { standard, type Display } from './options.ts'
 import { studyLayout } from './studies/lanes.ts'
 import { number, percent } from '../market/format.ts'
 import { bucket, type Bar, type Interval } from '../market/series.ts'
-import type { ChartState, Point } from './model.ts'
+import type { ChartState, Drawing, Point } from './model.ts'
+import type { AnchoredLine } from './drawings/avwap.ts'
 import type { StudyValues } from './indicators.ts'
 
 export type Viewport = Pick<ChartState, 'offset' | 'count'>
@@ -60,6 +61,7 @@ type Options = {
   display?: Display
   focus?: string
   comparisons?: Comparison[]
+  avwaps?: ReadonlyMap<Drawing, AnchoredLine>
   basePrice?: number
   events?: readonly ChartEvent[]
   interval?: Interval
@@ -74,6 +76,7 @@ export function geometry(
   options: Options = {},
 ) {
   const { display = standard, focus, comparisons = [] } = options
+  const avwaps = options.avwaps ?? new Map<Drawing, AnchoredLine>()
   const { width, height } = size
   const { count, offset } = viewport(view, bars.length)
   const start = bars.length - offset - count
@@ -109,6 +112,8 @@ export function geometry(
   }
   for (const { prices } of comparisons)
     for (const v of prices.slice(start, start + count)) include(v)
+  for (const { values } of avwaps.values())
+    for (const v of values.slice(start, start + count)) include(v)
   if (bottom === Infinity) {
     bottom = 0
     top = 1
@@ -155,6 +160,8 @@ export function geometry(
     width,
     height,
     bars,
+    interval: options.interval,
+    avwaps,
     events,
     signals: options.signals,
     plotWidth,

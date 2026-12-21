@@ -69,8 +69,8 @@ export function drawShape(c: Pen, g: Geometry, d: Drawing, selected: boolean, p:
     }
     c.restore()
   }
-  if (selected) {
-    c.globalAlpha = 1
+  if (selected || d.kind === 'avwap') {
+    if (selected) c.globalAlpha = 1
     c.setLineDash([])
     c.fillStyle = d.locked ? p.muted : p.panel
     c.lineWidth = 1.7
@@ -78,7 +78,7 @@ export function drawShape(c: Pen, g: Geometry, d: Drawing, selected: boolean, p:
       point: { x, y },
     } of handles(g, d)) {
       c.beginPath()
-      c.arc(x, y, 4.4, 0, Math.PI * 2)
+      c.arc(x, y, selected ? 4.4 : 3, 0, Math.PI * 2)
       c.fill()
       c.stroke()
     }

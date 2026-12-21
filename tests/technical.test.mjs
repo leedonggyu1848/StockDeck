@@ -2,11 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   atr,
+  anchoredVwap,
   channel,
   directional,
   profile,
   supertrend,
   smooth,
+  vwap,
 } from '../src/chart/studies/technical.ts'
 import { formula, formulaError } from '../src/chart/studies/formula.ts'
 const bars = Array.from({ length: 8 }, (_, i) => ({
@@ -26,6 +28,20 @@ test('추세·변동성 계산과 매물대 거래량 보존', () => {
   assert.equal(supertrend(bars, 2, 1)[0].at(-1), 7)
   const profileSum = profile(bars, 22).levels.reduce((s, l) => s + l.volume, 0)
   assert.ok(Math.abs(profileSum - 36) < 1e-8)
+})
+
+test('Anchored VWAP은 지정 봉의 HLC3부터 거래량으로 가중하며 다른 거래일에도 이어진다', () => {
+  const data = [
+    { time: Date.UTC(2026, 9, 2, 6, 20), high: 800, low: 800, close: 800, volume: 1e6 },
+    { time: Date.UTC(2026, 9, 2, 6, 25), high: 150, low: 60, close: 90, volume: 3 },
+    { time: Date.UTC(2026, 9, 5), high: 150, low: 120, close: 150, volume: 1 },
+    { time: Date.UTC(2026, 9, 5, 0, 5), high: 190, low: 190, close: 190, volume: 0 },
+  ]
+  assert.deepEqual(anchoredVwap(data, 1), [null, 100, 110, 110])
+  assert.deepEqual(anchoredVwap(data, 2), [null, null, 140, 140])
+  assert.deepEqual(anchoredVwap(data, 3), [null, null, null, null])
+  assert.deepEqual(anchoredVwap(data, 0), vwap(data, false))
+  assert.deepEqual(vwap(data, true).slice(-2), [140, 140])
 })
 
 test('사용자 수식의 연산 우선순위, 이동 구간, 결측값과 입력 경계', () => {

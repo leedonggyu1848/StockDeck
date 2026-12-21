@@ -206,6 +206,17 @@ function ChartContent({
       {context && (
         <ContextMenu target={context} controls={controls} close={() => menu(null)}>
           <button
+            disabled={context.index >= bars.length - view.offset}
+            className="menu-item"
+            onClick={() => {
+              d.addVwap(context.index)
+              menu(null)
+            }}
+          >
+            <Icon name="avwap" />
+            여기서 Anchored VWAP 시작
+          </button>
+          <button
             disabled={context.index >= bars.length}
             className="menu-item"
             onClick={() => {

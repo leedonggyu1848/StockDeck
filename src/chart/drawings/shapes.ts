@@ -2,6 +2,7 @@ import { day, number, percent, signed, won } from '../../market/format.ts'
 import { barIndex, clamp, type Geometry, type Location } from '../geometry.ts'
 import { anchors, positionResult, type Drawing } from './model.ts'
 import { channelShift, duration, extend, handles, regression, type Handle } from './math.ts'
+import { anchoredLine } from './avwap.ts'
 
 type Shape =
   | { kind: 'path'; points: Location[]; fill?: boolean; thickness?: number }
@@ -51,6 +52,18 @@ export function shapes(g: Geometry, d: Drawing) {
     segment({ x: left.x, y: left.y + dy / 2 }, { x: right.x, y: right.y + dy / 2 })
   }
   switch (d.kind) {
+    case 'avwap': {
+      // 이동 중인 미리보기는 아직 저장된 선 목록에 없다.
+      const line = g.avwaps.get(d) ?? anchoredLine(g.bars, g.interval ?? d.interval, d.start.time)
+      if (!line) break
+      const points: Location[] = []
+      for (let i = Math.max(g.start, line.first); i < g.start + g.count; i++) {
+        const value = line.values[i]
+        if (value != null) points.push({ x: g.x(i), y: g.y(value) })
+      }
+      if (points.length) output.push({ kind: 'path', points })
+      break
+    }
     case 'trend':
     case 'ray':
     case 'infinite': {
