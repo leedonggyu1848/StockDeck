@@ -62,7 +62,7 @@ fn decode(bytes: &[u8], day: &str, market: &'static str) -> Result<Vec<Quote>> {
             if row.bas_dd != day || !valid_code(&row.isu_cd) || row.isu_nm.trim().is_empty() {
                 return Err(Error::InvalidData);
             }
-            Ok(Quote {
+            let quote = Quote {
                 code: row.isu_cd,
                 name: row.isu_nm,
                 market,
@@ -75,7 +75,16 @@ fn decode(bytes: &[u8], day: &str, market: &'static str) -> Result<Vec<Quote>> {
                 amount: natural(&row.acc_trdval)?,
                 cap: natural(&row.mktcap)?,
                 shares: natural(&row.list_shrs)?,
-            })
+            };
+            // 거래정지일에는 시가·고가·저가가 모두 0인 응답도 정상이다.
+            let range = quote.low..=quote.high;
+            if quote.volume > 0
+                && (quote.low == 0 || !range.contains(&quote.open) || !range.contains(&quote.close))
+            {
+                tracing::warn!(day, market, "KRX traded price outside daily range");
+                return Err(Error::InvalidData);
+            }
+            Ok(quote)
         })
         .collect()
 }
@@ -121,6 +130,29 @@ mod tests {
         assert_eq!(rows[0].delta, -1);
         assert_eq!(rows[0].cap, 999_999_999_999_999);
     }
+    #[test]
+    fn traded_quotes_require_positive_and_consistent_prices() {
+        let mut feed: serde_json::Value = serde_json::from_str(FIXTURE).unwrap();
+        let row = &mut feed["OutBlock_1"][0];
+        row["ACC_TRDVOL"] = "1".into();
+        row["TDD_OPNPRC"] = "1200".into();
+        row["TDD_LWPRC"] = "1200".into();
+        row["TDD_HGPRC"] = "1234".into();
+        let parse =
+            |data: &serde_json::Value| decode(data.to_string().as_bytes(), "20261218", "KOSPI");
+        assert!(parse(&feed).is_ok());
+        for (field, value) in [
+            ("TDD_LWPRC", "0"),
+            ("TDD_HGPRC", "1200"),
+            ("TDD_OPNPRC", "1199"),
+            ("TDD_CLSPRC", "1250"),
+        ] {
+            let mut broken = feed.clone();
+            broken["OutBlock_1"][0][field] = value.into();
+            assert!(matches!(parse(&broken), Err(Error::InvalidData)));
+        }
+    }
+
     #[test]
     fn distinguishes_holidays_from_failures() {
         assert!(
