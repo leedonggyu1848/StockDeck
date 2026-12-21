@@ -1,10 +1,10 @@
 import { CompanyPanel } from '../company/CompanyPanel.tsx'
 import { memo } from 'react'
 import { ChartPanel } from '../chart/ChartPanel.tsx'
-import { StockSearch } from '../ui/StockSearch.tsx'
+import { ChatPanel } from '../chat/ChatPanel.tsx'
 import { useCommands } from './commands.tsx'
 import type { TabId } from './layout.ts'
-import { labels, newTab, type Panel, type Theme } from './state.ts'
+import { newTab, type Panel, type Theme } from './state.ts'
 
 type Props = { id: TabId; panel: Panel; theme: Theme }
 export const PanelView = memo(function PanelView({ id, panel, theme }: Props) {
@@ -23,13 +23,5 @@ export const PanelView = memo(function PanelView({ id, panel, theme }: Props) {
         theme={theme}
       />
     )
-  return (
-    <div>
-      <StockSearch
-        label={labels[panel.kind] + ' 종목 검색'}
-        stock={panel.stock}
-        onSelect={(stock) => update({ ...panel, stock })}
-      />
-    </div>
-  )
+  return <ChatPanel state={panel} update={update} open={open} />
 })
