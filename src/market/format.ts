@@ -1,0 +1,20 @@
+import type { Listing } from './catalog.ts'
+const integer = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 })
+export const number = (n: number) => integer.format(n)
+export const won = (n: number) => number(n) + '원'
+export const signed = (n: number) => (n > 0 ? '+' : '') + number(n)
+export const percent = (p: number) => (p > 0 ? '+' : '') + p.toFixed(2) + '%'
+export const tone = (n: number) => (n > 0 ? 'up' : n < 0 ? 'down' : '')
+export const change = (s: Listing) => (s.price / s.previous - 1) * 100
+export const volume = (amount: number) =>
+  amount >= 1e8
+    ? (amount / 1e8).toFixed(2) + '억'
+    : amount >= 1e4
+      ? number(amount / 1e4) + '만'
+      : number(amount)
+export function eok(value: number) {
+  if (Math.abs(value) < 10000) return number(value) + '억'
+  return (value / 10000).toLocaleString('ko-KR', { maximumFractionDigits: 1 }) + '조'
+}
+export const day = (time: number) => new Date(time).toISOString().slice(0, 10).replaceAll('-', '.')
+export const clock = (time: number) => new Date(time + 9 * 3600000).toISOString().slice(11, 16)

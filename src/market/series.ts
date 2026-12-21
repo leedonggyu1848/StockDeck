@@ -1,0 +1,53 @@
+export type Bar = {
+  time: number
+  open: number
+  high: number
+  low: number
+  close: number
+  volume: number
+}
+
+export const intervals = ['5분', '15분', '1시간', '일', '주', '월'] as const
+export type Interval = (typeof intervals)[number]
+export const isIntraday = (interval: Interval) =>
+  interval === '5분' || interval === '15분' || interval === '1시간'
+export const dayMs = 86_400_000
+export const minuteMs = 60_000
+
+// 한국 장 시작 09:00은 UTC 00:00이다. 분봉은 각 세션 시작부터 묶는다.
+function bucket(time: number, interval: Interval) {
+  const date = new Date(time)
+  switch (interval) {
+    case '월':
+      return date.getUTCFullYear() * 12 + date.getUTCMonth()
+    case '주':
+      return Math.floor((time + 3 * dayMs) / (7 * dayMs))
+    case '일':
+      return Math.floor(time / dayMs)
+    case '1시간':
+      return Math.floor(time / (60 * minuteMs))
+    case '15분':
+      return Math.floor(time / (15 * minuteMs))
+    case '5분':
+      return Math.floor(time / (5 * minuteMs))
+  }
+}
+
+export function aggregate(bars: readonly Bar[], interval: Interval): Bar[] {
+  const result: Bar[] = []
+  let group: number | undefined
+  for (const bar of bars) {
+    const next = bucket(bar.time, interval)
+    const tail = result.at(-1)
+    if (!tail || next !== group) {
+      result.push({ ...bar })
+      group = next
+    } else {
+      tail.high = Math.max(tail.high, bar.high)
+      tail.low = Math.min(tail.low, bar.low)
+      tail.close = bar.close
+      tail.volume += bar.volume
+    }
+  }
+  return result
+}
