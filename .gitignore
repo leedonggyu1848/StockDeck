@@ -9,5 +9,6 @@ test-results/
 .DS_Store
 
 /backend/target/
-/data/
+/data/*
+!/data/.gitkeep
 *.dump

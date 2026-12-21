@@ -6,7 +6,7 @@
 
 ## 실행하기
 
-Node.js 22.18 이상, npm, Rust stable과 Cargo가 필요합니다. Linux에서는 C 컴파일러, `pkg-config`, OpenSSL 개발 패키지도 준비하세요. Ubuntu의 패키지명은 `build-essential`, `pkg-config`, `libssl-dev`입니다. 기본 실행에는 Docker가 필요합니다. 별도 로컬 PostgreSQL을 쓰려면 [서버 설정](docs/backend.md)에 따라 `STOCKDECK_DATABASE_URL`을 지정하세요.
+Docker와 Docker Compose v2.20.2 이상을 준비하세요. Compose가 React 화면과 Rust 서버를 하나의 앱 이미지로 빌드하고 PostgreSQL 17을 별도 컨테이너로 실행합니다.
 
 1. 프로젝트 루트에 `.env`가 있으면 그대로 사용합니다. 처음 설정하는 경우에만 [환경 변수 예시](.env.example)를 복사하고 아래 서비스의 인증 정보를 채웁니다.
 2. [KRX OPEN API](https://openapi.krx.co.kr/contents/OPP/INFO/service/OPPINFO004.cmd)의 `KRX_API_KEY`와 유가증권·코스닥 **일별매매정보** 두 서비스의 이용 승인을 확인합니다. 최초 종목 목록을 만드는 데 필요합니다.
@@ -15,12 +15,25 @@ Node.js 22.18 이상, npm, Rust stable과 Cargo가 필요합니다. Linux에서�
 3. 프로젝트 폴더에서 아래 명령을 실행합니다.
 
 ```sh
-./stockdeck.sh
+docker compose up -d
 ```
 
-처음에는 PostgreSQL 17 컨테이너를 준비하고 기존 SQLite 데이터가 있으면 한 번 이관합니다. 패키지를 설치하고 React와 Rust를 빌드하므로 시간이 걸립니다. 기본 주소는 [127.0.0.1:4173](http://127.0.0.1:4173/)입니다. Linux에서 Chrome 또는 Chromium 앱 창을 열고, 해당 브라우저가 없으면 기본 브라우저를 사용합니다. 터미널에서 Ctrl+C로 종료합니다.
+[StockDeck 열기](http://127.0.0.1:4173/) · 첫 실행은 이미지 다운로드와 Rust 컴파일에 몇 분 걸릴 수 있습니다. `docker compose ps`에서 `app`과 `db`가 모두 `healthy`이면 준비된 상태입니다.
+
+| 작업 | 명령 |
+|---|---|
+| 로그 확인 | `docker compose logs -f app` |
+| 코드 변경 반영 | `docker compose up -d --build` |
+| .env 변경 반영 | `docker compose up -d` |
+| 전체 종료 | `docker compose down` |
+
+시세는 `stockdeck-pg17` 볼륨에 유지됩니다. **`down -v`는 DB 볼륨을 삭제할 수 있습니다.** 기존 SQLite 파일이 있으면 처음에 한 번 이관합니다. 기존 단독 PostgreSQL 컨테이너를 사용 중인 환경은 [전환 방법](docs/backend.md#postgresql-시작과-이관)을 먼저 확인하세요.
 
 ### 개발용 실행
+
+Node.js 22.18 이상, npm, Rust stable과 Cargo가 필요합니다. Linux에서는 C 컴파일러, `pkg-config`, OpenSSL 개발 패키지도 준비하세요. Ubuntu의 패키지명은 `build-essential`, `pkg-config`, `libssl-dev`입니다. 기본 실행에는 Docker가 필요합니다. 별도 로컬 PostgreSQL을 쓰려면 [서버 설정](docs/backend.md)에 따라 `STOCKDECK_DATABASE_URL`을 지정하세요.
+
+같은 API 키를 쓰는 Compose 앱은 `docker compose stop app`으로 먼저 중지하세요.
 
 ```sh
 npm ci
@@ -60,7 +73,7 @@ npm run dev
 
 ## 저장 위치와 로그
 
-- 기본 데이터베이스는 Docker 볼륨 `stockdeck-pg17`의 PostgreSQL입니다. 원본 `data/stockdeck.sqlite3`는 남겨 두며 이후 갱신은 PostgreSQL에만 저장합니다. 서버는 `127.0.0.1`에서만 대기합니다. 키는 서버에서 읽으며 `VITE_` 접두사를 붙이지 않습니다. 기본 데이터 폴더와 `.env`는 Git에서 제외합니다.
+- 기본 데이터베이스는 Docker 볼륨 `stockdeck-pg17`의 PostgreSQL입니다. 원본 `data/stockdeck.sqlite3`는 남겨 두며 이후 갱신은 PostgreSQL에만 저장합니다. 호스트에는 `127.0.0.1`로만 포트를 공개합니다. 키는 서버에서 읽으며 `VITE_` 접두사를 붙이지 않습니다. 기본 데이터 폴더와 `.env`는 Git에서 제외합니다.
 - 콘솔과 `data/logs/stockdeck.YYYY-MM-DD.log`에 수집 진행, HTTP 경로·상태·처리 시간과 오류 분류를 남깁니다. 일별 파일은 최대 7개 보관합니다. 자세한 로그는 `STOCKDECK_LOG=debug`로 켭니다. [설정과 장애 진단](docs/backend.md)에서 확인할 수 있습니다.
 - 작업공간·도형·노트·채팅·초안은 브라우저의 `localStorage`에 저장합니다. 실제 모드는 `stockdeck.krx.*`, 데모는 기존 `orbit.*`을 사용합니다. 포트나 브라우저 프로필이 바뀌면 별도의 작업공간이 열립니다. 탭을 닫기 전에 보관할 작업은 **레이아웃 → 작업공간 저장 · 불러오기**에서 저장하세요.
 

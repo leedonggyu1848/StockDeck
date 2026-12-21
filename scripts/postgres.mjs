@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
 
 function docker(...args) {
@@ -12,19 +12,13 @@ function docker(...args) {
 
 export async function postgres(test = false) {
   const name = test ? 'stockdeck-test-' + randomBytes(8).toString('hex') : 'stockdeck-postgres'
-  const file = 'data/postgres.password'
-  const existing =
-    docker('ps', '-a', '--filter', 'name=^/' + name + '$', '--format', '{{.Names}}') === name
-  if (!test && !existing && !existsSync(file)) {
+  let password
+  if (!test) {
     mkdirSync('data', { recursive: true })
-    writeFileSync(file, randomBytes(32).toString('hex'), { mode: 0o600, flag: 'wx' })
-  }
-  const password = test ? randomBytes(32).toString('hex') : readFileSync(file, 'utf8').trim()
-  if (existing) {
-    if (docker('inspect', '-f', '{{index .Config.Labels "stockdeck.local"}}', name) !== '1')
-      throw Error('이미 사용 중인 컨테이너 이름입니다.')
-    docker('start', name)
+    docker('compose', 'up', '-d', '--wait', 'db')
+    password = readFileSync('data/postgres.password', 'utf8').trim()
   } else {
+    password = randomBytes(32).toString('hex')
     execFileSync(
       'docker',
       [
@@ -32,17 +26,15 @@ export async function postgres(test = false) {
         '-d',
         '--name',
         name,
-        '--label',
-        'stockdeck.local=1',
         '-p',
         '127.0.0.1::5432',
         '-e',
         'POSTGRES_USER=stockdeck',
         '-e',
         'POSTGRES_PASSWORD',
-        ...(test
-          ? ['--rm', '--tmpfs', '/var/lib/postgresql/data']
-          : ['-v', 'stockdeck-pg17:/var/lib/postgresql/data']),
+        '--rm',
+        '--tmpfs',
+        '/var/lib/postgresql/data',
         'postgres:17',
       ],
       { env: { ...process.env, POSTGRES_PASSWORD: password } },

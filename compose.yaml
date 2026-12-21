@@ -1,0 +1,71 @@
+name: stockdeck
+services:
+  db:
+    image: postgres:17
+    container_name: stockdeck-postgres
+    labels:
+      stockdeck.local: "1"
+    environment:
+      POSTGRES_USER: stockdeck
+      POSTGRES_PASSWORD_FILE: /local/postgres.password
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        if [ ! -s "$$POSTGRES_PASSWORD_FILE" ]; then
+          if [ -s "$$PGDATA/PG_VERSION" ]; then
+            echo 'Restore data/postgres.password for the existing database' >&2
+            exit 1
+          fi
+          umask 077
+          openssl rand -hex 32 > "$$POSTGRES_PASSWORD_FILE"
+          chown --reference=/local "$$POSTGRES_PASSWORD_FILE"
+        fi
+        exec docker-entrypoint.sh postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./data:/local
+    ports:
+      - "127.0.0.1::5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "stockdeck"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    image: stockdeck-app:local
+    pull_policy: never
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      STOCKDECK_BIND: 0.0.0.0
+      STOCKDECK_HISTORY_DAYS: ${STOCKDECK_HISTORY_DAYS:-365}
+      STOCKDECK_LOG: ${STOCKDECK_LOG:-info}
+      KRX_API_KEY: ${KRX_API_KEY:-}
+      OPENDART_API_KEY: ${OPENDART_API_KEY:-}
+      TOSS_CLIENT_ID: ${TOSS_CLIENT_ID:-}
+      TOSS_CLIENT_SECRET: ${TOSS_CLIENT_SECRET:-}
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        export STOCKDECK_DATABASE_URL="postgresql://stockdeck:$$(cat data/postgres.password)@db:5432/stockdeck"
+        exec setpriv --reuid="$$(stat -c %u data)" --regid="$$(stat -c %g data)" --clear-groups stockdeck
+    volumes:
+      - ./data:/app/data
+    ports:
+      - "127.0.0.1:${STOCKDECK_PORT:-4173}:4173"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:4173/api/v1/status"]
+      interval: 30s
+      start_interval: 2s
+      start_period: 60s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  pgdata:
+    name: stockdeck-pg17

@@ -34,7 +34,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if env::args().any(|a| a == "--migrate-only") {
         return Ok(());
     }
-    let listener = TcpListener::bind(("127.0.0.1", config.port)).await?;
+    let host = env::var("STOCKDECK_BIND").unwrap_or_else(|_| "127.0.0.1".into());
+    let listener = TcpListener::bind((host.as_str(), config.port)).await?;
     let client = reqwest::Client::builder()
         .user_agent(concat!("StockDeck/", env!("CARGO_PKG_VERSION")))
         .https_only(true)

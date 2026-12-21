@@ -1,0 +1,13 @@
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.mjs
+!index.html
+!src/
+!public/
+!backend/
+backend/*
+!backend/Cargo.toml
+!backend/Cargo.lock
+!backend/src/

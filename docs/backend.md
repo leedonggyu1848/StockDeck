@@ -22,7 +22,19 @@
 
 ## PostgreSQL 시작과 이관
 
-`./stockdeck.sh`, `npm run dev`, `npm run preview`는 연결 URL이 없으면 `postgres:17` 이미지로 `stockdeck-postgres` 컨테이너를 시작합니다. 임의의 로컬 포트를 127.0.0.1에만 연결하고 데이터를 `stockdeck-pg17` 볼륨에 저장합니다. 루트의 `data/postgres.password`와 `data/postgres.url`은 비밀값이므로 공유하지 마세요. 앱 종료 후에도 DB가 실행됩니다. `docker stop stockdeck-postgres`로 정지하면 다음 실행 때 다시 시작합니다.
+Compose는 `./data`와 `stockdeck-pg17` 볼륨을 사용합니다. 앱은 컨테이너 내부에서 `0.0.0.0:4173`으로 대기하며 호스트에는 `127.0.0.1`로만 공개합니다. `STOCKDECK_PORT`로 호스트 포트를 바꿀 수 있습니다. `STOCKDECK_DATABASE_URL`과 `STOCKDECK_DATA_DIR`의 사용자 설정은 로컬 실행에만 적용됩니다.
+
+기존 단독 컨테이너에서 처음 전환할 때만 로컬 앱을 종료하고 아래 명령을 실행하세요. 기존 볼륨과 `data/postgres.password`가 그대로 필요합니다. 이미 Compose로 전환했다면 이 단계는 건너뜁니다.
+
+```sh
+docker stop stockdeck-postgres
+docker rename stockdeck-postgres stockdeck-postgres-precompose
+docker compose up -d
+```
+
+이전 컨테이너와 Compose DB는 같은 볼륨을 쓰므로 동시에 실행하지 마세요. Compose 외부에서 생성한 볼륨이라는 경고가 표시될 수 있습니다.
+
+`npm run dev`와 `npm run preview`는 연결 URL이 없으면 같은 Compose DB를 시작하고 127.0.0.1의 임의 포트로 접속합니다. `data/postgres.password`와 `data/postgres.url`은 비밀값이므로 공유하지 마세요. 로컬 앱을 종료한 뒤 DB도 정지하려면 `docker compose stop db`를 실행하세요.
 
 직접 연결할 때는 전용 DB를 만들고 스키마 생성 권한을 가진 계정으로 `STOCKDECK_DATABASE_URL`을 지정하세요. 현재 클라이언트는 TLS를 사용하지 않으므로 로컬 연결용입니다. `STOCKDECK_DATA_DIR` 변경만으로 PostgreSQL 저장소가 바뀌지 않습니다.
 
