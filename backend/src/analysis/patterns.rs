@@ -21,7 +21,7 @@ pub struct Request {
 #[derive(Serialize)]
 struct Point {
     time: i64,
-    close: i64,
+    close: f64,
 }
 #[derive(Serialize)]
 pub struct Match {
@@ -47,7 +47,7 @@ struct Reference {
 
 fn logs(bars: &[Candle]) -> (Vec<f64>, Vec<f64>) {
     bars.iter()
-        .map(|b| ((b.close as f64).ln(), (b.volume as f64).ln_1p()))
+        .map(|b| (b.close.ln(), (b.volume as f64).ln_1p()))
         .unzip()
 }
 
@@ -117,8 +117,7 @@ impl Reference {
             {
                 continue;
             }
-            let forward =
-                (bars[to + self.horizon].close as f64 / bars[to].close as f64 - 1.) * 100.;
+            let forward = (bars[to + self.horizon].close / bars[to].close - 1.) * 100.;
             let sample = bars[from..=to]
                 .iter()
                 .map(|b| Point {
@@ -155,7 +154,10 @@ pub fn run(db: &Connection, request: Request) -> Result<Vec<Match>> {
         horizon,
         volume_weight,
     } = request;
-    if !(0.0..=1.).contains(&volume_weight) || !(1..=60).contains(&horizon) {
+    if !(0.0..=1.).contains(&volume_weight)
+        || !(1..=60).contains(&horizon)
+        || (all && selection.uses_toss())
+    {
         return Err(Error::BadRequest);
     }
     let base = selection.load(db)?;

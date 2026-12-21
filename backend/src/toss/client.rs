@@ -35,6 +35,8 @@ struct Token {
 pub(super) enum Group {
     Quotes,
     Stock,
+    Chart,
+    Index,
 }
 
 pub(super) struct Transport {
@@ -44,6 +46,8 @@ pub(super) struct Transport {
     auth: RateLimit,
     quotes: RateLimit,
     stock: RateLimit,
+    chart: RateLimit,
+    index: RateLimit,
     #[cfg(test)]
     base: String,
 }
@@ -57,6 +61,8 @@ impl Transport {
             auth: RateLimit::new(210),
             quotes: RateLimit::new(70),
             stock: RateLimit::new(210),
+            chart: RateLimit::new(55),
+            index: RateLimit::new(210),
             #[cfg(test)]
             base: BASE.into(),
         }
@@ -125,6 +131,8 @@ impl Transport {
         let limit = match group {
             Group::Quotes => &self.quotes,
             Group::Stock => &self.stock,
+            Group::Chart => &self.chart,
+            Group::Index => &self.index,
         };
         let mut renewed = false;
         for attempt in 0..3 {

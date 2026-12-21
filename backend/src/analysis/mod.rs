@@ -13,6 +13,14 @@ use serde::Deserialize;
 const DAY: i64 = 86_400_000;
 #[derive(Clone, Copy, Deserialize, PartialEq)]
 pub enum Interval {
+    #[serde(rename = "1분")]
+    Minute,
+    #[serde(rename = "5분")]
+    Five,
+    #[serde(rename = "15분")]
+    Fifteen,
+    #[serde(rename = "1시간")]
+    Hourly,
     #[serde(rename = "일")]
     Daily,
     #[serde(rename = "주")]
@@ -22,9 +30,19 @@ pub enum Interval {
 }
 
 impl Interval {
+    fn intraday(self) -> bool {
+        matches!(
+            self,
+            Self::Minute | Self::Five | Self::Fifteen | Self::Hourly
+        )
+    }
     // src/market/series.ts와 같이 주봉은 월요일부터, 봉의 시각은 첫 거래일로 기록한다.
     fn bucket(self, time: i64) -> i64 {
         match self {
+            Self::Minute => time / 60_000,
+            Self::Five => time / 300_000,
+            Self::Fifteen => time / 900_000,
+            Self::Hourly => time / 3_600_000,
             Self::Daily => time / DAY,
             Self::Weekly => (time / DAY + 3) / 7,
             Self::Monthly => {
@@ -41,12 +59,33 @@ pub struct Selection {
     pub bounds: Bounds,
     pub interval: Interval,
     pub range: [usize; 2],
+    #[serde(default)]
+    adjusted: bool,
+    #[serde(default)]
+    expected: Option<usize>,
 }
 
 impl Selection {
+    fn uses_toss(&self) -> bool {
+        self.adjusted || self.interval.intraday()
+    }
+
     fn load(&self, db: &Connection) -> Result<Vec<Candle>> {
-        let daily = market::candles(db, &self.code, self.bounds)?;
-        let bars = aggregate(daily, self.interval);
+        let source = if self.uses_toss() {
+            crate::toss::stored_bars(
+                db,
+                &self.code,
+                self.interval.intraday(),
+                self.adjusted,
+                self.bounds,
+            )?
+        } else {
+            market::candles(db, &self.code, self.bounds)?
+        };
+        let bars = aggregate(source, self.interval);
+        if self.expected.is_some_and(|n| n != bars.len()) {
+            return Err(Error::Changed);
+        }
         let [start, end] = self.range;
         if start > end || end >= bars.len() {
             return Err(Error::BadRequest);
@@ -56,7 +95,7 @@ impl Selection {
 }
 
 fn aggregate(daily: Vec<Candle>, interval: Interval) -> Vec<Candle> {
-    if interval == Interval::Daily {
+    if matches!(interval, Interval::Daily | Interval::Minute) {
         return daily;
     }
     let mut bars: Vec<Candle> = Vec::new();
@@ -70,7 +109,7 @@ fn aggregate(daily: Vec<Candle>, interval: Interval) -> Vec<Candle> {
             tail.low = tail.low.min(row.low);
             tail.close = row.close;
             tail.volume += row.volume;
-            tail.amount += row.amount;
+            tail.amount = tail.amount.zip(row.amount).map(|(a, b)| a + b);
             tail.cap = row.cap;
             tail.shares = row.shares;
         } else {
@@ -83,15 +122,16 @@ fn aggregate(daily: Vec<Candle>, interval: Interval) -> Vec<Candle> {
 
 #[cfg(test)]
 fn candle(time: i64, open: i64, close: i64) -> Candle {
+    let (open, close) = (open as f64, close as f64);
     Candle {
         time,
         open,
         close,
         high: open.max(close),
         low: open.min(close),
-        amount: 1000,
-        cap: close * 1000,
-        shares: 1000,
+        amount: Some(1000),
+        cap: Some((close * 1000.) as i64),
+        shares: Some(1000),
         volume: 100,
     }
 }
@@ -118,7 +158,7 @@ mod tests {
                     bars[0].close,
                     bars[0].volume
                 ),
-                (fri - DAY, 20, 10, 30, 200)
+                (fri - DAY, 20., 10., 30., 200)
             )
         }
     }

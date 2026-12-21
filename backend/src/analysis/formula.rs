@@ -97,8 +97,8 @@ impl Expr {
                         Field::High => b.high,
                         Field::Low => b.low,
                         Field::Close => b.close,
-                        Field::Volume => b.volume,
-                    } as f64)
+                        Field::Volume => b.volume as f64,
+                    })
                 })
                 .collect()),
             Self::Op {

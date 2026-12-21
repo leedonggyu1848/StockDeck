@@ -36,3 +36,15 @@ CREATE TABLE IF NOT EXISTS market_returns (
     mean_return REAL NOT NULL,
     PRIMARY KEY (day, market)
 ) WITHOUT ROWID;
+
+-- 토스증권 통합시세와 KRX 원주가를 섞지 않는다. 하루 단위로 휴장도 캐시하며
+-- 수정주가와 원주가는 독립적으로 교체한다. 지수의 소수점도 그대로 보존한다.
+CREATE TABLE IF NOT EXISTS toss_sessions (
+    symbol TEXT NOT NULL,
+    minute INTEGER NOT NULL,
+    adjusted INTEGER NOT NULL,
+    day INTEGER NOT NULL,
+    updated INTEGER NOT NULL,
+    bars TEXT NOT NULL,
+    PRIMARY KEY (symbol, minute, adjusted, day)
+) WITHOUT ROWID;

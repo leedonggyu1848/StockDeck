@@ -54,17 +54,20 @@ pub struct Listing {
     shares: i64,
 }
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct Candle {
     pub time: i64,
-    pub open: i64,
-    pub high: i64,
-    pub low: i64,
-    pub close: i64,
+    pub open: f64,
+    pub high: f64,
+    pub low: f64,
+    pub close: f64,
     pub volume: i64,
-    pub amount: i64,
-    pub cap: i64,
-    pub shares: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub amount: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cap: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shares: Option<i64>,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -328,7 +331,7 @@ mod tests {
             oldest: 1,
             latest: 2,
         };
-        assert_eq!(candles(&db, "000001", bounds).unwrap()[0].open, 123);
+        assert_eq!(candles(&db, "000001", bounds).unwrap()[0].open, 123.);
         assert!(candles(&db, "000002", bounds).unwrap().is_empty());
         assert!(
             candles(

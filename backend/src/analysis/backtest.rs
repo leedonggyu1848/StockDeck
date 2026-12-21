@@ -18,7 +18,7 @@ pub struct Request {
 #[derive(Serialize, Debug)]
 struct Fill {
     time: i64,
-    price: i64,
+    price: f64,
     side: &'static str,
 }
 
@@ -88,7 +88,7 @@ fn simulate(
     let mut hold = vec![1.];
     let mut fills = Vec::new();
     for (i, bar) in bars.iter().enumerate().take(end + 1).skip(start) {
-        let open = bar.open as f64;
+        let open = bar.open;
         if let Some(prev) = i.checked_sub(1) {
             match (buy[prev], sell[prev]) {
                 (true, false) if cash > 0. => {
@@ -112,8 +112,8 @@ fn simulate(
                 _ => {}
             }
         }
-        active.push(cash + units * bar.close as f64);
-        hold.push(bar.close as f64 / (bars[start].open as f64 * (1. + fee)));
+        active.push(cash + units * bar.close);
+        hold.push(bar.close / (bars[start].open * (1. + fee)));
     }
     Report {
         start: bars[start].time,
@@ -140,8 +140,8 @@ mod tests {
         let sell = [false, true, true];
         let report = simulate(&bars, 1, 3, &buy, &sell, 0.);
         assert_eq!(report.fills.len(), 2);
-        assert_eq!(report.fills[0].price, 100);
-        assert_eq!(report.fills[1].price, 120);
+        assert_eq!(report.fills[0].price, 100.);
+        assert_eq!(report.fills[1].price, 120.);
         assert!((report.active.profit - 20.).abs() < 1e-8);
         assert!((report.active.drawdown - (0.9 / 1.1 - 1.) * 100.).abs() < 1e-8);
         let charged = simulate(&bars, 1, 3, &buy, &sell, 0.01);

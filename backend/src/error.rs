@@ -22,6 +22,7 @@ pub enum Error {
     NotFound,
     BadRequest,
     Busy,
+    Changed,
     Internal,
 }
 
@@ -37,6 +38,7 @@ impl Error {
             Self::NotFound => "해당 종목의 자료가 없어요.",
             Self::BadRequest => "종목과 기간, 입력 조건을 확인하세요.",
             Self::Busy => "이미 작업 중이에요. 잠시 후 다시 시도하세요.",
+            Self::Changed => "저장된 봉이 바뀌었어요. 차트를 새로 불러온 뒤 다시 분석하세요.",
             Self::Internal => "처리 중 문제가 발생했어요.",
         }
     }
@@ -55,7 +57,7 @@ impl IntoResponse for Error {
             Self::BadRequest => StatusCode::BAD_REQUEST,
             Self::NotFound => StatusCode::NOT_FOUND,
             Self::Storage | Self::Internal => StatusCode::INTERNAL_SERVER_ERROR,
-            Self::Busy => StatusCode::CONFLICT,
+            Self::Busy | Self::Changed => StatusCode::CONFLICT,
             Self::MissingKey | Self::Limited => StatusCode::SERVICE_UNAVAILABLE,
             _ => StatusCode::BAD_GATEWAY,
         };
