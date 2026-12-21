@@ -79,7 +79,7 @@ export function Desk({ state }: { state: Workspace }) {
     return (
       <main className="empty-desk">
         <img width={42} src="/orbit.svg" alt="" />
-        <h2>새 창을 열어 보세요</h2>
+        <h2>새 탭을 열어 보세요</h2>
         <AddButton anchor={null} global />
       </main>
     )

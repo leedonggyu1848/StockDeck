@@ -63,6 +63,18 @@ async function chooseDrawing(p, label) {
   await button(p, '모든 드로잉 도구').click()
   await button(p.locator('.drawing-library'), label).click()
 }
+async function splitActiveChart(p, edge) {
+  const target = chart(p).locator('.pane-content')
+  const { width, height } = await target.boundingBox()
+  await chart(p)
+    .locator('.tab.is-active .tab-main')
+    .dragTo(target, {
+      targetPosition: {
+        x: width * (edge === 'right' ? 0.92 : 0.5),
+        y: height * (edge === 'bottom' ? 0.92 : 0.5),
+      },
+    })
+}
 
 test('앱 상단에 통합 검색이 없고 각 종목 선택, 복제 및 테마가 독립적으로 유지된다', async (t) => {
   const p = await openPage(t)
@@ -72,7 +84,10 @@ test('앱 상단에 통합 검색이 없고 각 종목 선택, 복제 및 테마
   assert.equal(await companySearch.inputValue(), 'NAVER')
   assert.equal(await firstChart(p).inputValue(), '삼성전자')
   await button(chart(p), '창 메뉴').click()
+  assert.deepEqual(await p.locator('.popup .menu-item').allTextContents(), ['탭 복제', '탭 닫기'])
   await button(p, '탭 복제').click()
+  assert.equal(await chart(p).locator('.tab').count(), 2)
+  assert.equal(await p.locator('.pane').count(), 3)
   await typeStock(firstChart(p), '000660')
   assert.equal(await firstChart(p).inputValue(), 'SK하이닉스')
   assert.equal(await companySearch.inputValue(), 'NAVER')
@@ -96,8 +111,15 @@ test('플러스 메뉴, 분할·합치기, 최대화, 크기 변경과 닫기', 
   const panes = p.locator('.pane')
   const tabs = p.locator('.tab-main')
   await button(p, '창 추가').click()
-  await button(p, '오른쪽').click()
+  assert.deepEqual(await p.locator('.add-popup button').allTextContents(), [
+    '차트',
+    '회사정보',
+    'AI 채팅',
+  ])
   await button(p, '차트').click()
+  assert.equal(await panes.count(), 3)
+  assert.equal(await chart(p).locator('.tab').count(), 2)
+  await splitActiveChart(p, 'right')
   assert.equal(await panes.count(), 4)
   const before = (await chart(p).boundingBox()).width
   await tabs.nth(1).dragTo(panes.first(), { targetPosition: { x: 200, y: 400 } })
@@ -275,8 +297,14 @@ test('노트북에서 차트를 위아래로 나눠도 지표와 하단 도구�
   const p = await openPage(t)
   await p.setViewportSize({ width: 1366, height: 768 })
   await button(chart(p), '탭 추가').click()
-  await button(p, '아래쪽').click()
+  assert.deepEqual(await p.locator('.add-popup button').allTextContents(), [
+    '차트',
+    '회사정보',
+    'AI 채팅',
+  ])
   await button(p, '차트').click()
+  assert.equal(await p.locator('[data-kind=chart]').count(), 1)
+  await splitActiveChart(p, 'bottom')
   const panes = p.locator('[data-kind=chart] .pane-content')
   assert.equal(await panes.count(), 2)
   for (const pane of await panes.all()) {
@@ -528,7 +556,8 @@ test('사용자 수식과 조건 강조를 저장하고 잘못된 수식은 적�
 test('창 연결로 차트와 회사정보의 종목, 두 차트의 십자선과 봉 주기를 맞춘다', async (t) => {
   const p = await openPage(t)
   await button(chart(p), '창 메뉴').click()
-  await button(p, '아래쪽으로 복제').click()
+  await button(p, '탭 복제').click()
+  await splitActiveChart(p, 'bottom')
   const charts = p.locator('[data-kind=chart]')
   async function join(area) {
     await button(area, '창 연결').click()

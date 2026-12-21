@@ -71,7 +71,7 @@ export type Action =
   | { type: 'restore'; state: Workspace }
   | { type: 'select' | 'close' | 'maximize'; id: TabId }
   | { type: 'edit'; id: TabId; panel: Panel }
-  | { type: 'open'; id: TabId; anchor: TabId | null; where: Destination; panel: Panel }
+  | { type: 'open'; id: TabId; anchor: TabId | null; panel: Panel }
   | { type: 'move'; id: TabId; anchor: TabId; where: Destination }
   | { type: 'resize'; path: string; ratio: number }
   | { type: 'theme' | 'merge' | 'arrange' }
@@ -124,10 +124,9 @@ export function reduceWorkspace(state: Workspace, action: Action): Workspace {
     case 'open':
       return {
         ...state,
-        layout: insertTab(layout, action.id, action.anchor, action.where),
+        layout: insertTab(layout, action.id, action.anchor, 'center'),
         panels: { ...state.panels, [action.id]: action.panel },
         current: action.id,
-        maximized: state.maximized && action.where === 'center',
       }
     case 'move': {
       if (!locate(layout, action.id) || !locate(layout, action.anchor)) return state

@@ -220,7 +220,7 @@ export function TabGroup({ group, state, compact }: Props) {
               onClick={() => dispatch({ type: 'maximize', id })}
             />
           )}
-          {!compact && <TabOptions group={group} panel={panel} />}
+          {!compact && <TabOptions id={id} panel={panel} />}
         </div>
       </div>
       <div

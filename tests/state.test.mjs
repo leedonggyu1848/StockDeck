@@ -12,7 +12,6 @@ test('복제한 차트의 종목과 지표가 원본에 영향을 주지 않는�
     type: 'open',
     anchor: 'tab-chart',
     id: 'tab-new',
-    where: 'center',
     panel: source,
   })
   const edited = reduceWorkspace(added, {
@@ -40,7 +39,6 @@ test('모든 창을 닫아도 다시 열고 복구할 수 있다', () => {
     id: 'tab-q',
     anchor: null,
     panel: createPanel('chat'),
-    where: 'center',
   })
   assert.deepEqual(deserialize(serialize(state)), state)
 })
@@ -73,9 +71,9 @@ test('연결 색과 항목마다 종목·주기·이동·지표·도형을 독�
     type: 'open',
     anchor: id,
     id: peer,
-    where: 'bottom',
     panel: createPanel('chart', listings[1]),
   })
+  send({ type: 'move', id: peer, anchor: id, where: 'bottom' })
   join(id, '파랑')
   join(peer, '파랑')
   join(company, '빨강')

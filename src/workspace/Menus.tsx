@@ -4,14 +4,13 @@ import { useState } from 'react'
 import { Icon } from '../ui/Icon.tsx'
 import { Popover } from '../ui/Popover.tsx'
 import { useCommands } from './commands.tsx'
-import type { Group, TabId } from './layout.ts'
+import type { TabId } from './layout.ts'
 import { createPanel, labels, newTab, type Panel } from './state.ts'
 
 type AddProps = { anchor: TabId | null; active?: Panel; global?: boolean }
 
 export function AddButton({ anchor, active, global = false }: AddProps) {
   const dispatch = useCommands()
-  const [where, setWhere] = useState<'center' | 'right' | 'bottom'>('center')
   return (
     <Popover
       label={global ? '창 추가' : '탭 추가'}
@@ -27,20 +26,7 @@ export function AddButton({ anchor, active, global = false }: AddProps) {
     >
       {(close) => (
         <>
-          <div className="menu-label">새 창 열기</div>
-          {active && (
-            <div className="mode-options">
-              {(['center', 'right', 'bottom'] as const).map((position, i) => (
-                <button
-                  key={position}
-                  aria-pressed={position === where}
-                  onClick={() => setWhere(position)}
-                >
-                  {['새 탭', '오른쪽', '아래쪽'][i]}
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="menu-label">새 탭 열기</div>
           {(['chart', 'company', 'chat'] as const).map((kind) => (
             <button
               className="menu-item"
@@ -50,10 +36,8 @@ export function AddButton({ anchor, active, global = false }: AddProps) {
                   type: 'open',
                   anchor,
                   id: newTab(),
-                  where,
                   panel: createPanel(kind, active?.stock),
                 })
-                setWhere('center')
                 close()
               }}
             >
@@ -67,10 +51,8 @@ export function AddButton({ anchor, active, global = false }: AddProps) {
   )
 }
 
-export function TabOptions({ group, panel }: { group: Group; panel: Panel }) {
+export function TabOptions({ id, panel }: { id: TabId; panel: Panel }) {
   const dispatch = useCommands()
-  const id = group.active
-  const sibling = group.tabs.find((tab) => tab !== id)
   return (
     <Popover label="창 메뉴" align="right" trigger={<Icon name="more" />}>
       {(close) => (
@@ -78,26 +60,12 @@ export function TabOptions({ group, panel }: { group: Group; panel: Panel }) {
           <button
             className="menu-item"
             onClick={() => {
-              dispatch({ type: 'open', anchor: id, id: newTab(), where: 'center', panel })
+              dispatch({ type: 'open', anchor: id, id: newTab(), panel })
               close()
             }}
           >
             <Icon name="duplicate" />탭 복제
           </button>
-          {(['right', 'bottom'] as const).map((where) => (
-            <button
-              key={where}
-              className="menu-item"
-              onClick={() => {
-                if (sibling) dispatch({ type: 'move', id, anchor: sibling, where })
-                else dispatch({ type: 'open', anchor: id, id: newTab(), where, panel })
-                close()
-              }}
-            >
-              <Icon name={where} />
-              {where === 'right' ? '오른쪽' : '아래쪽'}으로 {sibling ? '분할' : '복제'}
-            </button>
-          ))}
           <hr />
           <button
             className="menu-item"
