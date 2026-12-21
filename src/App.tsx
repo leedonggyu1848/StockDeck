@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useReducer, useState } from 'react'
+import { useEffect, useInsertionEffect, useReducer, useState } from 'react'
 import { day } from './market/format.ts'
 import { sampleEnd } from './market/mock.ts'
 import { Icon, IconButton } from './ui/Icon.tsx'
@@ -37,7 +37,7 @@ export function App() {
   const failed = useWorkspaceSave(state)
   const active = state.current ? state.panels[state.current] : undefined
   const dark = state.theme === 'dark'
-  useLayoutEffect(() => {
+  useInsertionEffect(() => {
     document.documentElement.dataset.theme = state.theme
   }, [state.theme])
   return (

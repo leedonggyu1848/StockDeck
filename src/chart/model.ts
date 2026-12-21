@@ -87,7 +87,7 @@ export function chartState(stock: Listing): ChartState {
     kind: 'chart',
     stock,
     interval: '일',
-    count: 110,
+    count: 120,
     offset: 0,
     studies: definitions.filter((d) => ['ma', 'vol', 'rsi'].includes(d.key)).map(defaultStudy),
     drawings: [],

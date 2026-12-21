@@ -51,7 +51,7 @@ test('비정상 저장 데이터는 거부한다', () => {
     '{',
     '{}',
     snapshot.replace('"005930"', '"000000"'),
-    snapshot.replace('"count":110', '"count":"110"'),
+    snapshot.replace('"count":120', '"count":"110"'),
     snapshot.replace('"rsi"', '"bad"'),
     snapshot.replace('"questions":[', '"questions":[{},'),
   ])
