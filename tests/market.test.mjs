@@ -38,3 +38,18 @@ test('모든 차트가 회사정보와 종가 및 전일 종가를 공유한다'
     assert.deepEqual(aggregate(intraday, '일'), daily.slice(-40))
   }
 })
+
+import { annualResults, flows, flowTotal, fundamentals } from '../src/market/company.ts'
+
+test('회사정보의 연간 값, 가격 범위, 수급 합계를 검증한다', () => {
+  for (const stock of listings) {
+    const latest = annualResults(stock).at(-1)
+    assert.equal(latest.sales, stock.sales)
+    assert.equal(latest.profit, stock.profit)
+    const { low, high, volume } = fundamentals(stock)
+    assert.ok(low <= stock.price && stock.price <= high)
+    assert.equal(volume, getBars(stock).at(-1).volume)
+    const total = flowTotal(flows(stock))
+    assert.equal(total.foreign + total.institute + total.retail, 0)
+  }
+})

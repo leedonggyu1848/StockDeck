@@ -1,3 +1,4 @@
+import { CompanyPanel } from '../company/CompanyPanel.tsx'
 import { memo } from 'react'
 import { ChartPanel } from '../chart/ChartPanel.tsx'
 import { StockSearch } from '../ui/StockSearch.tsx'
@@ -11,6 +12,7 @@ export const PanelView = memo(function PanelView({ id, panel, theme }: Props) {
   const update = (next: Panel) => dispatch({ type: 'edit', id, panel: next })
   const open = (next: Panel) =>
     dispatch({ type: 'open', id: newTab(), anchor: id, where: 'center', panel: next })
+  if (panel.kind === 'company') return <CompanyPanel state={panel} update={update} open={open} />
   if (panel.kind === 'chart')
     return (
       <ChartPanel

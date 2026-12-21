@@ -1,0 +1,327 @@
+.company-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  --inset: 16px;
+  font-size: 12px;
+}
+.company-tools {
+  padding: 7px var(--inset);
+  border-bottom: 1px solid var(--line);
+}
+.company-tools .search {
+  width: min(65%, 270px);
+}
+.company-tools button {
+  color: var(--accent);
+  font-size: 12px;
+}
+.company-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 var(--inset) var(--inset);
+}
+.company-price {
+  padding: 11px 0 5px;
+  gap: 10px;
+}
+.quote-main {
+  flex-shrink: 0;
+}
+.quote-main b {
+  font-size: 14px;
+}
+.quote-main small {
+  font-size: 11px;
+}
+.quote-main strong {
+  letter-spacing: -0.6px;
+  font-size: 21px;
+}
+.quote-main .row + .row {
+  margin-top: 3px;
+}
+.spark {
+  width: 26%;
+  height: 40px;
+}
+.company-nav {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  gap: 4%;
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  z-index: 1;
+}
+.company-nav button {
+  border-radius: 0;
+  padding: 7px 1px;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  font-size: 12px;
+}
+.company-nav button[aria-selected='true'] {
+  color: var(--text);
+  border-color: var(--edge);
+  font-weight: 600;
+}
+.company-content {
+  padding-top: 11px;
+}
+.company-overview {
+  display: grid;
+  gap: 14px;
+}
+.company-overview .wide-info {
+  display: none;
+}
+.company-panel h3 {
+  font-size: 13px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  letter-spacing: -0.3px;
+}
+.company-panel h3 small {
+  font-size: 11px;
+  font-weight: 400;
+}
+.company-panel p {
+  line-height: 1.75;
+  color: var(--dim);
+  margin: 8px 0 13px;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px 7%;
+}
+.metrics > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 5px;
+}
+.metrics dt {
+  color: var(--muted);
+}
+.metrics dd {
+  font-weight: 600;
+}
+.flow-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+.flow-cards > div {
+  background: var(--field);
+  border-radius: 6px;
+  padding: 9px 10px;
+  color: var(--dim);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+}
+.flow-cards span {
+  font-size: 11px;
+}
+.flow-cards strong {
+  font-size: 12px;
+}
+.price-range {
+  height: 5px;
+  margin: 16px 0 9px;
+  position: relative;
+  background: linear-gradient(to right, var(--blue), var(--red));
+  border-radius: 5px;
+}
+.price-range i {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  background: var(--panel);
+  border: 2px solid var(--text);
+  border-radius: 50%;
+}
+.financial-bars {
+  display: flex;
+  margin: 10px 0;
+}
+.financial-bars div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  height: 120px;
+  justify-content: flex-end;
+  gap: 5px;
+}
+.financial-bars i {
+  width: 35%;
+  border-radius: 4px 4px 0 0;
+}
+.financial-bars div:not(:last-child) i {
+  opacity: 0.52;
+}
+.company-content table {
+  width: 100%;
+  font-size: 12px;
+  border-collapse: collapse;
+  text-align: right;
+  margin-top: 14px;
+}
+.company-content th,
+.company-content td {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.company-content th {
+  font-weight: 500;
+  color: var(--muted);
+}
+.company-content :is(th, td):first-child {
+  text-align: left;
+}
+.period-switch {
+  margin-bottom: 12px;
+}
+.company-content details {
+  border-bottom: 1px solid var(--line);
+}
+.company-content summary {
+  padding: 10px 0;
+  cursor: pointer;
+  line-height: 1.6;
+}
+.company-content summary small {
+  margin-right: 10px;
+}
+@container (max-width:430px) {
+  .company-panel {
+    --inset: 11px;
+  }
+  .flow-cards > div {
+    display: grid;
+    padding: 6px 9px;
+  }
+  .metrics {
+    gap: 7px 5%;
+    font-size: 11px;
+  }
+  .company-nav {
+    gap: 4%;
+  }
+  .company-price .stock-mark {
+    display: none;
+  }
+  .quote-main strong {
+    font-size: 19px;
+  }
+  .company-tools .search {
+    width: 64%;
+  }
+}
+@container (min-width:700px) {
+  .company-panel {
+    --inset: clamp(24px, 4cqw, 60px);
+    font-size: 14px;
+  }
+  .company-tools {
+    padding-block: 12px;
+  }
+  .company-price {
+    padding: 22px 0;
+    gap: 14px;
+  }
+  .company-price .stock-mark {
+    width: 44px;
+    height: 44px;
+    font-size: 20px;
+  }
+  .quote-main b {
+    font-size: 19px;
+  }
+  .quote-main strong {
+    font-size: 29px;
+  }
+  .quote-main small {
+    font-size: 13px;
+  }
+  .spark {
+    height: 62px;
+  }
+  .company-nav button {
+    font-size: 14px;
+    padding: 12px 2px;
+  }
+  .company-content {
+    padding-top: 22px;
+  }
+  .company-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .company-overview .wide-info {
+    display: block;
+  }
+  .company-overview .company-block {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .company-panel h3 {
+    font-size: 16px;
+    margin-bottom: 14px;
+  }
+  .metrics {
+    gap: 12px 6%;
+    font-size: 13px;
+  }
+  .flow-cards > div {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .flow-cards strong {
+    font-size: 15px;
+  }
+  .company-content table {
+    font-size: 14px;
+  }
+}
+@container (min-width:700px) and (max-width:900px) {
+  .company-overview {
+    grid-template-columns: 1fr;
+  }
+}
+@container (max-width:699px) {
+  .company-overview {
+    gap: 11px;
+  }
+  .company-price {
+    padding: 9px 0 3px;
+  }
+  .company-content {
+    padding-top: 9px;
+  }
+  .metrics {
+    row-gap: 6px;
+  }
+  .metrics > div {
+    padding-bottom: 4px;
+  }
+  .flow-cards > div {
+    padding-block: 7px;
+  }
+  .company-overview > .company-block:nth-child(3) {
+    margin-top: 7px;
+  }
+}
