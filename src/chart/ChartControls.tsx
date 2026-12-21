@@ -11,7 +11,7 @@ import { viewport, zoom, type Location } from './geometry.ts'
 import { resetView, type ViewChange } from './navigation.ts'
 import './controls.css'
 
-export type ChartSheet = 'display' | 'date' | 'saved'
+export type ChartSheet = 'display' | 'date' | 'saved' | 'compare'
 export type Controls = {
   state: ChartState
   update: (s: ChartState) => void
@@ -70,7 +70,7 @@ export function ChartHeader({
 }) {
   const { state, update, show, toggleFull, full, snapshot, changeView } = controls
   const { stock, interval, studies } = state
-  const setInterval = (i: typeof interval) =>
+  const selectInterval = (i: typeof interval) =>
     update({ ...state, interval: i, offset: 0, display: { ...state.display, ...autoPrice } })
   return (
     <div className="chart-tools row">
@@ -87,7 +87,7 @@ export function ChartHeader({
             key={i}
             title={i + '봉'}
             aria-pressed={i === interval}
-            onClick={() => setInterval(i)}
+            onClick={() => selectInterval(i)}
           >
             {i}
           </button>
@@ -99,7 +99,7 @@ export function ChartHeader({
         value={interval}
         onChange={(e) => {
           const choice = intervals.find((i) => i === e.target.value)
-          if (choice) setInterval(choice)
+          if (choice) selectInterval(choice)
         }}
       >
         {intervals.map((i) => (
@@ -122,6 +122,13 @@ export function ChartHeader({
         {(close) => <ChartTypes {...{ state, changeView, close }} />}
       </Popover>
       <Studies studies={studies} change={changeStudies} />
+      <IconButton
+        icon="compare"
+        label="종목 비교"
+        aria-pressed={state.compare.codes.length > 0}
+        className="quick-compare"
+        onClick={() => show('compare')}
+      />
       <span className="push" />
       <button className="ask-chart" title="AI 채팅으로 분석" onClick={ask}>
         <Icon name="chat" />
@@ -160,6 +167,10 @@ export function ChartHeader({
               <button className="menu-item" onClick={action(() => show('date'))}>
                 <Icon name="calendar" />
                 날짜로 이동
+              </button>
+              <button className="menu-item" onClick={action(() => show('compare'))}>
+                <Icon name="compare" />
+                종목 · 지수 비교
               </button>
               <button className="menu-item" onClick={action(controls.events)}>
                 <Icon name="book" />
@@ -237,7 +248,9 @@ export function ChartFooter({
         align="right"
         trigger={
           <>
-            {state.display.scale}
+            {state.compare.codes.some((c) => c !== state.stock.code)
+              ? '백분율'
+              : state.display.scale}
             <Icon name="chevron" size={12} />
           </>
         }

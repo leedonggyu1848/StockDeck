@@ -1,3 +1,4 @@
+import type { Benchmark } from './analysis/compare.ts'
 import type { Bar, Interval } from '../market/series.ts'
 import { samsung, type Listing } from '../market/catalog.ts'
 import { definition, priceContext, type Definition } from './studies/registry.ts'
@@ -11,8 +12,9 @@ export function calculate(
   studies: readonly Study[],
   stock: Listing = samsung,
   interval: Interval = '일',
+  reference?: Benchmark,
 ): StudyValues[] {
-  const ctx = priceContext(stock, interval, bars)
+  const ctx = priceContext(stock, interval, bars, reference)
   return studies
     .filter((s) => !s.hidden)
     .map((s) => {

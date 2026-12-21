@@ -1,0 +1,203 @@
+import { useMemo, useState } from 'react'
+import { searchStocks } from '../../market/catalog.ts'
+import { day, percent, tone } from '../../market/format.ts'
+import type { Bar } from '../../market/series.ts'
+import { Dialog } from '../../ui/Dialog.tsx'
+import { IconButton } from '../../ui/Icon.tsx'
+import { barIndex, viewport } from '../geometry.ts'
+import { isoDay } from '../ChartSettings.tsx'
+import type { ChartState } from '../model.ts'
+import {
+  benchmark,
+  compareMetrics,
+  comparisons,
+  markets,
+  noCompare,
+  type Compare,
+} from './compare.ts'
+import { Metrics } from './Metrics.tsx'
+
+export function useComparisons(chart: ChartState, bars: readonly Bar[]) {
+  const {
+    stock,
+    interval,
+    display: { adjusted, type },
+    compare,
+  } = chart
+  const data = useMemo(() => {
+    const source = { stock, interval, adjusted, ha: type === '하이킨 아시' }
+    return compare.codes
+      .filter((code) => code !== stock.code)
+      .map((code) => benchmark(code, source))
+  }, [stock, compare.codes, interval, adjusted, type])
+  const { count, offset } = viewport(chart, bars.length)
+  const end = bars.length - 1 - offset
+  const start = end + 1 - count
+  const anchor = compare.anchor === null ? start : Math.min(end, barIndex(bars, compare.anchor))
+  const basePrice = bars[anchor]?.close ?? 1
+  const lines = useMemo(() => comparisons(data, basePrice, anchor), [data, basePrice, anchor])
+  const useMarket = chart.studies.some(
+    (s) => !s.hidden && ['relative', 'excess', 'correlation'].includes(s.key),
+  )
+  const reference = useMemo(
+    () =>
+      data[0] ??
+      (useMarket
+        ? benchmark(stock.market, { stock, interval, adjusted, ha: type === '하이킨 아시' })
+        : undefined),
+    [data, useMarket, stock, interval, adjusted, type],
+  )
+  return { data, lines, anchor, basePrice, end, reference }
+}
+type Props = {
+  chart: ChartState
+  bars: readonly Bar[]
+  value: ReturnType<typeof useComparisons>
+  change: (next: Compare) => void
+  close: () => void
+}
+export function CompareDialog({ chart, bars, value, change, close }: Props) {
+  const [query, set] = useState('')
+  const { compare, stock } = chart
+  const { anchor, end, lines, data } = value
+  const active = compare.codes.filter((code) => code !== stock.code)
+  const first = bars[anchor]?.time ?? 0,
+    last = bars[end]?.time ?? 0
+  const prices = bars.map((b) => b.close)
+  const main = compareMetrics(bars, prices, anchor, end)
+  function toggle(code: string) {
+    change({
+      ...compare,
+      codes: active.includes(code) ? active.filter((c) => c !== code) : [...active, code],
+    })
+  }
+  return (
+    <Dialog title={stock.name + ' 종목 비교'} close={close} wide>
+      <div className="form-stack">
+        <div className="row wrap">
+          {markets.map((code) => (
+            <button key={code} aria-pressed={active.includes(code)} onClick={() => toggle(code)}>
+              {code === 'sector' ? stock.sector + ' 업종' : code}
+            </button>
+          ))}
+          <button className="push" onClick={() => change(noCompare)}>
+            비교 초기화
+          </button>
+        </div>
+        <input
+          aria-label="비교 종목 검색"
+          type="search"
+          placeholder="이름, 초성 또는 코드 검색"
+          value={query}
+          onChange={(e) => set(e.target.value)}
+        />
+        <div className="compare-picks">
+          {searchStocks(query)
+            .filter((s) => s !== stock)
+            .map((s) => (
+              <button
+                key={s.code}
+                aria-pressed={active.includes(s.code)}
+                onClick={() => toggle(s.code)}
+              >
+                {s.name}
+              </button>
+            ))}
+        </div>
+        <div className="row wrap">
+          <label className="row">
+            기준일
+            <input
+              type="date"
+              min={isoDay(bars[0]?.time ?? 0)}
+              max={isoDay(last)}
+              value={isoDay(first)}
+              onChange={(e) => {
+                const anchor = e.target.valueAsNumber
+                if (Number.isFinite(anchor) && anchor <= last) change({ ...compare, anchor })
+              }}
+            />
+          </label>
+          <button
+            aria-pressed={compare.anchor === null}
+            onClick={() => change({ ...compare, anchor: null })}
+          >
+            첫 표시 봉
+          </button>
+          <small className="push">{day(last)} 종가까지</small>
+        </div>
+        {main && (
+          <Metrics
+            rows={[
+              [stock.name + ' 수익률', percent(main.profit), tone(main.profit)],
+              ['구간 고점 대비', percent(main.drawdown)],
+              ['20봉 평균 대비', main.deviation === null ? '—' : percent(main.deviation)],
+            ]}
+          />
+        )}
+        {lines.length > 0 && (
+          <div className="compare-table">
+            <table>
+              <thead>
+                <tr>
+                  {[
+                    '비교 대상',
+                    '수익률',
+                    '초과수익',
+                    '상대강도',
+                    '상관계수',
+                    '고점 대비',
+                    '20봉 평균 대비',
+                    '',
+                  ].map((t) => (
+                    <th key={t}>{t}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {data.map((row, i) => {
+                  const values = compareMetrics(bars, row.closes, anchor, end)
+                  if (!values) return null
+                  const { other, strength, excess, correlation, drawdown, deviation } = values
+                  return (
+                    <tr key={row.code}>
+                      <td style={{ color: lines[i]?.color }}>{row.name}</td>
+                      <td>{percent(other)}</td>
+                      <td className={tone(excess)}>{excess.toFixed(2)}%p</td>
+                      <td>{strength.toFixed(2)}</td>
+                      <td>{end - anchor < 2 ? '—' : correlation.toFixed(2)}</td>
+                      <td>{percent(drawdown)}</td>
+                      <td>{deviation === null ? '—' : percent(deviation)}</td>
+                      <td>
+                        <IconButton
+                          size={13}
+                          icon="close"
+                          label={row.name + ' 비교 해제'}
+                          onClick={() => toggle(row.code)}
+                        />
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <small>
+          비교 중에는 기준일 종가를 0%로 맞춰요. 초과수익은 {stock.name} 수익률에서 비교 대상
+          수익률을 뺀 값이고 상대강도는 두 누적 성장률의 비율에 100을 곱한 값이에요. 상관계수는 봉별
+          수익률 기준이에요.
+        </small>
+        <small>
+          지수는 목데이터 종목을 동일 비중으로 합산한 모의 지수예요. 비교 보조지표는{' '}
+          {data[0]?.name ?? stock.market} 기준으로 계산해요.
+        </small>
+        <div className="form-actions">
+          <button className="primary" onClick={close}>
+            차트 보기
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  )
+}

@@ -1,3 +1,4 @@
+import type { useComparisons } from './analysis/CompareDialog.tsx'
 import { eventGroups, styles, type ChartEvent } from './events/events.ts'
 import {
   useImperativeHandle,
@@ -24,6 +25,7 @@ import type { ChartState } from './model.ts'
 import type { Theme } from '../workspace/state.ts'
 
 type Props = {
+  comparison: ReturnType<typeof useComparisons>
   events: readonly ChartEvent[]
   showEvents: (items: ChartEvent[]) => void
   actions: StudyActions
@@ -38,6 +40,7 @@ type Props = {
   changeView: (v: ViewChange) => void
 }
 export function ChartPlot({
+  comparison,
   events,
   showEvents,
   image,
@@ -57,9 +60,10 @@ export function ChartPlot({
   const overlay = useRef<HTMLCanvasElement>(null)
   const size = useSize(container)
   const { offset, count, interval, studies } = state
+  const { basePrice, lines: comparisons, reference } = comparison
   const calculated = useMemo(
-    () => calculate(bars, studies, state.stock, interval),
-    [bars, studies, state.stock, interval],
+    () => calculate(bars, studies, state.stock, interval, reference),
+    [bars, studies, state.stock, interval, reference],
   )
   const g = useMemo(
     () =>
@@ -68,9 +72,9 @@ export function ChartPlot({
         bars,
         calculated,
         { offset, count },
-        { display: state.display, focus, events },
+        { display: state.display, focus, events, comparisons, basePrice },
       ),
-    [size, bars, calculated, offset, count, state.display, focus, events],
+    [size, bars, calculated, offset, count, state.display, focus, events, comparisons, basePrice],
   )
 
   const pointer = usePlotPointer({ g, d, menu, changeView, analyze })

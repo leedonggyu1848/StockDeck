@@ -1,3 +1,4 @@
+import { benchmark, rollingComparison, type Benchmark } from '../analysis/compare.ts'
 import type { Listing } from '../../market/catalog.ts'
 import { alignHistory, dailyHistory, quarterReports } from '../../market/history.ts'
 import { isIntraday, type Bar, type Interval } from '../../market/series.ts'
@@ -31,6 +32,7 @@ export const categories = [
   '거래량',
   '수급',
   '재무',
+  '비교',
   '사용자 정의',
 ] as const
 type Category = (typeof categories)[number]
@@ -40,6 +42,7 @@ export type PriceContext = {
   volume: number[]
   interval: Interval
   stock: Listing
+  reference: Benchmark
   flows: (Flow | undefined)[]
   accounts: (Report | undefined)[]
 }
@@ -485,6 +488,50 @@ export const definitions = [
     (ctx) => [ctx.accounts.map((r, i) => (r ? (100 * r.dividend) / (ctx.close[i] ?? 1) : null))],
     { unit: '%' },
   ),
+  study(
+    'relative',
+    '상대강도 · 비교 대상',
+    'RS',
+    '비교',
+    'strip',
+    { 기간: 20 },
+    ({ close, reference }, n) => [rollingComparison(close, reference.closes, n, 'strength')],
+    { levels: [100] },
+  ),
+  study(
+    'excess',
+    '벤치마크 초과수익률',
+    '초과수익',
+    '비교',
+    'strip',
+    { 기간: 20 },
+    ({ close, reference }, n) => [rollingComparison(close, reference.closes, n, 'excess')],
+    { unit: '%p', levels: [0] },
+  ),
+  study(
+    'correlation',
+    '수익률 상관계수',
+    'CORR',
+    '비교',
+    'strip',
+    { 기간: 20 },
+    ({ close, reference }, n) => [rollingComparison(close, reference.closes, n, 'correlation')],
+    { domain: [-1, 1], levels: [0] },
+  ),
+  study(
+    'drawdown',
+    '기간 고점 대비 하락률',
+    '고점 대비',
+    '비교',
+    'strip',
+    { 기간: 60 },
+    ({ close }, n) => [
+      close.map((x, i) =>
+        i < n - 1 ? null : 100 * (x / Math.max(...close.slice(i + 1 - n, i + 1)) - 1),
+      ),
+    ],
+    { unit: '%' },
+  ),
   study('custom', '사용자 정의', '수식', '사용자 정의', 'strip', {}, (ctx, _a, _b, _c, text) => [
     formula(text, ctx.bars),
   ]),
@@ -502,6 +549,7 @@ export function priceContext(
   stock: Listing,
   interval: Interval,
   bars: readonly Bar[],
+  reference?: Benchmark,
 ): PriceContext {
   let daily: PriceContext['flows'] | undefined
   let accounts: PriceContext['accounts'] | undefined
@@ -511,6 +559,10 @@ export function priceContext(
     interval,
     close: bars.map((b) => b.close),
     volume: bars.map((b) => b.volume),
+    get reference() {
+      reference ??= benchmark(stock.market, { stock, interval, adjusted: true, ha: false })
+      return reference
+    },
     get flows() {
       if (!daily) {
         let foreignTotal = 0,

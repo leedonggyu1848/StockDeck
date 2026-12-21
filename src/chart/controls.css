@@ -100,3 +100,8 @@
     min-width: 73px;
   }
 }
+@container (max-width:505px) {
+  .chart-tools .quick-compare {
+    display: none;
+  }
+}

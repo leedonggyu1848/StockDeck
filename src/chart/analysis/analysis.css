@@ -89,3 +89,35 @@
     font-size: 10px;
   }
 }
+.compare-picks {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  max-height: 110px;
+  overflow: auto;
+  font-size: 12px;
+}
+.compare-table {
+  overflow: auto;
+}
+.compare-table table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+  font-size: 11.5px;
+  text-align: right;
+}
+.compare-table td,
+.compare-table th {
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+  padding: 6px 4px;
+}
+.compare-table td:first-child,
+.compare-table th:first-child {
+  text-align: left;
+}
+.compare-table th {
+  font-weight: 500;
+  color: var(--muted);
+}

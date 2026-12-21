@@ -94,3 +94,23 @@ test('유사 패턴은 선택 시작 전 확정된 사례만 점수순으로 수
   assert.ok(searchPatterns({ ...query, all: false }).every((r) => r.code === samsung.code))
   assert.deepEqual(searchPatterns({ ...query, range: [0, 20] }), [])
 })
+
+test('모의 지수와 주식의 비교 기준 종가는 일치하고 자기 상관과 상대강도는 각각 1과 100이다', async () => {
+  const { benchmark, comparisons, compareMetrics, rollingComparison } =
+    await import('../src/chart/analysis/compare.ts')
+  const bars = getBars(samsung)
+  const source = { stock: samsung, interval: '일', adjusted: true, ha: false }
+  const values = [samsung.code, 'KOSPI', 'KOSDAQ', 'sector'].map((code) => benchmark(code, source))
+  for (const line of comparisons(values, bars[100].close, 100)) {
+    assert.equal(line.prices.length, bars.length)
+    assert.ok(Math.abs(line.prices[100] - bars[100].close) < 0.000001)
+  }
+  const prices = values[0].closes
+  const result = compareMetrics(bars, prices, 100, 165)
+  assert.equal(result.strength, 100)
+  assert.equal(result.excess, 0)
+  assert.ok(Math.abs(result.correlation - 1) < 1e-9)
+  const rolling = rollingComparison(prices, prices, 20, 'strength')
+  assert.equal(rolling[19], null)
+  assert.ok(Math.abs(rolling[20] - 100) < 1e-6)
+})

@@ -1,3 +1,4 @@
+import { CompareDialog, useComparisons } from './analysis/CompareDialog.tsx'
 import { findListing } from '../market/catalog.ts'
 import { useEvents } from './events/useEvents.tsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -77,6 +78,7 @@ export function ChartPanel({ state, update, open, theme }: Props) {
       display: next.display ? { ...state.display, ...next.display } : state.display,
     })
   }
+  const comparison = useComparisons(state, bars)
   const events = useEvents(state, raw, update, jump)
   const controls = {
     events: () => events.show('filter'),
@@ -98,6 +100,15 @@ export function ChartPanel({ state, update, open, theme }: Props) {
   return (
     <div className="chart-panel" ref={container} onKeyDown={d.onKeyDown}>
       {events.dialogs}
+      {sheet === 'compare' && (
+        <CompareDialog
+          chart={state}
+          bars={bars}
+          value={comparison}
+          change={(compare) => update({ ...state, compare })}
+          close={closeSheet}
+        />
+      )}
       {range && (
         <RangeDialog
           locate={(match) => {
@@ -230,6 +241,7 @@ export function ChartPanel({ state, update, open, theme }: Props) {
       <div className="chart-body">
         <DrawingToolbar d={d} />
         <ChartPlot
+          comparison={comparison}
           events={events.visible}
           showEvents={events.show}
           image={image}
