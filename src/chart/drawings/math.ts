@@ -98,7 +98,9 @@ export function moveDrawing(
     const index =
       handle === 0 ? g.indexAt(position.x) : clamp(first + shift, 0, g.start + g.count - 1)
     const bar = g.bars[index]
-    return bar && index !== first ? withAnchors(d, [anchorPoint(bar)]) : d
+    return bar && index !== first
+      ? withAnchors({ ...d, interval: g.interval ?? d.interval }, [anchorPoint(bar)])
+      : d
   }
   const p = g.unproject(position, snap)
   if (handle === 'body' || anchorCount(d.kind) === 1) {

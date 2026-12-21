@@ -1,9 +1,10 @@
 import { timeline } from '../timeline.ts'
 import { useMemo, useState, type KeyboardEvent } from 'react'
 import type { Bar } from '../../market/series.ts'
+import { marketBars } from '../../market/history.ts'
 import type { ChartState, DrawingPrefs } from '../model.ts'
 import { barIndex, indexForTime } from '../geometry.ts'
-import { anchorPoint } from './avwap.ts'
+import { anchorPoint, nextAnchorColor } from './avwap.ts'
 import { translate } from './math.ts'
 import {
   hasText,
@@ -27,7 +28,7 @@ export function useDrawings(
 ) {
   const { drawings, stock, interval, drawingPrefs: prefs } = state
   const [tool, setTool] = useState<Tool>('cursor')
-  const [color, setColor] = useState('#17b6aa')
+  const [chosenColor, setColor] = useState<string | null>(null)
   const [ids, select] = useState<string[]>([])
   const [undoState, record] = useState<History>({ past: [], future: [] })
   const [editor, edit] = useState<Drawing | null>(null)
@@ -83,8 +84,11 @@ export function useDrawings(
     )
     edit(null)
   }
+  function colorFor(kind: Tool) {
+    return chosenColor ?? (kind === 'avwap' ? nextAnchorColor(current) : null) ?? '#17b6aa'
+  }
   function create(kind: DrawingKind, point: Point) {
-    return newDrawing(kind, stock.code, interval, color, point)
+    return newDrawing(kind, stock.code, interval, colorFor(kind), point)
   }
   function finish(line: Drawing) {
     if (hasText(line.kind)) edit(line)
@@ -191,7 +195,7 @@ export function useDrawings(
     tool,
     choose,
     cancel,
-    color,
+    color: colorFor(tool),
     prefs,
     changePrefs,
     lines,
@@ -202,6 +206,10 @@ export function useDrawings(
     history,
     travel,
     editor,
+    editorBars:
+      editor?.kind === 'avwap' && editor.interval !== interval
+        ? marketBars(stock, editor.interval, state.display.adjusted)
+        : bars,
     edit,
     layers,
     showLayers,

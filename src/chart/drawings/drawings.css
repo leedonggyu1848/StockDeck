@@ -71,9 +71,30 @@
     display: none;
   }
 }
-@container (max-width:475px) {
+@container (max-width:650px) {
   .drawing-selection {
-    right: 5px;
+    top: 4px;
+    right: 30px;
+    gap: 1px;
+    padding: 2px;
+  }
+  .drawing-selection .drawing-name {
+    display: none;
+  }
+  .chart-body:has(.drawing-selection) .chart-legend > .row:first-child {
+    max-width: calc(100cqw - var(--rail) - 157px);
+  }
+  .chart-body:has(.drawing-selection) .chart-legend strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .chart-body:has(.drawing-selection) .chart-legend > .row:first-child > :is(b, small, span) {
+    flex-shrink: 0;
+  }
+}
+@container (max-width:365px) {
+  .chart-body:has(.drawing-selection) .chart-legend > .row:first-child > span:last-child {
+    display: none;
   }
 }
 @container (min-height:451px) and (max-height:720px) {

@@ -111,6 +111,9 @@ export function ChartPlot({
   const pointer = usePlotPointer({ g, d, menu, changeView, analyze })
   const { preview, range } = pointer
   const cursor = useLinkedCursor(g, pointer.cursor, crosshair, state.stock.code, interval)
+  useEffect(() => {
+    if (d.tool !== 'cursor') overlay.current?.focus({ preventScroll: true })
+  }, [d.tool])
   useImperativeHandle(image, () => () => exportChart(g, state, lines), [g, state, lines])
   useLayoutEffect(() => {
     if (main.current && size.width > 0)
@@ -222,6 +225,7 @@ export function ChartPlot({
       })}
       <Legend
         actions={actions}
+        editDrawing={d.edit}
         g={g}
         stock={state.stock}
         bars={bars}

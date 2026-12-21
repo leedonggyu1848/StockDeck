@@ -21,6 +21,16 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
+.avwap-picker span {
+  flex: 1;
+  text-align: left;
+  white-space: normal;
+}
+.avwap-picker small {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+}
 .study-row .favorite[aria-pressed='true'] {
   background: transparent;
   color: var(--gold);

@@ -10,6 +10,7 @@ import { studyGroups } from './studies/lanes.ts'
 import './studies/studies.css'
 
 type Props = { studies: readonly Study[]; change: (studies: readonly Study[]) => void }
+type PickerProps = Props & { selectVwap: () => void }
 type ManageProps = Props & { edit: (s: Study) => void }
 function StudyList({ studies, change, edit }: ManageProps) {
   const groups = studyGroups(studies)
@@ -99,7 +100,7 @@ function favoriteIds(data: unknown): StudyId[] {
     .map((def) => def.key)
 }
 
-function StudyPicker({ studies, change }: Props) {
+function StudyPicker({ studies, change, selectVwap }: PickerProps) {
   const [edit, setEdit] = useState<Study | null>(null)
   const [tab, setTab] = useState('지표 찾기')
   const [query, search] = useState('')
@@ -130,6 +131,9 @@ function StudyPicker({ studies, change }: Props) {
         (category === '즐겨찾기' && stars.includes(d.key))) &&
       clean([d.symbol, d.name, d.key, d.category].join(' ')).includes(clean(query)),
   )
+  const showVwap =
+    (category === '전체' || category === '거래량') &&
+    clean('Anchored VWAP AVWAP 앵커드 VWAP 기준점 거래량 가중평균가격').includes(clean(query))
   return (
     <>
       <div className="dialog-tabs">
@@ -164,7 +168,7 @@ function StudyPicker({ studies, change }: Props) {
           </div>
           {error && <small role="alert">즐겨찾기를 저장하지 못했어요.</small>}
           <div className="study-list">
-            {!matches.length && (
+            {!matches.length && !showVwap && (
               <div className="empty-message">
                 {category === '즐겨찾기'
                   ? '별표를 눌러 자주 쓰는 지표를 모아 보세요.'
@@ -219,6 +223,16 @@ function StudyPicker({ studies, change }: Props) {
                 </div>
               )
             })}
+            {showVwap && (
+              <button className="menu-item avwap-picker" onClick={selectVwap}>
+                <Icon name="avwap" size={18} />
+                <span>
+                  Anchored VWAP
+                  <small>차트에서 시작 봉 선택 · 도형으로 저장</small>
+                </span>
+                <Icon name="forward" size={14} />
+              </button>
+            )}
           </div>
         </>
       ) : tab === '사용 중' ? (
@@ -244,7 +258,7 @@ function StudyPicker({ studies, change }: Props) {
   )
 }
 
-export function Studies(props: Props) {
+export function Studies({ selectVwap, ...props }: PickerProps) {
   return (
     <Popover
       label="보조지표"
@@ -259,7 +273,15 @@ export function Studies(props: Props) {
         </>
       }
     >
-      {() => <StudyPicker {...props} />}
+      {(close) => (
+        <StudyPicker
+          {...props}
+          selectVwap={() => {
+            selectVwap()
+            close()
+          }}
+        />
+      )}
     </Popover>
   )
 }

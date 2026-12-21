@@ -112,6 +112,10 @@ function ChartContent({
   const comparison = useComparisons(state, bars)
   const events = useEvents(state, raw, update, jump)
   const controls = {
+    selectVwap: () => {
+      if (focus !== 'price') focusLane('')
+      d.choose('avwap')
+    },
     events: () => events.show('filter'),
     backtest: () =>
       analyze(bars.length - view.offset - view.count, bars.length - view.offset - 1, true),

@@ -455,6 +455,145 @@ test('그리기 도구 전체를 마우스로 사용하고 새로고침 후 레�
   }
 })
 
+test('Anchored VWAP 검색, 연속 배치와 기준일 편집, 종목별 복원 및 우측 여백 차단', async (t) => {
+  const p = await openPage(t)
+  const plot = p.locator('canvas[tabindex]')
+  const labels = p.locator('.avwap-label')
+  await button(p, '보조지표').click()
+  await p.getByLabel('지표 검색').fill('avwap')
+  await p.getByRole('button', { name: /Anchored VWAP.*시작 봉/ }).click()
+  assert.equal(await button(p, 'Anchored VWAP').getAttribute('aria-pressed'), 'true')
+  const { width } = await plot.boundingBox()
+  const margin = { x: width - 84, y: 155 }
+  await plot.click({ position: margin })
+  assert.equal(await labels.count(), 0)
+  for (const x of [250, 416]) await plot.click({ position: { x, y: 235 } })
+  assert.equal(await labels.count(), 2)
+  assert.equal(
+    new Set(await labels.locator('b').evaluateAll((items) => items.map((v) => v.style.color))).size,
+    2,
+  )
+  await p.keyboard.press('Escape')
+  await plot.hover({ position: { x: 110, y: 146 } })
+  assert.deepEqual(await labels.locator('b').allTextContents(), ['—', '—'])
+  await labels.first().locator('button').click()
+  const input = p.getByLabel('Anchored VWAP 기준 봉')
+  await input.fill('2026-11-29')
+  assert.ok(await button(p, '적용').isDisabled())
+  await input.fill('2026-08-20')
+  await p.getByLabel('스타일 굵기').selectOption('3')
+  await p.getByLabel('모든 봉 주기에서 표시').check()
+  await button(p, '적용').click()
+  await p.mouse.move(150, 15)
+  const { getBars } = await import('../src/market/mock.ts')
+  const { samsung } = await import('../src/market/catalog.ts')
+  const data = getBars(samsung).filter((b) => b.time >= Date.UTC(2026, 7, 20))
+  const expected =
+    data.reduce((total, b) => total + ((b.high + b.low + b.close) * b.volume) / 3, 0) /
+    data.reduce((total, b) => total + b.volume, 0)
+  const value = expected.toLocaleString('ko-KR', { maximumFractionDigits: 2 })
+  await labels.first().getByText(value).waitFor()
+  await button(p, '30봉').click()
+  await labels.first().getByText(value).waitFor()
+  await plot.click({ position: margin, button: 'right' })
+  assert.ok(await button(p, '여기서 Anchored VWAP 시작').isDisabled())
+  await p.keyboard.press('Escape')
+  await button(p, '주').click()
+  assert.equal(await labels.count(), 1)
+  await button(p, '일').click()
+  await typeStock(firstChart(p), 'NAVER')
+  assert.equal(await labels.count(), 0)
+  await typeStock(firstChart(p), '삼성전자')
+  await p.reload()
+  await labels.first().getByText(value).waitFor()
+  assert.equal(await labels.count(), 2)
+  const first = (await readState(p)).panels['tab-chart'].drawings[0]
+  assert.equal(first.width, 3)
+  assert.equal(first.start.time, Date.UTC(2026, 7, 20))
+})
+
+test('AVWAP을 실제로 그린 시작점에서 끌어 옮기고 실행 취소와 재실행 후 PNG로 내보낸다', async (t) => {
+  const p = await openPage(t)
+  const plot = p.locator('canvas[tabindex]')
+  const label = p.locator('.avwap-label')
+  await button(p, 'Anchored VWAP').click()
+  await plot.click({ position: { x: 246, y: 230 } })
+  await p.keyboard.press('Escape')
+  await p.mouse.move(600, 20)
+  // 투명 드로잉 캔버스에서 실제 선의 왼쪽 끝을 찾는다.
+  const start = await plot.evaluate((canvas) => {
+    const { width, height } = canvas
+    const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data
+    for (let x = 0; x < width; x++) {
+      for (let y = 0; y < height; y++) {
+        if (pixels[(y * width + x) * 4 + 3] > 150)
+          return [x / devicePixelRatio + 3, y / devicePixelRatio]
+      }
+    }
+  })
+  assert.ok(start && Math.abs(start[0] - 246) < 6)
+  const before = await label.textContent()
+  await drag(p, plot, start, [430, 235])
+  await p.mouse.move(600, 20)
+  const moved = await label.textContent()
+  assert.notEqual(moved, before)
+  await button(p, '실행 취소').click()
+  assert.equal(await label.textContent(), before)
+  await button(p, '다시 실행').click()
+  assert.equal(await label.textContent(), moved)
+
+  await button(p, '차트 메뉴').click()
+  const download = p.waitForEvent('download', { timeout: 15000 })
+  await button(p, 'PNG로 저장').click()
+  const { readFile } = await import('node:fs/promises')
+  const bytes = await readFile(await (await download).path())
+  const color = (await readState(p)).panels['tab-chart'].drawings[0].color
+  const count = await p.evaluate(
+    async ({ bytes, color }) => {
+      const image = await createImageBitmap(
+        new Blob([Uint8Array.from(atob(bytes), (s) => s.charCodeAt(0))], { type: 'image/png' }),
+      )
+      const c = new OffscreenCanvas(image.width, image.height).getContext('2d')
+      c.drawImage(image, 0, 0)
+      const rgba = c.getImageData(0, 0, image.width, image.height).data
+      const rgb = Number.parseInt(color.slice(1), 16)
+      let matches = 0
+      for (let i = 0; i < rgba.length; i += 4) {
+        if (((rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2]) === rgb) matches++
+      }
+      return matches
+    },
+    { bytes: bytes.toString('base64'), color },
+  )
+  assert.ok(count > 50)
+})
+
+test('분봉 차트 우클릭으로 AVWAP을 시작하고 한국 시간 기준 봉과 표시를 변경한다', async (t) => {
+  const p = await openPage(t)
+  const plot = p.locator('canvas[tabindex]')
+  await button(p, '5분').click()
+  await plot.click({ button: 'right', position: { x: 208, y: 195 } })
+  await button(p, '여기서 Anchored VWAP 시작').click()
+  await button(p, '선택 도형 편집').click()
+  const input = p.getByLabel('Anchored VWAP 기준 봉')
+  await input.fill('2026-11-27T15:24')
+  assert.ok(await button(p, '적용').isDisabled())
+  await input.fill('2026-11-27T15:25')
+  await button(p, '적용').click()
+  const caption = button(p, 'AVWAP 11.27 15:25')
+  await caption.waitFor()
+  await button(p, '도형 레이어').click()
+  await button(p, 'Anchored VWAP 1 숨기기').click()
+  assert.equal(await p.locator('.avwap-label').count(), 0)
+  await button(p, 'Anchored VWAP 1 표시').click()
+  await p.keyboard.press('Escape')
+  await caption.waitFor()
+  await p.reload()
+  await caption.waitFor()
+  const line = (await readState(p)).panels['tab-chart'].drawings[0]
+  assert.equal(line.start.time, Date.UTC(2026, 10, 27, 6, 25))
+})
+
 test('도형의 다점 입력, 다중 선택, 복제·취소, 잠금과 주기 간 표시', async (t) => {
   const p = await openPage(t)
   const plot = p.locator('canvas[tabindex]')

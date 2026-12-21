@@ -22,6 +22,7 @@ export type Controls = {
   snapshot: () => void
   events: () => void
   backtest: () => void
+  selectVwap: () => void
 }
 
 function ChartTypes({
@@ -122,7 +123,7 @@ export function ChartHeader({
       >
         {(close) => <ChartTypes {...{ state, changeView, close }} />}
       </Popover>
-      <Studies studies={studies} change={changeStudies} />
+      <Studies studies={studies} change={changeStudies} selectVwap={controls.selectVwap} />
       <IconButton
         icon="compare"
         label="종목 비교"

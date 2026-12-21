@@ -1,19 +1,29 @@
 import { useState } from 'react'
 import { won } from '../../market/format.ts'
+import { isIntraday, type Bar } from '../../market/series.ts'
 import { Dialog } from '../../ui/Dialog.tsx'
+import { dateTime } from '../events/events.ts'
+import { periodForDates } from '../analysis/stats.ts'
 import { StrokeField } from '../studies/StudyForm.tsx'
-import { hasText, isPosition, positionResult, tools, type Drawing } from './model.ts'
+import { anchorPoint } from './avwap.ts'
+import { hasText, isPosition, positionResult, tools, withAnchors, type Drawing } from './model.ts'
 
 export function DrawingEditor({
   value,
+  bars,
   save,
   close,
 }: {
   value: Drawing
+  bars: readonly Bar[]
   save: (d: Drawing) => void
   close: () => void
 }) {
   const [d, set] = useState(value)
+  const format = (time: number) => dateTime(time, d.interval).replaceAll('.', '-').replace(' ', 'T')
+  const [anchor, setAnchor] = useState(() => format(value.start.time))
+  const period = d.kind === 'avwap' ? periodForDates(bars, d.interval, anchor, anchor) : null
+  const first = period && bars[period[0]]
   const positions = isPosition(d.kind)
   const summary = positionResult(d)
   const canExtend = ['trend', 'ray', 'infinite', 'parallel', 'regression', 'fib'].includes(d.kind)
@@ -23,9 +33,35 @@ export function DrawingEditor({
         className="form-stack"
         onSubmit={(e) => {
           e.preventDefault()
-          save(d)
+          if (d.kind !== 'avwap') save(d)
+          else if (first) save(withAnchors(d, [anchorPoint(first)]))
         }}
       >
+        {d.kind === 'avwap' && (
+          <>
+            <label className="field">
+              기준 봉 ({d.interval}봉)
+              <input
+                type={isIntraday(d.interval) ? 'datetime-local' : 'date'}
+                aria-label="Anchored VWAP 기준 봉"
+                required
+                value={anchor}
+                min={format(bars[0]?.time ?? 0)}
+                max={format(bars.at(-1)?.time ?? 0)}
+                onChange={(e) => setAnchor(e.target.value)}
+              />
+            </label>
+            {!first && (
+              <small role="alert" className="up">
+                해당 시점에 시작하는 {d.interval}봉이 없어요. 봉의 시작 시각을 선택하세요.
+              </small>
+            )}
+            <small>
+              기준 봉부터 고가·저가·종가의 평균에 거래량을 가중해 누적해요. 거래일이 바뀌어도
+              이어지며 시작점을 좌우로 끌어 옮길 수 있어요.
+            </small>
+          </>
+        )}
         {hasText(d.kind) && (
           <textarea
             required
@@ -138,7 +174,11 @@ export function DrawingEditor({
           <button
             type="submit"
             className="primary"
-            disabled={(positions && !summary.valid) || (hasText(d.kind) && !d.text.trim())}
+            disabled={
+              (d.kind === 'avwap' && !first) ||
+              (positions && !summary.valid) ||
+              (hasText(d.kind) && !d.text.trim())
+            }
           >
             적용
           </button>

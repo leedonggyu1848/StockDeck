@@ -10,6 +10,8 @@ import { label } from './studies/paintStudies.ts'
 import { studyCaption, type Study } from './studies/config.ts'
 import type { StudyValues } from './indicators.ts'
 import type { Geometry } from './geometry.ts'
+import { anchorCaption } from './drawings/avwap.ts'
+import type { Drawing } from './drawings/model.ts'
 
 export type StudyActions = {
   change: (studies: readonly Study[]) => void
@@ -24,6 +26,7 @@ type Props = {
   index: number
   interval: Interval
   actions: StudyActions
+  editDrawing: (d: Drawing) => void
 }
 function StudyLabel({
   item,
@@ -129,7 +132,7 @@ function BandDivider({ g, i, actions }: { g: Geometry; i: number; actions: Study
   )
 }
 
-export function Legend({ g, stock, bars, index, interval, actions }: Props) {
+export function Legend({ g, stock, bars, index, interval, actions, editDrawing }: Props) {
   const bar = bars[index]
   if (!bar) return null
   const previous = bars[index - 1]?.close ?? bar.open
@@ -157,6 +160,19 @@ export function Legend({ g, stock, bars, index, interval, actions }: Props) {
             ))}
           </div>
           <LegendStrip className="overlay-labels">
+            {[...g.avwaps].map(([d, line]) => (
+              <span key={d.id} className="study-label row avwap-label">
+                <button
+                  className="study-title"
+                  title={anchorCaption(d) + (d.locked ? ' · 잠김' : ' · 기준 봉 및 스타일 편집')}
+                  disabled={d.locked}
+                  onClick={() => editDrawing(d)}
+                >
+                  {anchorCaption(d)}
+                </button>
+                <b style={{ color: d.color }}>{label(line.values[index], '')}</b>
+              </span>
+            ))}
             {g.signals?.get(index)?.map((rule) => (
               <span key={rule.id} style={{ color: rule.color }}>
                 ◆ {rule.name}

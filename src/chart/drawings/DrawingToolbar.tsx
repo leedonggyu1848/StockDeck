@@ -3,6 +3,7 @@ import { Dialog } from '../../ui/Dialog.tsx'
 import { Icon, IconButton } from '../../ui/Icon.tsx'
 import { Popover } from '../../ui/Popover.tsx'
 import { DrawingEditor } from './DrawingEditor.tsx'
+import { anchorCaption } from './avwap.ts'
 import type { DrawingController } from './useDrawings.ts'
 import { tools, type DrawingKind } from './model.ts'
 import './drawings.css'
@@ -47,8 +48,14 @@ function Layers({ d }: { d: DrawingController }) {
                 }}
               >
                 <i style={{ background: s.color }} />
-                {title}
-                <small>{day(s.start.time).slice(5)}</small>
+                {s.kind === 'avwap' ? (
+                  anchorCaption(s)
+                ) : (
+                  <>
+                    {title}
+                    <small>{day(s.start.time).slice(5)}</small>
+                  </>
+                )}
               </button>
               <IconButton
                 icon="up"
@@ -104,7 +111,14 @@ export function DrawingToolbar({ d }: { d: DrawingController }) {
   return (
     <>
       {d.layers && <Layers d={d} />}
-      {d.editor && <DrawingEditor value={d.editor} save={d.save} close={() => d.edit(null)} />}
+      {d.editor && (
+        <DrawingEditor
+          value={d.editor}
+          bars={d.editorBars}
+          save={d.save}
+          close={() => d.edit(null)}
+        />
+      )}
       <div className="drawing-tools" role="toolbar" aria-label="드로잉 도구">
         {direct.map((key) => (
           <IconButton
@@ -220,8 +234,14 @@ export function DrawingToolbar({ d }: { d: DrawingController }) {
         </Popover>
       </div>
       {item && (
-        <div className="drawing-selection row">
-          <span>{selected.length > 1 ? selected.length + '개' : tools[item.kind]}</span>
+        <div
+          className="drawing-selection row"
+          role="group"
+          aria-label={selected.length > 1 ? '선택한 도형 편집' : tools[item.kind] + ' 편집'}
+        >
+          <span className={selected.length > 1 ? '' : 'drawing-name'}>
+            {selected.length > 1 ? selected.length + '개' : tools[item.kind]}
+          </span>
           {selected.length === 1 && (
             <IconButton
               label="선택 도형 편집"

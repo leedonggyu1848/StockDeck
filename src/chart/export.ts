@@ -2,6 +2,7 @@ import { eventGroups, styles } from './events/events.ts'
 import { day, won } from '../market/format.ts'
 import { palette } from './canvas.ts'
 import { drawShape } from './drawings/paintDrawing.ts'
+import { anchorCaption } from './drawings/avwap.ts'
 import type { Geometry } from './geometry.ts'
 import type { ChartState, Drawing } from './model.ts'
 import { paintChart } from './paint.ts'
@@ -46,8 +47,17 @@ export function exportChart(g: Geometry, state: ChartState, lines: readonly Draw
       39,
       g.plotWidth - 20,
     )
-  if (g.priceTop > 60)
-    c.fillText(g.overlays.map(studyCaption).join('     '), 12, 61, g.plotWidth - 20)
+  if (g.priceTop > 60) {
+    const anchored = [...g.avwaps].map(
+      ([d, line]) => anchorCaption(d) + ' ' + label(line.values[i], ''),
+    )
+    c.fillText(
+      [...anchored, ...g.overlays.map(studyCaption)].join('     '),
+      12,
+      61,
+      g.plotWidth - 20,
+    )
+  }
   if (g.comparisons.length)
     c.fillText(
       g.comparisons.map((s) => s.name + ' ' + g.formatPrice(s.prices[i] ?? 0)).join('    '),
