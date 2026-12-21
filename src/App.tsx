@@ -8,7 +8,6 @@ import { AddButton, LayoutMenu } from './workspace/Menus.tsx'
 import { Commands } from './workspace/commands.tsx'
 import { reduceWorkspace, type Workspace } from './workspace/state.ts'
 import { loadWorkspace, serialize, storageKey } from './workspace/storage.ts'
-import './ui/base.css'
 import './workspace/workspace.css'
 
 function useWorkspaceSave(state: Workspace) {

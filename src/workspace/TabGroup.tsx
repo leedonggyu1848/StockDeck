@@ -1,4 +1,5 @@
 import { useRef, useState, useLayoutEffect, type DragEvent } from 'react'
+import { Popover } from '../ui/Popover.tsx'
 import { Icon, IconButton } from '../ui/Icon.tsx'
 import { isTabId, type Group, type Destination, type TabId } from './layout.ts'
 import { labels, type Panel, type Workspace } from './state.ts'
@@ -33,10 +34,13 @@ export function TabGroup({ group, state, compact }: Props) {
   const panel = state.panels[id]
   const selected = state.current === id
 
+  const tabCount = group.tabs.length
   useLayoutEffect(() => {
     const container = strip.current
-    const active = container?.querySelector<HTMLElement>('.is-active')
-    if (container && active) {
+    if (!container) return
+    const measure = () => {
+      const active = container.querySelector<HTMLElement>('.is-active')
+      if (!active) return
       if (active.offsetLeft < container.scrollLeft) container.scrollLeft = active.offsetLeft
       else if (
         active.offsetLeft + active.offsetWidth >
@@ -44,7 +48,12 @@ export function TabGroup({ group, state, compact }: Props) {
       )
         container.scrollLeft = active.offsetLeft + active.offsetWidth - container.clientWidth
     }
-  }, [id, group.tabs])
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(container)
+    for (const child of container.children) observer.observe(child)
+    return () => observer.disconnect()
+  }, [id, tabCount])
   if (!panel) return null
   const canDrag = !compact && !state.maximized
 
@@ -156,6 +165,35 @@ export function TabGroup({ group, state, compact }: Props) {
         </div>
         <AddButton anchor={id} active={panel} />
         <div className="push row pane-actions">
+          {tabCount > 1 && (
+            <Popover label="열린 탭 목록" align="right" trigger={<Icon name="chevron" size={14} />}>
+              {(close) => (
+                <>
+                  <div className="menu-label">열린 탭 · {tabCount}</div>
+                  {group.tabs.map((item, index) => {
+                    const doc = state.panels[item]
+                    if (!doc) return null
+                    return (
+                      <button
+                        className="menu-item"
+                        key={item}
+                        onClick={() => {
+                          dispatch({ type: 'select', id: item })
+                          close()
+                        }}
+                      >
+                        <small>{index + 1}</small>
+                        <Icon name={doc.kind} />
+                        {tabTitle(doc)}
+                        {item === id && <Icon name="check" />}
+                      </button>
+                    )
+                  })}
+                </>
+              )}
+            </Popover>
+          )}
+
           {!compact && (
             <IconButton
               size={14}

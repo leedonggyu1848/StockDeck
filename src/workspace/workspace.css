@@ -217,7 +217,7 @@
   .workspace-title,
   .topbar > .divider,
   .layout-button span,
-  .mode-options {
+  .add-popup .mode-options {
     display: none;
   }
   .topbar {
