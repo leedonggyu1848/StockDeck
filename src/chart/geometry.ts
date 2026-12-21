@@ -150,6 +150,7 @@ export function geometry(
     count,
     offset,
     display,
+    basePrice,
     formatPrice,
     comparisons,
     scale,

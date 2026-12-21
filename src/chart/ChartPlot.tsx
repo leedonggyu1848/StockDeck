@@ -1,8 +1,22 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import {
+  useImperativeHandle,
+  type RefObject,
+  type MouseEvent,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent,
+} from 'react'
 import type { Bar } from '../market/series.ts'
 import { useSize } from '../ui/useSize.ts'
+import { exportChart } from './export.ts'
+import { autoPrice } from './options.ts'
+import { dragView, resetView, type DragView, type ViewChange } from './navigation.ts'
+import type { ChartTarget } from './ChartControls.tsx'
 import { Legend, type StudyActions } from './Legend.tsx'
-import { geometry, viewport, zoom, type Location, type Viewport } from './geometry.ts'
+import { geometry, viewport, zoom, type Location } from './geometry.ts'
 import { hit, moveDrawing, paintOverlay, type Handle } from './drawing.ts'
 import { calculate } from './indicators.ts'
 import { palette } from './canvas.ts'
@@ -11,7 +25,7 @@ import type { ChartState, Drawing, DrawingKind } from './model.ts'
 import type { Theme } from '../workspace/state.ts'
 
 type Gesture =
-  | { kind: 'pan'; origin: Location; offset: number }
+  | DragView
   | { kind: 'create'; origin: Location; line: Drawing }
   | { kind: 'move'; origin: Location; line: Drawing; handle: Handle }
 type Props = {
@@ -26,11 +40,15 @@ type Props = {
   selected: Drawing | null
   select: (line: Drawing | null) => void
   draw: (line: Drawing, original?: Drawing) => void
-  changeView: (v: Viewport) => void
+  image: RefObject<(() => void) | null>
+  menu: (v: ChartTarget) => void
+  changeView: (v: ViewChange) => void
   cancel: () => void
   remove: () => void
 }
 export function ChartPlot({
+  image,
+  menu,
   actions,
   focus,
   state,
@@ -64,6 +82,7 @@ export function ChartPlot({
     [size, bars, calculated, offset, count, state.display, focus],
   )
 
+  useImperativeHandle(image, () => () => exportChart(g, state, lines), [g, state, lines])
   useLayoutEffect(() => {
     if (main.current && size.width > 0)
       paintChart(main.current, g, interval, palette(state.display))
@@ -103,7 +122,7 @@ export function ChartPlot({
     return () => target?.removeEventListener('wheel', wheel)
   }, [g, bars, changeView])
 
-  function location(e: PointerEvent) {
+  function location(e: MouseEvent) {
     const rect = e.currentTarget.getBoundingClientRect()
     return { x: e.clientX - rect.left, y: e.clientY - rect.top }
   }
@@ -112,7 +131,11 @@ export function ChartPlot({
     const origin = location(e)
     const point = g.unproject(origin)
     e.currentTarget.focus({ preventScroll: true })
-    if (origin.x > g.plotWidth) return
+    if (origin.y > g.plotHeight || origin.x > g.plotWidth) {
+      e.currentTarget.setPointerCapture(e.pointerId)
+      gesture.current = { kind: origin.y > g.plotHeight ? 'time' : 'price', origin, geometry: g }
+      return
+    }
     e.currentTarget.setPointerCapture(e.pointerId)
     if (tool !== 'cursor') {
       if (origin.y > g.priceBottom) return
@@ -148,7 +171,7 @@ export function ChartPlot({
       }
     }
     select(null)
-    gesture.current = { kind: 'pan', origin, offset: g.offset }
+    gesture.current = { kind: 'pan', origin, geometry: g }
   }
 
   function move(e: PointerEvent) {
@@ -165,17 +188,11 @@ export function ChartPlot({
       case 'create':
         setPreview({ ...action.line, end: g.unproject(pos) })
         break
-      case 'pan': {
-        const next = viewport(
-          {
-            count: g.count,
-            offset: action.offset + Math.round((pos.x - action.origin.x) / g.step),
-          },
-          bars.length,
-        )
-        if (next.offset !== g.offset) changeView(next)
+      case 'price':
+      case 'time':
+      case 'pan':
+        changeView(dragView(action, pos, bars.length))
         break
-      }
     }
   }
   function up(e: PointerEvent) {
@@ -212,7 +229,27 @@ export function ChartPlot({
         ref={overlay}
         tabIndex={0}
         aria-label={state.stock.name + ' ' + interval + '봉 차트'}
-        style={{ cursor: tool === 'cursor' && movable ? 'move' : 'crosshair' }}
+        style={{
+          cursor:
+            cursor && cursor.y > g.plotHeight
+              ? 'ew-resize'
+              : cursor && cursor.x > g.plotWidth
+                ? 'ns-resize'
+                : tool === 'cursor' && movable
+                  ? 'move'
+                  : 'crosshair',
+        }}
+        onDoubleClick={(e) => {
+          const pos = location(e)
+          if (pos.y > g.plotHeight) changeView(resetView)
+          else if (pos.x > g.plotWidth) changeView({ display: autoPrice })
+        }}
+        onContextMenu={(e) => {
+          e.preventDefault()
+          const pos = location(e)
+          if (pos.y > g.priceBottom || pos.x > g.plotWidth) return
+          menu({ x: e.clientX, y: e.clientY, point: g.unproject(pos), index: g.indexAt(pos.x) })
+        }}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}

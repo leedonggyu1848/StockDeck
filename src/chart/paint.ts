@@ -32,13 +32,28 @@ function drawDates(c: Pen, g: Geometry, p: Palette, interval: Interval) {
 function prices(c: Pen, g: Geometry, p: Palette) {
   const latest = g.visible.at(-1)
   if (!latest || !g.priceBottom) return
-  const partitions = Math.max(2, Math.floor(g.plotPixels / 48))
-  for (let i = 0; i <= partitions; i++) {
-    const y = Math.round(g.priceTop + (i * g.plotPixels) / partitions) + 0.5
-    if (g.display.grid) line(c, p.grid, 0, y, g.plotWidth, y)
-    c.fillStyle = p.muted
-    if (g.display.axis && (!g.display.lastPrice || Math.abs(y - g.y(latest.close)) > 16))
-      c.fillText(g.formatPrice(g.priceAt(y)), g.plotWidth + 8, y, g.width - g.plotWidth - 11)
+  const partitions = Math.max(2, Math.floor(g.plotPixels / 45))
+  const relative = g.scale === '백분율'
+  const factor = relative ? g.basePrice / 100 : 1
+  const origin = relative ? g.basePrice : 0
+  const raw = g.range / partitions / factor
+  if (raw > 0 && Number.isFinite(raw)) {
+    const scale = 10 ** Math.floor(Math.log10(raw))
+    const step =
+      scale * ([1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((n) => n * scale >= raw) ?? 10) * factor
+    const start = origin + Math.ceil((g.min - origin) / step) * step
+    let previous = g.priceBottom + 40
+    for (let i = 0; i <= partitions + 1; i++) {
+      const price = start + i * step
+      if (price > g.max) break
+      const y = Math.round(g.y(price)) + 0.5
+      if (previous - y < 29) continue
+      previous = y
+      if (g.display.grid) line(c, p.grid, 0, y, g.plotWidth, y)
+      c.fillStyle = p.muted
+      if (g.display.axis && (!g.display.lastPrice || Math.abs(y - g.y(latest.close)) > 16))
+        c.fillText(g.formatPrice(price), g.plotWidth + 8, y, g.width - g.plotWidth - 11)
+    }
   }
   c.save()
   clip(c, g.plotWidth, 0, g.priceBottom)

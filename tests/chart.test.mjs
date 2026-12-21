@@ -37,3 +37,29 @@ test('도형 좌표는 너비와 보조지표 영역이 바뀌어도 같은 시�
     }
   }
 })
+
+test('로그·백분율 축과 여백, 가격 및 시간 축 드래그, 자석과 날짜 이동', async () => {
+  const { standard } = await import('../src/chart/options.ts')
+  const { atDate } = await import('../src/chart/geometry.ts')
+  const { dragView } = await import('../src/chart/navigation.ts')
+  const data = getBars(samsung)
+  const view = { count: 120, offset: 0 },
+    size = { width: 720, height: 470 }
+  const bar = data.at(-85)
+  const log = geometry(size, data, [], view, { display: { ...standard, scale: '로그' } })
+  const mark = { time: bar.time, price: bar.low }
+  assert.deepEqual(log.unproject(log.project(mark)), mark)
+  assert.deepEqual(log.unproject(log.project({ ...mark, price: bar.high + 3 }), true), {
+    ...mark,
+    price: bar.high,
+  })
+  const pct = geometry(size, data, [], view, { display: { ...standard, scale: '백분율' } })
+  assert.equal(pct.formatPrice(pct.visible[0].close), '0.00%')
+  const from = { geometry: pct, origin: { x: 200, y: 220 } }
+  const drag = (kind, x, y) => dragView({ ...from, kind }, { x, y }, data.length)
+  assert.ok(drag('price', 200, 110).display.yZoom > 1)
+  assert.ok(drag('time', 160, 220).count < 120)
+  assert.ok(drag('pan', 100, 250).display.padding > standard.padding)
+  assert.ok(drag('pan', 200, 250).display.yShift > 0)
+  assert.equal(atDate(data, 101, data.at(-200).time).offset, 149)
+})

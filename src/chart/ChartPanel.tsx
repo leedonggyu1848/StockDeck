@@ -1,19 +1,28 @@
-import { useMemo, useState } from 'react'
-import { day } from '../market/format.ts'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  ChartHeader,
+  ChartFooter,
+  ContextMenu,
+  type ChartSheet,
+  type ChartTarget,
+} from './ChartControls.tsx'
+import { ChartSettings, JumpDate, SavedCharts } from './ChartSettings.tsx'
+import type { ViewChange } from './navigation.ts'
+import { autoPrice } from './options.ts'
 import { marketBars, heikinAshi } from '../market/history.ts'
 import { Dialog } from '../ui/Dialog.tsx'
 import { StudyForm } from './studies/StudyForm.tsx'
 import type { Study } from './model.ts'
-import { intervals } from '../market/series.ts'
+
 import { Icon, IconButton } from '../ui/Icon.tsx'
-import { StockSearch } from '../ui/StockSearch.tsx'
+
 import { Popover } from '../ui/Popover.tsx'
 import type { ViewProps } from '../workspace/commands.tsx'
 import type { Theme } from '../workspace/state.ts'
 import { ChartPlot } from './ChartPlot.tsx'
-import { viewport, zoom, type Viewport } from './geometry.ts'
+import { viewport, atDate } from './geometry.ts'
 import type { ChartState, Drawing, DrawingKind } from './model.ts'
-import { Studies } from './Studies.tsx'
+
 import './chart.css'
 
 type Props = ViewProps<ChartState> & { theme: Theme }
@@ -50,8 +59,47 @@ export function ChartPanel({ state, update, open, theme }: Props) {
     [drawings, stock, interval],
   )
 
-  function changeView(next: Viewport) {
-    update({ ...state, count: next.count, offset: next.offset })
+  const container = useRef<HTMLDivElement>(null)
+  const image = useRef<() => void>(null)
+  const [sheet, show] = useState<ChartSheet | null>(null)
+  const [context, menu] = useState<ChartTarget | null>(null)
+  const [full, setFull] = useState(false)
+  const [failure, setFailure] = useState('')
+  useEffect(() => {
+    const sync = () => setFull(document.fullscreenElement === container.current)
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+  async function toggleFull() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else await container.current?.requestFullscreen()
+    } catch {
+      setFailure('브라우저에서 전체 화면을 허용해 주세요.')
+    }
+  }
+  function changeView(next: ViewChange) {
+    update({
+      ...state,
+      count: next.count ?? state.count,
+      offset: next.offset ?? state.offset,
+      display: next.display ? { ...state.display, ...next.display } : state.display,
+    })
+  }
+  const controls = {
+    state,
+    update,
+    changeView,
+    show,
+    toggleFull,
+    full,
+    snapshot: () => image.current?.(),
+  }
+  function jump(time: number) {
+    changeView({ ...atDate(bars, view.count, time), display: autoPrice })
+  }
+  function closeSheet() {
+    show(null)
   }
   function cancel() {
     setTool('cursor')
@@ -77,10 +125,67 @@ export function ChartPanel({ state, update, open, theme }: Props) {
   function remove() {
     if (selected) replace(drawings.filter((d) => d !== selected))
   }
-  const first = bars[bars.length - view.offset - view.count]
+
   const last = bars[bars.length - view.offset - 1]
   return (
-    <div className="chart-panel">
+    <div className="chart-panel" ref={container}>
+      {failure && (
+        <button role="alert" onClick={() => setFailure('')}>
+          {failure}
+        </button>
+      )}
+      {sheet === 'display' && (
+        <ChartSettings
+          value={state.display}
+          save={(display) => changeView({ display })}
+          close={closeSheet}
+        />
+      )}
+      {sheet === 'date' && (
+        <JumpDate bars={bars} time={last?.time ?? 0} jump={jump} close={closeSheet} />
+      )}
+      {sheet === 'saved' && (
+        <SavedCharts
+          chart={state}
+          load={(s) => {
+            update(s)
+            setHistory([])
+            cancel()
+            focusLane('')
+          }}
+          close={closeSheet}
+        />
+      )}
+      {context && (
+        <ContextMenu target={context} controls={controls} close={() => menu(null)}>
+          <button
+            className="menu-item"
+            onClick={() => {
+              jump(context.point.time)
+              menu(null)
+            }}
+          >
+            <Icon name="calendar" />이 날짜를 중앙에
+          </button>
+          <button
+            className="menu-item"
+            onClick={() => {
+              draw({
+                kind: 'horizontal',
+                code: stock.code,
+                interval,
+                color,
+                start: context.point,
+                end: context.point,
+              })
+              setHidden(false)
+              menu(null)
+            }}
+          >
+            <Icon name="horizontal" />이 가격에 수평선
+          </button>
+        </ContextMenu>
+      )}
       {editor && (
         <Dialog title="보조지표 편집" close={() => edit(null)}>
           <StudyForm
@@ -93,57 +198,18 @@ export function ChartPanel({ state, update, open, theme }: Props) {
           />
         </Dialog>
       )}
-      <div className="chart-tools row">
-        <StockSearch
-          label="차트 종목 검색"
-          stock={stock}
-          onSelect={(stock) => update({ ...state, stock, offset: 0 })}
-        />
-        <div className="timeframes row">
-          {intervals.map((i) => (
-            <button
-              key={i}
-              title={i + '봉'}
-              aria-pressed={i === interval}
-              onClick={() => update({ ...state, interval: i, offset: 0 })}
-            >
-              {i}
-            </button>
-          ))}
-        </div>
-        <select
-          className="interval-picker"
-          aria-label="봉 주기"
-          value={interval}
-          onChange={(e) => {
-            const choice = intervals.find((i) => i === e.target.value)
-            if (choice) update({ ...state, interval: choice, offset: 0 })
-          }}
-        >
-          {intervals.map((i) => (
-            <option key={i} value={i}>
-              {i}봉
-            </option>
-          ))}
-        </select>
-        <span className="divider" />
-        <Studies studies={studies} change={changeStudies} />
-        <button
-          className="ask-chart push"
-          title="AI 채팅으로 분석"
-          onClick={() =>
-            open({
-              kind: 'chat',
-              stock,
-              draft: '',
-              questions: [{ stock, text: stock.name + '의 최근 주가 흐름을 요약해 줘.' }],
-            })
-          }
-        >
-          <Icon name="chat" />
-          AI 분석
-        </button>
-      </div>
+      <ChartHeader
+        controls={controls}
+        changeStudies={changeStudies}
+        ask={() =>
+          open({
+            kind: 'chat',
+            stock,
+            draft: '',
+            questions: [{ stock, text: stock.name + '의 최근 주가 흐름을 요약해 줘.' }],
+          })
+        }
+      />
       <div className="chart-body">
         <div className="drawing-tools" role="toolbar" aria-label="드로잉 도구">
           {(['cursor', 'trend', 'horizontal', 'square', 'ruler'] as const).map((key) => (
@@ -216,6 +282,8 @@ export function ChartPanel({ state, update, open, theme }: Props) {
           </Popover>
         </div>
         <ChartPlot
+          image={image}
+          menu={menu}
           actions={{ studies, change: changeStudies, edit, focus: focusLane }}
           focus={focus}
           {...{
@@ -234,39 +302,11 @@ export function ChartPanel({ state, update, open, theme }: Props) {
           lines={hidden ? empty : current}
         />
       </div>
-      <div className="chart-footer row">
-        {[30, 60, 120, 240].map((n) => (
-          <button
-            key={n}
-            aria-pressed={Math.min(bars.length, n) === view.count && n <= bars.length}
-            disabled={n > bars.length}
-            onClick={() => changeView(viewport({ count: n, offset: 0 }, bars.length))}
-          >
-            {n}봉
-          </button>
-        ))}
-        <span className="divider" />
-        <IconButton
-          icon="minus"
-          label="차트 축소"
-          onClick={() => changeView(zoom(view, bars.length, 1.3, 0.5))}
-        />
-        <IconButton
-          icon="plus"
-          label="차트 확대"
-          onClick={() => changeView(zoom(view, bars.length, 0.75, 0.5))}
-        />
-        <IconButton
-          icon="reset"
-          label="최신 봉으로 초기화"
-          onClick={() => changeView({ count: 120, offset: 0 })}
-        />
-        <small className="push chart-range">
-          {tool !== 'cursor'
-            ? tools[tool] + ' · 차트 위를 드래그하세요'
-            : first && last && day(first.time) + ' – ' + day(last.time)}
-        </small>
-      </div>
+      <ChartFooter
+        controls={controls}
+        bars={bars}
+        help={tool !== 'cursor' ? tools[tool] + ' · 차트 위를 드래그하세요' : ''}
+      />
     </div>
   )
 }
