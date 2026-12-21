@@ -93,7 +93,10 @@ pub fn snapshot(db: &Connection) -> Result<Snapshot> {
 }
 
 pub fn catalog(db: &Connection, latest: Option<i64>) -> Result<Vec<Listing>> {
-    let mut stmt=db.prepare("SELECT code,name,market,close,close-delta,cap/1e8,volume,amount,shares FROM prices WHERE day=? ORDER BY cap DESC,code")?;
+    let mut stmt = db.prepare(
+        "SELECT code, name, market, close, close-delta, cap/1e8, volume, amount, shares
+         FROM prices WHERE day=? ORDER BY cap DESC, code",
+    )?;
     let rows = stmt.query_map([latest], |r| {
         Ok(Listing {
             code: r.get(0)?,
@@ -115,7 +118,12 @@ pub fn candles(db: &Connection, code: &str, bounds: Bounds) -> Result<Vec<Candle
     if !valid_code(code) || bounds.oldest > bounds.latest {
         return Err(Error::BadRequest);
     }
-    let mut stmt=db.prepare_cached("SELECT day,open,high,low,close,volume,amount,cap,shares FROM prices WHERE code=? AND day BETWEEN ? AND ? AND open>0 AND low>0 AND high>0 AND close>0 AND volume>0 ORDER BY day")?;
+    let mut stmt = db.prepare_cached(
+        "SELECT day, open, high, low, close, volume, amount, cap, shares
+         FROM prices WHERE code=? AND day BETWEEN ? AND ?
+            AND open>0 AND low>0 AND high>0 AND close>0 AND volume>0
+         ORDER BY day",
+    )?;
     let rows = stmt.query_map(params![code, bounds.oldest, bounds.latest], |r| {
         Ok(Candle {
             time: r.get(0)?,
@@ -143,7 +151,11 @@ fn write_session(db: &mut Connection, day: i64, quotes: Vec<Quote>) -> Result<()
         return Ok(());
     }
     let count = quotes.len();
-    let mut stmt=tx.prepare("INSERT INTO prices (code,day,market,name,open,high,low,close,delta,volume,amount,cap,shares) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")?;
+    let mut stmt = tx.prepare(
+        "INSERT INTO prices
+            (code, day, market, name, open, high, low, close, delta, volume, amount, cap, shares)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    )?;
     for q in quotes {
         stmt.execute(params![
             q.code, day, q.market, q.name, q.open, q.high, q.low, q.close, q.delta, q.volume,
@@ -158,6 +170,19 @@ fn write_session(db: &mut Connection, day: i64, quotes: Vec<Quote>) -> Result<()
     )?;
     tx.commit()?;
     Ok(())
+}
+
+// 같은 날의 장 마감 전 빈 응답은 15분 후 재조회한다. 해당 날짜로부터 일주일 뒤에
+// 확인한 빈 응답만 휴장으로 확정해, 오랜만에 재실행해도 미공개 거래일이 누락되지 않게 한다.
+fn known_days(db: &Connection, now: i64) -> Result<HashSet<i64>> {
+    let mut stmt = db.prepare(
+        "SELECT day FROM sessions
+         WHERE count>0 OR checked>=? OR checked>=day/1000+?",
+    )?;
+    let rows = stmt.query_map(params![now - 900, Duration::days(7).num_seconds()], |r| {
+        r.get(0)
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
 impl Market {
@@ -212,21 +237,9 @@ impl Market {
     }
 
     async fn missing_days(&self, today: NaiveDate, days: u32) -> Result<Vec<NaiveDate>> {
-        // 휴장일도 저장한다. 최근 미공개 응답만 재확인한다.
         let known = self
             .db
-            .run(move |db| {
-                let mut stmt =
-                    db.prepare("SELECT day FROM sessions WHERE count>0 OR checked>=? OR day<?")?;
-                let rows = stmt.query_map(
-                    params![
-                        Utc::now().timestamp() - 900,
-                        stamp(today - Duration::days(7))
-                    ],
-                    |r| r.get::<_, i64>(0),
-                )?;
-                Ok(rows.collect::<rusqlite::Result<HashSet<_>>>()?)
-            })
+            .run(move |db| known_days(db, Utc::now().timestamp()))
             .await?;
         Ok((0..days)
             .map(|i| today - Duration::days(i.into()))
@@ -318,6 +331,22 @@ mod tests {
         );
         assert!(candles(&db, "한글", bounds).is_err());
     }
+    #[test]
+    fn an_unpublished_day_is_rechecked_after_a_long_break() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(include_str!("schema.sql")).unwrap();
+        let day = stamp(dates::parse("20250304").unwrap());
+        let opened = day / 1000;
+        db.execute("INSERT INTO sessions VALUES (?,0,?)", params![day, opened])
+            .unwrap();
+        assert!(known_days(&db, opened + 10).unwrap().contains(&day));
+        let later = opened + Duration::days(12).num_seconds();
+        assert!(!known_days(&db, later).unwrap().contains(&day));
+        db.execute("UPDATE sessions SET checked=?", [later])
+            .unwrap();
+        assert!(known_days(&db, later + 3600).unwrap().contains(&day));
+    }
+
     #[test]
     fn rolls_back_incomplete_session() {
         let mut db = Connection::open_in_memory().unwrap();
