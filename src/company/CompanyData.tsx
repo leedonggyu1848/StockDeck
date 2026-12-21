@@ -186,14 +186,16 @@ export function CompanyData({
   quote,
   section,
   data,
+  openChart,
 }: {
+  openChart: (item: Listing) => void
   stock: Listing
   quote: Quote
   section: CompanyState['section']
   data: StockData
 }) {
   if (section === '호가') return <OrderBook code={stock.code} />
-  if (section === '수급') return <Investors stock={stock} />
+  if (section === '수급') return <Investors stock={stock} openChart={openChart} />
   if (section === '개요') return <Overview stock={stock} quote={quote} data={data} />
   if (section === '재무') return <Statements data={data} />
   const profile = data.profile.data?.data

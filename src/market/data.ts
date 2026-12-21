@@ -1,4 +1,4 @@
-import type { FlowHistory, StockInfo } from './api.ts'
+import type { FlowHistory, InvestorRankings, StockInfo } from './api.ts'
 import {
   api,
   message,
@@ -164,6 +164,7 @@ export function filingArchives(code: string, first: number, last: number): Filin
   })
 }
 
+export const investorRankings = resource(() => api<InvestorRankings>('rankings/investors'))
 const marketInvestors = (market: string) =>
   resource(() => api<Trading>('markets/' + market + '/investors'))
 export const investorMarkets = {

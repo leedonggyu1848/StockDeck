@@ -3,6 +3,7 @@ mod client;
 mod flows;
 mod investors;
 mod quotes;
+mod rankings;
 mod sectors;
 mod series;
 mod stream;
@@ -55,6 +56,7 @@ pub fn routes() -> Router<App> {
         .route("/sectors", get(sectors::sectors))
         .route("/sectors/{id}/benchmark", get(sectors::compare))
         .route("/calendar", get(calendar::calendar))
+        .route("/rankings/investors", get(rankings::investors))
         .route("/stocks/{code}/limits", get(quotes::limits))
         .route("/stocks/{code}/warnings", get(quotes::warnings))
         .route("/markets/{market}/investors", get(investors::market))

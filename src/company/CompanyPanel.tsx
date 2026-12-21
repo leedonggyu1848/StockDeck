@@ -273,6 +273,7 @@ export function CompanyPanel({ state, update, open }: ViewProps<CompanyState>) {
   const section = available.includes(state.section) ? state.section : '개요'
   const Content = section === '호가' ? Overview : views[section]
   const data = useStock(stock.code)
+  const openChart = (item: Listing) => open(createPanel('chart', item))
   return (
     <div className="company-panel">
       <div className="company-tools row">
@@ -281,7 +282,7 @@ export function CompanyPanel({ state, update, open }: ViewProps<CompanyState>) {
           stock={stock}
           onSelect={(stock) => update({ ...state, stock })}
         />
-        <button className="push" onClick={() => open(createPanel('chart', stock))}>
+        <button className="push" onClick={() => openChart(stock)}>
           <Icon name="chart" />
           차트 열기
         </button>
@@ -305,7 +306,13 @@ export function CompanyPanel({ state, update, open }: ViewProps<CompanyState>) {
         </div>
         <div className="company-content" role="tabpanel">
           {stock.quote ? (
-            <CompanyData section={section} stock={stock} quote={stock.quote} data={data} />
+            <CompanyData
+              section={section}
+              stock={stock}
+              quote={stock.quote}
+              data={data}
+              openChart={openChart}
+            />
           ) : (
             <Content stock={stock} />
           )}

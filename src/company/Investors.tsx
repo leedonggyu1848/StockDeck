@@ -1,16 +1,13 @@
 import { useState } from 'react'
-import { resources, investorMarkets } from '../market/data.ts'
+import { Rankings } from './Rankings.tsx'
+import { investors, amountInEok } from './trading.ts'
+import { resources, investorMarkets, investorRankings } from '../market/data.ts'
 import { useResource } from '../market/useData.ts'
 import type { Listing } from '../market/catalog.ts'
 import type { StockFlow, TradingDay, Trading, Deal } from '../market/api.ts'
 import { quotedAt } from '../market/realtime.ts'
 import { day, number, signed, tone, eok } from '../market/format.ts'
 
-const investors = [
-  ['foreigner', '외국인'],
-  ['institution', '기관'],
-  ['individual', '개인'],
-] as const
 const institutions = [
   ['financialInvestment', '금융투자'],
   ['insurance', '보험'],
@@ -86,13 +83,10 @@ function total(rows: TradingDay[], group: string, field: keyof Deal) {
   return sum
 }
 
-const decimals = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 })
 function display(value: number | null | undefined, won: boolean, net = true) {
   if (value == null) return '—'
-  if (!won) return net ? signed(value) : number(value)
-  const sign = net && value > 0 ? '+' : ''
-  if (value !== 0 && Math.abs(value) < 1_000_000) return (value < 0 ? '−' : sign) + '0.01 미만'
-  return sign + decimals.format(value / 1e8)
+  if (won) return amountInEok(value, net)
+  return net ? signed(value) : number(value)
 }
 
 function Summary({ trading }: { trading: Trading }) {
@@ -198,18 +192,30 @@ function Summary({ trading }: { trading: Trading }) {
   )
 }
 
-export function Investors({ stock }: { stock: Listing }) {
-  const [scope, choose] = useState<'종목' | 'KOSPI' | 'KOSDAQ'>('종목')
+const scopes = ['종목', 'KOSPI', 'KOSDAQ', '금액 순위'] as const
+export function Investors({
+  stock,
+  openChart,
+}: {
+  stock: Listing
+  openChart: (item: Listing) => void
+}) {
+  const [scope, choose] = useState<(typeof scopes)[number]>('종목')
   const single = scope === '종목'
+  const ranked = scope === '금액 순위'
   const stockFlows = useResource(resources(stock.code).recentFlows, single)
-  const market = useResource(investorMarkets[single ? stock.market : scope], !single)
-  const { loading, error, retry } = single ? stockFlows : market
+  const market = useResource(
+    investorMarkets[single || ranked ? stock.market : scope],
+    !single && !ranked,
+  )
+  const rankings = useResource(investorRankings, ranked)
+  const { loading, error, retry } = single ? stockFlows : ranked ? rankings : market
   const warning = error || (single && stockFlows.data?.warnings.join(' · '))
   const trading = single ? stockFlows.data?.investors : market.data
   return (
     <>
-      <div className="row period-switch">
-        {(['종목', 'KOSPI', 'KOSDAQ'] as const).map((s) => (
+      <div className="row wrap period-switch">
+        {scopes.map((s) => (
           <button key={s} aria-pressed={scope === s} onClick={() => choose(s)}>
             {s}
           </button>
@@ -225,7 +231,10 @@ export function Investors({ stock }: { stock: Listing }) {
         </p>
       )}
       <div className="company-overview stock-trends">
-        {trading && <Summary trading={trading} />}
+        {ranked && rankings.data && (
+          <Rankings data={rankings.data} stock={stock} openChart={openChart} />
+        )}
+        {!ranked && trading && <Summary trading={trading} />}
         {single && stockFlows.data && <Recent rows={stockFlows.data.records} />}
       </div>
     </>

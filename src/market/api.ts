@@ -97,6 +97,11 @@ export type StockFlow = {
 export type Deal = { buy: number | null; sell: number | null; net: number | null }
 export type TradingDay = { time: number; updatedAt: string | null; groups: Record<string, Deal> }
 export type Trading = { unit: 'SHARES' | 'KRW'; records: TradingDay[] }
+export type RankedStock = { rank: number; symbol: string; amount: string; currency: 'KRW' }
+export type InvestorRankings = Record<
+  'foreigner' | 'institution' | 'individual',
+  { rankedAt: string | null; netBuyRankings: RankedStock[]; netSellRankings: RankedStock[] }
+>
 export type FlowHistory = { records: StockFlow[]; warnings: string[]; investors: Trading }
 
 export type Earnings = {

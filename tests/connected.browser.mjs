@@ -464,6 +464,26 @@ test('토스증권 체결·호가를 창끼리 공유하고 수급 단위 및 �
       },
     }),
   )
+  let rankingReads = 0
+  await page.route('**/api/v1/rankings/investors', (route) => {
+    rankingReads++
+    const rank = (symbol, rank, amount) => ({ symbol, rank, amount, currency: 'KRW' })
+    return route.fulfill({
+      json: {
+        individual: { rankedAt: null, netBuyRankings: [], netSellRankings: [] },
+        institution: {
+          rankedAt: timestamp,
+          netBuyRankings: [rank('005930', 1, '325000000')],
+          netSellRankings: [],
+        },
+        foreigner: {
+          rankedAt: timestamp,
+          netBuyRankings: [rank('069500', 1, '900000000'), rank('01999K', 2, '610000000')],
+          netSellRankings: [rank('005930', 1, '212000000')],
+        },
+      },
+    })
+  })
   await page.route('**/api/v1/markets/KOSPI/investors', (route) =>
     route.fulfill({
       json: {
@@ -543,6 +563,23 @@ test('토스증권 체결·호가를 창끼리 공유하고 수급 단위 및 �
   await button('기관 상세').click()
   await page.locator('.investor-table').getByText('+1.25', { exact: true }).waitFor()
   assert.equal(await page.locator('.trend-details').count(), 0)
+  assert.equal(rankingReads, 0)
+  await button('금액 순위').click()
+  const ranks = page.getByRole('table', { name: '현재 종목 투자자별 금액 순위' })
+  await ranks.getByText('-2.12', { exact: true }).waitFor()
+  await ranks.getByText('+3.25', { exact: true }).waitFor()
+  await ranks.getByText('미발표').waitFor()
+  const list = page.locator('.ranking-table')
+  await list.getByText('2', { exact: true }).waitFor()
+  await list.getByText('6.1', { exact: true }).waitFor()
+  assert.equal(await list.locator('tbody tr').count(), 1)
+  await button('순매도').click()
+  await list.getByText('2.12', { exact: true }).waitFor()
+  await button('기관').click()
+  await page.getByText('표시할 순위가 없어요.').waitFor()
+  await button('순매수').click()
+  await button('삼성전자 차트 열기').waitFor()
+  assert.equal(rankingReads, 1)
   await button('5분').click()
   await button('분봉 조회 기간').waitFor()
   await page.locator('canvas[tabindex]').waitFor()

@@ -563,3 +563,18 @@
   color: var(--gold);
   font-weight: 600;
 }
+
+.ranking-table :is(th, td):nth-child(2) {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ranking-table tr[aria-current='true'] {
+  background: var(--field);
+}
+.ranking-table button {
+  text-align: left;
+  padding: 2px 0;
+  height: auto;
+  white-space: normal;
+}
