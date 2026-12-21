@@ -177,6 +177,16 @@ export function Legend({ g, stock, bars, index, interval, actions }: Props) {
           )}
         </div>
       )}
+      {g.priceBottom > 0 && (g.bands.length > 0 || g.maximized === 'price') && (
+        <IconButton
+          className="band-focus"
+          style={{ top: 5 }}
+          size={13}
+          label={g.maximized ? '가격 창 복원' : '가격 창 최대화'}
+          icon={g.maximized ? 'restore' : 'maximize'}
+          onClick={() => actions.focus(g.maximized ? '' : 'price')}
+        />
+      )}
       {g.bands.map(({ lane, top, height, items }, i) => (
         <div key={lane}>
           <BandDivider g={g} i={i} actions={actions} />

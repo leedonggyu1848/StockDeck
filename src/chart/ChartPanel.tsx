@@ -281,16 +281,18 @@ function ChartContent({
       />
       <div className="chart-body">
         <DrawingToolbar d={d} />
-        <ChartPlot
-          crosshair={crosshair}
-          comparison={comparison}
-          events={events.visible}
-          showEvents={events.show}
-          image={image}
-          menu={menu}
-          actions={{ studies, change: changeStudies, edit, focus: focusLane }}
-          {...{ focus, state, bars, theme, d, analyze, changeView }}
-        />
+        <div className="chart-scroll">
+          <ChartPlot
+            crosshair={crosshair}
+            comparison={comparison}
+            events={events.visible}
+            showEvents={events.show}
+            image={image}
+            menu={menu}
+            actions={{ studies, change: changeStudies, edit, focus: focusLane }}
+            {...{ focus, state, bars, theme, d, analyze, changeView }}
+          />
+        </div>
       </div>
       <ChartFooter controls={controls} bars={bars} help={toolHelp(d.tool)} />
     </div>

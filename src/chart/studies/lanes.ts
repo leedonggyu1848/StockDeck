@@ -15,24 +15,27 @@ export function studyGroups<T extends Study>(studies: readonly T[]) {
 export function studyLayout(studies: StudyValues[], height: number, focus?: string) {
   const groups = studyGroups(studies)
   const maximized = focus && (focus === 'price' || groups.has(focus)) ? focus : null
-  const size = Math.min(0.2, 0.49 / Math.max(1, groups.size))
+  const n = Math.max(1, groups.size)
+  const available = Math.min(height * 0.86, Math.max(height * 0.5, height - 105))
+  const minimum = Math.min(42, available / n)
+  const standard = Math.max(54, height * Math.min(0.2, 0.49 / n))
   const lanes = [...groups]
     .filter(([id]) => !maximized || maximized === id)
-    .map(([lane, items]) => ({
-      lane,
-      items,
-      share: items[0]?.height || size,
-    }))
-  const total = lanes.reduce((s, item) => s + item.share, 0)
-  const upperBound = Math.min(0.84, Math.max(0.5, 1 - 105 / height))
-  const factor = Math.min(1, upperBound / (total || 1))
+    .map(([lane, items]) => {
+      const desired = Math.max(minimum, (items[0]?.height ?? 0) * height || standard)
+      return { lane, items, desired }
+    })
+  const total = lanes.reduce((sum, lane) => sum + lane.desired, 0)
+  const reserved = lanes.length * minimum
+  const factor =
+    total > available && total > reserved ? (available - reserved) / (total - reserved) : 1
   const priceBottom =
-    maximized && maximized !== 'price' ? 0 : Math.round(height * (1 - total * factor))
+    maximized && maximized !== 'price' ? 0 : Math.round(height - Math.min(available, total))
   let y = priceBottom
-  const bands = lanes.map(({ lane, items, share }, i) => {
-    const top = y
-    y = i === lanes.length - 1 ? height : y + Math.floor(height * share * factor)
-    return { lane, items, top, height: y - top }
+  const bands = lanes.map(({ lane, items, desired }, i) => {
+    const top = Math.round(y)
+    y = i === lanes.length - 1 ? height : y + minimum + (desired - minimum) * factor
+    return { lane, items, top, height: Math.round(y) - top }
   })
   return { maximized, priceBottom, bands }
 }

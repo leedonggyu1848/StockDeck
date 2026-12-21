@@ -320,3 +320,16 @@
     display: none;
   }
 }
+.chart-panel,
+.chart-body,
+.chart-surface {
+  min-height: 0;
+}
+.chart-scroll {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+}

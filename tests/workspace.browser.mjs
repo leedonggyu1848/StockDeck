@@ -573,3 +573,30 @@ test('상단에서 연 백테스트의 전체 이력 선택과 입력 조건은 
   await button(dialog, '백테스트').click()
   assert.equal(await dialog.getByLabel('매수 조건').inputValue(), 'RSI(9) < 25')
 })
+
+test('모든 지표를 연 좁은 창에서는 차트만 스크롤하고 가격 창만 따로 최대화할 수 있다', async (t) => {
+  const { definitions, defaultStudy } = await import('../src/chart/model.ts')
+  const p = await openPage(t)
+  await p.waitForFunction((key) => localStorage.getItem(key) !== null, storageKey)
+  const stored = await readState(p)
+  stored.panels['tab-chart'].studies = definitions.map(defaultStudy)
+  await p.addInitScript(
+    ([key, value]) => localStorage.setItem(key, value),
+    [storageKey, JSON.stringify(stored)],
+  )
+  await p.setViewportSize({ width: 1280, height: 800 })
+  await p.reload()
+  const plot = p.locator('.price-plot')
+  await plot.waitFor()
+  assert.equal(await p.locator('.study-label').count(), definitions.length)
+  const positions = await p
+    .locator('.band-label')
+    .evaluateAll((rows) => rows.map((n) => n.getBoundingClientRect().y))
+  assert.ok(positions.slice(1).every((top, i) => top - positions[i] >= 42))
+  assert.ok((await p.locator('.chart-footer').boundingBox()).y < 780)
+  await button(p, '가격 창 최대화').click()
+  assert.equal(await p.locator('.band-label').count(), 0)
+  await button(p, '가격 창 복원').click()
+  await button(p, '5분').click()
+  assert.equal(await p.locator('.study-label').count(), definitions.length)
+})

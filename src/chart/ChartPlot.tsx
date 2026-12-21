@@ -81,6 +81,7 @@ export function ChartPlot({
         { display: state.display, focus, events, comparisons, basePrice, signals, interval },
       ),
     [
+      interval,
       size,
       bars,
       calculated,
@@ -126,6 +127,14 @@ export function ChartPlot({
         !(e.target instanceof HTMLCanvasElement)
       )
         return
+      const frame = target.parentElement
+      if (
+        frame &&
+        frame.scrollHeight > frame.clientHeight + 1 &&
+        !e.shiftKey &&
+        Math.abs(e.deltaY) > Math.abs(e.deltaX)
+      )
+        return
       e.preventDefault()
       const anchor = Math.min(
         1,
@@ -153,7 +162,9 @@ export function ChartPlot({
       data-cursor-time={cursor ? bars[g.indexAt(cursor.x)]?.time : undefined}
       data-density={g.priceTop < 40 ? 'short' : g.priceTop < 60 ? 'medium' : 'full'}
       ref={container}
-      style={{ minHeight: 138 + g.bands.length * 43 }}
+      style={{
+        minHeight: g.bands.length <= 2 ? 138 + g.bands.length * 43 : 160 + g.bands.length * 58,
+      }}
     >
       <canvas aria-hidden="true" ref={main} />
       <canvas
