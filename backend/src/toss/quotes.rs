@@ -1,0 +1,103 @@
+use super::{Group, check_stock};
+use crate::{
+    api::App,
+    error::{Error, Result},
+};
+use axum::{
+    Json,
+    extract::{Path, State},
+};
+use serde::{Deserialize, Serialize};
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Price {
+    symbol: String,
+    timestamp: Option<String>,
+    last_price: String,
+    currency: String,
+}
+
+#[derive(Deserialize, Serialize)]
+struct Level {
+    price: String,
+    volume: String,
+}
+
+#[derive(Deserialize, Serialize)]
+pub(super) struct Orderbook {
+    timestamp: Option<String>,
+    currency: String,
+    asks: Vec<Level>,
+    bids: Vec<Level>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Info {
+    symbol: String,
+    english_name: String,
+    isin_code: String,
+    market: String,
+    security_type: String,
+    is_common_share: bool,
+    list_date: Option<String>,
+    korean_market_detail: Option<Details>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Details {
+    nxt_supported: bool,
+    krx_trading_suspended: bool,
+    nxt_trading_suspended: bool,
+}
+
+pub(super) async fn price(State(app): State<App>, Path(code): Path<String>) -> Result<Json<Price>> {
+    check_stock(&code)?;
+    let prices: Vec<Price> = app
+        .toss
+        .http
+        .get(Group::Quotes, "prices", &[("symbols", &code)])
+        .await?;
+    prices
+        .into_iter()
+        .find(|p| p.symbol == code && p.currency == "KRW")
+        .map(Json)
+        .ok_or(Error::NotFound)
+}
+
+pub(super) async fn orderbook(
+    State(app): State<App>,
+    Path(code): Path<String>,
+) -> Result<Json<Orderbook>> {
+    check_stock(&code)?;
+    let book: Orderbook = app
+        .toss
+        .http
+        .get(Group::Quotes, "orderbook", &[("symbol", &code)])
+        .await?;
+    if book.currency != "KRW" {
+        return Err(Error::InvalidData);
+    }
+    Ok(Json(book))
+}
+
+pub(super) async fn info(State(app): State<App>, Path(code): Path<String>) -> Result<Json<Info>> {
+    check_stock(&code)?;
+    let name = format!("toss.info.{code}");
+    if let Some(info) = app.toss.db.cached(name.clone(), 3600).await? {
+        return Ok(Json(info));
+    }
+    let stocks: Vec<Info> = app
+        .toss
+        .http
+        .get(Group::Stock, "stocks", &[("symbols", &code)])
+        .await?;
+    let info = stocks
+        .into_iter()
+        .find(|p| p.symbol == code)
+        .ok_or(Error::NotFound)?;
+    app.toss.db.save(name, &info).await?;
+    Ok(Json(info))
+}

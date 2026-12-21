@@ -17,6 +17,7 @@ use crate::{
     db::Db,
     error::Result,
     market::{self, Bounds, Market},
+    toss::Toss,
 };
 
 #[derive(Clone)]
@@ -24,6 +25,7 @@ pub struct App {
     pub db: Db,
     pub market: Market,
     pub dart: Dart,
+    pub toss: Toss,
 }
 
 pub fn router(app: App) -> Router {
@@ -38,6 +40,7 @@ pub fn router(app: App) -> Router {
         .route("/stocks/{code}/candles", get(candles))
         .route("/stocks/{code}/company", get(company))
         .route("/stocks/{code}/financials", get(financials))
+        .merge(crate::toss::routes())
         .route(
             "/chat",
             post(|| async { Json(serde_json::json!({"reply":"hello world"})) }),
@@ -82,6 +85,7 @@ struct Status {
     snapshot: market::Snapshot,
     sync: market::Progress,
     dart_configured: bool,
+    toss_configured: bool,
 }
 
 async fn status(State(app): State<App>) -> Result<Json<Status>> {
@@ -91,6 +95,7 @@ async fn status(State(app): State<App>) -> Result<Json<Status>> {
         snapshot,
         sync,
         dart_configured: app.dart.configured(),
+        toss_configured: app.toss.configured(),
     }))
 }
 
@@ -210,8 +215,29 @@ mod tests {
         let http = crate::net::Provider::new(reqwest::Client::new(), "offline", None, 0);
         let market = Market::new(db.clone(), http.clone(), 7);
         let dart = Dart::new(db.clone(), http);
-        let app = router(App { db, market, dart });
+        let toss = Toss::new(db.clone(), reqwest::Client::new(), None);
+        let app = router(App {
+            db,
+            market,
+            dart,
+            toss,
+        });
         let call = |request| app.clone().oneshot(request);
+        for (path, expected) in [
+            ("stocks/invalid/price", 400),
+            ("stocks/005930/price", 503),
+            ("stocks/005930/orderbook", 503),
+            ("stocks/005930/info", 503),
+        ] {
+            let response = call(
+                Request::get(format!("/api/v1/{path}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+            assert_eq!(response.status(), expected);
+        }
         let status = call(Request::get("/api/v1/market").body(Body::empty()).unwrap())
             .await
             .unwrap();

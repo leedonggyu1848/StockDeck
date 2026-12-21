@@ -13,8 +13,27 @@ pub struct Provider {
     client: Client,
     key: Option<Arc<str>>,
     name: &'static str,
-    next: Arc<Mutex<Instant>>,
+    limit: Arc<RateLimit>,
+}
+
+pub struct RateLimit {
+    next: Mutex<Instant>,
     spacing: Duration,
+}
+
+impl RateLimit {
+    pub fn new(millis: u64) -> Self {
+        Self {
+            next: Mutex::new(Instant::now()),
+            spacing: Duration::from_millis(millis),
+        }
+    }
+
+    pub async fn wait(&self) {
+        let mut next = self.next.lock().await;
+        sleep_until(*next).await;
+        *next = Instant::now() + self.spacing;
+    }
 }
 
 impl Provider {
@@ -27,8 +46,7 @@ impl Provider {
             client,
             key,
             name,
-            next: Arc::new(Mutex::new(Instant::now())),
-            spacing: Duration::from_millis(millis),
+            limit: Arc::new(RateLimit::new(millis)),
         }
     }
 
@@ -39,11 +57,7 @@ impl Provider {
     pub async fn get(&self, build: impl Fn(&Client, &str) -> RequestBuilder) -> Result<Vec<u8>> {
         let key = self.key.as_deref().ok_or(Error::MissingKey)?;
         for attempt in 1..=3 {
-            {
-                let mut next = self.next.lock().await;
-                sleep_until(*next).await;
-                *next = Instant::now() + self.spacing;
-            }
+            self.limit.wait().await;
             let start = Instant::now();
             let response = read(build(&self.client, key)).await;
             debug!(
@@ -63,12 +77,16 @@ impl Provider {
     }
 }
 
-async fn read(req: RequestBuilder) -> Result<Vec<u8>> {
-    let mut res = req.send().await.map_err(|_| Error::Unavailable)?;
+pub async fn read(req: RequestBuilder) -> Result<Vec<u8>> {
+    response_bytes(req.send().await.map_err(|_| Error::Unavailable)?).await
+}
+
+pub async fn response_bytes(mut res: reqwest::Response) -> Result<Vec<u8>> {
     debug!(status = res.status().as_u16(), "upstream response");
     match res.status() {
         StatusCode::OK => {}
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => return Err(Error::Unauthorized),
+        StatusCode::NOT_FOUND => return Err(Error::NotFound),
         StatusCode::TOO_MANY_REQUESTS => return Err(Error::Limited),
         status if status.is_server_error() => return Err(Error::Unavailable),
         _ => return Err(Error::InvalidData),

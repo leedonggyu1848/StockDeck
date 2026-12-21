@@ -119,6 +119,8 @@ before(async () => {
       STOCKDECK_LOG: 'debug',
       KRX_API_KEY: '',
       OPENDART_API_KEY: '',
+      TOSS_CLIENT_ID: '',
+      TOSS_CLIENT_SECRET: '',
     },
     stdio: ['ignore', 'pipe', 'inherit'],
   })

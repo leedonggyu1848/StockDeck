@@ -9,6 +9,7 @@ pub struct Config {
     pub days: u32,
     pub krx: Option<String>,
     pub dart: Option<String>,
+    pub toss: Option<(String, String)>,
     debug: bool,
 }
 
@@ -28,6 +29,11 @@ impl Config {
             _ => return Err("프로젝트 .env 파일을 읽을 수 없어요."),
         };
         let get = |name: &str| env::var(name).ok().or_else(|| vars.get(name).cloned());
+        let credential = |name| {
+            get(name)
+                .map(|v| v.trim().to_owned())
+                .filter(|v| !v.is_empty())
+        };
         let port = get("STOCKDECK_PORT")
             .unwrap_or_else(|| "4173".into())
             .parse()
@@ -48,6 +54,7 @@ impl Config {
             days,
             krx: get("KRX_API_KEY"),
             dart: get("OPENDART_API_KEY"),
+            toss: credential("TOSS_CLIENT_ID").zip(credential("TOSS_CLIENT_SECRET")),
             debug: get("STOCKDECK_LOG").as_deref() == Some("debug"),
         })
     }
