@@ -14,29 +14,23 @@ import { Dialog } from '../ui/Dialog.tsx'
 import { StudyForm } from './studies/StudyForm.tsx'
 import type { Study } from './model.ts'
 
-import { Icon, IconButton } from '../ui/Icon.tsx'
+import { Icon } from '../ui/Icon.tsx'
 
-import { Popover } from '../ui/Popover.tsx'
+import { useDrawings } from './drawings/useDrawings.ts'
+import { DrawingToolbar } from './drawings/DrawingToolbar.tsx'
+import { toolHelp } from './drawings/model.ts'
 import type { ViewProps } from '../workspace/commands.tsx'
 import type { Theme } from '../workspace/state.ts'
 import { ChartPlot } from './ChartPlot.tsx'
 import { viewport, atDate } from './geometry.ts'
-import type { ChartState, Drawing, DrawingKind } from './model.ts'
+import type { ChartState } from './model.ts'
 
+import { RangeDialog } from './analysis/RangeDialog.tsx'
 import './chart.css'
 
 type Props = ViewProps<ChartState> & { theme: Theme }
-const tools = {
-  cursor: '커서 · 이동',
-  trend: '추세선',
-  horizontal: '수평선',
-  square: '사각형',
-  ruler: '구간 측정',
-}
-const empty: Drawing[] = []
-
 export function ChartPanel({ state, update, open, theme }: Props) {
-  const { stock, interval, drawings, studies } = state
+  const { stock, interval, studies } = state
   const raw = marketBars(stock, interval, state.display.adjusted)
   const bars = useMemo(
     () => (state.display.type === '하이킨 아시' ? heikinAshi(raw) : raw),
@@ -49,16 +43,11 @@ export function ChartPanel({ state, update, open, theme }: Props) {
     update({ ...state, studies: next })
   }
   const view = viewport(state, bars.length)
-  const [tool, setTool] = useState<DrawingKind | 'cursor'>('cursor')
-  const [color, setColor] = useState('#17b6aa')
-  const [hidden, setHidden] = useState(false)
-  const [selected, select] = useState<Drawing | null>(null)
-  const [history, setHistory] = useState<(readonly Drawing[])[]>([])
-  const current = useMemo(
-    () => drawings.filter((d) => d.code === stock.code && d.interval === interval),
-    [drawings, stock, interval],
-  )
-
+  const d = useDrawings(state, bars, update)
+  const [range, setRange] = useState<[number, number] | null>(null)
+  function analyze(a: number, b: number) {
+    setRange([Math.min(a, b), Math.max(a, b)])
+  }
   const container = useRef<HTMLDivElement>(null)
   const image = useRef<() => void>(null)
   const [sheet, show] = useState<ChartSheet | null>(null)
@@ -101,34 +90,10 @@ export function ChartPanel({ state, update, open, theme }: Props) {
   function closeSheet() {
     show(null)
   }
-  function cancel() {
-    setTool('cursor')
-    select(null)
-  }
-  function replace(next: readonly Drawing[]) {
-    setHistory([...history.slice(-39), drawings])
-    update({ ...state, drawings: next })
-    cancel()
-  }
-  function draw(line: Drawing, original?: Drawing) {
-    replace(original ? drawings.map((d) => (d === original ? line : d)) : [...drawings, line])
-    select(line)
-  }
-  function undo() {
-    const previous = history.at(-1)
-    if (previous) {
-      update({ ...state, drawings: previous })
-      setHistory(history.slice(0, -1))
-      cancel()
-    }
-  }
-  function remove() {
-    if (selected) replace(drawings.filter((d) => d !== selected))
-  }
-
   const last = bars[bars.length - view.offset - 1]
   return (
-    <div className="chart-panel" ref={container}>
+    <div className="chart-panel" ref={container} onKeyDown={d.onKeyDown}>
+      {range && <RangeDialog chart={state} bars={raw} range={range} close={() => setRange(null)} />}
       {failure && (
         <button role="alert" onClick={() => setFailure('')}>
           {failure}
@@ -149,8 +114,7 @@ export function ChartPanel({ state, update, open, theme }: Props) {
           chart={state}
           load={(s) => {
             update(s)
-            setHistory([])
-            cancel()
+            d.cancel()
             focusLane('')
           }}
           close={closeSheet}
@@ -158,6 +122,26 @@ export function ChartPanel({ state, update, open, theme }: Props) {
       )}
       {context && (
         <ContextMenu target={context} controls={controls} close={() => menu(null)}>
+          <button
+            className="menu-item"
+            onClick={() => {
+              analyze(bars.length - view.count - view.offset, bars.length - 1 - view.offset)
+              menu(null)
+            }}
+          >
+            <Icon name="range" />
+            보이는 구간 분석
+          </button>
+          <button
+            className="menu-item"
+            onClick={() => {
+              analyze(context.index, bars.length - 1 - view.offset)
+              menu(null)
+            }}
+          >
+            <Icon name="flask" />
+            여기부터 마지막 봉까지 분석
+          </button>
           <button
             className="menu-item"
             onClick={() => {
@@ -170,15 +154,7 @@ export function ChartPanel({ state, update, open, theme }: Props) {
           <button
             className="menu-item"
             onClick={() => {
-              draw({
-                kind: 'horizontal',
-                code: stock.code,
-                interval,
-                color,
-                start: context.point,
-                end: context.point,
-              })
-              setHidden(false)
+              d.save(d.create('horizontal', context.point))
               menu(null)
             }}
           >
@@ -211,102 +187,15 @@ export function ChartPanel({ state, update, open, theme }: Props) {
         }
       />
       <div className="chart-body">
-        <div className="drawing-tools" role="toolbar" aria-label="드로잉 도구">
-          {(['cursor', 'trend', 'horizontal', 'square', 'ruler'] as const).map((key) => (
-            <IconButton
-              key={key}
-              size={18}
-              label={tools[key]}
-              icon={key}
-              aria-pressed={tool === key}
-              onClick={() => {
-                setTool(tool === key ? 'cursor' : key)
-                select(null)
-                if (key !== 'cursor') setHidden(false)
-              }}
-            />
-          ))}
-          <hr />
-          <label
-            className="draw-color"
-            title="도형 색상"
-            style={{ color: selected?.color ?? color }}
-          >
-            <input
-              type="color"
-              aria-label="도형 색상"
-              value={selected?.color ?? color}
-              onChange={(e) => {
-                setColor(e.target.value)
-                if (selected) draw({ ...selected, color: e.target.value }, selected)
-              }}
-            />
-          </label>
-          <IconButton label="실행 취소" icon="undo" disabled={!history.length} onClick={undo} />
-          <IconButton
-            label={hidden ? '도형 보이기' : '도형 숨기기'}
-            icon={hidden ? 'hidden' : 'eye'}
-            aria-pressed={hidden}
-            onClick={() => {
-              cancel()
-              setHidden(!hidden)
-            }}
-          />
-          <IconButton
-            label={selected ? '선택한 도형 삭제' : '현재 차트 도형 모두 삭제'}
-            icon="trash"
-            disabled={!current.length}
-            onClick={() =>
-              selected ? remove() : replace(drawings.filter((d) => !current.includes(d)))
-            }
-          />
-          <Popover
-            label="그리기 도움말"
-            className="icon-btn tool-help"
-            trigger={<Icon name="help" />}
-            popupClass="help"
-          >
-            {() => (
-              <>
-                <b>드로잉 도구</b>
-                <p>
-                  도구를 선택하고 차트를 드래그하거나 두 점을 차례로 클릭하세요. 수평선은 한 번만
-                  클릭하세요.
-                </p>
-                <p>
-                  선을 선택해 이동하거나 끝점을 끌어 조정할 수 있어요. Delete 키로 삭제하고 Esc 키로
-                  해제하세요.
-                </p>
-              </>
-            )}
-          </Popover>
-        </div>
+        <DrawingToolbar d={d} />
         <ChartPlot
           image={image}
           menu={menu}
           actions={{ studies, change: changeStudies, edit, focus: focusLane }}
-          focus={focus}
-          {...{
-            state,
-            bars,
-            theme,
-            tool,
-            color,
-            selected,
-            select,
-            draw,
-            changeView,
-            cancel,
-            remove,
-          }}
-          lines={hidden ? empty : current}
+          {...{ focus, state, bars, theme, d, analyze, changeView }}
         />
       </div>
-      <ChartFooter
-        controls={controls}
-        bars={bars}
-        help={tool !== 'cursor' ? tools[tool] + ' · 차트 위를 드래그하세요' : ''}
-      />
+      <ChartFooter controls={controls} bars={bars} help={toolHelp(d.tool)} />
     </div>
   )
 }

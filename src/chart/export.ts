@@ -1,6 +1,6 @@
 import { day, won } from '../market/format.ts'
 import { palette } from './canvas.ts'
-import { drawShape } from './drawing.ts'
+import { drawShape } from './drawings/paintDrawing.ts'
 import type { Geometry } from './geometry.ts'
 import type { ChartState, Drawing } from './model.ts'
 import { paintChart } from './paint.ts'

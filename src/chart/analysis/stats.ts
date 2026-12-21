@@ -1,0 +1,57 @@
+import { clock, day } from '../../market/format.ts'
+import type { Bar } from '../../market/series.ts'
+
+export type Period = readonly [number, number]
+export const mean = (items: readonly number[]) =>
+  items.length ? items.reduce((a, b) => a + b, 0) / items.length : 0
+export const rate = (start: number, end: number) => 100 * (end / start - 1)
+export function statistics(bars: readonly Bar[]) {
+  const first = bars[0],
+    last = bars.at(-1)
+  if (!first || !last) return null
+  let peak = first.open,
+    trough = first.open,
+    mdd = 0,
+    rally = 0
+  const changes: number[] = []
+  const days = new Set<string>()
+  let previous = first.open
+  for (const bar of bars) {
+    days.add(day(bar.time))
+    changes.push(rate(previous, bar.close))
+    previous = bar.close
+    peak = Math.max(peak, bar.close)
+    trough = Math.min(trough, bar.close)
+    mdd = Math.min(mdd, rate(peak, bar.close))
+    rally = Math.max(rally, rate(trough, bar.close))
+  }
+  const positive = changes.filter((n) => n > 0)
+  const negative = changes.filter((n) => n < 0)
+  const average = mean(changes)
+  return {
+    count: bars.length,
+    days: days.size,
+    low: Math.min(...bars.map((b) => b.low)),
+    high: Math.max(...bars.map((b) => b.high)),
+    profit: rate(first.open, last.close),
+    mdd,
+    rally,
+    volatility: Math.sqrt(mean(changes.map((v) => (v - average) ** 2))),
+    up: positive.length,
+    down: negative.length,
+    flat: bars.length - positive.length - negative.length,
+    meanUp: mean(positive),
+    meanDown: mean(negative),
+    volume: mean(bars.map((b) => b.volume)),
+  }
+}
+export function priceCsv(bars: readonly Bar[]) {
+  return (
+    '\uFEFF일시(KST),시가,고가,저가,종가,거래량\r\n' +
+    bars
+      .map((b) =>
+        [day(b.time) + ' ' + clock(b.time), b.open, b.high, b.low, b.close, b.volume].join(','),
+      )
+      .join('\r\n')
+  )
+}

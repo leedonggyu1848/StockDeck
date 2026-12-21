@@ -4,20 +4,16 @@ import { oneOf, isRecord } from '../validation.ts'
 
 import { isDisplay, standard, type Display } from './options.ts'
 import { definitions } from './studies/registry.ts'
-import { defaultStudy, readStudies, isColor, type Study } from './studies/config.ts'
+import { defaultStudy, readStudies, type Study } from './studies/config.ts'
 export { definitions, type Definition } from './studies/registry.ts'
 export { defaultStudy, validPeriods, type Study } from './studies/config.ts'
 
-export type Point = { time: number; price: number }
-export const drawingKinds = ['trend', 'horizontal', 'square', 'ruler'] as const
-export type DrawingKind = (typeof drawingKinds)[number]
-export type Drawing = {
-  code: string
-  interval: Interval
-  kind: DrawingKind
-  start: Point
-  end: Point
-  color: string
+import { readDrawings, type Drawing } from './drawings/model.ts'
+export { drawingKinds, type Point, type DrawingKind, type Drawing } from './drawings/model.ts'
+export type DrawingPrefs = { hidden: boolean; magnet: boolean }
+const defaults: DrawingPrefs = { hidden: false, magnet: false }
+function isPrefs(value: unknown): value is DrawingPrefs {
+  return isRecord(value) && typeof value.hidden === 'boolean' && typeof value.magnet === 'boolean'
 }
 export type ChartState = {
   kind: 'chart'
@@ -28,6 +24,7 @@ export type ChartState = {
   offset: number
   studies: readonly Study[]
   drawings: readonly Drawing[]
+  drawingPrefs: DrawingPrefs
 }
 
 export function chartState(stock: Listing): ChartState {
@@ -40,31 +37,13 @@ export function chartState(stock: Listing): ChartState {
     display: standard,
     studies: definitions.filter((d) => ['ma', 'vol', 'rsi'].includes(d.key)).map(defaultStudy),
     drawings: [],
+    drawingPrefs: defaults,
   }
 }
 
-function isPoint(p: unknown): p is Point {
-  return (
-    isRecord(p) &&
-    typeof p.time === 'number' &&
-    Number.isFinite(p.time) &&
-    typeof p.price === 'number' &&
-    Number.isFinite(p.price)
-  )
-}
-function isDrawing(d: unknown): d is Drawing {
-  return (
-    isRecord(d) &&
-    oneOf(d.kind, drawingKinds) &&
-    typeof d.code === 'string' &&
-    oneOf(d.interval, intervals) &&
-    isPoint(d.start) &&
-    isPoint(d.end) &&
-    isColor(d.color)
-  )
-}
 export function restoreChart(value: Record<string, unknown>, stock: Listing): ChartState | null {
-  const { interval, count, offset, drawings } = value
+  const { interval, count, offset, drawingPrefs = defaults } = value
+  const drawings = readDrawings(value.drawings)
   const display = value.display === undefined ? standard : value.display
   const studies = readStudies(value.studies)
   if (
@@ -79,9 +58,9 @@ export function restoreChart(value: Record<string, unknown>, stock: Listing): Ch
     offset > 10000 ||
     !isDisplay(display) ||
     !studies ||
-    !Array.isArray(drawings) ||
-    !drawings.every(isDrawing)
+    !drawings ||
+    !isPrefs(drawingPrefs)
   )
     return null
-  return { kind: 'chart', stock, interval, count, offset, display, studies, drawings }
+  return { kind: 'chart', stock, interval, count, offset, display, studies, drawings, drawingPrefs }
 }
