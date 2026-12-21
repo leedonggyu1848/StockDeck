@@ -19,6 +19,8 @@ export type Match = {
   score: number
   price: number
   volume: number
+  total?: number
+  sample?: { time: number; close: number }[]
   forward: number
 }
 function logs(bars: readonly Bar[]) {

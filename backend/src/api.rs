@@ -12,7 +12,7 @@ use tower_http::{compression::CompressionLayer, services::ServeDir};
 use tracing::info;
 
 use crate::{
-    analysis::backtest,
+    analysis::{backtest, patterns},
     dart::{Cached, Dart, Profile, financials::Annual},
     db::Db,
     error::Result,
@@ -32,6 +32,7 @@ pub fn router(app: App) -> Router {
         .route("/market", get(catalog))
         .route("/benchmarks", get(benchmarks))
         .route("/backtest", post(simulate))
+        .route("/patterns", post(search))
         .route("/sync", post(refresh))
         .route("/stocks/{code}/candles", get(candles))
         .route("/stocks/{code}/company", get(company))
@@ -110,6 +111,25 @@ async fn benchmarks(
 ) -> Result<Json<crate::benchmarks::Benchmarks>> {
     app.db
         .run(move |db| crate::benchmarks::calculate(db, bounds))
+        .await
+        .map(Json)
+}
+
+async fn search(
+    State(app): State<App>,
+    Json(request): Json<patterns::Request>,
+) -> Result<Json<Vec<patterns::Match>>> {
+    // 대량 조회가 겹쳐도 SQLite 읽기와 일반 API 처리가 밀리지 않게 한다.
+    static SEARCH: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+    let permit = SEARCH
+        .acquire()
+        .await
+        .map_err(|_| crate::error::Error::Internal)?;
+    app.db
+        .run(move |db| {
+            let _permit = permit;
+            patterns::run(db, request)
+        })
         .await
         .map(Json)
 }

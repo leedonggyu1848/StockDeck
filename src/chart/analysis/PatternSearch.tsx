@@ -1,4 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useAnalysis } from './useAnalysis.ts'
+import { currentPeriod } from '../../market/data.ts'
+import { live } from '../../market/mode.ts'
+import { useEffect, useMemo, useState } from 'react'
 import { findListing, listings } from '../../market/catalog.ts'
 import { marketBars } from '../../market/history.ts'
 import { percent, tone } from '../../market/format.ts'
@@ -69,10 +72,12 @@ function Results({
         {rows.map((match) => {
           const stock = findListing(match.code)
           if (!stock) return null
-          const sample = marketBars(stock, chart.interval, chart.display.adjusted).slice(
-            match.from,
-            match.to + 1,
-          )
+          const sample =
+            match.sample ??
+            marketBars(stock, chart.interval, chart.display.adjusted).slice(
+              match.from,
+              match.to + 1,
+            )
           const first = sample[0],
             last = sample.at(-1)
           if (!first || !last) return null
@@ -122,16 +127,31 @@ export function PatternSearch(props: Props) {
   const [all, scope] = useState(false)
   const [weight, setWeight] = useState(25)
   const [horizon, setHorizon] = useState(5)
-  const [rows, setRows] = useState<Match[] | null>(null)
-  const [error, fail] = useState(false)
+  const [demoRows, setRows] = useState<Match[] | null>(null)
+  const [workerFailed, fail] = useState(false)
   const short = range[1] - range[0] < 4
   const {
     stock,
     interval,
     display: { adjusted },
   } = chart
+  const payload = useMemo(
+    () =>
+      live && !short
+        ? {
+            selection: { code: stock.code, interval, range, bounds: currentPeriod() },
+            all,
+            horizon,
+            volumeWeight: weight / 100,
+          }
+        : null,
+    [short, stock.code, interval, range, all, horizon, weight],
+  )
+  const response = useAnalysis<Match[]>('patterns', payload)
+  const rows = live ? response?.data : demoRows
+  const error = live ? response?.error : workerFailed ? '검색 작업을 시작하지 못했어요.' : ''
   useEffect(() => {
-    if (short) return
+    if (short || live) return
     setRows(null)
     fail(false)
     const worker = new Worker(new URL('./patterns.worker.ts', import.meta.url), { type: 'module' })
@@ -184,11 +204,14 @@ export function PatternSearch(props: Props) {
         </label>
       </div>
       <small>
-        선택 구간 시작 전까지 이후 수익률이 확인된 사례를 찾아요. 같은 종목에서 겹치는 구간을
-        제외하고 양의 점수 상위 30건을 표시해요.
+        선택 구간 시작 전까지 이후 수익률이 확인된 사례를 찾아요.{' '}
+        {live && all && '현재 종목 목록을 기준으로 검색해 상장폐지된 종목은 제외돼요.'} 같은
+        종목에서 겹치는 구간을 제외하고 양의 점수 상위 30건을 표시해요.
       </small>
       {error ? (
-        <small className="up">검색 작업을 시작하지 못했어요.</small>
+        <small role="alert" className="up">
+          {error}
+        </small>
       ) : rows ? (
         <Results {...props} rows={rows} horizon={horizon} />
       ) : (

@@ -106,7 +106,7 @@ pub fn candles(db: &Connection, code: &str, bounds: Bounds) -> Result<Vec<Candle
     if !valid_code(code) || bounds.oldest > bounds.latest {
         return Err(Error::BadRequest);
     }
-    let mut stmt=db.prepare("SELECT day,open,high,low,close,volume,amount,cap,shares FROM prices WHERE code=? AND day BETWEEN ? AND ? AND open>0 AND low>0 AND high>0 AND close>0 AND volume>0 ORDER BY day")?;
+    let mut stmt=db.prepare_cached("SELECT day,open,high,low,close,volume,amount,cap,shares FROM prices WHERE code=? AND day BETWEEN ? AND ? AND open>0 AND low>0 AND high>0 AND close>0 AND volume>0 ORDER BY day")?;
     let rows = stmt.query_map(params![code, bounds.oldest, bounds.latest], |r| {
         Ok(Candle {
             time: r.get(0)?,

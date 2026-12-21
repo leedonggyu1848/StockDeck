@@ -1,5 +1,6 @@
 pub mod backtest;
 mod formula;
+pub mod patterns;
 
 use crate::{
     error::{Error, Result},

@@ -198,7 +198,7 @@ function ChartContent({
           locate={(match) => {
             const result = findListing(match.code)
             if (!result) return
-            const total = marketBars(result, interval, state.display.adjusted).length
+            const total = match.total ?? marketBars(result, interval, state.display.adjusted).length
             const window = viewport(
               { count: match.to - match.from + 1, offset: total - match.to - 1 },
               total,
