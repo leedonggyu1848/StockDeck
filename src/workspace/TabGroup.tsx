@@ -8,16 +8,26 @@ import { useCommands } from './commands.tsx'
 import { PanelView } from './PanelView.tsx'
 
 const dragType = 'application/x-orbit-tab'
+type Area = Exclude<Destination, 'before' | 'after'>
+const hints = {
+  center: '탭으로 이동',
+  left: '왼쪽으로 분할',
+  right: '오른쪽으로 분할',
+  top: '위쪽으로 분할',
+  bottom: '아래쪽으로 분할',
+} satisfies Record<Area, string>
 
-function dropArea(e: DragEvent<HTMLElement>): Destination {
-  const rect = e.currentTarget.getBoundingClientRect()
+function dropArea(e: DragEvent<HTMLElement>): Area {
+  const body = e.currentTarget.querySelector('.pane-content')
+  if (!body) return 'center'
+  const rect = body.getBoundingClientRect()
   const x = (e.clientX - rect.left) / rect.width
   const y = (e.clientY - rect.top) / rect.height
-  if (y < 0.15) return 'center'
-  if (x < 0.22) return 'left'
-  if (x > 0.78) return 'right'
-  if (y < 0.32) return 'top'
-  if (y > 0.73) return 'bottom'
+  if (y < 0) return 'center'
+  if (x < 0.23) return 'left'
+  if (x > 0.77) return 'right'
+  if (y < 0.23) return 'top'
+  if (y > 0.77) return 'bottom'
   return 'center'
 }
 
@@ -28,7 +38,7 @@ function tabTitle(panel: Panel) {
 type Props = { group: Group; state: Workspace; compact: boolean }
 export function TabGroup({ group, state, compact }: Props) {
   const dispatch = useCommands()
-  const [hint, setHint] = useState<Destination | null>(null)
+  const [hint, setHint] = useState<Area | null>(null)
   const strip = useRef<HTMLDivElement>(null)
   const id = group.active
   const panel = state.panels[id]
@@ -217,11 +227,7 @@ export function TabGroup({ group, state, compact }: Props) {
       >
         <PanelView key={id} id={id} panel={panel} theme={state.theme} />
       </div>
-      {hint && (
-        <div className={'drop-zone zone-' + hint}>
-          {hint === 'center' ? '탭으로 이동' : '창 분할'}
-        </div>
-      )}
+      {hint && <div className={'drop-zone zone-' + hint}>{hints[hint]}</div>}
     </section>
   )
 }
