@@ -130,3 +130,34 @@ test('오른쪽 여백에 그린 도형은 실제 시세와 분리되고 드래�
   assert.equal(nextTime(Date.UTC(2026, 10, 27, 6, 25), '5분'), Date.UTC(2026, 10, 30))
   assert.equal(nextTime(Date.UTC(2026, 10, 30), '주'), Date.UTC(2026, 11, 7))
 })
+
+test('양 끝을 넘어 끌어도 봉 간격과 첫 봉의 왼쪽 여백은 일정하다', async () => {
+  const { dragView } = await import('../src/chart/navigation.ts')
+  const data = getBars(samsung)
+  for (const total of [8, 24, data.length]) {
+    const bars = data.slice(0, total)
+    const make = (view) =>
+      geometry({ width: 1078, height: 520 }, bars, [], view, {
+        display: { ...standard, ...view.display },
+      })
+    for (const count of [15, 20, 30, 120, total]) {
+      const initial = make({ count, offset: 0 })
+      const pan = (g, x) => {
+        const next = make(
+          dragView({ kind: 'pan', origin: { x: 0, y: 180 }, geometry: g }, { x, y: 180 }, total),
+        )
+        assert.ok(Math.abs(next.step - initial.step) < 1e-8)
+        assert.ok(Math.abs(next.x(next.start) - initial.step / 2) < 1e-8)
+        assert.ok(next.display.padding >= 0 && next.display.padding <= 0.6)
+        return next
+      }
+      const right = pan(initial, -2000)
+      assert.equal(right.offset, 0)
+      assert.equal(pan(right, -2000).count, right.count)
+      const left = pan(right, 1000000)
+      assert.equal(left.start, 0)
+      assert.equal(left.count, initial.count)
+      assert.equal(pan(left, 2000).start, 0)
+    }
+  }
+})

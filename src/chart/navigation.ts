@@ -21,17 +21,15 @@ export function dragView(
   const movement = Math.round(dx / g.step)
   const fraction = g.step / g.plotWidth
   const overflow = g.offset + movement
-  const margin = padding - standard.padding
-  // 최신 봉을 넘겨 끌어 만든 공간은 반대 방향으로 끌면 먼저 줄어든다.
-  const recover =
-    g.offset === 0 && movement > 0 && margin > 0
-      ? Math.min(movement, Math.round(margin / fraction))
-      : 0
-  const offset = overflow - recover
-  const space = clamp(padding + (Math.max(0, -overflow) - recover) * fraction, 0, maxPadding)
-  const count = Math.round(((1 - space) * g.plotWidth) / g.step)
+  // 여백과 봉 수를 같은 정수 봉 단위로 바꿔 양 끝에서도 가로 배율을 유지한다.
+  const room = Math.floor((maxPadding - padding) / fraction + 1e-9)
+  const extra = Math.floor((padding - standard.padding) / fraction + 1e-9)
+  const recover = g.offset === 0 ? clamp(movement, 0, Math.max(0, extra)) : 0
+  const hidden = clamp(-overflow, 0, room)
+  const view = viewport({ offset: overflow - recover, count: g.count - hidden + recover }, total)
+  const space = clamp(padding + (g.count - view.count) * fraction, 0, maxPadding)
   return {
-    ...viewport({ offset, count }, total),
+    ...view,
     display: {
       padding: space,
       yShift: origin.y < g.priceBottom ? clamp(yShift + dy / g.plotPixels, -3, 3) : yShift,
