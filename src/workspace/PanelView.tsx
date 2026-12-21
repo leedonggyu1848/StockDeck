@@ -16,14 +16,7 @@ export const PanelView = memo(function PanelView({ id, panel, theme, crosshair }
   if (panel.kind === 'company') return <CompanyPanel state={panel} update={update} open={open} />
   if (panel.kind === 'chart')
     return (
-      <ChartPanel
-        crosshair={crosshair}
-        key={panel.stock.code + panel.interval}
-        state={panel}
-        update={update}
-        open={open}
-        theme={theme}
-      />
+      <ChartPanel crosshair={crosshair} state={panel} update={update} open={open} theme={theme} />
     )
   return <ChatPanel state={panel} update={update} open={open} />
 })

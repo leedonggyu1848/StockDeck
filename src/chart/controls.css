@@ -1,4 +1,10 @@
-.chart-panel:fullscreen {
+.chart-surface {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+.chart-surface:fullscreen {
   background: var(--panel);
   container-type: size;
   overflow: auto;

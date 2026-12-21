@@ -34,7 +34,50 @@ import { RangeDialog } from './analysis/RangeDialog.tsx'
 import './chart.css'
 
 type Props = ViewProps<ChartState> & { theme: Theme; crosshair?: Color }
-export function ChartPanel({ state, update, open, theme, crosshair }: Props) {
+export function ChartPanel(props: Props) {
+  const container = useRef<HTMLDivElement>(null)
+  const [full, setFull] = useState(false)
+  const [failure, setFailure] = useState('')
+  useEffect(() => {
+    const sync = () => setFull(document.fullscreenElement === container.current)
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+  async function toggleFull() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else await container.current?.requestFullscreen()
+    } catch {
+      setFailure('브라우저에서 전체 화면을 허용해 주세요.')
+    }
+  }
+  return (
+    <div className="chart-surface" ref={container}>
+      {failure && (
+        <button role="alert" onClick={() => setFailure('')}>
+          {failure}
+        </button>
+      )}
+
+      <ChartContent
+        key={props.state.stock.code + props.state.interval}
+        {...props}
+        full={full}
+        toggleFull={toggleFull}
+      />
+    </div>
+  )
+}
+
+function ChartContent({
+  state,
+  update,
+  open,
+  theme,
+  crosshair,
+  full,
+  toggleFull,
+}: Props & { full: boolean; toggleFull: () => void }) {
   const { stock, interval, studies } = state
   const raw = marketBars(stock, interval, state.display.adjusted)
   const bars = useMemo(
@@ -55,25 +98,9 @@ export function ChartPanel({ state, update, open, theme, crosshair }: Props) {
     preferTest(test)
     setRange([Math.min(a, b), Math.max(a, b)])
   }
-  const container = useRef<HTMLDivElement>(null)
   const image = useRef<() => void>(null)
   const [sheet, show] = useState<ChartSheet | null>(null)
   const [context, menu] = useState<ChartTarget | null>(null)
-  const [full, setFull] = useState(false)
-  const [failure, setFailure] = useState('')
-  useEffect(() => {
-    const sync = () => setFull(document.fullscreenElement === container.current)
-    document.addEventListener('fullscreenchange', sync)
-    return () => document.removeEventListener('fullscreenchange', sync)
-  }, [])
-  async function toggleFull() {
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen()
-      else await container.current?.requestFullscreen()
-    } catch {
-      setFailure('브라우저에서 전체 화면을 허용해 주세요.')
-    }
-  }
   function changeView(next: ViewChange) {
     update({
       ...state,
@@ -108,7 +135,7 @@ export function ChartPanel({ state, update, open, theme, crosshair }: Props) {
   }
   const last = bars[bars.length - view.offset - 1]
   return (
-    <div className="chart-panel" ref={container} onKeyDown={d.onKeyDown}>
+    <div className="chart-panel" onKeyDown={d.onKeyDown}>
       {events.dialogs}
       {sheet === 'rules' && (
         <RuleDialog
@@ -154,11 +181,6 @@ export function ChartPanel({ state, update, open, theme, crosshair }: Props) {
           range={range}
           close={() => setRange(null)}
         />
-      )}
-      {failure && (
-        <button role="alert" onClick={() => setFailure('')}>
-          {failure}
-        </button>
       )}
       {sheet === 'display' && (
         <ChartSettings
