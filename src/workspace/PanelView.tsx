@@ -1,3 +1,4 @@
+import type { Color } from './links.ts'
 import { CompanyPanel } from '../company/CompanyPanel.tsx'
 import { memo } from 'react'
 import { ChartPanel } from '../chart/ChartPanel.tsx'
@@ -6,8 +7,8 @@ import { useCommands } from './commands.tsx'
 import type { TabId } from './layout.ts'
 import { newTab, type Panel, type Theme } from './state.ts'
 
-type Props = { id: TabId; panel: Panel; theme: Theme }
-export const PanelView = memo(function PanelView({ id, panel, theme }: Props) {
+type Props = { crosshair?: Color; id: TabId; panel: Panel; theme: Theme }
+export const PanelView = memo(function PanelView({ id, panel, theme, crosshair }: Props) {
   const dispatch = useCommands()
   const update = (next: Panel) => dispatch({ type: 'edit', id, panel: next })
   const open = (next: Panel) =>
@@ -16,6 +17,7 @@ export const PanelView = memo(function PanelView({ id, panel, theme }: Props) {
   if (panel.kind === 'chart')
     return (
       <ChartPanel
+        crosshair={crosshair}
         key={panel.stock.code + panel.interval}
         state={panel}
         update={update}

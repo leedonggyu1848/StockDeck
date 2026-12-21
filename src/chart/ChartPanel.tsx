@@ -1,3 +1,4 @@
+import type { Color } from '../workspace/links.ts'
 import { RuleDialog } from './analysis/RuleDialog.tsx'
 import { CompareDialog, useComparisons } from './analysis/CompareDialog.tsx'
 import { findListing } from '../market/catalog.ts'
@@ -26,14 +27,14 @@ import { toolHelp } from './drawings/model.ts'
 import type { ViewProps } from '../workspace/commands.tsx'
 import type { Theme } from '../workspace/state.ts'
 import { ChartPlot } from './ChartPlot.tsx'
-import { viewport, atDate } from './geometry.ts'
+import { viewport, atDate, indexForTime } from './geometry.ts'
 import type { ChartState } from './model.ts'
 
 import { RangeDialog } from './analysis/RangeDialog.tsx'
 import './chart.css'
 
-type Props = ViewProps<ChartState> & { theme: Theme }
-export function ChartPanel({ state, update, open, theme }: Props) {
+type Props = ViewProps<ChartState> & { theme: Theme; crosshair?: Color }
+export function ChartPanel({ state, update, open, theme, crosshair }: Props) {
   const { stock, interval, studies } = state
   const raw = marketBars(stock, interval, state.display.adjusted)
   const bars = useMemo(
@@ -92,7 +93,11 @@ export function ChartPanel({ state, update, open, theme }: Props) {
     snapshot: () => image.current?.(),
   }
   function jump(time: number) {
-    changeView({ ...atDate(bars, view.count, time), display: autoPrice })
+    const i = indexForTime(bars, time, interval)
+    changeView({
+      ...atDate(bars, view.count, i === null ? time : (bars[i]?.time ?? time)),
+      display: autoPrice,
+    })
   }
   function closeSheet() {
     show(null)
@@ -250,6 +255,7 @@ export function ChartPanel({ state, update, open, theme }: Props) {
       <div className="chart-body">
         <DrawingToolbar d={d} />
         <ChartPlot
+          crosshair={crosshair}
           comparison={comparison}
           events={events.visible}
           showEvents={events.show}

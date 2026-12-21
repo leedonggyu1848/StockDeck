@@ -1,3 +1,5 @@
+import type { Color } from '../workspace/links.ts'
+import { useLinkedCursor } from './useLinkedCursor.ts'
 import { highlights } from './analysis/rules.ts'
 import type { useComparisons } from './analysis/CompareDialog.tsx'
 import { eventGroups, styles, type ChartEvent } from './events/events.ts'
@@ -26,6 +28,7 @@ import type { ChartState } from './model.ts'
 import type { Theme } from '../workspace/state.ts'
 
 type Props = {
+  crosshair?: Color
   comparison: ReturnType<typeof useComparisons>
   events: readonly ChartEvent[]
   showEvents: (items: ChartEvent[]) => void
@@ -41,6 +44,7 @@ type Props = {
   changeView: (v: ViewChange) => void
 }
 export function ChartPlot({
+  crosshair,
   comparison,
   events,
   showEvents,
@@ -74,7 +78,7 @@ export function ChartPlot({
         bars,
         calculated,
         { offset, count },
-        { display: state.display, focus, events, comparisons, basePrice, signals },
+        { display: state.display, focus, events, comparisons, basePrice, signals, interval },
       ),
     [
       size,
@@ -92,7 +96,8 @@ export function ChartPlot({
   )
 
   const pointer = usePlotPointer({ g, d, menu, changeView, analyze })
-  const { cursor, preview, range } = pointer
+  const { preview, range } = pointer
+  const cursor = useLinkedCursor(g, pointer.cursor, crosshair, state.stock.code, interval)
   useImperativeHandle(image, () => () => exportChart(g, state, lines), [g, state, lines])
   useLayoutEffect(() => {
     if (main.current && size.width > 0)
@@ -145,6 +150,7 @@ export function ChartPlot({
   return (
     <div
       className="price-plot"
+      data-cursor-time={cursor ? bars[g.indexAt(cursor.x)]?.time : undefined}
       data-density={g.priceTop < 40 ? 'short' : g.priceTop < 60 ? 'medium' : 'full'}
       ref={container}
       style={{ minHeight: 138 + g.bands.length * 43 }}

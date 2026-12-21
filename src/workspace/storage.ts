@@ -1,3 +1,4 @@
+import { readLinks, unlinked } from './links.ts'
 import { restoreChart } from '../chart/model.ts'
 import { restoreChat } from '../chat/model.ts'
 import { sections } from '../company/model.ts'
@@ -49,7 +50,14 @@ export function deserialize(source: string): Workspace | null {
   const layout = readLayout(data.layout)
   if (!layout) {
     if (data.layout !== null || data.current !== null) return null
-    return { layout: null, current: null, maximized: false, panels: {}, theme: data.theme }
+    return {
+      links: unlinked,
+      layout: null,
+      current: null,
+      maximized: false,
+      panels: {},
+      theme: data.theme,
+    }
   }
   if (!isTabId(data.current) || locate(layout, data.current)?.active !== data.current) return null
   const panels: Workspace['panels'] = {}
@@ -58,7 +66,16 @@ export function deserialize(source: string): Workspace | null {
     if (!panel) return null
     panels[id] = panel
   }
-  return { layout, current: data.current, theme: data.theme, maximized: data.maximized, panels }
+  const links = readLinks(data.links, panels)
+  if (!links) return null
+  return {
+    links,
+    layout,
+    current: data.current,
+    theme: data.theme,
+    maximized: data.maximized,
+    panels,
+  }
 }
 
 export function loadWorkspace() {

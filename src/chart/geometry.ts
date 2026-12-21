@@ -3,7 +3,7 @@ import type { ChartEvent } from './events/events.ts'
 import { standard, type Display } from './options.ts'
 import { studyLayout } from './studies/lanes.ts'
 import { number, percent } from '../market/format.ts'
-import type { Bar } from '../market/series.ts'
+import { bucket, type Bar, type Interval } from '../market/series.ts'
 import type { ChartState, Point } from './model.ts'
 import type { StudyValues } from './indicators.ts'
 
@@ -35,6 +35,17 @@ export function barIndex(bars: readonly Bar[], time: number) {
   return Math.min(lo, bars.length - 1)
 }
 
+export function indexForTime(bars: readonly Bar[], time: number, interval: Interval) {
+  const i = barIndex(bars, time)
+  const period = bucket(time, interval)
+  const previous = bars[i - 1],
+    current = bars[i]
+  if (previous && bucket(previous.time, interval) === period) return i - 1
+  if (!current) return null
+  const value = bucket(current.time, interval)
+  return (i === 0 && period < value) || period > value ? null : i
+}
+
 export function atDate(bars: readonly Bar[], count: number, time: number, position = 0.5) {
   const index = barIndex(bars, time)
   return viewport(
@@ -50,6 +61,7 @@ type Options = {
   comparisons?: Comparison[]
   basePrice?: number
   events?: readonly ChartEvent[]
+  interval?: Interval
   signals?: Map<number, Rule[]>
 }
 
@@ -116,7 +128,13 @@ export function geometry(
   const priceAt = (pixel: number) => inverse(upper - ((pixel - priceTop) * span) / plotPixels)
   const indexAt = (pixel: number) =>
     clamp(start + Math.floor(pixel / step), start, start + count - 1)
-  const project = (point: Point) => ({ x: x(barIndex(bars, point.time)), y: y(point.price) })
+  const project = (point: Point) => ({
+    x: x(
+      (options.interval ? indexForTime(bars, point.time, options.interval) : null) ??
+        barIndex(bars, point.time),
+    ),
+    y: y(point.price),
+  })
   function unproject({ x, y }: Location, snap = false): Point {
     const bar = bars[indexAt(x)]
     const price = priceAt(clamp(y, 0, priceBottom))

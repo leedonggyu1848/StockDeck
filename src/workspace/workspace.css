@@ -245,3 +245,43 @@
     gap: 4px;
   }
 }
+.link-menu {
+  width: 240px;
+  padding: 9px;
+}
+.link-colors {
+  gap: 5px;
+  justify-content: center;
+  padding-block: 3px 6px;
+}
+.link-button {
+  position: relative;
+}
+.link-button i {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.link-colors button {
+  padding: 5px;
+  width: 31px;
+  height: 31px;
+}
+.link-colors i {
+  display: grid;
+  place-items: center;
+  color: #14161e;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+.link-menu .hint {
+  padding: 9px 9px 4px;
+}
+.link-menu .menu-item {
+  padding-block: 7px;
+}

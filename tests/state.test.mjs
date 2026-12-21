@@ -57,3 +57,58 @@ test('비정상 저장 데이터는 거부한다', () => {
   ])
     assert.equal(deserialize(raw), null)
 })
+
+test('연결 색과 항목마다 종목·주기·이동·지표·도형을 독립적으로 전달한다', async () => {
+  const { newDrawing } = await import('../src/chart/drawings/model.ts')
+  let state = initialWorkspace()
+  const id = 'tab-chart',
+    peer = 'tab-new',
+    company = 'tab-company'
+  const send = (action) => (state = reduceWorkspace(state, action))
+  const edit = (target, patch) =>
+    send({ type: 'edit', id: target, panel: { ...state.panels[target], ...patch } })
+  const join = (id, color) => send({ type: 'join', id, color })
+  const sync = (item) => send({ type: 'sync', id, item })
+  send({
+    type: 'open',
+    anchor: id,
+    id: peer,
+    where: 'bottom',
+    panel: createPanel('chart', listings[1]),
+  })
+  join(id, '파랑')
+  join(peer, '파랑')
+  join(company, '빨강')
+  assert.equal(state.panels[peer].stock, listings[0])
+  edit(peer, { stock: listings[2], count: 70, offset: 150 })
+  assert.equal(state.panels[id].stock, listings[2])
+  assert.equal(state.panels[company].stock, listings[0])
+  assert.equal(state.panels[id].offset, 150)
+  assert.equal(state.panels[id].count, 120)
+  join(company, '파랑')
+  assert.equal(state.panels[company].stock, listings[2])
+  edit(company, { stock: listings[3] })
+  assert.equal(state.panels[peer].stock, listings[3])
+  sync('종목')
+  sync('확대')
+  sync('봉 주기')
+  sync('지표')
+  edit(id, { interval: '주', stock: listings[1], studies: [], count: 45 })
+  assert.equal(state.panels[peer].stock, listings[3])
+  assert.equal(state.panels[peer].interval, '주')
+  assert.equal(state.panels[peer].count, 45)
+  assert.equal(state.panels[peer].studies.length, 0)
+  const make = () => newDrawing('trend', '005930', '일', '#123abc', { time: 123, price: 100 })
+  edit(id, { drawings: [make()] })
+  edit(peer, { drawings: [make()] })
+  sync('도형')
+  assert.equal(state.panels[peer].drawings.length, 2)
+  edit(peer, { drawings: [] })
+  assert.equal(state.panels[id].drawings.length, 0)
+  assert.deepEqual(state, deserialize(serialize(state)))
+  join(id, null)
+  edit(id, { interval: '월' })
+  assert.equal(state.panels[peer].interval, '주')
+  send({ type: 'close', id: peer })
+  assert.equal(state.links.members[peer], undefined)
+})

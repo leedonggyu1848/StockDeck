@@ -484,3 +484,42 @@ test('사용자 수식과 조건 강조를 저장하고 잘못된 수식은 적�
     .waitFor()
   await p.locator('.band-label').getByText('고저 차이').waitFor()
 })
+
+test('창 연결로 차트와 회사정보의 종목, 두 차트의 십자선과 봉 주기를 맞춘다', async (t) => {
+  const p = await openPage(t)
+  await button(chart(p), '창 메뉴').click()
+  await button(p, '아래쪽으로 복제').click()
+  const charts = p.locator('[data-kind=chart]')
+  async function join(area) {
+    await button(area, '창 연결').click()
+    await button(p, '파랑 그룹').click()
+    await p.keyboard.press('Escape')
+  }
+  await join(charts.first())
+  await join(company(p))
+  await join(charts.last())
+  await typeStock(search(company(p), '회사정보'), '000660')
+  for (const area of await charts.all())
+    assert.equal(await search(area, '차트').inputValue(), 'SK하이닉스')
+  await charts
+    .first()
+    .locator('canvas[tabindex]')
+    .hover({ position: { x: 336, y: 75 } })
+  const plot = (area) => area.locator('.price-plot[data-cursor-time]')
+  await plot(charts.last()).waitFor()
+  assert.equal(
+    await plot(charts.first()).getAttribute('data-cursor-time'),
+    await plot(charts.last()).getAttribute('data-cursor-time'),
+  )
+  await button(charts.first(), '창 연결').click()
+  await p.getByRole('checkbox', { name: '봉 주기' }).click()
+  await p.keyboard.press('Escape')
+  await button(charts.first(), '주').click()
+  assert.equal(await button(charts.last(), '주').getAttribute('aria-pressed'), 'true')
+  await p.reload()
+  await button(company(p), '창 연결').click()
+  await button(p, '연결 해제').click()
+  await p.keyboard.press('Escape')
+  await typeStock(search(company(p), '회사정보'), '현대차')
+  assert.equal(await firstChart(p).inputValue(), 'SK하이닉스')
+})

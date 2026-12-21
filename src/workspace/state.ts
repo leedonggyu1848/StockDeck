@@ -1,3 +1,4 @@
+import { unlinked, linkedEdit, linkChange, type Links, type LinkAction } from './links.ts'
 import { type ChartState, chartState } from '../chart/model.ts'
 import type { CompanyState } from '../company/model.ts'
 import type { ChatState } from '../chat/model.ts'
@@ -26,6 +27,7 @@ export const labels = { chart: '차트', company: '회사정보', chat: 'AI 채�
 >
 export type Theme = 'dark' | 'light'
 export type Workspace = {
+  links: Links
   layout: Layout | null
   panels: Partial<Record<TabId, Panel>>
   current: TabId | null
@@ -46,6 +48,7 @@ export function createPanel(kind: Kind, stock: Listing = samsung): Panel {
 
 export function initialWorkspace(): Workspace {
   return {
+    links: unlinked,
     layout: defaultLayout(group('tab-chart'), group('tab-company'), group('tab-chat')),
     current: 'tab-chart',
     maximized: false,
@@ -64,6 +67,8 @@ export function initialWorkspace(): Workspace {
 }
 
 export type Action =
+  | LinkAction
+  | { type: 'restore'; state: Workspace }
   | { type: 'select' | 'close' | 'maximize'; id: TabId }
   | { type: 'edit'; id: TabId; panel: Panel }
   | { type: 'open'; id: TabId; anchor: TabId | null; where: Destination; panel: Panel }
@@ -106,11 +111,16 @@ function arrange(state: Workspace): Workspace {
 export function reduceWorkspace(state: Workspace, action: Action): Workspace {
   const { layout, current } = state
   switch (action.type) {
+    case 'restore':
+      return action.state
+    case 'join':
+    case 'sync':
+      return linkChange(state, action)
     case 'theme':
       return { ...state, theme: state.theme === 'dark' ? 'light' : 'dark' }
     case 'edit':
       if (state.panels[action.id]?.kind !== action.panel.kind) return state
-      return { ...state, panels: { ...state.panels, [action.id]: action.panel } }
+      return linkedEdit(state, action.id, action.panel)
     case 'open':
       return {
         ...state,
@@ -133,11 +143,14 @@ export function reduceWorkspace(state: Workspace, action: Action): Workspace {
       const remaining = removeTab(layout, action.id)
       const panels = { ...state.panels }
       delete panels[action.id]
+      const members = { ...state.links.members }
+      delete members[action.id]
       const neighbor = locate(layout, action.id)?.tabs.find((id) => id !== action.id)
       const next = neighbor ? locate(remaining, neighbor)?.active : groups(remaining)[0]?.active
       return {
         ...state,
         layout: remaining,
+        links: remaining ? { ...state.links, members } : unlinked,
         panels,
         current: current === action.id ? (next ?? null) : current,
         maximized: state.maximized && !!remaining,

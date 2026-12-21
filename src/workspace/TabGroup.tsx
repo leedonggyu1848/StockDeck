@@ -1,3 +1,5 @@
+import { LinkMenu } from './LinkMenu.tsx'
+import { defaults } from './links.ts'
 import { useRef, useState, useLayoutEffect, type DragEvent } from 'react'
 import { Popover } from '../ui/Popover.tsx'
 import { Icon, IconButton } from '../ui/Icon.tsx'
@@ -43,6 +45,9 @@ export function TabGroup({ group, state, compact }: Props) {
   const id = group.active
   const panel = state.panels[id]
   const selected = state.current === id
+  const color = state.links.members[id]
+  const crosshair =
+    color && (state.links.groups[color] ?? defaults).includes('십자선') ? color : undefined
 
   const tabCount = group.tabs.length
   useLayoutEffect(() => {
@@ -204,6 +209,9 @@ export function TabGroup({ group, state, compact }: Props) {
             </Popover>
           )}
 
+          {panel.kind !== 'chat' && (
+            <LinkMenu id={id} links={state.links} company={panel.kind === 'company'} />
+          )}
           {!compact && (
             <IconButton
               size={14}
@@ -225,7 +233,7 @@ export function TabGroup({ group, state, compact }: Props) {
           if (!selected) dispatch({ type: 'select', id })
         }}
       >
-        <PanelView key={id} id={id} panel={panel} theme={state.theme} />
+        <PanelView crosshair={crosshair} key={id} id={id} panel={panel} theme={state.theme} />
       </div>
       {hint && <div className={'drop-zone zone-' + hint}>{hints[hint]}</div>}
     </section>

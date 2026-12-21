@@ -3,9 +3,9 @@ import { reports } from '../../market/company.ts'
 import { actions, quarterReports } from '../../market/history.ts'
 import type { Listing } from '../../market/catalog.ts'
 import { clock, day, eok, won } from '../../market/format.ts'
-import { bucket, isIntraday, type Bar, type Interval } from '../../market/series.ts'
+import { isIntraday, type Bar, type Interval } from '../../market/series.ts'
 import type { EventKind, Events, Memo } from './model.ts'
-import { barIndex, type Geometry } from '../geometry.ts'
+import { indexForTime, type Geometry } from '../geometry.ts'
 
 export type ChartEvent = {
   time: number
@@ -38,17 +38,8 @@ export function eventsFor(
   const list: ChartEvent[] = []
   const add = (time: number, kind: EventKind, title: string, body: string, memo?: Memo) => {
     if (!bars.length) return
-    let index = barIndex(bars, time)
-    const prev = bars[index - 1],
-      current = bars[index]
-    if (!current) return
-    const period = bucket(time, interval)
-    if (prev && bucket(prev.time, interval) === period) index--
-    else if (
-      (index === 0 && period < bucket(current.time, interval)) ||
-      period > bucket(current.time, interval)
-    )
-      return
+    const index = indexForTime(bars, time, interval)
+    if (index === null) return
     list.push({ time, kind, title, body, memo, index })
   }
   for (const a of actions(stock)) {
