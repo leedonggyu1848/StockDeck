@@ -33,6 +33,9 @@ function Results({
     range[0],
     range[1] + 1,
   )
+  const curve = (bars: readonly { close: number }[]) =>
+    bars.map((b) => Math.log(b.close / (bars[0]?.close ?? 1)))
+  const target = curve(current)
   const bins = [-Infinity, -5, -2, 0, 2, 5, Infinity]
   const heights = bins
     .slice(1)
@@ -82,8 +85,6 @@ function Results({
           const first = sample[0],
             last = sample.at(-1)
           if (!first || !last) return null
-          const curve = (bars: typeof sample) =>
-            bars.map((b) => Math.log(b.close / (bars[0]?.close ?? 1)))
           return (
             <button
               className="pattern-row"
@@ -107,7 +108,7 @@ function Results({
                   label="가격 패턴 비교"
                   lines={[
                     { values: curve(sample), color: 'var(--muted)' },
-                    { values: curve(current), color: 'var(--accent)' },
+                    { values: target, color: 'var(--accent)' },
                   ]}
                 />
               </span>

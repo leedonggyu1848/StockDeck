@@ -1,3 +1,5 @@
+import { postgres } from '../scripts/postgres.mjs'
+let pg
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
@@ -22,7 +24,7 @@ const daily = []
 
 async function seed() {
   const db = new DatabaseSync(join(dataDir, 'stockdeck.sqlite3'))
-  db.exec(await readFile('backend/src/schema.sql', 'utf8'))
+  db.exec(await readFile('tests/legacy.sql', 'utf8'))
   db.exec('BEGIN')
   const price = db.prepare('INSERT INTO prices VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
   const session = db.prepare('INSERT INTO sessions VALUES (?,3,unixepoch())')
@@ -138,10 +140,12 @@ async function seed() {
 before(async () => {
   dataDir = await mkdtemp(join(tmpdir(), 'stockdeck-test-'))
   await seed()
+  pg = await postgres(true)
   server = spawn('cargo', ['run', '--locked', '--manifest-path', 'backend/Cargo.toml'], {
     env: {
       ...process.env,
       STOCKDECK_DATA_DIR: dataDir,
+      STOCKDECK_DATABASE_URL: pg.url,
       STOCKDECK_PORT: '0',
       STOCKDECK_LOG: 'debug',
       KRX_API_KEY: '',
@@ -171,6 +175,7 @@ after(async () => {
     server.kill('SIGINT')
     await exited
   }
+  pg?.close()
   if (dataDir) await rm(dataDir, { recursive: true, force: true })
 })
 
@@ -796,4 +801,36 @@ test('거래 중 숨겼던 차트를 장 마감 뒤 다시 열면 오늘 분봉�
     [today - 6 * dayMs, today],
     [today, today],
   ])
+})
+
+test('10만 봉 백테스트의 두 곡선과 대량 체결 내역을 표시한다', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  t.after(() => page.close())
+  page.setDefaultTimeout(8000)
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  const values = Array.from({ length: 100001 }, (_, i) => 1 + Math.sin(i) / 10)
+  const performance = { curve: values, drawdown: -10, profit: 1 }
+  const fills = Array.from({ length: 1000 }, (_, i) => ({
+    time: start + i * 60000,
+    price: 1000,
+    side: i % 2 ? 'sell' : 'buy',
+  }))
+  await page.route('**/api/v1/backtest', (route) =>
+    route.fulfill({ json: { active: performance, hold: performance, fills } }),
+  )
+  await page.goto(root)
+  await page.getByRole('button', { name: '현재 구간 백테스트', exact: true }).click()
+  const paths = page.locator('.analysis-trend path')
+  await paths.first().waitFor()
+  assert.equal(await paths.count(), 2)
+  assert.ok((await paths.first().getAttribute('d')).length < 20000)
+  const rows = page.locator('.fill-list .row')
+  assert.equal(await rows.count(), 0)
+  await page.getByText('모의 거래 내역', { exact: false }).click()
+  await rows.first().waitFor()
+  assert.equal(await rows.count(), 100)
+  await page.getByText('100건 더 보기').click()
+  assert.equal(await rows.count(), 200)
+  assert.deepEqual(errors, [])
 })

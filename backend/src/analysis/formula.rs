@@ -160,28 +160,80 @@ fn apply(name: Function, values: Series, period: usize) -> Series {
                 })
                 .collect()
         }
-        _ => {
-            let mut out = vec![None; values.len()];
-            for (i, window) in values.windows(period).enumerate() {
-                let slot = &mut out[i + period - 1];
-                if window.iter().any(Option::is_none) {
-                    continue;
-                }
-                let series = window.iter().rev().flatten().copied();
-                *slot = match name {
-                    Function::Max => series.reduce(f64::max),
-                    Function::Min => series.reduce(f64::min),
-                    Function::Wma => Some(
-                        series
-                            .enumerate()
-                            .map(|(j, v)| v * (period - j) as f64)
-                            .sum::<f64>()
-                            / (n * (n + 1.) / 2.),
-                    ),
-                    _ => Some(series.sum::<f64>() / n),
-                }
-            }
-            out
+        Function::Min | Function::Max => {
+            use std::collections::VecDeque;
+            let mut queue: VecDeque<(usize, f64)> = VecDeque::with_capacity(period);
+            let mut valid = 0;
+            values
+                .into_iter()
+                .enumerate()
+                .map(|(i, v)| {
+                    let Some(x) = v else {
+                        queue.clear();
+                        valid = 0;
+                        return None;
+                    };
+                    if queue.front().is_some_and(|(j, _)| *j + period <= i) {
+                        queue.pop_front();
+                    }
+                    while queue.back().is_some_and(|&(_, y)| {
+                        if name == Function::Min {
+                            y >= x
+                        } else {
+                            y <= x
+                        }
+                    }) {
+                        queue.pop_back();
+                    }
+                    queue.push_back((i, x));
+                    valid += 1;
+                    if valid < period {
+                        None
+                    } else {
+                        Some(queue[0].1)
+                    }
+                })
+                .collect()
+        }
+        Function::Sma | Function::Ma | Function::Wma => {
+            // Keep the same rolling arithmetic and periodic rebase as technical.ts.
+            let (mut valid, mut total, mut weighted) = (0, 0., 0.);
+            values
+                .iter()
+                .enumerate()
+                .map(|(i, v)| {
+                    let Some(x) = *v else {
+                        valid = 0;
+                        total = 0.;
+                        weighted = 0.;
+                        return None;
+                    };
+                    if valid >= period {
+                        weighted -= total;
+                        total -= values[i - period]?;
+                    }
+                    total += x;
+                    valid += 1;
+                    weighted += x * valid.min(period) as f64;
+                    if valid < period {
+                        return None;
+                    }
+                    if valid % (4 * period) == 0 {
+                        total = 0.;
+                        weighted = 0.;
+                        for j in 0..period {
+                            let y = values[i - j]?;
+                            total += y;
+                            weighted += y * (period - j) as f64;
+                        }
+                    }
+                    Some(if name == Function::Wma {
+                        weighted / (n * (n + 1.) / 2.)
+                    } else {
+                        total / n
+                    })
+                })
+                .collect()
         }
     }
 }

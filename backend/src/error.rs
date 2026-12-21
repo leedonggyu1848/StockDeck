@@ -44,9 +44,9 @@ impl Error {
     }
 }
 
-impl From<rusqlite::Error> for Error {
-    fn from(e: rusqlite::Error) -> Self {
-        error!(code = ?e.sqlite_error_code(), "sqlite operation failed");
+impl From<postgres::Error> for Error {
+    fn from(e: postgres::Error) -> Self {
+        error!(code = ?e.code(), "postgres operation failed");
         Self::Storage
     }
 }

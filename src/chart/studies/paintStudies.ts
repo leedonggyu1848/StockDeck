@@ -1,5 +1,5 @@
 import { eok, volume } from '../../market/format.ts'
-import { line, path, clip, type Pen, type Palette } from '../canvas.ts'
+import { line, path, trace, clip, type Pen, type Palette } from '../canvas.ts'
 import type { Geometry } from '../geometry.ts'
 import type { StudyValues } from '../indicators.ts'
 import { profile } from './technical.ts'
@@ -66,16 +66,20 @@ export function paintStudies(c: Pen, g: Geometry, s: StudyValues, project: (n: n
     c.save()
     const volume = style === 'volume'
     const zero = project(0)
-    g.visible.forEach((bar, i) => {
-      const v = volume ? bar.volume : s.lines[2]?.[g.start + i]
-      if (v == null) return
-      const stroke = s.strokes[volume ? (bar.close >= bar.open ? 0 : 1) : 2]
-      if (!stroke) return
-      c.fillStyle = stroke.color
-      c.globalAlpha = stroke.opacity * (!volume && v < 0 ? 0.42 : 0.76)
-      const width = Math.max(1, g.step * Math.min(0.95, stroke.width * 0.46))
-      c.fillRect(g.x(g.start + i) - width / 2, zero, width, project(v) - zero)
-    })
+    trace(
+      g,
+      end,
+      (i) => (volume ? g.bars[i]?.volume : s.lines[2]?.[i]),
+      (i, v) => {
+        const bar = g.bars[i]!
+        const stroke = s.strokes[volume ? (bar.close >= bar.open ? 0 : 1) : 2]
+        if (!stroke) return
+        c.fillStyle = stroke.color
+        c.globalAlpha = stroke.opacity * (!volume && v < 0 ? 0.42 : 0.76)
+        const width = Math.max(1, g.step * Math.min(0.95, stroke.width * 0.46))
+        c.fillRect(g.x(i) - width / 2, zero, width, project(v) - zero)
+      },
+    )
     c.restore()
     if (volume) return
   }

@@ -23,6 +23,7 @@ pub struct Toss {
     db: Db,
     http: Arc<Transport>,
     feed: stream::Hub,
+    requests: crate::net::KeyLocks,
 }
 
 impl Toss {
@@ -31,6 +32,7 @@ impl Toss {
         Self {
             db,
             feed: stream::Hub::new(http.clone()),
+            requests: Default::default(),
             http,
         }
     }

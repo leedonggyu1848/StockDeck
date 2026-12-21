@@ -89,6 +89,7 @@ const books = new Map<string, ReturnType<typeof channel<Book>>>()
 let timer = 0
 let stream: EventSource | undefined
 let polling = 0
+const unavailable = new Set<string>()
 
 function schedule() {
   clearTimeout(timer)
@@ -98,7 +99,10 @@ function schedule() {
 function fallback() {
   if (!polling)
     polling = window.setInterval(() => {
-      if (!document.hidden) active.forEach((feed) => void feed.reload())
+      if (!document.hidden)
+        active.forEach((feed, key) => {
+          if (unavailable.has(key)) void feed.reload()
+        })
     }, 15000)
 }
 
@@ -117,7 +121,10 @@ function connect() {
   const source = new EventSource('/api/v1/stream?' + params)
   stream = source
   const lost = () => {
-    active.forEach((feed) => feed.status('retry'))
+    active.forEach((feed, key) => {
+      unavailable.add(key)
+      feed.status('retry')
+    })
     fallback()
     if (source.readyState === EventSource.CLOSED) {
       clearTimeout(timer)
@@ -132,12 +139,16 @@ function connect() {
     } else if (update.kind === 'book') {
       books.get(update.code)?.accept(update.book)
     } else if (update.kind === 'state') {
+      unavailable.clear()
       const confirmed = new Set(update.subscribed)
       clearInterval(polling)
       polling = 0
       active.forEach((feed, key) => {
         feed.status(confirmed.has(key) ? 'ready' : 'unavailable')
-        if (!confirmed.has(key)) fallback()
+        if (!confirmed.has(key)) {
+          unavailable.add(key)
+          fallback()
+        }
       })
     } else lost()
   }

@@ -22,6 +22,7 @@ use crate::{
 
 #[derive(Clone)]
 pub struct App {
+    pub cache: std::sync::Arc<crate::analysis::Cache>,
     pub db: Db,
     pub market: Market,
     pub dart: Dart,
@@ -92,7 +93,7 @@ struct Status {
 
 async fn status(State(app): State<App>) -> Result<Json<Status>> {
     let sync = app.market.progress();
-    let snapshot = app.db.run(|db| market::snapshot(db)).await?;
+    let snapshot = app.db.run(market::snapshot).await?;
     Ok(Json(Status {
         snapshot,
         sync,
@@ -111,7 +112,23 @@ struct Catalog {
 async fn catalog(state: State<App>) -> Result<Json<Catalog>> {
     let Json(status) = status(state.clone()).await?;
     let latest = status.snapshot.latest;
-    let rows = state.db.run(move |db| market::catalog(db, latest)).await?;
+    let cache = state.cache.clone();
+    let rows = state
+        .db
+        .run(move |db| {
+            let version = crate::analysis::revision(db, false)?;
+            let mut slot = cache.catalog.lock().unwrap();
+            if let Some((v, day, rows)) = &*slot
+                && *v == version
+                && *day == latest
+            {
+                return Ok(rows.clone());
+            }
+            let rows = market::catalog(db, latest)?;
+            *slot = Some((version, latest, rows.clone()));
+            Ok(rows)
+        })
+        .await?;
     let (listings, archive) = rows.into_iter().partition(|row| Some(row.time) == latest);
     Ok(Json(Catalog {
         status,
@@ -134,16 +151,17 @@ async fn search(
     State(app): State<App>,
     Json(request): Json<patterns::Request>,
 ) -> Result<Json<Vec<patterns::Match>>> {
-    // 대량 조회가 겹쳐도 SQLite 읽기와 일반 API 처리가 밀리지 않게 한다.
+    // 대량 조회가 겹쳐도 DB 읽기와 일반 API 처리가 밀리지 않게 한다.
     static SEARCH: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
     let permit = SEARCH
         .acquire()
         .await
         .map_err(|_| crate::error::Error::Internal)?;
+    let (stop, _alive) = tokio::sync::oneshot::channel::<()>();
     app.db
         .run(move |db| {
             let _permit = permit;
-            patterns::run(db, request)
+            patterns::run(db, request, &app.cache, &|| stop.is_closed())
         })
         .await
         .map(Json)
@@ -153,8 +171,17 @@ async fn simulate(
     State(app): State<App>,
     Json(request): Json<backtest::Request>,
 ) -> Result<Json<backtest::Report>> {
+    static TESTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+    let permit = TESTS
+        .acquire()
+        .await
+        .map_err(|_| crate::error::Error::Internal)?;
+    let (stop, _alive) = tokio::sync::oneshot::channel::<()>();
     app.db
-        .run(move |db| backtest::run(db, request))
+        .run(move |db| {
+            let _permit = permit;
+            backtest::run(db, request, &app.cache, &|| stop.is_closed())
+        })
         .await
         .map(Json)
 }
@@ -231,14 +258,13 @@ mod tests {
 
     #[tokio::test]
     async fn serves_cached_mode_and_does_not_echo_chat() {
-        let file =
-            std::env::temp_dir().join(format!("stockdeck-api-test-{}.sqlite3", std::process::id()));
-        let db = Db::open(&file).unwrap();
+        let db = tokio::task::spawn_blocking(Db::test).await.unwrap();
         let http = crate::net::Provider::new(reqwest::Client::new(), "offline", None, 0);
         let market = Market::new(db.clone(), http.clone(), 7);
         let dart = Dart::new(db.clone(), http);
         let toss = Toss::new(db.clone(), reqwest::Client::new(), None);
         let app = router(App {
+            cache: Default::default(),
             db,
             market,
             dart,
@@ -303,6 +329,5 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(missing.status(), 503);
-        std::fs::remove_file(file).unwrap();
     }
 }

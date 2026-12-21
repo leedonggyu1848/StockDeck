@@ -9,12 +9,17 @@ export const rate = (start: number, end: number) => 100 * (end / start - 1)
 // 주·월봉에는 첫 거래일만 찍혀 있으므로 마지막 봉이 끝나는 실제 세션을 일봉에서 찾는다.
 export function tradingSpan(first: Bar, last: Bar, interval: Interval, daily: readonly Bar[]) {
   if (isIntraday(interval)) {
-    const keys = new Set(
-      daily
-        .map((s) => bucket(s.time, '일'))
-        .filter((day) => day >= bucket(first.time, '일') && day <= bucket(last.time, '일')),
-    )
-    return { days: keys.size, through: last.time }
+    const start = bucket(first.time, '일'),
+      end = bucket(last.time, '일')
+    let days = 0,
+      previous = -Infinity
+    for (const b of daily) {
+      const day = bucket(b.time, '일')
+      if (day > end) break
+      if (day >= start && day !== previous) days++
+      previous = day
+    }
+    return { days, through: last.time }
   }
   const unit = interval
   const start = bucket(first.time, unit)
@@ -74,15 +79,27 @@ export function statistics(bars: readonly Bar[]) {
     volume: mean(bars.map((b) => b.volume)),
   }
 }
+const header = '\uFEFF일시(KST),시가,고가,저가,종가,거래량\r\n'
+function csvRows(bars: readonly Bar[]) {
+  return bars
+    .map((b) =>
+      [day(b.time) + ' ' + clock(b.time), b.open, b.high, b.low, b.close, b.volume].join(','),
+    )
+    .join('\r\n')
+}
 export function priceCsv(bars: readonly Bar[]) {
-  return (
-    '\uFEFF일시(KST),시가,고가,저가,종가,거래량\r\n' +
-    bars
-      .map((b) =>
-        [day(b.time) + ' ' + clock(b.time), b.open, b.high, b.low, b.close, b.volume].join(','),
-      )
-      .join('\r\n')
-  )
+  return header + csvRows(bars)
+}
+export async function csvBlob(bars: readonly Bar[]) {
+  const parts: BlobPart[] = [header]
+  for (let i = 0; i < bars.length; i += 5000) {
+    if (i) {
+      parts.push('\r\n')
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    }
+    parts.push(new Blob([csvRows(bars.slice(i, i + 5000))]))
+  }
+  return new Blob(parts, { type: 'text/csv;charset=utf-8' })
 }
 
 export function periodForDates(
@@ -95,7 +112,17 @@ export function periodForDates(
   const start = Date.parse(isIntraday(interval) ? from + '+09:00' : from)
   const end = Date.parse(isIntraday(interval) ? to + '+09:00' : to)
   if (!Number.isFinite(start) || !Number.isFinite(end) || start > end) return null
-  const first = bars.findIndex((b) => b.time >= start)
-  const last = bars.findLastIndex((b) => b.time <= end)
+  function lowerBound(t: number) {
+    let lo = 0,
+      hi = bars.length
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1
+      if (bars[mid]!.time < t) lo = mid + 1
+      else hi = mid
+    }
+    return lo
+  }
+  const first = lowerBound(start),
+    last = lowerBound(end + 1) - 1
   return first < 0 || last < first ? null : [first, last]
 }

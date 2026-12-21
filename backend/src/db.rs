@@ -1,41 +1,90 @@
 use crate::error::{Error, Result};
 use chrono::Utc;
-use rusqlite::{Connection, OptionalExtension, params};
+use postgres::{Client, NoTls};
+use r2d2_postgres::PostgresConnectionManager;
 use serde::{Serialize, de::DeserializeOwned};
-use std::{
-    path::{Path, PathBuf},
-    time::Duration,
-};
+use std::{path::Path, time::Duration};
 
 #[derive(Clone)]
-pub struct Db(PathBuf);
+pub struct Db(std::sync::Arc<Connections>);
+type Pool = r2d2::Pool<PostgresConnectionManager<NoTls>>;
+struct Connections(Option<Pool>);
+impl Connections {
+    fn get(
+        &self,
+    ) -> std::result::Result<r2d2::PooledConnection<PostgresConnectionManager<NoTls>>, r2d2::Error>
+    {
+        self.0.as_ref().unwrap().get()
+    }
+}
+impl Drop for Connections {
+    fn drop(&mut self) {
+        // Synchronous postgres clients drive their own runtime during shutdown.
+        if let Ok(handle) = tokio::runtime::Handle::try_current() {
+            let pool = self.0.take();
+            handle.spawn_blocking(move || drop(pool));
+        }
+    }
+}
 
 impl Db {
-    pub fn open(path: &Path) -> Result<Self> {
-        let db = Self(path.to_owned());
-        let conn = db.connect()?;
-        conn.execute_batch(include_str!("schema.sql"))?;
-        crate::benchmarks::backfill(&conn)?;
+    fn pool(url: &str, test: bool) -> Result<Self> {
+        let mut config = url.trim().parse::<postgres::Config>()?;
+        config.options(if test {
+            "-c search_path=pg_temp"
+        } else {
+            "-c search_path=stockdeck"
+        });
+        let pool = r2d2::Pool::builder()
+            .max_size(if test { 1 } else { 8 })
+            .min_idle(Some(1))
+            .connection_timeout(Duration::from_secs(10))
+            .build(PostgresConnectionManager::new(config, NoTls))
+            .map_err(|_| Error::Storage)?;
+        Ok(Self(std::sync::Arc::new(Connections(Some(pool)))))
+    }
+    pub fn open(url: &str, path: &Path) -> Result<Self> {
+        let db = Self::pool(url, false)?;
+        let mut conn = db.0.get().map_err(|_| Error::Storage)?;
+        let mut tx = conn.transaction()?;
+        tx.batch_execute(
+            "SELECT pg_advisory_xact_lock(829355101); CREATE SCHEMA IF NOT EXISTS stockdeck",
+        )?;
+        tx.batch_execute(include_str!("schema.sql"))?;
+        crate::migration::import(&mut tx, path)?;
+        if tx
+            .query_opt("SELECT 1 FROM migrations WHERE name='pattern-days-v1'", &[])?
+            .is_none()
+        {
+            tx.batch_execute("INSERT INTO pattern_days SELECT day,array_agg(code ORDER BY code),array_agg(close ORDER BY code),array_agg(volume ORDER BY code)
+             FROM prices WHERE open>0 AND high>0 AND low>0 AND close>0 AND volume>0 GROUP BY day;
+             INSERT INTO migrations VALUES ('pattern-days-v1')")?;
+        }
+        crate::benchmarks::backfill(&mut tx)?;
+        tx.commit()?;
         Ok(db)
     }
-
-    fn connect(&self) -> Result<Connection> {
-        let conn = Connection::open(&self.0)?;
-        conn.busy_timeout(Duration::from_secs(5))?;
-        Ok(conn)
+    #[cfg(test)]
+    pub fn test() -> Self {
+        let db = Self::pool(&test_url(), true).unwrap();
+        db.0.get()
+            .unwrap()
+            .batch_execute(include_str!("schema.sql"))
+            .unwrap();
+        db
     }
-
-    // SQLite와 분석 계산은 HTTP 비동기 실행기를 점유하지 않도록 격리한다.
     pub async fn run<T: Send + 'static>(
         &self,
-        f: impl FnOnce(&mut Connection) -> Result<T> + Send + 'static,
+        f: impl FnOnce(&mut Client) -> Result<T> + Send + 'static,
     ) -> Result<T> {
-        let db = self.clone();
-        tokio::task::spawn_blocking(move || f(&mut db.connect()?))
-            .await
-            .map_err(|_| Error::Internal)?
+        let pool = self.0.clone();
+        tokio::task::spawn_blocking(move || {
+            let mut conn = pool.get().map_err(|_| Error::Storage)?;
+            f(&mut conn)
+        })
+        .await
+        .map_err(|_| Error::Internal)?
     }
-
     pub async fn cached<T: DeserializeOwned + Send + 'static>(
         &self,
         name: String,
@@ -43,31 +92,36 @@ impl Db {
     ) -> Result<Option<T>> {
         let since = Utc::now().timestamp() - ttl;
         self.run(move |db| {
-            let row: Option<String> = db
-                .query_row(
-                    "SELECT value FROM cache WHERE name=? AND updated>?",
-                    params![name, since],
-                    |r| r.get(0),
-                )
-                .optional()?;
-            Ok(row.and_then(|s| serde_json::from_str(&s).ok()))
+            let row = db.query_opt(
+                "SELECT value FROM cache WHERE name=$1 AND updated>$2",
+                &[&name, &since],
+            )?;
+            Ok(row.and_then(|r| serde_json::from_str(r.get(0)).ok()))
         })
         .await
     }
-
     pub async fn save(&self, name: String, value: &impl Serialize) -> Result<()> {
         let json = serde_json::to_string(value).map_err(|_| Error::InvalidData)?;
-        self.run(move |db| {
-            db.execute(
-                "INSERT OR REPLACE INTO cache VALUES (?,unixepoch(),?)",
-                params![name, json],
-            )?;
+        self.run(move|db|{
+            db.execute("INSERT INTO cache VALUES ($1, $2, $3) ON CONFLICT(name) DO UPDATE SET updated=excluded.updated,value=excluded.value",&[&name,&Utc::now().timestamp(),&json])?;
             Ok(())
-        })
-        .await
+        }).await
     }
 }
 
+#[cfg(test)]
+fn test_url() -> String {
+    std::env::var("STOCKDECK_TEST_DATABASE_URL").unwrap_or_else(|_| {
+        std::fs::read_to_string("../data/postgres.url").expect("run npm run test:rust")
+    })
+}
+#[cfg(test)]
+pub fn test_client() -> Client {
+    let mut db = Client::connect(test_url().trim(), NoTls).unwrap();
+    db.batch_execute("SET search_path=pg_temp").unwrap();
+    db.batch_execute(include_str!("schema.sql")).unwrap();
+    db
+}
 pub fn valid_code(code: &str) -> bool {
     code.len() == 6
         && code

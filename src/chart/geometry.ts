@@ -60,6 +60,7 @@ export type Comparison = {
   code: string
   name: string
   color: string
+  factor?: number
   prices: readonly (number | null)[]
 }
 type Options = {
@@ -118,7 +119,11 @@ export function geometry(
     if (study.def.display === 'profile') continue
     for (const series of study.lines) includeSeries(series)
   }
-  for (const { prices } of comparisons) includeSeries(prices)
+  for (const { prices, factor = 1 } of comparisons)
+    for (let i = start; i < start + count; i++) {
+      const value = prices[i]
+      if (value != null) include(value * factor)
+    }
   for (const { values } of avwaps.values()) includeSeries(values)
   if (bottom === Infinity) {
     bottom = 0
@@ -140,7 +145,13 @@ export function geometry(
   const priceAt = (pixel: number) => inverse(upper - ((pixel - priceTop) * span) / plotPixels)
   const indexAt = (pixel: number) =>
     clamp(start + Math.floor(pixel / step), start, start + count - 1)
-  const stamps = options.interval ? timeline(bars, options.interval) : bars
+  const stamps = options.interval
+    ? timeline(
+        bars,
+        options.interval,
+        Math.max(0, Math.ceil(plotWidth / step) - count - offset + 1),
+      )
+    : bars
   const timeIndexAt = (pixel: number) =>
     clamp(start + Math.floor(pixel / step), start, stamps.length - 1)
   const project = (point: Point) => ({

@@ -1,7 +1,7 @@
 import { paintMarks } from './analysis/rules.ts'
 import { clock, day } from '../market/format.ts'
 import { dayMs, isIntraday, type Interval } from '../market/series.ts'
-import { badge, clip, context, line, path, type Palette, type Pen } from './canvas.ts'
+import { badge, clip, context, line, path, trace, type Palette, type Pen } from './canvas.ts'
 import type { Geometry } from './geometry.ts'
 import { stroke } from './studies/config.ts'
 import { paintBands, paintStudies } from './studies/paintStudies.ts'
@@ -69,7 +69,12 @@ function prices(c: Pen, g: Geometry, p: Palette) {
     c.strokeStyle = p.blue
     c.lineWidth = 1.8
     c.beginPath()
-    g.visible.forEach((bar, i) => c.lineTo(g.x(i + g.start), g.y(bar.close)))
+    trace(
+      g,
+      g.start + g.count,
+      (i) => g.bars[i]?.close,
+      (i, v) => c.lineTo(g.x(i), g.y(v)),
+    )
     c.stroke()
     if (type === '영역') {
       c.fillStyle = shade
@@ -79,22 +84,34 @@ function prices(c: Pen, g: Geometry, p: Palette) {
     }
   } else {
     const width = Math.max(1, Math.floor(g.step * 0.69))
-    g.visible.forEach((bar, i) => {
-      // 한 픽셀에 여러 봉이 들어가도 마지막 봉이 오른쪽 경계 밖으로 밀리지 않게 한다.
-      const x = Math.floor(g.x(g.start + i)) + 0.5,
-        y = g.y(bar.open),
+    for (let i = 0; i < g.count;) {
+      const first = g.visible[i]!
+      const x = Math.floor(g.x(g.start + i)) + 0.5
+      let high = first.high,
+        low = first.low
+      let last = i
+      while (last + 1 < g.count && Math.floor(g.x(g.start + last + 1)) === x - 0.5) {
+        const next = g.visible[++last]!
+        high = Math.max(high, next.high)
+        low = Math.min(low, next.low)
+      }
+      const bar = g.visible[last]!
+      const y = g.y(first.open),
         end = g.y(bar.close)
+      i = last + 1
       const color =
-        g.signals?.get(g.start + i)?.findLast((r) => r.style === '캔들 색')?.color ??
-        (bar.close >= bar.open ? p.red : p.blue)
-      line(c, color, x, g.y(bar.high), x, g.y(bar.low))
+        g.signals?.get(g.start + last)?.findLast((r) => r.style === '캔들 색')?.color ??
+        (bar.close >= first.open ? p.red : p.blue)
+      line(c, color, x, g.y(high), x, g.y(low))
       c.fillStyle = color
       c.fillRect(Math.round(x - width / 2), Math.min(y, end), width, Math.max(1, Math.abs(y - end)))
-    })
+    }
   }
   for (const study of g.overlays) paintStudies(c, g, study, g.y)
   for (const other of g.comparisons)
-    path(c, g, other.prices, { ...stroke(other.color), width: 1.9 }, g.y)
+    path(c, g, other.prices, { ...stroke(other.color), width: 1.9 }, (v) =>
+      g.y(v * (other.factor ?? 1)),
+    )
   paintMarks(c, g, false)
   const color = latest.close >= latest.open ? p.red : p.blue
   const y = g.y(latest.close)

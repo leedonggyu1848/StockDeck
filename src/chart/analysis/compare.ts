@@ -41,8 +41,21 @@ export function alignCloses(
   other: readonly Pick<Bar, 'time' | 'close'>[],
   interval: Interval,
 ) {
-  const values = new Map(other.map((b) => [bucket(b.time, interval), b.close]))
-  return base.map((b) => values.get(bucket(b.time, interval)) ?? null)
+  let j = 0,
+    key = -Infinity,
+    close: number | null = null
+  return base.map((b) => {
+    const time = bucket(b.time, interval)
+    while (j < other.length) {
+      const item = other[j]!
+      const next = bucket(item.time, interval)
+      if (next > time) break
+      j++
+      key = next
+      close = item.close
+    }
+    return key === time ? close : null
+  })
 }
 export function benchmark(code: string, source: Source): Benchmark {
   const { stock, interval, adjusted, ha } = source
@@ -92,14 +105,20 @@ export function comparisons(
   data: readonly Benchmark[],
   basePrice: number,
   anchor: number,
+  defer = false,
 ): Comparison[] {
   return data.map(({ code, name, closes }, i) => ({
     code,
     name,
     color: colors[i % colors.length] ?? '#8560d9',
-    prices: closes.map((v) =>
-      v === null || !closes[anchor] ? null : (v * basePrice) / closes[anchor],
-    ),
+    factor: defer && closes[anchor] ? basePrice / closes[anchor] : 1,
+    prices: defer
+      ? closes[anchor]
+        ? closes
+        : []
+      : closes.map((v) =>
+          v === null || !closes[anchor] ? null : (v * basePrice) / closes[anchor],
+        ),
   }))
 }
 
@@ -107,17 +126,16 @@ function returns(values: readonly number[]) {
   return values.slice(1).map((value, i) => rate(values[i] ?? value, value))
 }
 export function compareMetrics(main: readonly Bar[], closes: Closes, start: number, end: number) {
-  const reference = main.map((b) => b.close)
-  const base = reference[start],
-    latest = reference[end],
+  const base = main[start]?.close,
+    latest = main[end]?.close,
     first = closes[start],
     last = closes[end]
   if (!base || !latest || !first || !last) return null
   const profit = rate(base, latest),
     other = rate(first, last)
-  const sessions = reference
+  const sessions = main
     .slice(start, end + 1)
-    .map((value, i) => ({ value, peer: closes[start + i] }))
+    .map(({ close: value }, i) => ({ value, peer: closes[start + i] }))
     .filter((s) => s.peer != null)
   const changes = returns(sessions.map((s) => s.value))
   const compared = sessions.map((s) => s.peer!)
@@ -141,15 +159,51 @@ export function rollingComparison(
   n: number,
   kind: 'strength' | 'excess' | 'correlation',
 ) {
-  const a = returns(values)
-  return values.map((v, i) => {
-    const then = values[i - n],
-      base = index[i - n],
-      other = index[i]
-    if (!then || !base || !other) return null
-    if (kind === 'strength') return (100 * (v / then)) / (other / base)
-    if (kind === 'excess') return rate(then, v) - rate(base, other)
-    const window = index.slice(i - n, i + 1).filter((x) => x !== null)
-    return window.length === n + 1 ? pearson(a.slice(i - n, i), returns(window)) : null
-  })
+  if (kind !== 'correlation')
+    return values.map((v, i) => {
+      const then = values[i - n],
+        base = index[i - n],
+        other = index[i]
+      if (!then || !base || !other) return null
+      return kind === 'strength'
+        ? (100 * (v / then)) / (other / base)
+        : rate(then, v) - rate(base, other)
+    })
+  // Rebase periodically so eviction errors do not accumulate over long histories.
+  const out: (number | null)[] = new Array(values.length).fill(null)
+  let sx = 0,
+    sy = 0,
+    xx = 0,
+    yy = 0,
+    xy = 0,
+    valid = 0
+  function update(i: number, sign: number) {
+    const x = rate(values[i - 1]!, values[i]!),
+      y = rate(index[i - 1]!, index[i]!)
+    sx += sign * x
+    sy += sign * y
+    xx += sign * x * x
+    yy += sign * y * y
+    xy += sign * x * y
+  }
+  for (let i = 1; i < values.length; i++) {
+    if (!index[i] || !index[i - 1] || !values[i - 1] || !values[i]) {
+      valid = sx = sy = xx = yy = xy = 0
+      continue
+    }
+    if (valid >= n) update(i - n, -1)
+    update(i, 1)
+    if (++valid < n) continue
+    if (valid % (n * 4) === 0) {
+      sx = sy = xx = yy = xy = 0
+      for (let j = i - n + 1; j <= i; j++) update(j, 1)
+    }
+    const vx = xx - (sx * sx) / n,
+      vy = yy - (sy * sy) / n
+    out[i] =
+      vx <= 1e-12 * xx || vy <= 1e-12 * yy || vx <= 0 || vy <= 0
+        ? 0
+        : Math.max(-1, Math.min(1, (xy - (sx * sy) / n) / Math.sqrt(vx * vy)))
+  }
+  return out
 }

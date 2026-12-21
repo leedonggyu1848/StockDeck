@@ -32,6 +32,7 @@ export function Backtest({
   interval,
   mark,
 }: Props) {
+  const [shown, show] = useState(0)
   const [rules, set] = useState(strategies.RSI)
   const [cost, setCost] = useState('0')
   const error =
@@ -46,6 +47,7 @@ export function Backtest({
         ? {
             selection: selection(code, interval, range, { adjusted, unified }, minutePeriod, bars),
             costPercent: Number(cost),
+            preview: true,
             buy: parseFormula(rules.buy),
             sell: parseFormula(rules.sell),
           }
@@ -54,8 +56,9 @@ export function Backtest({
   )
   const response = useAnalysis<NonNullable<ReturnType<typeof backtest>>>('backtest', payload)
   const result = useMemo(
-    () => (live ? response?.data : error ? null : backtest(bars, range, rules, Number(cost))),
-    [response, error, bars, range, rules, cost],
+    () =>
+      live ? response?.data : error || !active ? null : backtest(bars, range, rules, Number(cost)),
+    [active, response, error, bars, range, rules, cost],
   )
   return (
     <div className="form-stack">
@@ -119,8 +122,16 @@ export function Backtest({
             <Trend
               label="구간 전략과 단순 보유 비교"
               lines={[
-                { values: result.hold.curve, color: 'var(--muted)' },
-                { values: result.active.curve, color: 'var(--accent)' },
+                {
+                  values: result.hold.curve,
+                  positions: result.hold.positions,
+                  color: 'var(--muted)',
+                },
+                {
+                  values: result.active.curve,
+                  positions: result.active.positions,
+                  color: 'var(--accent)',
+                },
               ]}
             />
           </div>
@@ -135,10 +146,10 @@ export function Backtest({
               체결 {result.fills.length}건 차트에 표시
             </button>
           </div>
-          <details className="hint">
+          <details className="hint" onToggle={(e) => show(e.currentTarget.open ? 100 : 0)}>
             <summary>모의 거래 내역 · {result.fills.length}건</summary>
             <div className="fill-list">
-              {result.fills.map((fill) => (
+              {result.fills.slice(0, shown).map((fill) => (
                 <div className="row" key={fill.time}>
                   {day(fill.time)} {isIntraday(interval) && clock(fill.time)}
                   <b className={fill.side === 'buy' ? 'up' : 'down'}>
@@ -148,6 +159,9 @@ export function Backtest({
                 </div>
               ))}
             </div>
+            {shown > 0 && shown < result.fills.length && (
+              <button onClick={() => show(shown + 100)}>100건 더 보기</button>
+            )}
           </details>
         </>
       )}

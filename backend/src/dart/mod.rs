@@ -25,10 +25,10 @@ pub struct Dart {
     http: Provider,
     directory: Arc<Mutex<Option<(Instant, Directory)>>>,
     // 같은 종류의 중복 요청은 먼저 끝난 응답의 캐시를 재사용한다.
-    profiles: Arc<Mutex<()>>,
-    reports: Arc<Mutex<()>>,
-    interim: Arc<Mutex<()>>,
-    archives: Arc<Mutex<()>>,
+    profiles: crate::net::KeyLocks,
+    reports: crate::net::KeyLocks,
+    interim: crate::net::KeyLocks,
+    archives: crate::net::KeyLocks,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -151,7 +151,7 @@ impl Dart {
         code: &str,
         kind: &str,
         ttl: i64,
-        lock: &Mutex<()>,
+        locks: &crate::net::KeyLocks,
         load: impl AsyncFnOnce(String) -> Result<T>,
     ) -> Result<Cached<T>> {
         if !valid_code(code) {
@@ -159,6 +159,7 @@ impl Dart {
         }
         let key = format!("dart.{kind}.{code}");
         // 오래 걸리는 외부 호출과 무관하게 캐시를 조회한다. 잠금을 기다렸다면 다시 확인한다.
+        let lock = locks.for_key(&key);
         let mut guard = lock.try_lock().ok();
         let stored = loop {
             let cached: Option<Cached<T>> = self.db.cached(key.clone(), i64::MAX).await?;

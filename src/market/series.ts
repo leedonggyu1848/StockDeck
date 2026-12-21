@@ -31,10 +31,11 @@ export const tradingDay = (time: number) => Math.floor((time + kstOffset) / dayM
 
 // 한국 장 시작 09:00은 UTC 00:00이다. 분봉은 각 세션 시작부터 묶는다.
 export function bucket(time: number, interval: Interval) {
-  const date = new Date(time + kstOffset)
   switch (interval) {
-    case '월':
+    case '월': {
+      const date = new Date(time + kstOffset)
       return date.getUTCFullYear() * 12 + date.getUTCMonth()
+    }
     case '주':
       return Math.floor((tradingDay(time) + 3 * dayMs) / (7 * dayMs))
     case '일':

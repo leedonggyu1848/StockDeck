@@ -14,11 +14,16 @@ export function useResource<T>(source: Resource<T>, enabled: boolean) {
   return { ...state, retry: source.refresh, load: source.load }
 }
 
-export function useStock(code: string) {
+export function useStock(
+  code: string,
+  loadCandles = true,
+  profileNeeded = true,
+  financialsNeeded = true,
+) {
   const data = resources(code)
-  const candles = useResource(data.candles, live)
-  const profile = useResource(data.profile, live)
-  const financials = useResource(data.financials, live)
+  const candles = useResource(data.candles, live && loadCandles)
+  const profile = useResource(data.profile, live && profileNeeded)
+  const financials = useResource(data.financials, live && financialsNeeded)
   const quarters = useResource(data.quarters, false)
   const filings = useResource(data.filings, false)
   return { candles, profile, financials, quarters, filings }

@@ -100,3 +100,21 @@ pub async fn response_bytes(mut res: reqwest::Response) -> Result<Vec<u8>> {
     }
     Ok(bytes)
 }
+
+// Share in-flight requests without serializing independent symbols.
+#[derive(Default, Clone)]
+pub struct KeyLocks(
+    Arc<std::sync::Mutex<std::collections::HashMap<String, std::sync::Weak<Mutex<()>>>>>,
+);
+impl KeyLocks {
+    pub fn for_key(&self, key: &str) -> Arc<Mutex<()>> {
+        let mut locks = self.0.lock().unwrap();
+        if let Some(lock) = locks.get(key).and_then(|v| v.upgrade()) {
+            return lock;
+        }
+        locks.retain(|_, v| v.strong_count() > 0);
+        let lock = Arc::new(Mutex::new(()));
+        locks.insert(key.to_owned(), Arc::downgrade(&lock));
+        lock
+    }
+}

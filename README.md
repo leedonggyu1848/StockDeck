@@ -1,12 +1,12 @@
 # <img src="public/stockdeck.svg" width="32" alt=""> StockDeck
 
-코스피·코스닥 시세와 공시를 한 화면에서 보고 매매 조건을 시험하는 개인용 로컬 앱입니다. React로 작업창과 차트를 그리며 Rust 서버가 KRX·OpenDART·토스증권 데이터를 수집하고 SQLite에 저장합니다. 구간 백테스트와 유사 패턴 검색도 로컬에서 실행합니다.
+코스피·코스닥 시세와 공시를 한 화면에서 보고 매매 조건을 시험하는 개인용 로컬 앱입니다. React로 작업창과 차트를 그리며 Rust 서버가 KRX·OpenDART·토스증권 데이터를 수집하고 PostgreSQL에 저장합니다. 구간 백테스트와 유사 패턴 검색도 로컬에서 실행합니다.
 
 [차트 사용법](docs/chart.md) · [서버와 API](docs/backend.md) · [프론트엔드 설계](docs/frontend.md) · [라이트 모드 예시](docs/screens/light.png)
 
 ## 실행하기
 
-Node.js 22.18 이상, npm, Rust stable과 Cargo가 필요합니다. Linux에서는 C 컴파일러, `pkg-config`, OpenSSL 개발 패키지도 준비하세요. Ubuntu의 패키지명은 `build-essential`, `pkg-config`, `libssl-dev`입니다. SQLite는 빌드에 포함됩니다.
+Node.js 22.18 이상, npm, Rust stable과 Cargo가 필요합니다. Linux에서는 C 컴파일러, `pkg-config`, OpenSSL 개발 패키지도 준비하세요. Ubuntu의 패키지명은 `build-essential`, `pkg-config`, `libssl-dev`입니다. 기본 실행에는 Docker가 필요합니다. 별도 로컬 PostgreSQL을 쓰려면 [서버 설정](docs/backend.md)에 따라 `STOCKDECK_DATABASE_URL`을 지정하세요.
 
 1. 프로젝트 루트에 `.env`가 있으면 그대로 사용합니다. 처음 설정하는 경우에만 [환경 변수 예시](.env.example)를 복사하고 아래 서비스의 인증 정보를 채웁니다.
 2. [KRX OPEN API](https://openapi.krx.co.kr/contents/OPP/INFO/service/OPPINFO004.cmd)의 `KRX_API_KEY`와 유가증권·코스닥 **일별매매정보** 두 서비스의 이용 승인을 확인합니다. 최초 종목 목록을 만드는 데 필요합니다.
@@ -18,7 +18,7 @@ Node.js 22.18 이상, npm, Rust stable과 Cargo가 필요합니다. Linux에서�
 ./stockdeck.sh
 ```
 
-처음에는 패키지를 설치하고 React와 Rust를 빌드하므로 시간이 걸립니다. 기본 주소는 [127.0.0.1:4173](http://127.0.0.1:4173/)입니다. Linux에서 Chrome 또는 Chromium 앱 창을 열고, 해당 브라우저가 없으면 기본 브라우저를 사용합니다. 터미널에서 Ctrl+C로 종료합니다.
+처음에는 PostgreSQL 17 컨테이너를 준비하고 기존 SQLite 데이터가 있으면 한 번 이관합니다. 패키지를 설치하고 React와 Rust를 빌드하므로 시간이 걸립니다. 기본 주소는 [127.0.0.1:4173](http://127.0.0.1:4173/)입니다. Linux에서 Chrome 또는 Chromium 앱 창을 열고, 해당 브라우저가 없으면 기본 브라우저를 사용합니다. 터미널에서 Ctrl+C로 종료합니다.
 
 ### 개발용 실행
 
@@ -60,7 +60,7 @@ npm run dev
 
 ## 저장 위치와 로그
 
-- 기본 데이터베이스는 `data/stockdeck.sqlite3`입니다. 서버는 `127.0.0.1`에서만 대기합니다. 키는 서버에서 읽으며 `VITE_` 접두사를 붙이지 않습니다. 기본 데이터 폴더와 `.env`는 Git에서 제외합니다.
+- 기본 데이터베이스는 Docker 볼륨 `stockdeck-pg17`의 PostgreSQL입니다. 원본 `data/stockdeck.sqlite3`는 남겨 두며 이후 갱신은 PostgreSQL에만 저장합니다. 서버는 `127.0.0.1`에서만 대기합니다. 키는 서버에서 읽으며 `VITE_` 접두사를 붙이지 않습니다. 기본 데이터 폴더와 `.env`는 Git에서 제외합니다.
 - 콘솔과 `data/logs/stockdeck.YYYY-MM-DD.log`에 수집 진행, HTTP 경로·상태·처리 시간과 오류 분류를 남깁니다. 일별 파일은 최대 7개 보관합니다. 자세한 로그는 `STOCKDECK_LOG=debug`로 켭니다. [설정과 장애 진단](docs/backend.md)에서 확인할 수 있습니다.
 - 작업공간·도형·노트·채팅·초안은 브라우저의 `localStorage`에 저장합니다. 실제 모드는 `stockdeck.krx.*`, 데모는 기존 `orbit.*`을 사용합니다. 포트나 브라우저 프로필이 바뀌면 별도의 작업공간이 열립니다. 탭을 닫기 전에 보관할 작업은 **레이아웃 → 작업공간 저장 · 불러오기**에서 저장하세요.
 
@@ -70,10 +70,11 @@ npm run dev
 npm test
 npm run test:rust
 npm run test:ui
+node scripts/benchmark.mjs
 cargo fmt --manifest-path backend/Cargo.toml --check
 cargo clippy --manifest-path backend/Cargo.toml --locked --all-targets -- -D warnings
 ```
 
-UI 테스트는 타입 검사와 프로덕션 빌드 후 Chrome에서 실행됩니다. Rust 통합 테스트는 임시 SQLite DB와 테스트용 응답으로 동작하며 실제 API 키와 시세 DB를 사용하지 않습니다. 다른 Chromium 실행 파일은 `CHROME_PATH=/경로/chromium npm run test:ui`로 지정합니다.
+UI 테스트는 타입 검사와 프로덕션 빌드 후 Chrome에서 실행됩니다. Rust와 브라우저 통합 테스트는 임시 PostgreSQL 컨테이너를 사용합니다. 이관 테스트는 임시 SQLite 파일을 생성합니다. 테스트는 실제 API 키와 시세 DB를 사용하지 않습니다. 다른 Chromium 실행 파일은 `CHROME_PATH=/경로/chromium npm run test:ui`로 지정합니다.
 
 [기존 HTML 시안](docs/prototype/index.html) · [React 소스](src) · [Rust 소스](backend/src) · [테스트](tests)

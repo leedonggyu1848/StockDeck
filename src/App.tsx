@@ -24,10 +24,15 @@ function useWorkspaceSave(state: Workspace) {
         setFailed(true)
       }
     }
-    const timer = window.setTimeout(save, 180)
+    let idle: number | undefined
+    const timer = window.setTimeout(() => {
+      if (window.requestIdleCallback) idle = window.requestIdleCallback(save, { timeout: 400 })
+      else save()
+    }, 180)
     window.addEventListener('pagehide', save)
     return () => {
       clearTimeout(timer)
+      if (idle !== undefined) window.cancelIdleCallback(idle)
       window.removeEventListener('pagehide', save)
     }
   }, [state])

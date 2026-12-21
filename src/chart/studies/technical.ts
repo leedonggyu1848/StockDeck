@@ -7,17 +7,32 @@ export function smooth(
   n: number,
   kind: 'weighted' | 'mean' | 'wilder' = 'mean',
 ): Series {
-  let previous: number | null = null
+  let total = 0,
+    weighted = 0,
+    valid = 0,
+    previous: number | null = null
   return data.map((v, i) => {
-    if (v === null || i < n - 1) return (previous = null)
-    if (kind === 'wilder' && previous !== null) return (previous = (previous * (n - 1) + v) / n)
-    let sum = 0
-    for (let j = 0; j < n; j++) {
-      const x = data[i - j]
-      if (x == null) return (previous = null)
-      sum += x * (kind === 'weighted' ? n - j : 1)
+    if (v === null) {
+      valid = weighted = total = 0
+      return (previous = null)
     }
-    return (previous = sum / (kind === 'weighted' ? (n * (n + 1)) / 2 : n))
+    if (kind === 'wilder' && previous !== null) return (previous = (previous * (n - 1) + v) / n)
+    if (valid >= n) {
+      weighted -= total
+      total -= data[i - n]!
+    }
+    total += v
+    weighted += v * Math.min(++valid, n)
+    if (valid < n) return null
+    if (valid % (4 * n) === 0) {
+      total = weighted = 0
+      for (let j = 0; j < n; j++) {
+        const value = data[i - j]!
+        total += value
+        weighted += value * (n - j)
+      }
+    }
+    return (previous = kind === 'weighted' ? weighted / ((n * (n + 1)) / 2) : total / n)
   })
 }
 
@@ -44,15 +59,23 @@ export function hull(data: Series, n: number) {
   )
 }
 export function extrema(data: Series, n: number, op: 'min' | 'max') {
-  return data.map((_, i) => {
-    if (i < n - 1) return null
-    let extreme = op === 'min' ? Infinity : -Infinity
-    for (let j = i - n + 1; j <= i; j++) {
-      const x = data[j]
-      if (x == null) return null
-      extreme = Math[op](x, extreme)
+  const queue = new Int32Array(n)
+  let start = 0,
+    end = 0,
+    valid = 0
+  return data.map((v, i) => {
+    if (v === null) {
+      start = end = valid = 0
+      return null
     }
-    return extreme
+    if (start < end && queue[start % n]! <= i - n) start++
+    while (start < end) {
+      const tail = data[queue[(end - 1) % n]!]!
+      if (op === 'max' ? tail > v : tail < v) break
+      end--
+    }
+    queue[end++ % n] = i
+    return ++valid < n ? null : data[queue[start % n]!]!
   })
 }
 export function channel(bars: readonly Bar[], n: number) {
@@ -87,8 +110,9 @@ export function cci(bars: readonly Bar[], n: number) {
   return data.map((v, i) => {
     const avg = mean[i]
     if (avg == null) return null
-    const deviation =
-      data.slice(i + 1 - n, i + 1).reduce((total, x) => total + Math.abs(x - avg), 0) / n
+    let sum = 0
+    for (let j = i + 1 - n; j <= i; j++) sum += Math.abs(data[j]! - avg)
+    const deviation = sum / n
     return deviation === 0 ? 0 : (v - avg) / (0.015 * deviation)
   })
 }

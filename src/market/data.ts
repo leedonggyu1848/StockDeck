@@ -106,6 +106,7 @@ function stockResources(code: string) {
   const path = 'stocks/' + code + '/'
   const archives = new Map<number, Resource<Cached<Filing[]>>>()
   return {
+    archives,
     candles: resource(async () => {
       const { oldest, latest } = currentPeriod()
       const bars = await api<Bar[]>(path + 'candles?oldest=' + oldest + '&latest=' + latest)
@@ -143,6 +144,13 @@ const byCode = new Map<string, ReturnType<typeof stockResources>>()
 export function resources(code: string) {
   let found = byCode.get(code)
   if (!found) {
+    if (byCode.size >= 64)
+      for (const [id, entry] of byCode) {
+        if (byCode.size < 64) break
+        const sources = [...Object.values(entry), ...entry.archives.values()]
+        if (sources.every((v) => !('active' in v) || (!v.active() && !v.read().loading)))
+          byCode.delete(id)
+      }
     found = stockResources(code)
     byCode.set(code, found)
   }
@@ -175,16 +183,30 @@ export const investorMarkets = {
 function flowStart() {
   return Math.min(period.oldest, today - 45 * dayMs)
 }
-function fetchFlows(code: string, oldest: number) {
-  return api<FlowHistory>('stocks/' + code + '/flows?oldest=' + oldest + '&latest=' + today)
+function fetchFlows(code: string, oldest: number, kinds = '') {
+  return api<FlowHistory>(
+    'stocks/' +
+      code +
+      '/flows?oldest=' +
+      oldest +
+      '&latest=' +
+      today +
+      (kinds ? '&kinds=' + kinds : ''),
+  )
 }
 const earlierFlows = new Map<string, Resource<FlowHistory>>()
-export function flowSource(code: string, from?: number) {
-  if (!hasToss || !from || from >= flowStart()) return resources(code).flows
-  const key = code + '.' + from
+export function flowSource(code: string, from?: number, kinds = '') {
+  if (!hasToss) return resources(code).flows
+  const start = Math.min(flowStart(), from ?? Infinity)
+  if (!kinds && start === flowStart()) return resources(code).flows
+  const key = [code, start, kinds].join('.')
   const current = earlierFlows.get(key)
   if (current) return current
-  const source = resource(() => fetchFlows(code, from))
+  for (const [id, item] of earlierFlows) {
+    if (earlierFlows.size < 32) break
+    if (!item.active() && !item.read().loading) earlierFlows.delete(id)
+  }
+  const source = resource(() => fetchFlows(code, start, kinds))
   earlierFlows.set(key, source)
   return source
 }
@@ -264,7 +286,53 @@ function refreshSession(source: Resource<Series>): Resource<Series> {
   }
 }
 
-// 분봉은 긴 구간도 일주일씩 나눠 받아 지나간 페이지를 SQLite에서 재사용한다.
+// Closed sessions keep their original objects. Only today's buckets need aggregation.
+export function mergeMinutes(raw: Bar[], prior?: Series, latest = today): Series {
+  const data: Series = new Map()
+  function append(unit: Interval, tail: Bar[]) {
+    const old = prior?.get(unit)
+    if (!old) return tail
+    let end = old.length
+    while (end && tradingDay(old[end - 1]!.time) >= latest) end--
+    if (
+      old.length - end === tail.length &&
+      tail.every((v, i) => {
+        const b = old[end + i]!
+        return (
+          v.time === b.time &&
+          v.open === b.open &&
+          v.close === b.close &&
+          v.low === b.low &&
+          v.high === b.high &&
+          v.volume === b.volume
+        )
+      })
+    )
+      return old
+    return old.slice(0, end).concat(tail)
+  }
+  const minutes = append('1분', raw)
+  if (prior && minutes === prior.get('1분')) return prior
+  data.set('1분', minutes)
+  for (const unit of ['5분', '15분', '1시간'] as const)
+    data.set(unit, append(unit, aggregate(raw, unit)))
+  return data
+}
+
+function trimSeries() {
+  let bars = 0
+  const size = (entry: Resource<Series>) =>
+    Array.from(entry.read().data?.values() ?? []).reduce((n, v) => n + v.length, 0)
+  for (const item of seriesCache.values()) bars += size(item)
+  for (const [id, item] of seriesCache) {
+    if (seriesCache.size <= 20 && bars <= 1_000_000) break
+    if (!item.active() && !item.read().loading) {
+      bars -= size(item)
+      seriesCache.delete(id)
+    }
+  }
+}
+
 // 같은 종목·같은 기준의 네 주기는 한 번 받은 1분봉을 공유한다.
 export function priceSource(
   code: string,
@@ -279,15 +347,15 @@ export function priceSource(
   const { oldest, latest } = seriesPeriod(interval, choice, selected)
   const key = [code, minute, !index && adjusted, oldest, latest].join('.')
   const found = seriesCache.get(key)
-  if (found) return found
-  for (const [id, item] of seriesCache) {
-    if (seriesCache.size < 20) break
-    if (!item.active() && !item.read().loading) seriesCache.delete(id)
+  if (found) {
+    seriesCache.delete(key)
+    seriesCache.set(key, found)
+    return found
   }
   const source = resource<Series>(async (progress, previous) => {
     const prior = latest === today ? previous?.get(minute ? '1분' : '일') : undefined
     const begin = prior ? latest : oldest
-    const raw: Bar[] = prior?.filter((b) => tradingDay(b.time) < latest) ?? []
+    const raw: Bar[] = minute ? [] : (prior?.filter((b) => tradingDay(b.time) < latest) ?? [])
     const days = minute ? 7 : 3660
     const count = Math.ceil(((latest - begin) / dayMs + 1) / days)
     for (let i = 0; i < count; i++) {
@@ -300,23 +368,41 @@ export function priceSource(
         oldest: String(first),
         latest: String(last),
       })
-      const page = await api<Bar[]>('series/' + code + '?' + params)
+      const path = 'series/' + code + '?'
+      if (minute && i % 4 === 0 && i + 3 < count) {
+        const batch = new URLSearchParams(params)
+        batch.set('latest', String(Math.min(latest, first + 27 * dayMs)))
+        batch.set('cached', 'true')
+        const cached = await api<Bar[] | null>(path + batch)
+        if (cached) {
+          for (const bar of cached) raw.push({ ...bar, endTime: bar.time })
+          i += 3
+          continue
+        }
+      }
+      const page = await api<Bar[]>(path + params)
       for (const bar of page) raw.push({ ...bar, endTime: bar.time })
     }
-    const data: Series = new Map()
-    if (minute) {
-      data.set('1분', raw)
-      for (const unit of ['5분', '15분', '1시간'] as const) data.set(unit, aggregate(raw, unit))
-    } else {
-      data.set('일', raw)
-      data.set('주', aggregate(raw, '주'))
-      data.set('월', aggregate(raw, '월'))
-    }
-    return data
+    if (minute) return mergeMinutes(raw, prior ? previous : undefined, latest)
+    return new Map<Interval, readonly Bar[]>([
+      ['일', raw],
+      ['주', aggregate(raw, '주')],
+      ['월', aggregate(raw, '월')],
+    ])
   })
   const result = latest === today ? refreshSession(source) : source
-  seriesCache.set(key, result)
-  return result
+  const managed = {
+    ...result,
+    subscribe(fn: () => void) {
+      const stop = result.subscribe(fn)
+      return () => {
+        stop()
+        queueMicrotask(trimSeries)
+      }
+    },
+  }
+  seriesCache.set(key, managed)
+  return managed
 }
 
 const empty: readonly Bar[] = []

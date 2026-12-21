@@ -1,3 +1,4 @@
+import { definition } from './studies/registry.ts'
 import { priceSource, resources, sourceLabel } from '../market/data.ts'
 import { isIntraday, usesToss } from '../market/series.ts'
 import { MinutePeriod } from './MinutePeriod.tsx'
@@ -41,7 +42,14 @@ import './chart.css'
 type Props = ViewProps<ChartState> & { theme: Theme; crosshair?: Color }
 export function ChartPanel(props: Props) {
   const { stock, interval } = props.state
-  const data = useStock(stock.code)
+  const visible = props.state.events.visible
+  const data = useStock(
+    stock.code,
+    false,
+    visible.some((k) => ['공시', '배당', '분할'].includes(k)),
+    visible.includes('실적') ||
+      props.state.studies.some((s) => !s.hidden && definition(s.key).category === '재무'),
+  )
   const { display, minutePeriod } = props.state
   const source = stock.quote
     ? priceSource(stock.code, interval, display, minutePeriod)

@@ -176,6 +176,8 @@ impl Toss {
             } else {
                 86_400
             };
+            let lock = self.requests.for_key(&key);
+            let _guard = lock.lock().await;
             let page: Page = if let Some(cached) = self.db.cached(key.clone(), ttl).await? {
                 cached
             } else {
@@ -213,12 +215,23 @@ impl Toss {
     }
 }
 
+#[derive(Deserialize)]
+pub(super) struct FlowQuery {
+    oldest: i64,
+    latest: i64,
+    kinds: Option<String>,
+}
+
 pub(super) async fn history(
     State(app): State<App>,
     Path(code): Path<String>,
-    Query(bounds): Query<Bounds>,
+    Query(query): Query<FlowQuery>,
 ) -> Result<Json<History>> {
     check_stock(&code)?;
+    let bounds = Bounds {
+        oldest: query.oldest,
+        latest: query.latest,
+    };
     if bounds.oldest < 0
         || bounds.latest < bounds.oldest
         || bounds.latest > dates::stamp(dates::today())
@@ -228,13 +241,33 @@ pub(super) async fn history(
     {
         return Err(Error::BadRequest);
     }
-    let fetch = |kind| app.toss.trend(&code, kind, bounds);
+    let selected = query
+        .kinds
+        .as_deref()
+        .unwrap_or("investor,program,short,credit,lending")
+        .split(',')
+        .collect::<Vec<_>>();
+    if selected.iter().any(|key| {
+        !matches!(
+            *key,
+            "investor" | "program" | "short" | "credit" | "lending"
+        )
+    }) {
+        return Err(Error::BadRequest);
+    }
+    let fetch = async |kind: Kind, key: &str| {
+        if selected.contains(&key) {
+            app.toss.trend(&code, kind, bounds).await
+        } else {
+            Ok(Vec::new())
+        }
+    };
     let (investor, program, short, credit, lending) = tokio::join!(
-        fetch(Kind::Investor),
-        fetch(Kind::Program),
-        fetch(Kind::Short),
-        fetch(Kind::Credit),
-        fetch(Kind::Lending)
+        fetch(Kind::Investor, "investor"),
+        fetch(Kind::Program, "program"),
+        fetch(Kind::Short, "short"),
+        fetch(Kind::Credit, "credit"),
+        fetch(Kind::Lending, "lending")
     );
     let mut rows = BTreeMap::new();
     let mut investors = Trading::stock();

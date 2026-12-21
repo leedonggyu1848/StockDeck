@@ -1,5 +1,4 @@
 import { dayMs, minuteMs, tradingDay, type Bar, type Interval } from '../market/series.ts'
-import { maxPadding } from './options.ts'
 
 type Stamp = Pick<Bar, 'time'>
 
@@ -20,14 +19,13 @@ export function nextTime(time: number, interval: Interval) {
   return next < day + (extended ? 660 : 390) * minuteMs ? next : nextWeekday(day + dayMs)
 }
 const clocks = new WeakMap<readonly Bar[], { interval: Interval; times: Stamp[] }>()
-export function timeline(bars: readonly Bar[], interval: Interval): readonly Stamp[] {
+export function timeline(bars: readonly Bar[], interval: Interval, extra = 3): readonly Stamp[] {
+  if (!extra || !bars.length) return bars
   const previous = clocks.get(bars)
-  if (previous?.interval === interval) return previous.times
-  const times: Stamp[] = [...bars]
-  let time = bars.at(-1)?.time
-  if (time == null) return bars
-  // 전체 이력을 최대 여백과 함께 표시할 때 오른쪽 경계까지 좌표를 확보한다.
-  const lastIndex = Math.ceil(bars.length / (1 - maxPadding))
+  const times = previous?.interval === interval ? previous.times : [...bars]
+  const lastIndex = bars.length + extra - 1
+  if (times.length > lastIndex) return times
+  let time = times.at(-1)!.time
   while (times.length <= lastIndex) {
     time = nextTime(time, interval)
     times.push({ time })

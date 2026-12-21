@@ -70,7 +70,9 @@ export function exportChart(g: Geometry, state: ChartState, lines: readonly Draw
   }
   if (g.comparisons.length)
     c.fillText(
-      g.comparisons.map((s) => s.name + ' ' + g.formatPrice(s.prices[i] ?? 0)).join('    '),
+      g.comparisons
+        .map((s) => s.name + ' ' + g.formatPrice((s.prices[i] ?? 0) * (s.factor ?? 1)))
+        .join('    '),
       12,
       82,
       g.plotWidth - 20,

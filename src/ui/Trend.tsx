@@ -1,21 +1,30 @@
+import { sampleIndices } from './sampling.ts'
 import { useId } from 'react'
 
-type Line = { values: readonly number[]; color: string }
+type Line = { positions?: readonly number[]; values: readonly number[]; color: string }
 type Props = { label: string; lines: readonly Line[]; fill?: boolean }
 export function Trend({ label, lines, fill }: Props) {
   const id = useId()
-  const values = lines.flatMap((l) => l.values)
-  if (!values.length) return null
-  const min = Math.min(...values)
-  const range = Math.max(0.00001, Math.max(...values) - min)
-  const path = (data: readonly number[]) =>
-    data
+  let min = Infinity,
+    max = -Infinity
+  for (const { values } of lines)
+    for (const v of values) {
+      min = Math.min(min, v)
+      max = Math.max(max, v)
+    }
+  if (min === Infinity) return null
+  const range = Math.max(0.00001, max - min)
+  const path = ({ values: data, positions }: Line) =>
+    (positions ? positions.map((_, i) => i) : sampleIndices(data, 400))
       .map(
-        (v, i) =>
+        (i) =>
           (i ? 'L' : 'M') +
-          ((i * 400) / Math.max(1, data.length - 1)).toFixed(2) +
+          (
+            ((positions?.[i] ?? i) * 400) /
+            Math.max(1, positions?.at(-1) ?? data.length - 1)
+          ).toFixed(2) +
           ' ' +
-          (95 - (90 * (v - min)) / range).toFixed(2),
+          (95 - (90 * (data[i]! - min)) / range).toFixed(2),
       )
       .join('')
   const primary = lines[0]
@@ -36,13 +45,13 @@ export function Trend({ label, lines, fill }: Props) {
               <stop offset="100%" stopColor={primary.color} stopOpacity="0" />
             </linearGradient>
           </defs>
-          <path d={path(primary.values) + 'L400 100H0Z'} fill={`url(#${id})`} />
+          <path d={path(primary) + 'L400 100H0Z'} fill={`url(#${id})`} />
         </>
       )}
       {lines.map((line, i) => (
         <path
           key={i}
-          d={path(line.values)}
+          d={path(line)}
           fill="none"
           vectorEffect="non-scaling-stroke"
           stroke={line.color}

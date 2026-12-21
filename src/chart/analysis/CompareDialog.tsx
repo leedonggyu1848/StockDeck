@@ -57,14 +57,14 @@ export function useComparisons(chart: ChartState, bars: readonly Bar[]) {
   const start = right + 1 - count
   let end = right
   let anchor = compare.anchor === null ? start : Math.min(end, barIndex(bars, compare.anchor))
-  const ready = data.filter((row) => row.closes.some((v) => v !== null))
+  const ready = useMemo(() => data.filter((row) => row.closes.some((v) => v !== null)), [data])
   if (ready.length) {
     // NXT 연장 거래와 KRX 지수처럼 거래 시간이 다른 경우 양 끝을 공통 봉으로 좁힌다.
     while (anchor < end && ready.some((row) => !row.closes[anchor])) anchor++
     while (end > anchor && ready.some((row) => !row.closes[end])) end--
   }
   const basePrice = bars[anchor]?.close ?? 1
-  const lines = useMemo(() => comparisons(data, basePrice, anchor), [data, basePrice, anchor])
+  const lines = useMemo(() => comparisons(data, basePrice, anchor, true), [data, basePrice, anchor])
   const reference = useMemo(
     () =>
       data[0] ??
@@ -97,7 +97,7 @@ export function CompareDialog({ chart, bars, value, change, close }: Props) {
     last = bars[end]?.time ?? 0
   const intraday = isIntraday(chart.interval)
   const inputTime = (t: number) => isoDay(t) + (intraday ? 'T' + clock(t) : '')
-  const prices = bars.map((b) => b.close)
+  const prices = useMemo(() => bars.map((b) => b.close), [bars])
   const main = compareMetrics(bars, prices, anchor, end)
   function toggle(code: string) {
     change({

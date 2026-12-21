@@ -13,8 +13,8 @@ export function PeriodPicker({ bars, interval, range, apply }: Props) {
       .replace(' ', 'T')
   const [start, from] = useState(format(a))
   const [end, to] = useState(format(b))
-  const period = periodForDates(bars, interval, start, end)
   if (!open) return <button onClick={() => show(true)}>기간 변경</button>
+  const period = periodForDates(bars, interval, start, end)
   const type = isIntraday(interval) ? 'datetime-local' : 'date'
   return (
     <div className="form-stack period-picker">

@@ -28,10 +28,22 @@ function restorePanel(value: unknown): Panel | null {
   }
 }
 
+// Panels are immutable. Serializing one edited tab can reuse the others verbatim.
+const encoded = new WeakMap<Panel, string>()
 export function serialize(state: Workspace) {
-  return JSON.stringify(state, (key, value: unknown) =>
-    key === 'stock' && isRecord(value) ? value.code : value,
-  )
+  const { panels, ...layout } = state
+  const entries = Object.entries(panels).flatMap(([id, panel]) => {
+    if (!panel) return []
+    let text = encoded.get(panel)
+    if (!text) {
+      text = JSON.stringify(panel, (key, value: unknown) =>
+        key === 'stock' && isRecord(value) ? value.code : value,
+      )
+      encoded.set(panel, text)
+    }
+    return JSON.stringify(id) + ':' + text
+  })
+  return JSON.stringify(layout).slice(0, -1) + ',"panels":{' + entries.join(',') + '}}'
 }
 
 export function deserialize(source: string): Workspace | null {

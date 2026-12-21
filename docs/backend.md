@@ -14,17 +14,34 @@
 | `TOSS_CLIENT_SECRET` | 없음 | 같은 클라이언트의 비밀 키. ID와 함께 설정한 경우에만 토스증권 기능을 엽니다. |
 | `STOCKDECK_HISTORY_DAYS` | `365` | 실행 시 과거 며칠까지 확인할지 지정합니다. 한국 날짜 기준 오늘을 포함한 7~3650일입니다. |
 | `STOCKDECK_PORT` | `4173` | 릴리스 서버 포트입니다. 0이면 빈 포트를 배정합니다. 개발용 서버는 항상 빈 포트를 씁니다. |
-| `STOCKDECK_DATA_DIR` | `data` | SQLite와 로그를 저장합니다. 상대 경로의 기준은 프로젝트 루트입니다. |
+| `STOCKDECK_DATA_DIR` | `data` | 기존 SQLite 파일을 찾고 로그를 기록합니다. 상대 경로의 기준은 프로젝트 루트입니다. |
+| `STOCKDECK_DATABASE_URL` | 로컬 Docker 자동 구성 | 직접 운영하는 로컬 PostgreSQL의 전용 데이터베이스 연결 URL |
 | `STOCKDECK_LOG` | `info` | `debug`에서 외부 호출 시간, 캐시 적중과 날짜별 처리 내역을 추가합니다. |
 
 서버는 로컬 사용을 전제로 합니다. UI는 동일 출처의 `/api/v1`을 사용합니다. Rust가 KRX·OpenDART·토스증권의 HTTPS API에 요청하고 토스증권 실시간 시세는 WSS로 받습니다. 주문이나 계좌 조회는 하지 않습니다. 화면에서 공시 원문을 누르면 브라우저가 DART를 새 탭에서 엽니다. 인증키를 브라우저 환경 변수, 경로, 테스트용 응답에 넣지 마세요.
+
+## PostgreSQL 시작과 이관
+
+`./stockdeck.sh`, `npm run dev`, `npm run preview`는 연결 URL이 없으면 `postgres:17` 이미지로 `stockdeck-postgres` 컨테이너를 시작합니다. 임의의 로컬 포트를 127.0.0.1에만 연결하고 데이터를 `stockdeck-pg17` 볼륨에 저장합니다. 루트의 `data/postgres.password`와 `data/postgres.url`은 비밀값이므로 공유하지 마세요. 앱 종료 후에도 DB가 실행됩니다. `docker stop stockdeck-postgres`로 정지하면 다음 실행 때 다시 시작합니다.
+
+직접 연결할 때는 전용 DB를 만들고 스키마 생성 권한을 가진 계정으로 `STOCKDECK_DATABASE_URL`을 지정하세요. 현재 클라이언트는 TLS를 사용하지 않으므로 로컬 연결용입니다. `STOCKDECK_DATA_DIR` 변경만으로 PostgreSQL 저장소가 바뀌지 않습니다.
+
+기존 앱을 종료한 뒤 최초 실행하세요. 서버가 `stockdeck` 스키마를 만들고 지정된 데이터 폴더의 `stockdeck.sqlite3`를 읽기 전용으로 열어 6개 테이블을 한 트랜잭션으로 복사합니다. 가져오기 실패 시 롤백합니다. 원본이 없어도 초기화가 완료되면 같은 스키마에서 다시 가져오지 않습니다. DB가 준비된 상태에서 외부 시세 요청 없이 초기화만 하려면 `cargo run --locked --manifest-path backend/Cargo.toml --release -- --migrate-only`를 사용하세요.
+
+기본 DB 백업은 아래처럼 생성합니다. 복원할 때는 비어 있는 별도 데이터베이스에 `pg_restore --no-owner`로 복원하고 연결 URL을 변경하세요. 백업에는 시세와 회사정보 캐시가 포함됩니다.
+
+```sh
+docker exec stockdeck-postgres pg_dump -U stockdeck -Fc -n stockdeck stockdeck > "stockdeck-$(date +%Y%m%d-%H%M%S).dump"
+```
+
+서버는 연결을 최대 8개까지 공유합니다. KRX 시세 저장 시 종목 목록과 전 종목 검색용 거래일별 종가·거래량 배열도 함께 갱신합니다. 조회 캐시는 앱의 저장 트랜잭션이 갱신하는 버전을 확인합니다. 직접 SQL로 시세를 수정하면 파생 자료와 버전이 일치하지 않을 수 있습니다. 데이터 관리 화면에서 갱신하세요. 상태 화면의 DB 용량은 PostgreSQL 데이터베이스 전체 크기입니다.
 
 ## 데이터가 화면에 들어오는 과정
 
 ### KRX 기본 시세
 
 1. [시세 수집기](../backend/src/market.rs)는 한국 날짜 기준 평일을 최신순으로 확인합니다. [KRX 어댑터](../backend/src/krx.rs)는 날짜별로 `sto/stk_bydd_trd`와 `sto/ksq_bydd_trd`를 호출합니다. 한 시장만 비어 있거나 기준일·종목코드·숫자가 잘못되면 그날의 저장을 중단합니다. 거래량이 있는 종목은 시가와 종가가 0원보다 높은 저가와 고가 사이에 있는지 검사합니다.
-2. [SQLite](../backend/src/schema.sql)의 WAL 모드에서 두 시장의 시세와 동일가중 평균 수익률을 하루 단위로 함께 커밋합니다. 양쪽 모두 비어 있는 최근 날짜는 15분 동안 재요청을 건너뜁니다. 해당 날짜로부터 7일 이상 지난 시점에 확인한 빈 응답은 휴장으로 저장합니다. 주말은 요청하지 않습니다.
+2. [PostgreSQL](../backend/src/schema.sql)에 두 시장의 시세와 동일가중 평균 수익률을 하루 단위로 함께 커밋합니다. 양쪽 모두 비어 있는 최근 날짜는 15분 동안 재요청을 건너뜁니다. 해당 날짜로부터 7일 이상 지난 시점에 확인한 빈 응답은 휴장으로 저장합니다. 주말은 요청하지 않습니다.
 3. 앱을 열면 최신 거래일 종목과 저장 기간을 가져옵니다. 저장한 탭에서만 필요한 과거 종목은 마지막으로 받은 날짜를 함께 복원합니다. 검색과 전체 종목 패턴 분석은 최신 거래일 목록 기준입니다. 시가·고가·저가·종가·거래량 중 하나라도 0인 날은 매매 가능한 봉에서 제외합니다.
 
 [KRX OPEN API 서비스 목록](https://openapi.krx.co.kr/contents/OPP/INFO/service/OPPINFO004.cmd)에서 일별매매정보, 지수 일별시세와 종목기본정보는 별도 서비스입니다. 이 앱이 KRX에 요청하는 범위는 두 시장의 일별매매정보입니다. 최신 종목에 공표 등락률과 소속부를 표시하고 시가총액과 거래대금 순위는 시장별로 계산합니다. 소속부는 업종 분류와 구분합니다. 지수와 상장 세부 정보, 투자자별 매매는 토스증권에서 받습니다.
@@ -67,11 +84,11 @@
 | `GET /stocks/{code}/candles` | `oldest`, `latest` 쿼리 범위에 포함된 일봉을 오래된 순으로 반환합니다. 가격, 거래대금과 봉 시가총액 `cap`은 원 단위입니다. |
 | `GET /benchmarks` | 동일한 범위의 코스피·코스닥 자체 동일가중선. 첫날은 각각 1,000입니다. |
 | `GET /calendar` | 오늘의 KRX·NXT 통합 거래 시간, 이전·다음 영업일과 휴장 여부 |
-| `GET /series/{symbol}` | 종목코드 또는 `KOSPI`, `KOSDAQ`. `oldest`, `latest`, `minute`, `adjusted`로 조회합니다. 요청당 1분봉은 7일, 일봉은 3660일 이내입니다. 지수에는 수정주가를 적용하지 않습니다. |
+| `GET /series/{symbol}` | 종목코드 또는 `KOSPI`, `KOSDAQ`. `oldest`, `latest`, `minute`, `adjusted`로 조회합니다. `cached=true`일 때만 최대 28일의 분봉을 캐시에서 조회하고 미스 시 JSON `null`을 반환합니다. 일반 요청당 1분봉은 7일, 일봉은 3660일 이내입니다. 지수에는 수정주가를 적용하지 않습니다. |
 | `GET /stream?trade=005930,000660&book=005930` | SSE 체결·호가 구독. `trade`와 `book` 중 하나만 지정할 수도 있습니다. |
 | `GET /stocks/{code}/price`, `GET /stocks/{code}/orderbook` | 종목별 최근 체결가와 체결 시각, 매수·매도 단계별 호가 및 잔량을 각각 조회합니다. |
 | `GET /stocks/{code}/info`, `GET /stocks/{code}/limits`, `GET /stocks/{code}/warnings` | 종목별 상장 정보·거래 상태, 가격 상하한, 조회 시점의 유의사항을 각각 반환합니다. |
-| `GET /stocks/{code}/flows` | `oldest`, `latest` 범위의 일별 `records`, 최근 종목 매매 `investors`, 부분 오류 `warnings` |
+| `GET /stocks/{code}/flows` | `oldest`, `latest` 범위의 일별 `records`, 최근 종목 매매 `investors`, 부분 오류 `warnings`를 반환합니다. 선택적 `kinds`는 investor, program, short, credit, lending 중 원하는 값을 쉼표로 구분합니다. |
 | `GET /markets/{market}/investors` | `KOSPI` 또는 `KOSDAQ`의 최근 최대 20거래일 투자자별 매수·매도·순매수 금액 |
 | `GET /rankings/investors` | 국내 투자자별 최신 순매수·순매도 각각 상위 최대 100개를 기준 시각 `rankedAt`과 함께 조회합니다. 양쪽 모두 `amount`는 원 단위의 양수 문자열입니다. |
 | `GET /sectors`, `GET /sectors/{id}/benchmark` | 섹터 목록과 선택한 섹터의 현재 국내 종목 목록 및 `oldest`~`latest` 구간의 KRX 자체 동일가중선 |
@@ -79,11 +96,11 @@
 | `GET /stocks/{code}/filings` | 최근 1년 전체 공시. `year`로 1999년부터 올해까지 한 해를 지정할 수 있습니다. |
 | `GET /stocks/{code}/financials` | 같은 응답 구조의 연간 재무 자료와 접수번호 |
 | `GET /stocks/{code}/quarters` | 사업연도·분기별 매출액, 영업이익, 순이익, 영업이익률, 연결 여부와 접수번호 |
-| `POST /backtest` | 구간, 매수·매도 수식 트리, 편도 비용을 받아 전략·단순 보유의 수익률, 최대 낙폭, 평가액과 체결 내역을 반환합니다. |
+| `POST /backtest` | 구간, 매수·매도 수식 트리, 편도 비용을 받아 전략·단순 보유의 수익률, 최대 낙폭, 평가액과 체결 내역을 반환합니다. `preview: true`이면 긴 그래프만 최대 802점으로 줄이고 원래 인덱스 `positions`를 포함합니다. 지표와 체결은 전체 봉으로 계산합니다. |
 | `POST /patterns` | 구간과 검색 범위, 거래량 가중치, 이후 봉 수에 따라 최대 30건의 유사 구간을 반환합니다. |
 | `POST /chat` | 본문 없이 호출합니다. 응답은 `{"reply":"hello world"}`입니다. |
 
-[분석 요청](../backend/src/analysis/mod.rs)의 `selection`은 `code`, `interval`(1분·5분·15분·1시간·일·주·월), `adjusted`(수정주가), `unified`(통합 원주가), `bounds`(화면에 적용한 `oldest`와 `latest`), `range`(집계 후 0부터 세는 시작·끝 인덱스, 양쪽 포함)로 구성됩니다. 서버는 같은 범위의 기초 1분봉 또는 일봉을 SQLite에서 읽어 집계합니다. 화면에서 보낸 봉 개수 `expected`와 시각·OHLCV의 변경 감지용 `checksum`을 대조합니다. 값이 달라졌으면 HTTP 409를 반환합니다. 차트 시세를 새로고침한 뒤 구간을 다시 선택하세요.
+[분석 요청](../backend/src/analysis/mod.rs)의 `selection`은 `code`, `interval`(1분·5분·15분·1시간·일·주·월), `adjusted`(수정주가), `unified`(통합 원주가), `bounds`(화면에 적용한 `oldest`와 `latest`), `range`(집계 후 0부터 세는 시작·끝 인덱스, 양쪽 포함)로 구성됩니다. 서버는 같은 범위의 기초 1분봉 또는 일봉을 PostgreSQL에서 읽어 집계합니다. 화면에서 보낸 봉 개수 `expected`와 시각·OHLCV의 변경 감지용 `checksum`을 대조합니다. 값이 달라졌으면 HTTP 409를 반환합니다. 차트 시세를 새로고침한 뒤 구간을 다시 선택하세요.
 
 - 백테스트에는 `buy`와 `sell`에 [수식 파서](../src/chart/studies/formula.ts)의 반환값을 전달합니다. Rust에서 허용된 연산·기간과 노드 수를 다시 검사합니다. `costPercent`는 0 이상 100 미만의 편도 비용률입니다.
 - 유사 패턴은 `all`로 전체 종목 여부, `volumeWeight`로 0~1 범위의 거래량 비중, `horizon`으로 이후 관찰할 1~60개 봉을 설정합니다. 검색 구간은 5봉 이상이어야 합니다. 전 종목 검색은 KRX 원주가의 일·주·월봉에서 사용할 수 있습니다. 다른 요청을 막지 않도록 검색은 별도의 작업 스레드에서 한 번에 한 건씩 처리합니다.
@@ -102,4 +119,4 @@ tail -n 30 data/logs/stockdeck.*.log
 - 토스증권 시세가 비면 **데이터 관리**에서 두 인증 정보의 설정 여부를 확인하세요. 설정 여부는 실제 인증 성공을 보장하지 않습니다. 401이 반복되면 같은 클라이언트로 다른 프로세스가 토큰을 발급하는지도 확인하세요.
 - 기업 자료가 비면 OpenDART 키와 해당 종목의 고유번호·사업보고서 제공 여부를 확인하세요. 우선주 등은 보통주와 종목코드가 달라 고유번호를 연결할 수 없는 경우가 있습니다.
 - 로그는 UTC 날짜별로 최대 7개를 보관합니다. 메서드, 매칭된 경로, HTTP 상태 코드, 처리 시간, 수집 진행 상황 및 분류된 오류를 기록합니다. 요청 본문·인증 헤더·쿼리 문자열과 외부 응답 본문은 기록하지 않습니다.
-- DB를 옮기려면 서버를 종료한 뒤 데이터 디렉터리 전체를 복사하세요. 브라우저에 보관하는 작업공간과 대화는 이 디렉터리에 포함되지 않습니다.
+- PostgreSQL 백업과 별도로 브라우저에서 작업공간과 대화를 관리합니다.

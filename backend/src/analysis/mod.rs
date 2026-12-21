@@ -7,7 +7,7 @@ use crate::{
     market::{self, Bounds, Candle},
 };
 use chrono::{DateTime, Datelike};
-use rusqlite::Connection;
+use postgres::Client;
 use serde::Deserialize;
 
 const DAY: i64 = 86_400_000;
@@ -69,28 +69,70 @@ pub struct Selection {
     checksum: Option<u32>,
 }
 
+use std::sync::{Arc, Mutex};
+
+#[derive(PartialEq)]
+struct SeriesKey(String, Bounds, Interval, bool, bool, i64);
+type Loaded = (Arc<Vec<Candle>>, u32);
+type Catalog = (i64, Option<i64>, Vec<market::Listing>);
+#[derive(Default)]
+pub struct Cache {
+    series: Mutex<Option<(SeriesKey, Loaded)>>,
+    pub catalog: Mutex<Option<Catalog>>,
+    universe: Mutex<Option<patterns::Universe>>,
+}
+
+pub fn revision(db: &mut Client, toss: bool) -> Result<i64> {
+    let kind = if toss { "toss" } else { "krx" };
+    Ok(db
+        .query_one("SELECT version FROM revisions WHERE kind=$1", &[&kind])?
+        .get(0))
+}
+
 impl Selection {
     fn uses_toss(&self) -> bool {
         self.adjusted || self.unified || self.interval.intraday()
     }
 
-    fn load(&self, db: &Connection) -> Result<Vec<Candle>> {
-        let source = if self.uses_toss() {
-            crate::toss::stored_bars(
-                db,
-                &self.code,
-                self.interval.intraday(),
-                self.adjusted,
-                self.bounds,
-            )?
+    fn load(&self, db: &mut Client, cache: &Cache) -> Result<Arc<Vec<Candle>>> {
+        let key = SeriesKey(
+            self.code.clone(),
+            self.bounds,
+            self.interval,
+            self.adjusted,
+            self.uses_toss(),
+            revision(db, self.uses_toss())?,
+        );
+        let hit = cache
+            .series
+            .lock()
+            .unwrap()
+            .as_ref()
+            .filter(|(k, _)| k == &key)
+            .map(|(_, v)| v.clone());
+        let (bars, checksum) = if let Some(hit) = hit {
+            hit
         } else {
-            market::candles(db, &self.code, self.bounds)?
+            let source = if self.uses_toss() {
+                crate::toss::stored_bars(
+                    db,
+                    &self.code,
+                    self.interval.intraday(),
+                    self.adjusted,
+                    self.bounds,
+                )?
+            } else {
+                market::candles(db, &self.code, self.bounds)?
+            };
+            let bars = Arc::new(aggregate(source, self.interval));
+            let loaded = (bars.clone(), series_checksum(&bars));
+            if bars.len() <= 500_000 {
+                *cache.series.lock().unwrap() = Some((key, loaded.clone()))
+            }
+            loaded
         };
-        let bars = aggregate(source, self.interval);
         if self.expected.is_some_and(|n| n != bars.len())
-            || self
-                .checksum
-                .is_some_and(|expected| expected != series_checksum(&bars))
+            || self.checksum.is_some_and(|expected| expected != checksum)
         {
             return Err(Error::Changed);
         }

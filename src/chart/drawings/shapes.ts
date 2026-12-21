@@ -17,7 +17,20 @@ type Shape =
     }
 
 // 렌더링할 선분·영역을 선택 판정에도 그대로 쓴다.
+const projected = new WeakMap<Geometry, WeakMap<Drawing, Shape[]>>()
 export function shapes(g: Geometry, d: Drawing) {
+  let cache = projected.get(g)
+  if (!cache) {
+    cache = new WeakMap()
+    projected.set(g, cache)
+  }
+  const hit = cache.get(d)
+  if (hit) return hit
+  const result = project(g, d)
+  cache.set(d, result)
+  return result
+}
+function project(g: Geometry, d: Drawing) {
   const output: Shape[] = []
   const pts = anchors(d).map((p) => g.project(p))
   const a = g.project(d.start),

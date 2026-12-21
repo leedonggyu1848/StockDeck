@@ -72,11 +72,34 @@ export function ChartPlot({
   const { offset, count, interval, studies } = state
   const { basePrice, lines: comparisons, reference } = comparison
   const financials = resources(state.stock.code).financials.read().data
-  const requiresFlows =
-    hasToss &&
-    studies.some((s) => !s.hidden && s.key !== 'amount' && definition(s.key).category === '수급')
+  const kinds = hasToss
+    ? [
+        ...new Set(
+          studies
+            .filter((s) => !s.hidden && s.key !== 'amount' && definition(s.key).category === '수급')
+            .map(({ key }) =>
+              key.startsWith('short')
+                ? 'short'
+                : key.startsWith('credit')
+                  ? 'credit'
+                  : key === 'program'
+                    ? 'program'
+                    : key === 'loan'
+                      ? 'lending'
+                      : 'investor',
+            ),
+        ),
+      ]
+        .sort()
+        .join(',')
+    : ''
+  const requiresFlows = !!kinds
   const trends = useResource(
-    flowSource(state.stock.code, isIntraday(interval) ? state.minutePeriod?.oldest : undefined),
+    flowSource(
+      state.stock.code,
+      isIntraday(interval) ? state.minutePeriod?.oldest : undefined,
+      kinds,
+    ),
     requiresFlows,
   )
   const trendError = trends.error || trends.data?.warnings.join(' · ')

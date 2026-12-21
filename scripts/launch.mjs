@@ -1,7 +1,15 @@
+import { postgres } from './postgres.mjs'
+import { readFileSync, existsSync } from 'node:fs'
+import { parseEnv } from 'node:util'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { createServer } from 'vite'
 
+if (!(
+  process.env.STOCKDECK_DATABASE_URL ||
+  (existsSync('.env') && parseEnv(readFileSync('.env', 'utf8')).STOCKDECK_DATABASE_URL)
+))
+  await postgres()
 const dev = process.argv.includes('--dev')
 const backend = spawn(
   'cargo',

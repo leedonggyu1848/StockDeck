@@ -6,6 +6,7 @@ import { alignHistory, annualHistory, dailyHistory, quarterReports } from '../..
 import { isIntraday, type Bar, type Interval } from '../../market/series.ts'
 import { bollinger, ema, macd, rsi, sma, type Series } from './averages.ts'
 import {
+  extrema,
   atr,
   cci,
   channel,
@@ -555,11 +556,7 @@ export const definitions = [
     '비교',
     'strip',
     { 기간: 60 },
-    ({ close }, n) => [
-      close.map((x, i) =>
-        i < n - 1 ? null : 100 * (x / Math.max(...close.slice(i + 1 - n, i + 1)) - 1),
-      ),
-    ],
+    ({ close }, n) => [pair(close, extrema(close, n, 'max'), (x, peak) => 100 * (x / peak - 1))],
     { unit: '%' },
   ),
   study('custom', '사용자 정의', '수식', '사용자 정의', 'strip', {}, (ctx, _a, _b, _c, text) => [
@@ -582,14 +579,19 @@ export function priceContext(
   reference?: Benchmark,
   trends?: readonly StockFlow[],
 ): PriceContext {
+  let closes: number[] | undefined, volumes: number[] | undefined
   let daily: PriceContext['flows'] | undefined
   let accounts: PriceContext['accounts'] | undefined
   return {
     stock,
     bars,
     interval,
-    close: bars.map((b) => b.close),
-    volume: bars.map((b) => b.volume),
+    get close() {
+      return (closes ??= bars.map((b) => b.close))
+    },
+    get volume() {
+      return (volumes ??= bars.map((b) => b.volume))
+    },
     get reference() {
       reference ??= benchmark(stock.market, { stock, interval, adjusted: true, ha: false })
       return reference

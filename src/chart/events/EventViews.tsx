@@ -56,6 +56,12 @@ export function EventList({ items, data, jump, edit, remove, archives = [], thro
   const [limit, setLimit] = useState(80)
   const includeRecent = through == null || tradingDay(through) >= recentFilingStart
   const full = includeRecent && hasMoreFilings(dart?.profile.data?.data)
+  const profile = dart?.profile.version === 0 ? dart.profile.load : undefined,
+    annual = dart?.financials.version === 0 ? dart.financials.load : undefined
+  useEffect(() => {
+    profile?.()
+    annual?.()
+  }, [profile, annual])
   const fetchFilings = full ? dart?.filings.load : undefined
   const fetchQuarters = dart?.financials.data ? dart.quarters.load : undefined
   useEffect(() => {

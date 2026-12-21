@@ -192,7 +192,8 @@ export function Legend({ g, stock, bars, index, interval, actions, editDrawing }
             <LegendStrip className="compare-legend">
               {g.comparisons.map((s) => (
                 <span key={s.code} style={{ color: s.color }}>
-                  {s.name} {s.prices[index] == null ? '—' : g.formatPrice(s.prices[index])}
+                  {s.name}{' '}
+                  {s.prices[index] == null ? '—' : g.formatPrice(s.prices[index] * (s.factor ?? 1))}
                 </span>
               ))}
             </LegendStrip>

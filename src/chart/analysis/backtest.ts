@@ -10,7 +10,12 @@ export type Strategy = keyof typeof strategies
 export type OrderRules = { buy: string; sell: string }
 export type Fill = { time: number; price: number; side: 'buy' | 'sell' }
 
-function performance(curve: number[]) {
+function performance(curve: number[]): {
+  curve: number[]
+  positions?: number[]
+  drawdown: number
+  profit: number
+} {
   let peak = 0,
     drawdown = 0
   for (const amount of curve) {

@@ -8,6 +8,7 @@ mod db;
 mod error;
 mod krx;
 mod market;
+mod migration;
 mod net;
 mod toss;
 
@@ -22,8 +23,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = config::Config::load()?;
     std::fs::create_dir_all(&config.data_dir)?;
     let _logs = config.start_logging();
+    let url = config
+        .database_url
+        .or_else(|| std::fs::read_to_string("data/postgres.url").ok())
+        .ok_or("PostgreSQL 설정이 필요합니다. npm run preview로 실행하세요.")?;
+    let path = config.data_dir.join("stockdeck.sqlite3");
+    let db = tokio::task::spawn_blocking(move || Db::open(&url, &path))
+        .await?
+        .map_err(|e| e.message())?;
+    if env::args().any(|a| a == "--migrate-only") {
+        return Ok(());
+    }
     let listener = TcpListener::bind(("127.0.0.1", config.port)).await?;
-    let db = Db::open(&config.data_dir.join("stockdeck.sqlite3")).map_err(|e| e.message())?;
     let client = reqwest::Client::builder()
         .user_agent(concat!("StockDeck/", env!("CARGO_PKG_VERSION")))
         .https_only(true)
@@ -45,6 +56,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     market.refresh(None).map_err(|e| e.message())?;
     let streams = toss.clone();
     let app = api::router(api::App {
+        cache: Default::default(),
         db,
         market,
         dart,

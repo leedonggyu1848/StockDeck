@@ -33,7 +33,26 @@ use tokio_tungstenite::{
 use tracing::{info, warn};
 
 type Topics = BTreeMap<String, usize>;
-type Updates = broadcast::Sender<Arc<Update>>;
+type Updates = broadcast::Sender<Arc<Packet>>;
+
+// Encode each event once even if several browser windows share the same topic.
+struct Packet {
+    topic: Option<String>,
+    event: Option<Event>,
+}
+fn packet(update: Update) -> Arc<Packet> {
+    let topic = match &update {
+        Update::Trade { code, .. } => Some(format!("trade:kr:{code}")),
+        Update::Book { code, .. } => Some(format!("orderbook:kr:{code}")),
+        _ => None,
+    };
+    let event = if matches!(update, Update::Stop) {
+        None
+    } else {
+        Event::default().json_data(update).ok()
+    };
+    Arc::new(Packet { topic, event })
+}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase", tag = "kind")]
@@ -81,7 +100,7 @@ impl Symbols {
 struct Lease {
     topics: BTreeSet<String>,
     active: watch::Sender<Topics>,
-    rx: broadcast::Receiver<Arc<Update>>,
+    rx: broadcast::Receiver<Arc<Packet>>,
 }
 
 impl Drop for Lease {
@@ -115,7 +134,7 @@ impl Hub {
     }
 
     pub fn stop(&self) {
-        let _ = self.updates.send(Arc::new(Update::Stop));
+        let _ = self.updates.send(packet(Update::Stop));
     }
 
     fn join(&self, topics: BTreeSet<String>) -> Result<Lease> {
@@ -158,24 +177,17 @@ fn events(lease: Lease) -> Sse<impl Stream<Item = std::result::Result<Event, Inf
         loop {
             let update = match lease.rx.recv().await {
                 Err(broadcast::error::RecvError::Closed) => return None,
-                Err(broadcast::error::RecvError::Lagged(_)) => Arc::new(Update::Retry),
+                Err(broadcast::error::RecvError::Lagged(_)) => packet(Update::Retry),
                 Ok(update) => update,
             };
-            match &*update {
-                Update::Stop => return None,
-                Update::Trade { code, .. }
-                    if !lease.topics.contains(&format!("trade:kr:{code}")) =>
-                {
-                    continue;
-                }
-                Update::Book { code, .. }
-                    if !lease.topics.contains(&format!("orderbook:kr:{code}")) =>
-                {
-                    continue;
-                }
-                _ => {}
+            if update
+                .topic
+                .as_ref()
+                .is_some_and(|key| !lease.topics.contains(key))
+            {
+                continue;
             }
-            let event = Event::default().json_data(&*update).ok()?;
+            let event = update.event.clone()?;
             return Some((Ok(event), lease));
         }
     });
@@ -256,7 +268,7 @@ async fn worker(http: Arc<Transport>, mut topics: watch::Receiver<Topics>, updat
                 delay = 1;
             }
             warn!(?reason, delay, "Toss stream interrupted");
-            let _ = updates.send(Arc::new(Update::Retry));
+            let _ = updates.send(packet(Update::Retry));
             sleep(Duration::from_secs(delay)).await;
             delay = (delay * 2).min(60);
         } else {
@@ -333,7 +345,7 @@ async fn drive<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
                     Some(Ok(Message::Text(v)))=>{
                         last=Instant::now();
                         if let Some(event)=frame(v.as_str())? {
-                            let _=updates.send(Arc::new(event));
+                            let _=updates.send(packet(event));
                         }
                     }
                     Some(Ok(Message::Close(_)))|Some(Err(_))|None=>return Err(Error::Unavailable),

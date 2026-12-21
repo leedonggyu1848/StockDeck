@@ -5,6 +5,7 @@ use tracing_subscriber::fmt::writer::MakeWriterExt;
 // 키가 포함되므로 전체 설정을 Debug/Serialize하지 않는다.
 pub struct Config {
     pub data_dir: PathBuf,
+    pub database_url: Option<String>,
     pub port: u16,
     pub days: u32,
     pub krx: Option<String>,
@@ -45,6 +46,7 @@ impl Config {
             .filter(|n| (7..=3650).contains(n))
             .ok_or("STOCKDECK_HISTORY_DAYS는 7~3650 범위여야 해요.")?;
         Ok(Self {
+            database_url: credential("STOCKDECK_DATABASE_URL"),
             data_dir: PathBuf::from(
                 get("STOCKDECK_DATA_DIR")
                     .filter(|v| !v.is_empty())

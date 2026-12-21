@@ -18,7 +18,7 @@ import type { DrawingController } from './useDrawings.ts'
 type Pending = { line: Drawing; points: Point[] }
 type Gesture =
   | DragView
-  | { kind: 'create'; origin: Location; line: Drawing }
+  | { kind: 'create'; origin: Location; line: Drawing; samples: Point[] }
   | { kind: 'move'; origin: Location; items: Drawing[]; handle: Handle }
   | { kind: 'range'; origin: Location }
 type Props = {
@@ -104,7 +104,7 @@ export function usePlotPointer({ g, d, menu, changeView, analyze }: Props) {
         wait({ line, points: [point] })
         show([line])
       } else {
-        gesture.current = { kind: 'create', line, origin }
+        gesture.current = { kind: 'create', line, origin, samples: [] }
         show([line])
       }
       return
@@ -136,6 +136,7 @@ export function usePlotPointer({ g, d, menu, changeView, analyze }: Props) {
     if (!e.isPrimary) return
     const pos = location(e)
     setCursor(pos)
+    if (!pending && !gesture.current) return
     const point = g.unproject(pos, snap)
     if (pending)
       show([
@@ -155,9 +156,10 @@ export function usePlotPointer({ g, d, menu, changeView, analyze }: Props) {
         if (isFreehand(tool)) {
           const prev = g.project(action.line.end)
           if (Math.hypot(prev.x - pos.x, prev.y - pos.y) < 2) return
+          action.samples.push(action.line.end)
           action.line = {
             ...action.line,
-            points: [...action.line.points, action.line.end],
+            points: action.samples,
             end: point,
           }
         } else action.line = positionEnd(action.line, point)

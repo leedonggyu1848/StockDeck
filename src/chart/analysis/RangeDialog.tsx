@@ -1,7 +1,7 @@
 import { PeriodPicker } from './PeriodPicker.tsx'
 import { PatternSearch } from './PatternSearch.tsx'
 import type { Match } from './patterns.ts'
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { Backtest } from './Backtest.tsx'
 import type { Fill } from './backtest.ts'
 import type { ChartEvent } from '../events/events.ts'
@@ -15,7 +15,7 @@ import { Dialog } from '../../ui/Dialog.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import type { ChartState } from '../model.ts'
 import { download } from '../export.ts'
-import { statistics, priceCsv, tradingSpan, type Period } from './stats.ts'
+import { statistics, csvBlob, tradingSpan, type Period } from './stats.ts'
 import './analysis.css'
 
 import { Metrics } from './Metrics.tsx'
@@ -75,7 +75,7 @@ export function RangeDialog({
   const [tab, setTab] = useState(testFirst ? '백테스트' : '통계')
   const [range, choose] = useState(initial)
   const [a, b] = range
-  const selected = bars.slice(a, b + 1)
+  const selected = useMemo(() => bars.slice(a, b + 1), [bars, a, b])
   const first = selected[0],
     last = selected.at(-1)
   if (!first || !last) return null
@@ -110,9 +110,9 @@ export function RangeDialog({
           />
           <button
             className="push"
-            onClick={() =>
+            onClick={async () =>
               download(
-                new Blob([priceCsv(selected)], { type: 'text/csv;charset=utf-8' }),
+                await csvBlob(selected),
                 chart.stock.name + '_' + day(first.time) + '_' + day(through) + '.csv',
               )
             }
