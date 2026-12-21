@@ -42,6 +42,7 @@ pub struct Snapshot {
 
 #[derive(Serialize)]
 pub struct Listing {
+    pub time: i64,
     code: String,
     name: String,
     market: String,
@@ -93,9 +94,20 @@ pub fn snapshot(db: &Connection) -> Result<Snapshot> {
 }
 
 pub fn catalog(db: &Connection, latest: Option<i64>) -> Result<Vec<Listing>> {
+    // 날짜별 전 종목을 매번 훑지 않고 (code, day) 기본키에서 다음 종목과 마지막 시세로
+    // 건너뛴다. 이전에 저장한 종목이 최신 거래일에 사라져도 작업공간을 다시 열 수 있다.
     let mut stmt = db.prepare(
-        "SELECT code, name, market, close, close-delta, cap/1e8, volume, amount, shares
-         FROM prices WHERE day=? ORDER BY cap DESC, code",
+        "WITH RECURSIVE symbols(code) AS (
+             SELECT min(code) FROM prices
+             UNION ALL
+             SELECT (SELECT min(code) FROM prices WHERE code > symbols.code)
+             FROM symbols WHERE code IS NOT NULL
+         )
+         SELECT p.code, name, market, close, close-delta, cap/1e8, volume, amount, shares, day
+         FROM symbols s JOIN prices p ON p.code=s.code AND p.day=(
+             SELECT max(day) FROM prices WHERE code=s.code AND day<=?1
+         )
+         ORDER BY p.day DESC, cap DESC, p.code",
     )?;
     let rows = stmt.query_map([latest], |r| {
         Ok(Listing {
@@ -108,6 +120,7 @@ pub fn catalog(db: &Connection, latest: Option<i64>) -> Result<Vec<Listing>> {
             volume: r.get(6)?,
             amount: r.get(7)?,
             shares: r.get(8)?,
+            time: r.get(9)?,
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -331,6 +344,19 @@ mod tests {
         );
         assert!(candles(&db, "한글", bounds).is_err());
     }
+    #[test]
+    fn catalog_preserves_only_the_last_quote_at_the_requested_date() {
+        let mut db = Connection::open_in_memory().unwrap();
+        db.execute_batch(include_str!("schema.sql")).unwrap();
+        write_session(&mut db, 1, vec![quote("000001", 100), quote("000002", 110)]).unwrap();
+        write_session(&mut db, 2, vec![quote("000002", 105)]).unwrap();
+        write_session(&mut db, 3, vec![quote("000003", 120)]).unwrap();
+        let rows = catalog(&db, Some(2)).unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!((&*rows[0].code, rows[0].time), ("000002", 2));
+        assert_eq!((&*rows[1].code, rows[1].time), ("000001", 1));
+    }
+
     #[test]
     fn an_unpublished_day_is_rechecked_after_a_long_break() {
         let db = Connection::open_in_memory().unwrap();

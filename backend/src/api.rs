@@ -98,13 +98,19 @@ async fn status(State(app): State<App>) -> Result<Json<Status>> {
 struct Catalog {
     status: Status,
     listings: Vec<market::Listing>,
+    archive: Vec<market::Listing>,
 }
 
 async fn catalog(state: State<App>) -> Result<Json<Catalog>> {
     let Json(status) = status(state.clone()).await?;
     let latest = status.snapshot.latest;
-    let listings = state.db.run(move |db| market::catalog(db, latest)).await?;
-    Ok(Json(Catalog { status, listings }))
+    let rows = state.db.run(move |db| market::catalog(db, latest)).await?;
+    let (listings, archive) = rows.into_iter().partition(|row| Some(row.time) == latest);
+    Ok(Json(Catalog {
+        status,
+        listings,
+        archive,
+    }))
 }
 
 async fn benchmarks(

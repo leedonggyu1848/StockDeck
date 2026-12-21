@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { receiptUrl, type Annual, type Filing, type Profile } from '../market/api.ts'
 import type { Listing, Quote } from '../market/catalog.ts'
-import { currentPeriod, getBars } from '../market/data.ts'
+import { getBars } from '../market/data.ts'
 import { day, eok, number, tone, won } from '../market/format.ts'
 import { dayMs } from '../market/series.ts'
 import type { useStock } from '../market/useData.ts'
@@ -66,13 +66,13 @@ function Disclosures({ filings }: { filings: Filing[] }) {
 }
 
 function Overview({ stock, quote, data }: { stock: Listing; quote: Quote; data: Data }) {
-  const latest = currentPeriod().latest
+  const latest = quote.time
   const bars = getBars(stock).filter((b) => b.time > latest - 364 * dayMs)
   const low = Math.min(...bars.map((b) => b.low))
   const high = Math.max(...bars.map((b) => b.high))
   const position =
     high === low ? 50 : Math.min(100, Math.max(0, (100 * (stock.price - low)) / (high - low)))
-  const annual = data.financials.data?.data.at(-1)
+  const annual = data.financials.data?.data.findLast((r) => r.time <= latest)
   const multiple = (value: number | null) =>
     value !== null && value > 0 ? (stock.price / value).toFixed(2) + '배' : '—'
   return (

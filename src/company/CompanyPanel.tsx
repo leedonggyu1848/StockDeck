@@ -6,7 +6,7 @@ import { useState } from 'react'
 import type { Listing } from '../market/catalog.ts'
 import { getBars } from '../market/data.ts'
 import { annualResults, flows, flowTotal, fundamentals, reports } from '../market/company.ts'
-import { change, eok, number, percent, signed, tone, volume, won } from '../market/format.ts'
+import { change, day, eok, number, percent, signed, tone, volume, won } from '../market/format.ts'
 import { StockSearch, Mark } from '../ui/StockSearch.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { Trend } from '../ui/Trend.tsx'
@@ -279,6 +279,9 @@ export function CompanyPanel({ state, update, open }: ViewProps<CompanyState>) {
         </button>
       </div>
       <div className="company-scroll" key={stock.code + section}>
+        {stock.archived && stock.quote && (
+          <p className="empty-message">저장된 마지막 시세 · {day(stock.quote.time)} 기준</p>
+        )}
         <Quote stock={stock} />
         <div className="company-nav" role="tablist" aria-label="회사정보 항목">
           {sections

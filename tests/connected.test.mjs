@@ -6,6 +6,8 @@ import { dayMs } from '../src/market/series.ts'
 import { marketBars, alignHistory, annualHistory, actions } from '../src/market/history.ts'
 import { eventsFor } from '../src/chart/events/events.ts'
 import { defaultEvents } from '../src/chart/events/model.ts'
+import { initialWorkspace } from '../src/workspace/state.ts'
+import { serialize, deserialize } from '../src/workspace/storage.ts'
 
 test('실제 종목 검색과 일·주봉이 원주가를 공유하고 예시 이벤트는 섞이지 않는다', async (t) => {
   const start = Date.UTC(2025, 0, 6)
@@ -103,6 +105,24 @@ test('실적 지표는 접수일 이후에만 표시하고 과거 연도 정정�
     rows.map((row) => row?.year),
     [undefined, 2022, 2022, 2024, 2024, 2024, 2025],
   )
+})
+
+test('최신 시세 목록에서 빠진 종목도 차트, 비교와 채팅을 복원한다', () => {
+  const past = { code: '000123', name: '이전 종목', market: 'KOSPI', time: 1 }
+  const active = { code: '000456', name: '현재 종목', market: 'KOSDAQ', time: 2 }
+  installCatalog([past, active])
+  const state = initialWorkspace()
+  state.panels['tab-chart'].compare = { codes: [past.code], anchor: null }
+  state.panels['tab-chart'].display = { ...state.panels['tab-chart'].display, adjusted: false }
+  state.panels['tab-chat'].questions = [{ stock: findListing(past.code), text: '테스트' }]
+  const saved = serialize(state)
+  installCatalog([active], [past])
+  assert.deepEqual(searchStocks(past.name), [])
+  const restored = deserialize(saved)
+  assert.equal(restored.panels['tab-chart'].stock.archived, true)
+  assert.equal(restored.panels['tab-company'].stock.quote.time, 1)
+  assert.equal(restored.panels['tab-chat'].questions[0].stock.code, past.code)
+  assert.deepEqual(JSON.parse(serialize(restored)), JSON.parse(saved))
 })
 
 test('요청 실패는 명시적으로 노출하고 재시도할 수 있다', async () => {

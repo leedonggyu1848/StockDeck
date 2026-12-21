@@ -17,7 +17,7 @@ export type Status = {
   }
 }
 
-export type Catalog = { status: Status; listings: Quote[] }
+export type Catalog = { status: Status; listings: Quote[]; archive: Quote[] }
 export type Cached<T> = { updated: number; warning: string | null; data: T }
 export type Filing = { time: number; title: string; filer: string; receipt: string }
 export type Profile = {

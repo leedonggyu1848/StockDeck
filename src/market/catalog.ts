@@ -1,4 +1,5 @@
 export type Quote = {
+  time: number
   code: string
   name: string
   market: 'KOSPI' | 'KOSDAQ'
@@ -23,6 +24,7 @@ export type Listing = {
   // 시가총액, 연간 매출, 영업이익 단위는 억 원
   capitalization: number
   quote?: Quote
+  archived?: boolean
 }
 
 type SampleListing = Listing & {
@@ -337,22 +339,25 @@ export function sampleDetails(stock: Listing) {
   return sample
 }
 
-export function installCatalog(quotes: Quote[]) {
+export function installCatalog(quotes: Quote[], archive: Quote[] = []) {
   if (!quotes.length) throw Error('저장된 KRX 시세가 없어요.')
   const palette = ['#4961cd', '#278391', '#b05370', '#9762cc', '#298763', '#cf7434']
-  listings = quotes.map((quote, i) => {
+  const all = [...quotes, ...archive].map((quote, i) => {
     const logo = samples.find((s) => s.code === quote.code)
     return {
       ...quote,
       quote,
+      archived: i >= quotes.length,
       alias: logo?.alias ?? '',
       mark: logo?.mark ?? quote.name.charAt(0),
       color: logo?.color ?? palette[i % palette.length] ?? '#4961cd',
       sector: '',
     }
   })
-  byCode = new Map(listings.map((stock) => [stock.code, stock]))
-  samsung = byCode.get('005930') ?? listings[0]!
+  // 검색과 전체 종목 분석은 최신 거래일 기준, 과거 시세는 저장한 탭의 복원에만 사용한다.
+  listings = all.slice(0, quotes.length)
+  byCode = new Map(all.map((stock) => [stock.code, stock]))
+  samsung = listings.find((s) => s.code === '005930') ?? listings[0]!
   index = makeIndex()
 }
 

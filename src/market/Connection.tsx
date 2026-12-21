@@ -17,7 +17,9 @@ export function Connection({ children }: { children: ReactNode }) {
     let timer: number
     async function load() {
       try {
-        const { listings, status } = await api<Catalog>('market', { signal: controller.signal })
+        const { listings, archive, status } = await api<Catalog>('market', {
+          signal: controller.signal,
+        })
         if (controller.signal.aborted) return
         const { oldest, latest, sync } = status
         if (oldest === null || latest === null || !listings.length) {
@@ -26,7 +28,7 @@ export function Connection({ children }: { children: ReactNode }) {
           timer = window.setTimeout(load, 1500)
           return
         }
-        installCatalog(listings)
+        installCatalog(listings, archive)
         setPeriod({ oldest, latest })
         setReady(true)
       } catch (e) {
