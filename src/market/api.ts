@@ -32,6 +32,18 @@ export type Profile = {
   homepage: string
   filings: Filing[]
 }
+export type StockInfo = {
+  englishName: string
+  isinCode: string
+  listDate: string | null
+  isCommonShare: boolean
+  securityType: string
+  koreanMarketDetail: {
+    nxtSupported: boolean
+    krxTradingSuspended: boolean
+    nxtTradingSuspended: boolean
+  } | null
+}
 export type StockFlow = {
   time: number
   foreign: number | null

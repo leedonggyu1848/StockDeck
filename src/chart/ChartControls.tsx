@@ -1,3 +1,4 @@
+import { LivePrice } from '../market/LivePrice.tsx'
 import { MinutePeriod } from './MinutePeriod.tsx'
 import { hasToss } from '../market/data.ts'
 import { live } from '../market/mode.ts'
@@ -293,6 +294,9 @@ export function ChartFooter({
       />
       <IconButton icon="reset" label="최신 봉으로 초기화" onClick={() => changeView(resetView)} />
       <IconButton icon="calendar" label="날짜로 이동" onClick={() => show('date')} />
+      {hasToss && state.stock.quote && !state.stock.archived && (
+        <LivePrice code={state.stock.code} />
+      )}
       <small className="push chart-range">
         {help ? help + ' · Esc로 종료' : first && last && day(first.time) + ' – ' + day(last.time)}
       </small>

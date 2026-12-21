@@ -212,3 +212,33 @@ hr {
   text-align: center;
   color: var(--muted);
 }
+
+.live-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 0;
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.live-price i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dim);
+}
+.live-price i[data-active='true'] {
+  background: #1aae96;
+}
+.live-price b,
+.quote-main .live-price b {
+  font-size: 12px;
+  color: var(--text);
+}
+@container (max-width:660px) {
+  .chart-footer .live-price {
+    display: none;
+  }
+}

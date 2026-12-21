@@ -1,13 +1,24 @@
-import type { FlowHistory } from './api.ts'
+import type { FlowHistory, StockInfo } from './api.ts'
 import { api, message, type Annual, type Bounds, type Cached, type Profile } from './api.ts'
 import type { Listing } from './catalog.ts'
 import { getBars as sampleBars } from './mock.ts'
-import { aggregate, dayMs, isIntraday, tradingDay, type Bar, type Interval } from './series.ts'
+import {
+  aggregate,
+  dayMs,
+  isIntraday,
+  kstOffset,
+  minuteMs,
+  tradingDay,
+  type Bar,
+  type Interval,
+} from './series.ts'
 
 type Load<T> = { data?: T; error?: string; loading: boolean; progress?: string; version: number }
 
 // 같은 종목을 바라보는 여러 창의 요청과 결과를 공유한다.
-export function resource<T>(request: (progress: (label: string) => void) => Promise<T>) {
+export function resource<T>(
+  request: (progress: (label: string) => void, previous?: T) => Promise<T>,
+) {
   let state: Load<T> = { loading: false, version: 0 }
   const listeners = new Set<() => void>()
   function change(next: Load<T>) {
@@ -22,7 +33,7 @@ export function resource<T>(request: (progress: (label: string) => void) => Prom
     request((progress) => {
       if (watched && !listeners.size) throw Error('조회가 중단됐어요.')
       change({ ...state, progress })
-    }).then(
+    }, state.data).then(
       (data) => change({ data, loading: false, version }),
       (error) => change({ data: state.data, error: message(error), loading: false, version }),
     )
@@ -80,6 +91,7 @@ function stockResources(code: string) {
         ['월', aggregate(daily, '월')],
       ])
     }),
+    info: resource(() => api<StockInfo>(path + 'info')),
     flows: resource(() => fetchFlows(code, flowStart())),
     profile: resource(() => api<Cached<Profile>>(path + 'company')),
     financials: resource(() => api<Cached<Annual[]>>(path + 'financials')),
@@ -116,6 +128,39 @@ export function flowSource(code: string, from?: number) {
 type Series = Map<Interval, readonly Bar[]>
 const seriesCache = new Map<string, Resource<Series>>()
 
+// 체결 스트림은 현재가에만 쓴다. 로컬 분석과의 일치를 위해 완료된 분봉은 공급자에서 다시 읽는다.
+export function inSession(time: number) {
+  const date = new Date(time + kstOffset)
+  const minute = date.getUTCHours() * 60 + date.getUTCMinutes()
+  return date.getUTCDay() >= 1 && date.getUTCDay() <= 5 && minute >= 8 * 60 && minute <= 20 * 60 + 1
+}
+
+function refreshMinutes(source: Resource<Series>): Resource<Series> {
+  let timer: number | undefined
+  function schedule() {
+    // 매 분 5초에 방금 종료된 분봉을 요청한다.
+    const now = Date.now()
+    const wait = minuteMs - ((now - 5000) % minuteMs)
+    timer = window.setTimeout(() => {
+      if (tradingDay(Date.now()) !== today) return
+      if (inSession(Date.now()) && !document.hidden && !document.querySelector('dialog[open]'))
+        source.refresh()
+      schedule()
+    }, wait)
+  }
+  return {
+    ...source,
+    subscribe(fn) {
+      if (!source.active()) schedule()
+      const stop = source.subscribe(fn)
+      return () => {
+        stop()
+        if (!source.active()) clearTimeout(timer)
+      }
+    },
+  }
+}
+
 // 분봉은 긴 구간도 일주일씩 나눠 받아 지나간 페이지를 SQLite에서 재사용한다.
 // 같은 종목·같은 기준의 네 주기는 한 번 받은 1분봉을 공유한다.
 export function priceSource(
@@ -135,12 +180,14 @@ export function priceSource(
     if (seriesCache.size < 20) break
     if (!item.active() && !item.read().loading) seriesCache.delete(id)
   }
-  const source = resource<Series>(async (progress) => {
-    const raw: Bar[] = []
+  const source = resource<Series>(async (progress, previous) => {
+    const prior = minute && latest === today ? previous?.get('1분') : undefined
+    const begin = prior ? latest : oldest
+    const raw: Bar[] = prior?.filter((b) => tradingDay(b.time) < latest) ?? []
     const days = minute ? 7 : 3660
-    const count = Math.ceil(((latest - oldest) / dayMs + 1) / days)
+    const count = Math.ceil(((latest - begin) / dayMs + 1) / days)
     for (let i = 0; i < count; i++) {
-      const first = oldest + i * days * dayMs
+      const first = begin + i * days * dayMs
       const last = Math.min(latest, first + (days - 1) * dayMs)
       progress(count > 1 ? i + 1 + ' / ' + count + ' 구간' : '')
       const params = new URLSearchParams({
@@ -163,8 +210,9 @@ export function priceSource(
     }
     return data
   })
-  seriesCache.set(key, source)
-  return source
+  const result = minute && latest === today ? refreshMinutes(source) : source
+  seriesCache.set(key, result)
+  return result
 }
 
 const empty: readonly Bar[] = []

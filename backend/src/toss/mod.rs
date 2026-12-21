@@ -2,6 +2,7 @@ mod client;
 mod flows;
 mod quotes;
 mod series;
+mod stream;
 pub(crate) use series::stored_bars;
 
 use crate::{
@@ -17,14 +18,20 @@ use std::sync::Arc;
 pub struct Toss {
     db: Db,
     http: Arc<Transport>,
+    feed: stream::Hub,
 }
 
 impl Toss {
     pub fn new(db: Db, http: reqwest::Client, credentials: Option<(String, String)>) -> Self {
+        let http = Arc::new(Transport::new(http, credentials));
         Self {
             db,
-            http: Arc::new(Transport::new(http, credentials)),
+            feed: stream::Hub::new(http.clone()),
+            http,
         }
+    }
+    pub fn stop(&self) {
+        self.feed.stop();
     }
     pub fn configured(&self) -> bool {
         self.http.configured()
@@ -41,6 +48,7 @@ fn check_stock(code: &str) -> Result<()> {
 
 pub fn routes() -> Router<App> {
     Router::new()
+        .route("/stream", get(stream::subscribe))
         .route("/stocks/{code}/price", get(quotes::price))
         .route("/stocks/{code}/orderbook", get(quotes::orderbook))
         .route("/stocks/{code}/info", get(quotes::info))

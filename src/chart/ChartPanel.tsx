@@ -75,6 +75,11 @@ export function ChartPanel(props: Props) {
         </button>
       )}
 
+      {candles.error && !!candles.data?.get(interval)?.length && (
+        <button role="alert" onClick={candles.retry}>
+          {candles.error} · 다시 시도
+        </button>
+      )}
       {stock.quote && !candles.data?.get(interval)?.length ? (
         <div className="chart-panel">
           <div className="chart-tools row">
@@ -111,8 +116,11 @@ export function ChartPanel(props: Props) {
               <>
                 {candles.error} <button onClick={candles.retry}>다시 시도</button>
               </>
-            ) : candles.data ? (
-              '저장된 기간에 거래가 있는 봉이 없어요.'
+            ) : candles.data && !candles.loading ? (
+              <>
+                저장된 기간에 거래가 있는 봉이 없어요.{' '}
+                <button onClick={candles.retry}>다시 시도</button>
+              </>
             ) : (
               sourceLabel(interval, display.adjusted) + ' 불러오는 중… ' + (candles.progress ?? '')
             )}

@@ -43,6 +43,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let dart = dart::Dart::new(db.clone(), dart);
     let market = Market::new(db.clone(), krx, config.days);
     market.refresh(None).map_err(|e| e.message())?;
+    let streams = toss.clone();
     let app = api::router(api::App {
         db,
         market,
@@ -50,8 +51,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         toss,
     });
     axum::serve(listener, app)
-        .with_graceful_shutdown(async {
+        .with_graceful_shutdown(async move {
             shutdown_signal().await;
+            streams.stop();
             info!("StockDeck stopping");
         })
         .await?;

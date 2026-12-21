@@ -1,3 +1,4 @@
+import { LivePrice } from '../market/LivePrice.tsx'
 import { Metrics } from './Metrics.tsx'
 import { CompanyData } from './CompanyData.tsx'
 import { useStock } from '../market/useData.ts'
@@ -33,11 +34,13 @@ function Quote({ stock }: Props) {
           </small>
         </div>
         <div className="row">
+          {stock.quote && hasToss && <small>KRX {day(stock.quote.time).slice(5)}</small>}
           <strong>{won(stock.price)}</strong>
           <span className={tone(delta)}>
             {signed(delta)}원 ({percent(change(stock))})
           </span>
         </div>
+        {stock.quote && hasToss && !stock.archived && <LivePrice code={stock.code} />}
       </div>
       {trend.length > 1 && (
         <div className="spark push" title="최근 45거래일">
@@ -263,9 +266,12 @@ const views = {
 
 export function CompanyPanel({ state, update, open }: ViewProps<CompanyState>) {
   const { stock } = state
-  const section =
-    stock.quote && state.section === '수급' && (!hasToss || stock.archived) ? '개요' : state.section
-  const Content = views[section]
+  const showToss = !!stock.quote && hasToss && !stock.archived
+  const available = sections.filter((name) =>
+    name === '호가' ? showToss : name !== '수급' || !stock.quote || showToss,
+  )
+  const section = available.includes(state.section) ? state.section : '개요'
+  const Content = section === '호가' ? Overview : views[section]
   const data = useStock(stock.code)
   return (
     <div className="company-panel">
@@ -286,18 +292,16 @@ export function CompanyPanel({ state, update, open }: ViewProps<CompanyState>) {
         )}
         <Quote stock={stock} />
         <div className="company-nav" role="tablist" aria-label="회사정보 항목">
-          {sections
-            .filter((name) => !stock.quote || name !== '수급' || (hasToss && !stock.archived))
-            .map((name) => (
-              <button
-                role="tab"
-                key={name}
-                aria-selected={name === section}
-                onClick={() => update({ ...state, section: name })}
-              >
-                {stock.quote && name === '뉴스·공시' ? '공시' : name}
-              </button>
-            ))}
+          {available.map((name) => (
+            <button
+              role="tab"
+              key={name}
+              aria-selected={name === section}
+              onClick={() => update({ ...state, section: name })}
+            >
+              {stock.quote && name === '뉴스·공시' ? '공시' : name}
+            </button>
+          ))}
         </div>
         <div className="company-content" role="tabpanel">
           {stock.quote ? (

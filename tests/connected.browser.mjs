@@ -10,7 +10,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { chromium } from 'playwright-core'
 import { backtest, strategies } from '../src/chart/analysis/backtest.ts'
 import { parseFormula } from '../src/chart/studies/formula.ts'
-import { aggregate, dayMs } from '../src/market/series.ts'
+import { aggregate, dayMs, tradingDay } from '../src/market/series.ts'
 
 let dataDir, server, browser, root
 const start = Date.UTC(2025, 0, 6)
@@ -66,6 +66,14 @@ async function seed() {
     )
     price.run('000003', time, 'KOSDAQ', '거래정지종목', 0, 0, 0, 1000, 0, 0, 0, 1000, 1)
     previous = close
+  }
+  // 외부 인증 없이도 1분봉에서 서버 체결 계산까지 검증한다.
+  const today = tradingDay(Date.now())
+  const insert = db.prepare('INSERT INTO toss_sessions VALUES (?,?,0,?,unixepoch()+120,?)')
+  for (let day = today - 6 * dayMs; day <= today; day += dayMs) {
+    const rows = daily.map((bar, i) => ({ ...bar, time: day + i * 60_000 }))
+    for (const code of ['005930', 'KOSPI'])
+      insert.run(code, 1, day, JSON.stringify(day === today ? [] : rows))
   }
   const profile = {
     name: '테스트 주식회사',
@@ -336,4 +344,131 @@ test('시세가 하나도 없을 때 키 오류를 알리고 사용자가 선택
   assert.equal(await p.locator('canvas').count(), 0)
   await p.getByText('예시 데이터로 열기').click()
   await p.getByText('목데이터', { exact: false }).waitFor()
+})
+
+test('토스증권 체결·호가를 창끼리 공유하고 수급 단위 및 분봉 서버 분석을 유지한다', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1500, height: 920 } })
+  page.setDefaultTimeout(8000)
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  t.after(async () => {
+    await page.close()
+    assert.deepEqual(errors, [])
+  })
+  await page.route('**/api/v1/market', async (route) => {
+    const response = await route.fetch()
+    const json = await response.json()
+    json.status.tossConfigured = true
+    await route.fulfill({ json })
+  })
+  const timestamp = '2026-09-02T09:12:00+09:00'
+  let reads = 0
+  await page.route('**/api/v1/stocks/005930/price', (route) => {
+    reads++
+    return route.fulfill({ json: { lastPrice: '12345', timestamp } })
+  })
+  await page.route('**/api/v1/stocks/005930/orderbook', (route) =>
+    route.fulfill({
+      json: {
+        timestamp,
+        asks: [
+          { price: '12500', volume: '81' },
+          { price: '12600', volume: '18' },
+        ],
+        bids: [{ price: '12400', volume: '13' }],
+      },
+    }),
+  )
+  await page.route('**/api/v1/stocks/005930/flows?*', (route) =>
+    route.fulfill({
+      json: {
+        records: [
+          {
+            time: latest,
+            retail: 13,
+            foreign: 21,
+            institute: -34,
+            credit: null,
+            shortRatio: 2.51,
+            loan: 242,
+          },
+        ],
+        warnings: [],
+      },
+    }),
+  )
+  await page.route('**/api/v1/series/005930?*adjusted=true*', (route) =>
+    route.fulfill({ json: daily }),
+  )
+  await page.addInitScript(() => {
+    window.EventSource = class {
+      constructor(url) {
+        this.url = url
+        this.emit = (data) => this.onmessage({ data: JSON.stringify(data) })
+        window.feed = this
+        setTimeout(
+          () =>
+            this.emit({ kind: 'state', subscribed: ['trade:kr:005930', 'orderbook:kr:005930'] }),
+          0,
+        )
+      }
+      close() {}
+    }
+  })
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  const tab = (name) => page.getByRole('tab', { name, exact: true })
+  await page.goto(root)
+  await page.locator('.live-price i[data-active="true"]').first().waitFor()
+  assert.equal(reads, 1)
+  await tab('호가').click()
+  await page.locator('.book-table').waitFor()
+  assert.equal(await page.locator('.book-table .price').first().textContent(), '12,500')
+  await page.waitForFunction(() => window.feed.url.endsWith('book=005930'))
+  await page.evaluate(() => {
+    const timestamp = '2026-09-02T09:12:43+09:00'
+    window.feed.emit({ kind: 'trade', code: '005930', timestamp, price: '12510' })
+    window.feed.emit({
+      kind: 'book',
+      code: '005930',
+      book: { timestamp, asks: [], bids: [{ price: '12510', volume: '56' }] },
+    })
+  })
+  await page.locator('.book-table .bid.price').getByText('12,510', { exact: true }).waitFor()
+  await page.locator('.company-panel .live-price').click()
+  await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll('.live-price b')].filter((b) => b.textContent === '12,510원')
+        .length === 2,
+  )
+  assert.equal(reads, 2)
+  await page.evaluate(() => window.feed.onerror())
+  await page.locator('.book-status').getByText(/15초/).waitFor()
+  await tab('수급').click()
+  await page.locator('.stock-trends').getByText('2.51%').waitFor()
+  assert.match(await page.locator('.trend-details').innerText(), /242억원/)
+  assert.match(await page.locator('.flow-cards').innerText(), /\+21/)
+  await button('5분').click()
+  await button('분봉 조회 기간').waitFor()
+  await page.locator('canvas[tabindex]').waitFor()
+  const sent = page.waitForRequest('**/api/v1/backtest')
+  await button('현재 구간 백테스트').click()
+  const dialog = page.locator('dialog')
+  await dialog.getByLabel('매수 조건').fill('1')
+  await dialog.getByLabel('매도 조건').fill('0')
+  await button('체결 1건 차트에 표시').waitFor()
+  const selection = (await sent).postDataJSON().selection
+  assert.equal(selection.interval, '5분')
+  assert.equal(selection.expected, 288)
+  await page.keyboard.press('Escape')
+  await button('종목 비교').click()
+  await button('KOSPI 지수').click()
+  await page.locator('.compare-table tbody button').waitFor()
+  await button('차트 보기').click()
+  await button('일').click()
+  await button('차트 유형').click()
+  await page.getByRole('checkbox', { name: '수정주가' }).click()
+  await page
+    .locator('.chart-legend')
+    .getByText(/수정주가/)
+    .waitFor()
 })

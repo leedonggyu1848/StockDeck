@@ -1,8 +1,10 @@
+import { OrderBook } from './OrderBook.tsx'
+import { useResource } from '../market/useData.ts'
 import { Investors } from './Investors.tsx'
 import { useState } from 'react'
 import { receiptUrl, type Annual, type Filing, type Profile } from '../market/api.ts'
 import type { Listing, Quote } from '../market/catalog.ts'
-import { getBars } from '../market/data.ts'
+import { getBars, resources, hasToss } from '../market/data.ts'
 import { day, eok, number, tone, won } from '../market/format.ts'
 import { dayMs } from '../market/series.ts'
 import type { StockData } from '../market/useData.ts'
@@ -127,6 +129,54 @@ const money = (n: number | null) => (n === null ? '—' : won(n))
 const ratio = (n: number | null) => (n === null ? '—' : n.toFixed(2) + '%')
 const earnings = (n: number | null) => (n === null ? '—' : number(n))
 
+function ListingDetails({ code }: { code: string }) {
+  const { data, error, retry } = useResource(resources(code).info, true)
+  if (!data)
+    return (
+      <p>
+        {error ? (
+          <>
+            {error} <button onClick={retry}>다시 시도</button>
+          </>
+        ) : (
+          '상장 정보 조회 중…'
+        )}
+      </p>
+    )
+  const detail = data.koreanMarketDetail
+  return (
+    <section className="listing-details">
+      <h3>
+        상장 정보 <small>토스증권 · {data.isinCode}</small>
+      </h3>
+      <Metrics
+        items={[
+          ['상장일', data.listDate?.replaceAll('-', '.') ?? '—'],
+          [
+            '주식 구분',
+            data.isCommonShare
+              ? '보통주'
+              : data.securityType === 'STOCK'
+                ? '보통주 외'
+                : data.securityType,
+          ],
+          ['KRX', !detail ? '—' : detail.krxTradingSuspended ? '거래 정지' : '정상'],
+          [
+            'NXT',
+            !detail
+              ? '—'
+              : !detail.nxtSupported
+                ? '미지원'
+                : detail.nxtTradingSuspended
+                  ? '거래 정지'
+                  : '대상 종목',
+          ],
+        ]}
+      />
+    </section>
+  )
+}
+
 function CompanyProfile({ profile: p }: { profile: Profile }) {
   return (
     <>
@@ -233,6 +283,7 @@ export function CompanyData({
   section: CompanyState['section']
   data: StockData
 }) {
+  if (section === '호가') return <OrderBook code={stock.code} />
   if (section === '수급') return <Investors stock={stock} />
   if (section === '개요') return <Overview stock={stock} quote={quote} data={data} />
   if (section === '재무')
@@ -246,6 +297,7 @@ export function CompanyData({
   return (
     <>
       <Notice state={data.profile} />
+      {section === '기업정보' && hasToss && !stock.archived && <ListingDetails code={stock.code} />}
       {profile &&
         (section === '기업정보' ? (
           <CompanyProfile profile={profile} />

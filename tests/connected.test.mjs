@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { installCatalog, searchStocks, findListing } from '../src/market/catalog.ts'
-import { getBars, resource, resources, setPeriod } from '../src/market/data.ts'
+import { getBars, inSession, resource, resources, setPeriod } from '../src/market/data.ts'
 import { dayMs } from '../src/market/series.ts'
 import { marketBars, alignHistory, annualHistory, actions } from '../src/market/history.ts'
 import { eventsFor } from '../src/chart/events/events.ts'
@@ -230,4 +230,16 @@ test('일별 투자자 수급은 주 단위로 누적하고 미공개 잔고를 
   assert.deepEqual(values[4].lines[0], [null, null, null])
   const intraday = calculate(bars, studies, stock, '5분', undefined, rows)
   assert.deepEqual(intraday[0].lines[0], [null, -20, -15])
+})
+
+test('장중 갱신은 한국 평일 장전 거래부터 장후 마감 직후까지 동작한다', () => {
+  for (const [date, ok] of [
+    ['2026-12-21T07:59', false],
+    ['2026-12-21T08:00', true],
+    ['2026-12-21T20:01', true],
+    ['2026-12-21T20:02', false],
+    ['2026-12-20T10:05', false],
+  ]) {
+    assert.equal(inSession(Date.parse(date + ':00+09:00')), ok)
+  }
 })

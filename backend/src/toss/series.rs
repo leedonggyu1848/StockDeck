@@ -211,7 +211,8 @@ fn missing(db: &Connection, symbol: &str, w: Window) -> Result<Option<Window>> {
         } else {
             7 * 86_400
         };
-        if now - updated < ttl {
+        let new_minute = w.minute && day == today && now / 60 > updated / 60;
+        if !new_minute && now - updated < ttl {
             fresh.insert(day);
         }
     }

@@ -430,3 +430,67 @@
   color: var(--accent);
   background: var(--field);
 }
+
+.listing-details {
+  margin-bottom: 16px;
+}
+.book-status {
+  margin: 6px 0 10px;
+  gap: 6px;
+}
+.book-status button {
+  font-size: 11px;
+  color: var(--accent);
+}
+.company-content table.book-table {
+  font-variant-numeric: tabular-nums;
+  table-layout: fixed;
+}
+.company-content .book-table :is(td, th) {
+  padding: 5px 2px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.book-table .ask {
+  --book: var(--blue);
+}
+.book-table .bid {
+  --book: var(--red);
+}
+.book-table tbody .price {
+  color: var(--book);
+  background: color-mix(in srgb, var(--book) 9%, transparent);
+  font-weight: 600;
+}
+.book-table td {
+  position: relative;
+}
+.book-table td i {
+  position: absolute;
+  inset-block: 1px;
+  background: var(--book);
+  opacity: 0.15;
+}
+.book-table .ask i {
+  right: 0;
+}
+.book-table .bid i {
+  left: 0;
+}
+.book-table tfoot {
+  background: var(--field);
+  font-weight: 600;
+}
+.book-table tfoot th {
+  font-size: 10px;
+}
+@container (max-width:380px) {
+  .company-panel .company-nav {
+    gap: 2%;
+    justify-content: space-between;
+  }
+  .company-content .book-table :is(td, th) {
+    padding: 4px 1px;
+    font-size: 11px;
+  }
+}
