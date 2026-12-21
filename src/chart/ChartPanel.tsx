@@ -1,3 +1,4 @@
+import { findListing } from '../market/catalog.ts'
 import { useEvents } from './events/useEvents.tsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -99,6 +100,22 @@ export function ChartPanel({ state, update, open, theme }: Props) {
       {events.dialogs}
       {range && (
         <RangeDialog
+          locate={(match) => {
+            const result = findListing(match.code)
+            if (!result) return
+            const total = marketBars(result, interval, state.display.adjusted).length
+            const window = viewport(
+              { count: match.to - match.from + 1, offset: total - match.to - 1 },
+              total,
+            )
+            setRange(null)
+            open({
+              ...state,
+              ...window,
+              stock: result,
+              display: { ...state.display, ...autoPrice },
+            })
+          }}
           events={events.items}
           note={events.create}
           mark={events.mark}

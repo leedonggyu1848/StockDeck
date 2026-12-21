@@ -66,3 +66,31 @@ test('주봉에 포함된 이벤트와 노트 위치, 다른 봉 주기의 체�
   )
   assert.equal(eventGroups(g, g.events).flatMap((v) => v.items).length, g.events.length)
 })
+
+test('유사 패턴은 선택 시작 전 확정된 사례만 점수순으로 수집하고 동일 종목 기간이 겹치지 않는다', async () => {
+  const { searchPatterns, pearson } = await import('../src/chart/analysis/patterns.ts')
+  assert.ok(Math.abs(pearson([1, 2, 3], [6, 5, 4]) + 1) < 1e-8)
+  assert.equal(pearson([1, 1, 1], [4, 5, 6]), 0)
+  const query = {
+    code: samsung.code,
+    interval: '일',
+    adjusted: true,
+    range: [2300, 2349],
+    horizon: 10,
+    volumeWeight: 0.25,
+    all: true,
+  }
+  const rows = searchPatterns(query)
+  assert.equal(rows.length, 30)
+  assert.ok(new Set(rows.map((r) => r.code)).size > 1)
+  rows.forEach((row, i) => {
+    assert.ok(row.score > 0 && row.score <= 100)
+    assert.ok(row.to + query.horizon < query.range[0])
+    assert.ok(!i || row.score <= rows[i - 1].score)
+    for (const other of rows.slice(0, i)) {
+      if (other.code === row.code) assert.ok(other.from > row.to || row.from > other.to)
+    }
+  })
+  assert.ok(searchPatterns({ ...query, all: false }).every((r) => r.code === samsung.code))
+  assert.deepEqual(searchPatterns({ ...query, range: [0, 20] }), [])
+})

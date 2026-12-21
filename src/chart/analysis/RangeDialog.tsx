@@ -1,3 +1,5 @@
+import { PatternSearch } from './PatternSearch.tsx'
+import type { Match } from './patterns.ts'
 import { useState } from 'react'
 import { Backtest } from './Backtest.tsx'
 import type { Fill } from './backtest.ts'
@@ -41,6 +43,7 @@ export function Summary({ bars }: { bars: readonly Bar[] }) {
 }
 
 type Props = {
+  locate: (m: Match) => void
   events: readonly ChartEvent[]
   mark: (fills: Fill[]) => void
   note: (a: number, b: number) => void
@@ -49,7 +52,7 @@ type Props = {
   range: Period
   close: () => void
 }
-export function RangeDialog({ chart, bars, range, close, mark, events, note }: Props) {
+export function RangeDialog({ chart, bars, range, close, mark, events, note, locate }: Props) {
   const [tab, setTab] = useState('통계')
   const [a, b] = range
   const selected = bars.slice(a, b + 1)
@@ -82,7 +85,7 @@ export function RangeDialog({ chart, bars, range, close, mark, events, note }: P
           </button>
         </div>
         <div className="dialog-tabs">
-          {['통계', '백테스트', '관련 뉴스·공시'].map((key) => (
+          {['통계', '백테스트', '유사 패턴', '관련 뉴스·공시'].map((key) => (
             <button key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>
               {key}
             </button>
@@ -110,6 +113,7 @@ export function RangeDialog({ chart, bars, range, close, mark, events, note }: P
             }}
           />
         )}
+        {tab === '유사 패턴' && <PatternSearch chart={chart} range={range} locate={locate} />}
         {tab === '관련 뉴스·공시' && (
           <EventList
             items={events.filter(
