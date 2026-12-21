@@ -1,0 +1,294 @@
+use crate::{
+    dates::{self, stamp},
+    db::{Db, valid_code},
+    error::{Error, Result},
+    krx::{self, Quote},
+    net::Provider,
+};
+use chrono::{Datelike, Duration, NaiveDate, Utc};
+use rusqlite::{Connection, params};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::HashSet,
+    sync::{Arc, RwLock},
+};
+use tracing::{debug, info, warn};
+
+#[derive(Clone)]
+pub struct Market {
+    db: Db,
+    krx: Provider,
+    days: u32,
+    progress: Arc<RwLock<Progress>>,
+}
+
+#[derive(Default, Copy, Clone, Serialize)]
+pub struct Progress {
+    pub running: bool,
+    completed: usize,
+    total: usize,
+    error: Option<&'static str>,
+}
+
+#[derive(Serialize)]
+pub struct Snapshot {
+    pub oldest: Option<i64>,
+    pub latest: Option<i64>,
+    pub sessions: i64,
+}
+
+#[derive(Serialize)]
+pub struct Listing {
+    code: String,
+    name: String,
+    market: String,
+    price: i64,
+    previous: i64,
+    capitalization: f64,
+    volume: i64,
+    amount: i64,
+    shares: i64,
+}
+
+#[derive(Debug, Serialize, Clone)]
+pub struct Candle {
+    pub time: i64,
+    pub open: i64,
+    pub high: i64,
+    pub low: i64,
+    pub close: i64,
+    pub volume: i64,
+    pub amount: i64,
+    pub cap: i64,
+    pub shares: i64,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+pub struct Bounds {
+    pub oldest: i64,
+    pub latest: i64,
+}
+
+pub fn snapshot(db: &Connection) -> Result<Snapshot> {
+    Ok(db.query_row(
+        "SELECT min(day),max(day),count(*) FROM sessions WHERE count>0",
+        [],
+        |r| {
+            Ok(Snapshot {
+                oldest: r.get(0)?,
+                latest: r.get(1)?,
+                sessions: r.get(2)?,
+            })
+        },
+    )?)
+}
+
+pub fn catalog(db: &Connection, latest: Option<i64>) -> Result<Vec<Listing>> {
+    let mut stmt=db.prepare("SELECT code,name,market,close,close-delta,cap/1e8,volume,amount,shares FROM prices WHERE day=? ORDER BY cap DESC,code")?;
+    let rows = stmt.query_map([latest], |r| {
+        Ok(Listing {
+            code: r.get(0)?,
+            name: r.get(1)?,
+            market: r.get(2)?,
+            price: r.get(3)?,
+            previous: r.get(4)?,
+            capitalization: r.get(5)?,
+            volume: r.get(6)?,
+            amount: r.get(7)?,
+            shares: r.get(8)?,
+        })
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+// 거래정지 때의 0원 시가는 종목 목록에만 남기고 봉·체결 대상에서 제외한다.
+pub fn candles(db: &Connection, code: &str, bounds: Bounds) -> Result<Vec<Candle>> {
+    if !valid_code(code) || bounds.oldest > bounds.latest {
+        return Err(Error::BadRequest);
+    }
+    let mut stmt=db.prepare("SELECT day,open,high,low,close,volume,amount,cap,shares FROM prices WHERE code=? AND day BETWEEN ? AND ? AND open>0 AND low>0 AND high>0 AND close>0 AND volume>0 ORDER BY day")?;
+    let rows = stmt.query_map(params![code, bounds.oldest, bounds.latest], |r| {
+        Ok(Candle {
+            time: r.get(0)?,
+            open: r.get(1)?,
+            high: r.get(2)?,
+            low: r.get(3)?,
+            close: r.get(4)?,
+            volume: r.get(5)?,
+            amount: r.get(6)?,
+            cap: r.get(7)?,
+            shares: r.get(8)?,
+        })
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+fn write_session(db: &mut Connection, day: i64, quotes: Vec<Quote>) -> Result<()> {
+    let tx = db.transaction()?;
+    let count = quotes.len();
+    let mut stmt=tx.prepare("INSERT INTO prices (code,day,market,name,open,high,low,close,delta,volume,amount,cap,shares) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")?;
+    for q in quotes {
+        stmt.execute(params![
+            q.code, day, q.market, q.name, q.open, q.high, q.low, q.close, q.delta, q.volume,
+            q.amount, q.cap, q.shares
+        ])?;
+    }
+    drop(stmt);
+    tx.execute(
+        "INSERT OR REPLACE INTO sessions(day,count,checked) VALUES(?,?,unixepoch())",
+        params![day, count as i64],
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
+impl Market {
+    pub fn new(db: Db, krx: Provider, days: u32) -> Self {
+        Self {
+            db,
+            krx,
+            days,
+            progress: Default::default(),
+        }
+    }
+    pub fn progress(&self) -> Progress {
+        *self.progress.read().unwrap()
+    }
+
+    pub fn refresh(&self) -> Result<()> {
+        let mut state = self.progress.write().unwrap();
+        if state.running {
+            return Err(Error::Busy);
+        }
+        *state = Progress {
+            running: true,
+            ..Progress::default()
+        };
+        let task = self.clone();
+        tokio::spawn(async move {
+            let result = task.import().await;
+            let mut progress = task.progress.write().unwrap();
+            progress.running = false;
+            if let Err(e) = result {
+                warn!(error=?e,completed=progress.completed,"KRX sync paused");
+                progress.error = Some(e.message());
+            } else {
+                info!(completed = progress.completed, "KRX sync complete");
+            }
+        });
+        Ok(())
+    }
+
+    async fn missing_days(&self, today: NaiveDate) -> Result<Vec<NaiveDate>> {
+        // 휴장일도 저장한다. 최근 미공개 응답만 재확인한다.
+        let known = self
+            .db
+            .run(move |db| {
+                let mut stmt =
+                    db.prepare("SELECT day FROM sessions WHERE count>0 OR checked>=? OR day<?")?;
+                let rows = stmt.query_map(
+                    params![
+                        Utc::now().timestamp() - 900,
+                        stamp(today - Duration::days(7))
+                    ],
+                    |r| r.get::<_, i64>(0),
+                )?;
+                Ok(rows.collect::<rusqlite::Result<HashSet<_>>>()?)
+            })
+            .await?;
+        Ok((0..self.days)
+            .map(|i| today - Duration::days(i.into()))
+            .filter(|d| d.weekday().number_from_monday() <= 5 && !known.contains(&stamp(*d)))
+            .collect())
+    }
+
+    async fn import(&self) -> Result<()> {
+        if !self.krx.configured() {
+            return Err(Error::MissingKey);
+        }
+        let dates = self.missing_days(dates::today()).await?;
+        self.progress.write().unwrap().total = dates.len();
+        info!(pending = dates.len(), days = self.days, "KRX sync started");
+        for (i, date) in dates.into_iter().enumerate() {
+            let quotes = krx::quotes(&self.krx, date)
+                .await
+                .inspect_err(|error| warn!(%date,?error,"KRX daily quotes failed"))?;
+            let count = quotes.len();
+            self.db
+                .run(move |db| write_session(db, stamp(date), quotes))
+                .await?;
+            self.progress.write().unwrap().completed = i + 1;
+            if i % 25 == 0 || i < 3 {
+                info!(%date,count,completed=i+1,"KRX daily quotes stored")
+            } else {
+                debug!(%date,count,"KRX daily quotes stored")
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn quote(code: &str, open: i64) -> Quote {
+        Quote {
+            code: code.to_owned(),
+            name: "종목".to_owned(),
+            market: "KOSPI",
+            open,
+            high: 130,
+            low: 90,
+            close: 100,
+            volume: 10,
+            delta: -5,
+            amount: 1000,
+            cap: 1_000_000_000,
+            shares: 10_000_000,
+        }
+    }
+    #[test]
+    fn stores_complete_sessions_and_keeps_halts_out_of_bars() {
+        let mut db = Connection::open_in_memory().unwrap();
+        db.execute_batch(include_str!("schema.sql")).unwrap();
+        write_session(&mut db, 1, vec![]).unwrap();
+        write_session(&mut db, 2, vec![quote("000001", 123), quote("000002", 0)]).unwrap();
+        let status = snapshot(&db).unwrap();
+        assert_eq!(status.sessions, 1);
+        assert_eq!(status.oldest, Some(2));
+        let stocks = catalog(&db, status.latest).unwrap();
+        assert_eq!(stocks.len(), 2);
+        assert_eq!(stocks[0].previous, 105);
+        assert_eq!(stocks[0].capitalization, 10.);
+        let bounds = Bounds {
+            oldest: 1,
+            latest: 2,
+        };
+        assert_eq!(candles(&db, "000001", bounds).unwrap()[0].open, 123);
+        assert!(candles(&db, "000002", bounds).unwrap().is_empty());
+        assert!(
+            candles(
+                &db,
+                "000001",
+                Bounds {
+                    oldest: 1,
+                    latest: 1
+                }
+            )
+            .unwrap()
+            .is_empty()
+        );
+        assert!(candles(&db, "한글", bounds).is_err());
+    }
+    #[test]
+    fn rolls_back_incomplete_session() {
+        let mut db = Connection::open_in_memory().unwrap();
+        db.execute_batch(include_str!("schema.sql")).unwrap();
+        assert!(
+            write_session(&mut db, 1, vec![quote("000001", 123), quote("000001", 123)]).is_err()
+        );
+        assert_eq!(snapshot(&db).unwrap().sessions, 0);
+        assert!(catalog(&db, Some(1)).unwrap().is_empty());
+    }
+}

@@ -1,0 +1,189 @@
+use axum::{
+    Json, Router,
+    extract::{MatchedPath, Path, Query, Request, State},
+    http::{StatusCode, header},
+    middleware::{self, Next},
+    response::{IntoResponse, Response},
+    routing::{get, post},
+};
+use serde::Serialize;
+use std::time::Instant;
+use tower_http::{compression::CompressionLayer, services::ServeDir};
+use tracing::info;
+
+use crate::{
+    dart::{Cached, Dart, Profile, financials::Annual},
+    db::Db,
+    error::Result,
+    market::{self, Bounds, Market},
+};
+
+#[derive(Clone)]
+pub struct App {
+    pub db: Db,
+    pub market: Market,
+    pub dart: Dart,
+}
+
+pub fn router(app: App) -> Router {
+    let api = Router::new()
+        .route("/status", get(status))
+        .route("/market", get(catalog))
+        .route("/sync", post(refresh))
+        .route("/stocks/{code}/candles", get(candles))
+        .route("/stocks/{code}/company", get(company))
+        .route("/stocks/{code}/financials", get(financials))
+        .route(
+            "/chat",
+            post(|| async { Json(serde_json::json!({"reply":"hello world"})) }),
+        )
+        .layer(middleware::from_fn(log_api));
+    Router::new()
+        .nest("/api/v1", api)
+        .fallback_service(ServeDir::new("dist"))
+        .layer(CompressionLayer::new())
+        .with_state(app)
+}
+
+async fn log_api(req: Request, next: Next) -> Response {
+    let start = Instant::now();
+    let route = req
+        .extensions()
+        .get::<MatchedPath>()
+        .map(|p| p.as_str().to_owned())
+        .unwrap_or_default();
+    let method = req.method().clone();
+    if req
+        .headers()
+        .get("sec-fetch-site")
+        .is_some_and(|v| v == "cross-site")
+    {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let mut res = next.run(req).await;
+    res.headers_mut().insert(
+        header::CACHE_CONTROL,
+        header::HeaderValue::from_static("no-store"),
+    );
+    info!(%method,route,status=res.status().as_u16(),elapsed_ms=start.elapsed().as_millis(),"http");
+    res
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Status {
+    #[serde(flatten)]
+    snapshot: market::Snapshot,
+    sync: market::Progress,
+    dart_configured: bool,
+}
+
+async fn status(State(app): State<App>) -> Result<Json<Status>> {
+    let sync = app.market.progress();
+    let snapshot = app.db.run(|db| market::snapshot(db)).await?;
+    Ok(Json(Status {
+        snapshot,
+        sync,
+        dart_configured: app.dart.configured(),
+    }))
+}
+
+#[derive(Serialize)]
+struct Catalog {
+    status: Status,
+    listings: Vec<market::Listing>,
+}
+
+async fn catalog(state: State<App>) -> Result<Json<Catalog>> {
+    let Json(status) = status(state.clone()).await?;
+    let latest = status.snapshot.latest;
+    let listings = state.db.run(move |db| market::catalog(db, latest)).await?;
+    Ok(Json(Catalog { status, listings }))
+}
+
+async fn refresh(State(app): State<App>) -> Result<StatusCode> {
+    app.market.refresh()?;
+    Ok(StatusCode::ACCEPTED)
+}
+
+async fn candles(
+    State(app): State<App>,
+    Path(code): Path<String>,
+    Query(bounds): Query<Bounds>,
+) -> Result<Json<Vec<market::Candle>>> {
+    let rows = app
+        .db
+        .run(move |db| market::candles(db, &code, bounds))
+        .await?;
+    Ok(Json(rows))
+}
+
+async fn company(
+    State(app): State<App>,
+    Path(code): Path<String>,
+) -> Result<Json<Cached<Profile>>> {
+    app.dart.company(&code).await.map(Json)
+}
+
+async fn financials(
+    State(app): State<App>,
+    Path(code): Path<String>,
+) -> Result<Json<Cached<Vec<Annual>>>> {
+    app.dart.financials(&code).await.map(Json)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::{
+        body::{Body, to_bytes},
+        http::Request,
+    };
+    use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn serves_cached_mode_and_does_not_echo_chat() {
+        let file =
+            std::env::temp_dir().join(format!("stockdeck-api-test-{}.sqlite3", std::process::id()));
+        let db = Db::open(&file).unwrap();
+        let http = crate::net::Provider::new(reqwest::Client::new(), "offline", None, 0);
+        let market = Market::new(db.clone(), http.clone(), 7);
+        let dart = Dart::new(db.clone(), http);
+        let app = router(App { db, market, dart });
+        let call = |request| app.clone().oneshot(request);
+        let status = call(Request::get("/api/v1/market").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(status.status(), 200);
+        let chat = call(
+            Request::post("/api/v1/chat")
+                .body(Body::from("private"))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(chat.status(), 200);
+        assert_eq!(
+            &to_bytes(chat.into_body(), 1024).await.unwrap()[..],
+            br#"{"reply":"hello world"}"#
+        );
+        let bad = call(
+            Request::post("/api/v1/sync")
+                .header("sec-fetch-site", "cross-site")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(bad.status(), 403);
+        let missing = call(
+            Request::get("/api/v1/stocks/005930/company")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(missing.status(), 503);
+        std::fs::remove_file(file).unwrap();
+    }
+}
