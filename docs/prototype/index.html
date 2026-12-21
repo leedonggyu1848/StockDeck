@@ -3,7 +3,7 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1"
-  /><title>Orbit · 디자인 시안</title>
+  /><title>StockDeck · 디자인 시안</title>
   <style>
     * {
       box-sizing: border-box;
@@ -862,8 +862,6 @@
         minus:
           '<svg\n  class="lucide lucide-minus"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M5 12h14" />\n</svg>\n',
         eye: '<svg\n  class="lucide lucide-eye"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />\n  <circle cx="12" cy="12" r="3" />\n</svg>\n',
-        orbit:
-          '<svg\n  class="lucide lucide-orbit"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M20.341 6.484A10 10 0 0 1 10.266 21.85" />\n  <path d="M3.659 17.516A10 10 0 0 1 13.74 2.152" />\n  <circle cx="12" cy="12" r="3" />\n  <circle cx="19" cy="5" r="2" />\n  <circle cx="5" cy="19" r="2" />\n</svg>\n',
         "eye-off":
           '<svg\n  class="lucide lucide-eye-off"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49" />\n  <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />\n  <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />\n  <path d="m2 2 20 20" />\n</svg>\n',
         "flask-conical":
@@ -1102,7 +1100,7 @@ ${i === 0 ? chart(s) : i === 1 ? (full ? info(s) : summary(s)) : conversation(s)
           row(
             '<span class="logo">' +
               icon("sparkles") +
-              "</span><b>Orbit AI</b><small>예시 응답</small>",
+              "</span><b>StockDeck AI</b><small>예시 응답</small>",
           ) +
           '<p>최근 3년간 RSI 전략의 누적 수익률이 단순 보유보다 <b class="purple">5.6%p</b> 높았어요.</p><div class="card">' +
           row('<b>누적 수익률</b><small class="push">3년 · 일봉</small>') +
@@ -1137,7 +1135,7 @@ ${i === 0 ? chart(s) : i === 1 ? (full ? info(s) : summary(s)) : conversation(s)
           s = stocks[idx];
         app.innerHTML =
           "<header>" +
-          row('<span class="logo">' + icon("orbit") + "</span>Orbit", "brand") +
+          row('<img src="../../public/stockdeck.svg" width="28" alt="">StockDeck', "brand") +
           "<small>내 워크스페이스</small>" +
           btn(
             icon("search") +

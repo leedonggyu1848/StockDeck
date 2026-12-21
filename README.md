@@ -1,8 +1,8 @@
-# Orbit
+# <img src="public/stockdeck.svg" width="32" alt=""> StockDeck
 
 한국 주식 차트, 회사정보, 모의 AI 채팅을 한 창에서 배치하는 개인용 React 앱입니다. **16개 예시 종목과 생성한 시세**를 사용합니다. 실제 시장 데이터, AI 모델, 주문 시스템과 연결하지 않습니다.
 
-![Orbit 기본 워크스페이스](docs/screens/dark.png)
+![StockDeck 기본 워크스페이스](docs/screens/dark.png)
 
 [차트 사용 가이드](docs/chart.md) · [라이트 모드](docs/screens/light.png) · [도형](docs/screens/tools.png) · [지표](docs/screens/studies.png) · [구간 백테스트](docs/screens/backtest.png) · [유사 패턴](docs/screens/patterns.png) · [4분할](docs/screens/four.png) · [종목 비교](docs/screens/compare.png) · [재무 분석](docs/screens/financial.png)
 
@@ -20,7 +20,7 @@ npm run dev
 Linux에서는 프로젝트 폴더에서 다음 명령으로 독립된 Chrome 앱 창을 열 수 있습니다.
 
 ```sh
-./orbit.sh
+./stockdeck.sh
 ```
 
 스크립트는 처음에 필요한 패키지를 설치하고 앱을 빌드한 뒤 127.0.0.1의 4173번 포트에서 제공합니다. Chrome 또는 Chromium이 없으면 기본 브라우저로 엽니다. 서버를 종료하려면 터미널에서 Ctrl+C를 누릅니다. 파일을 직접 열면 모듈을 불러올 수 없으므로 로컬 서버를 사용하세요.
@@ -44,7 +44,7 @@ Linux에서는 프로젝트 폴더에서 다음 명령으로 독립된 Chrome �
 - 채팅은 브라우저에서 키워드에 따라 작동합니다. 종목별 주가·재무·수급 요약과 두 가지 고정 전략의 비교를 지원합니다. 임의의 자연어 전략을 실행하지 않습니다.
 - 차트의 구간 백테스트는 직접 설정한 기간과 수식, 편도 거래 비용을 적용합니다. 실제 체결을 보장하지 않습니다. 모의 지수는 16개 종목 중 해당 시장·업종에 속하는 종목의 수익률을 동일 비중으로 합칩니다. [계산 기준과 차이점](docs/chart.md#6-비교-통계-백테스트와-검색)을 확인하세요.
 - 모의 채팅에서의 비교 기간은 1~5년이며 기본 3년입니다. RSI(14)가 30 미만이면 매수, 70 초과이면 매도합니다. 이동평균 전략은 20일선이 60일선 위라면 매수, 아래라면 매도합니다. 두 전략 모두 종가로 판단해 다음 거래일 시가에 전액 체결하고 마지막 종가로 평가합니다. 단순 보유는 첫날 시가에 매수합니다. 소수점 수량을 허용하며 비용, 세금, 슬리피지와 배당은 반영하지 않습니다.
-- 테마, 배치, 각 탭의 종목과 차트 설정, 도형, 대화와 초안은 브라우저의 `localStorage` 안에 `orbit.workspace.v1` 키로 저장됩니다. 도형은 종목과 봉 주기별로 구분하고 다른 주기에도 표시할 수 있습니다. 닫은 탭의 문서는 삭제됩니다. 별도 저장한 작업공간·차트·지표 템플릿·즐겨찾기는 각각 `orbit.workspaces`, `orbit.charts`, `orbit.studies.templates`, `orbit.studies.favorites`에 남습니다. 직전 작업공간은 `orbit.previous`에 저장합니다. 실행 주소나 포트, 브라우저 프로필이 다르면 저장 공간도 다릅니다.
+- 이전 버전과의 호환을 위해 저장 키는 `orbit.*`을 유지합니다. 테마, 배치, 각 탭의 종목과 차트 설정, 도형, 대화와 초안은 브라우저의 `localStorage` 안에 `orbit.workspace.v1` 키로 저장됩니다. 도형은 종목과 봉 주기별로 구분하고 다른 주기에도 표시할 수 있습니다. 닫은 탭의 문서는 삭제됩니다. 별도 저장한 작업공간·차트·지표 템플릿·즐겨찾기는 각각 `orbit.workspaces`, `orbit.charts`, `orbit.studies.templates`, `orbit.studies.favorites`에 남습니다. 직전 작업공간은 `orbit.previous`에 저장합니다. 실행 주소나 포트, 브라우저 프로필이 다르면 저장 공간도 다릅니다.
 - 저장소가 차단되면 현재 창에서만 상태가 유지됩니다. 초기화하려면 해당 사이트의 저장 데이터를 지우고 새로고침하세요.
 
 ## 검증
