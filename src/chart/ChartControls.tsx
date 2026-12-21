@@ -11,7 +11,7 @@ import { viewport, zoom, type Location } from './geometry.ts'
 import { resetView, type ViewChange } from './navigation.ts'
 import './controls.css'
 
-export type ChartSheet = 'display' | 'date' | 'saved' | 'compare'
+export type ChartSheet = 'display' | 'date' | 'saved' | 'compare' | 'rules'
 export type Controls = {
   state: ChartState
   update: (s: ChartState) => void
@@ -171,6 +171,10 @@ export function ChartHeader({
               <button className="menu-item" onClick={action(() => show('compare'))}>
                 <Icon name="compare" />
                 종목 · 지수 비교
+              </button>
+              <button className="menu-item" onClick={action(() => show('rules'))}>
+                <Icon name="indicator" />
+                조건 강조{state.rules.length ? ' · ' + state.rules.length : ''}
               </button>
               <button className="menu-item" onClick={action(controls.events)}>
                 <Icon name="book" />

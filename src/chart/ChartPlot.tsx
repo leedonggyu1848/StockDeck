@@ -1,3 +1,4 @@
+import { highlights } from './analysis/rules.ts'
 import type { useComparisons } from './analysis/CompareDialog.tsx'
 import { eventGroups, styles, type ChartEvent } from './events/events.ts'
 import {
@@ -65,6 +66,7 @@ export function ChartPlot({
     () => calculate(bars, studies, state.stock, interval, reference),
     [bars, studies, state.stock, interval, reference],
   )
+  const signals = useMemo(() => highlights(bars, state.rules), [bars, state.rules])
   const g = useMemo(
     () =>
       geometry(
@@ -72,9 +74,21 @@ export function ChartPlot({
         bars,
         calculated,
         { offset, count },
-        { display: state.display, focus, events, comparisons, basePrice },
+        { display: state.display, focus, events, comparisons, basePrice, signals },
       ),
-    [size, bars, calculated, offset, count, state.display, focus, events, comparisons, basePrice],
+    [
+      size,
+      bars,
+      calculated,
+      offset,
+      count,
+      state.display,
+      focus,
+      events,
+      comparisons,
+      basePrice,
+      signals,
+    ],
   )
 
   const pointer = usePlotPointer({ g, d, menu, changeView, analyze })

@@ -114,3 +114,14 @@ test('모의 지수와 주식의 비교 기준 종가는 일치하고 자기 상
   assert.equal(rolling[19], null)
   assert.ok(Math.abs(rolling[20] - 100) < 1e-6)
 })
+
+test('조건 강조는 조건식이 참인 봉만 남기고 숨긴 규칙과 잘못된 수식을 제외한다', async () => {
+  const { highlights, isRule, samples } = await import('../src/chart/analysis/rules.ts')
+  const valid = { ...samples[0], expression: 'C > 115' }
+  assert.ok(isRule(valid))
+  assert.ok(samples.every(isRule))
+  assert.equal(isRule({ ...valid, expression: 'fetch()' }), false)
+  const matches = highlights(data, [valid, { ...valid, enabled: false }])
+  assert.deepEqual([...matches.keys()], [1, 3])
+  assert.equal(matches.get(1).length, 1)
+})

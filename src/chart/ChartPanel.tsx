@@ -1,3 +1,4 @@
+import { RuleDialog } from './analysis/RuleDialog.tsx'
 import { CompareDialog, useComparisons } from './analysis/CompareDialog.tsx'
 import { findListing } from '../market/catalog.ts'
 import { useEvents } from './events/useEvents.tsx'
@@ -100,6 +101,14 @@ export function ChartPanel({ state, update, open, theme }: Props) {
   return (
     <div className="chart-panel" ref={container} onKeyDown={d.onKeyDown}>
       {events.dialogs}
+      {sheet === 'rules' && (
+        <RuleDialog
+          chart={state}
+          bars={bars}
+          save={(rules) => update({ ...state, rules })}
+          close={closeSheet}
+        />
+      )}
       {sheet === 'compare' && (
         <CompareDialog
           chart={state}

@@ -1,3 +1,4 @@
+import { isRule, type Rule } from './analysis/rules.ts'
 import { isCompare, noCompare, type Compare } from './analysis/compare.ts'
 import type { Listing } from '../market/catalog.ts'
 import { intervals, type Interval } from '../market/series.ts'
@@ -22,6 +23,7 @@ export type ChartState = {
   stock: Listing
   interval: Interval
   count: number
+  rules: readonly Rule[]
   compare: Compare
   events: Events
   display: Display
@@ -41,6 +43,7 @@ export function chartState(stock: Listing): ChartState {
     display: standard,
     events: defaultEvents,
     compare: noCompare,
+    rules: [],
     studies: definitions.filter((d) => ['ma', 'vol', 'rsi'].includes(d.key)).map(defaultStudy),
     drawings: [],
     drawingPrefs: defaults,
@@ -49,7 +52,7 @@ export function chartState(stock: Listing): ChartState {
 
 export function restoreChart(value: Record<string, unknown>, stock: Listing): ChartState | null {
   const { interval, count, offset, drawingPrefs = defaults, events = defaultEvents } = value
-  const { compare = noCompare } = value
+  const { compare = noCompare, rules = [] } = value
   const drawings = readDrawings(value.drawings)
   const display = value.display === undefined ? standard : value.display
   const studies = readStudies(value.studies)
@@ -63,6 +66,8 @@ export function restoreChart(value: Record<string, unknown>, stock: Listing): Ch
     !Number.isInteger(offset) ||
     offset < 0 ||
     offset > 10000 ||
+    !Array.isArray(rules) ||
+    !rules.every(isRule) ||
     !isCompare(compare) ||
     !isEvents(events) ||
     !isDisplay(display) ||
@@ -83,5 +88,6 @@ export function restoreChart(value: Record<string, unknown>, stock: Listing): Ch
     drawingPrefs,
     events,
     compare,
+    rules,
   }
 }

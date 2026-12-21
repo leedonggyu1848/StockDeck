@@ -156,6 +156,11 @@ export function Legend({ g, stock, bars, index, interval, actions }: Props) {
             ))}
           </div>
           <div className="row overlay-labels">
+            {g.signals?.get(index)?.map((rule) => (
+              <span key={rule.id} style={{ color: rule.color }}>
+                ◆ {rule.name}
+              </span>
+            ))}
             {g.overlays.map((s) => (
               <StudyLabel key={s.id} index={index} item={s} actions={actions} />
             ))}

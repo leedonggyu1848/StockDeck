@@ -1,3 +1,4 @@
+import { paintMarks } from './analysis/rules.ts'
 import { clock, day } from '../market/format.ts'
 import { isIntraday, type Interval } from '../market/series.ts'
 import { badge, clip, context, line, path, type Palette, type Pen } from './canvas.ts'
@@ -57,6 +58,7 @@ function prices(c: Pen, g: Geometry, p: Palette) {
   }
   c.save()
   clip(c, g.plotWidth, 0, g.priceBottom)
+  paintMarks(c, g, true)
   const type = g.display.type
   if (type === '선' || type === '영역') {
     const shade = c.createLinearGradient(0, g.priceTop, 0, g.priceBottom)
@@ -79,7 +81,9 @@ function prices(c: Pen, g: Geometry, p: Palette) {
       const x = Math.round(g.x(g.start + i)) + 0.5,
         y = g.y(bar.open),
         end = g.y(bar.close)
-      const color = bar.close >= bar.open ? p.red : p.blue
+      const color =
+        g.signals?.get(g.start + i)?.findLast((r) => r.style === '캔들 색')?.color ??
+        (bar.close >= bar.open ? p.red : p.blue)
       line(c, color, x, g.y(bar.high), x, g.y(bar.low))
       c.fillStyle = color
       c.fillRect(Math.round(x - width / 2), Math.min(y, end), width, Math.max(1, Math.abs(y - end)))
@@ -88,6 +92,7 @@ function prices(c: Pen, g: Geometry, p: Palette) {
   for (const study of g.overlays) paintStudies(c, g, study, g.y)
   for (const other of g.comparisons)
     path(c, g, other.prices, { ...stroke(other.color), width: 1.9 }, g.y)
+  paintMarks(c, g, false)
   const color = latest.close >= latest.open ? p.red : p.blue
   const y = g.y(latest.close)
   if (g.display.lastPrice) {

@@ -1,3 +1,4 @@
+import type { Rule } from './analysis/rules.ts'
 import type { ChartEvent } from './events/events.ts'
 import { standard, type Display } from './options.ts'
 import { studyLayout } from './studies/lanes.ts'
@@ -49,6 +50,7 @@ type Options = {
   comparisons?: Comparison[]
   basePrice?: number
   events?: readonly ChartEvent[]
+  signals?: Map<number, Rule[]>
 }
 
 export function geometry(
@@ -131,6 +133,7 @@ export function geometry(
     height,
     bars,
     events,
+    signals: options.signals,
     plotWidth,
     plotHeight,
     innerWidth,

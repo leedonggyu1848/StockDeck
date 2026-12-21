@@ -121,3 +121,6 @@
   font-weight: 500;
   color: var(--muted);
 }
+.rule-item small {
+  overflow-wrap: anywhere;
+}
