@@ -50,7 +50,10 @@ export function ChartPlot({
   const [start, setStart] = useState<Drawing | null>(null)
   const size = useSize(container)
   const { offset, count, interval, studies } = state
-  const calculated = useMemo(() => calculate(bars, studies), [bars, studies])
+  const calculated = useMemo(
+    () => calculate(bars, studies, state.stock, interval),
+    [bars, studies, state.stock, interval],
+  )
   const g = useMemo(
     () => geometry(size, bars, calculated, { offset, count }),
     [size, bars, calculated, offset, count],

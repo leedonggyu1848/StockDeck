@@ -11,7 +11,7 @@ type SettingsProps = {
 }
 function Settings({ definition, value, save, cancel }: SettingsProps) {
   const [inputs, setInputs] = useState(value.periods.map(String))
-  const [color, setColor] = useState(value.color)
+  const [color, setColor] = useState(value.strokes[0]?.color ?? definition.color)
   const periods = inputs.map(Number)
   const valid = validPeriods(definition, periods)
   return (
@@ -19,7 +19,12 @@ function Settings({ definition, value, save, cancel }: SettingsProps) {
       className="study-form"
       onSubmit={(e) => {
         e.preventDefault()
-        if (valid) save({ ...value, periods, color })
+        if (valid)
+          save({
+            ...value,
+            periods,
+            strokes: value.strokes.map((s, i) => (i ? s : { ...s, color })),
+          })
       }}
     >
       <div className="row">

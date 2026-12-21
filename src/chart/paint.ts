@@ -71,9 +71,7 @@ export function badge(
   c.textAlign = 'left'
 }
 export function studyColors(study: Study) {
-  if (study.key === 'ma') return [study.color, '#9a78f8', '#13ada0']
-  if (study.key === 'macd') return [study.color, '#e7a332']
-  return [study.color]
+  return study.strokes.map((s) => s.color)
 }
 function path(
   c: Pen,
