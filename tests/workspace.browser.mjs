@@ -593,6 +593,11 @@ test('AVWAP을 실제로 그린 시작점에서 끌어 옮기고 실행 취소�
   await button(p, 'PNG로 저장').click()
   const { readFile } = await import('node:fs/promises')
   const bytes = await readFile(await (await download).path())
+  // PNG 생성이 180ms 자동 저장보다 빠를 수 있다.
+  await p.waitForFunction(
+    (key) => !!JSON.parse(localStorage.getItem(key))?.panels['tab-chart']?.drawings[0]?.color,
+    storageKey,
+  )
   const color = (await readState(p)).panels['tab-chart'].drawings[0].color
   const count = await p.evaluate(
     async ({ bytes, color }) => {
