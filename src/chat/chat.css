@@ -217,3 +217,31 @@
     font-size: 13px;
   }
 }
+@container (max-height:435px) {
+  .chat-panel {
+    --chat-gap: 10px;
+    font-size: 12px;
+  }
+  .bubble {
+    padding: 6px 10px;
+    margin-bottom: 7px;
+  }
+  .exchange p {
+    margin: 6px 0;
+  }
+  .sim-plot {
+    height: 47px;
+    margin: 5px 0;
+  }
+  .comparison {
+    padding: 6px 10px;
+  }
+  .composer {
+    margin-block: 5px 9px;
+    padding: 7px 10px;
+  }
+  .composer textarea {
+    min-height: 28px;
+    padding-bottom: 6px;
+  }
+}

@@ -45,7 +45,10 @@ export function geometry(size: Size, bars: readonly Bar[], studies: StudyValues[
   const step = innerWidth / count
   const strips = studies.filter(auxiliary)
   const overlays = studies.filter((s) => !auxiliary(s))
-  const band = Math.floor(plotHeight * Math.min(0.2, 0.49 / Math.max(1, strips.length)))
+  const band = Math.max(
+    43,
+    Math.floor(plotHeight * Math.min(0.2, 0.49 / Math.max(1, strips.length))),
+  )
   const priceBottom = plotHeight - band * strips.length
   const bands: Strip[] = strips.map((values, i) => ({
     values,
@@ -68,7 +71,7 @@ export function geometry(size: Size, bars: readonly Bar[], studies: StudyValues[
         }
     }
   const range = Math.max(1, max - min)
-  const priceTop = width > 640 ? 83 : 80
+  const priceTop = priceBottom < 165 ? 35 : priceBottom < 210 ? 54 : 83
   const plotPixels = Math.max(1, priceBottom - priceTop - 15)
   const x = (i: number) => (i - start + 0.5) * step
   const y = (price: number) => priceTop + ((max - price) * plotPixels) / range

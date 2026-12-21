@@ -1,4 +1,5 @@
 .chart-panel {
+  --rail: 45px;
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -42,6 +43,8 @@
   font-size: 12px;
 }
 .chart-body {
+  position: relative;
+  padding-left: var(--rail);
   display: flex;
   flex: 1;
 }
@@ -50,13 +53,18 @@
   flex-direction: column;
   align-items: center;
   gap: 5px;
-  width: 45px;
+  position: absolute;
+  inset: 0 auto 0 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  width: var(--rail);
   flex: none;
   padding: 10px 0;
   border-right: 1px solid var(--line);
 }
 .drawing-tools .icon-btn,
 .draw-color {
+  flex: none;
   width: 32px;
   height: 32px;
   color: var(--dim);
@@ -285,8 +293,51 @@
   .chart-legend .overlay-labels {
     font-size: 10px;
   }
+  .chart-panel {
+    --rail: 36px;
+  }
   .drawing-tools {
-    width: 36px;
     gap: 2px;
+  }
+}
+.price-plot:not([data-density='full']) .chart-legend {
+  top: 6px;
+}
+.price-plot:not([data-density='full']) .overlay-labels,
+.price-plot[data-density='short'] .ohlc {
+  display: none;
+}
+@container (max-height:505px) {
+  .chart-tools {
+    padding-block: 4px;
+  }
+  .chart-footer {
+    padding-block: 1px;
+  }
+  .drawing-tools {
+    gap: 1px;
+    padding: 4px 0;
+  }
+  .drawing-tools :is(.icon-btn, .draw-color) {
+    height: 28px;
+    width: 28px;
+  }
+  .band-label {
+    font-size: 10px;
+  }
+}
+@container (max-height:450px) and (min-width:410px) {
+  .chart-panel {
+    --rail: 65px;
+  }
+  .drawing-tools {
+    display: grid;
+    grid-template-columns: repeat(2, 28px);
+    justify-content: center;
+    align-content: start;
+    gap: 5px 3px;
+  }
+  .drawing-tools hr {
+    display: none;
   }
 }

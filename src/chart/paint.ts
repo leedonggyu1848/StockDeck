@@ -164,8 +164,8 @@ function prices(c: Pen, g: Geometry, p: Palette) {
 function bands(c: Pen, g: Geometry, p: Palette) {
   for (const { top, height, values } of g.bands) {
     line(c, p.border, 0, top + 0.5, g.width, top + 0.5)
-    const inner = height - 34
-    const end = top + height - 6
+    const inner = height - (height < 70 ? 19 : 34)
+    const end = top + height - (height < 70 ? 3 : 6)
     const max = Math.max(
       1,
       ...values.lines.flatMap((series) =>
@@ -186,7 +186,7 @@ function bands(c: Pen, g: Geometry, p: Palette) {
       for (const level of [30, 70]) {
         line(c, values.color + '88', 0, project(level), g.plotWidth, project(level))
         c.fillStyle = p.muted
-        c.fillText(String(level), g.plotWidth + 10, project(level))
+        if (inner >= 30) c.fillText(String(level), g.plotWidth + 10, project(level))
       }
       c.setLineDash([])
     } else {

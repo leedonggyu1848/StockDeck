@@ -188,8 +188,9 @@ export function ChartPlot({
   return (
     <div
       className="price-plot"
+      data-density={g.priceTop < 40 ? 'short' : g.priceTop < 60 ? 'medium' : 'full'}
       ref={container}
-      style={{ minHeight: 275 + calculated.filter(auxiliary).length * 85 }}
+      style={{ minHeight: 138 + calculated.filter(auxiliary).length * 43 }}
     >
       <canvas aria-hidden="true" ref={main} />
       <canvas

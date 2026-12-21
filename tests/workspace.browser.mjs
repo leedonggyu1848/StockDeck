@@ -265,3 +265,17 @@ test('브라우저가 저장소를 차단해도 탭과 종목 검색을 쓸 수 
   await button(p, '회사정보').click()
   assert.equal(await search(company(p), '회사정보').inputValue(), '현대차')
 })
+
+test('노트북에서 차트를 위아래로 나눠도 지표와 하단 도구가 보인다', async (t) => {
+  const p = await openPage(t)
+  await p.setViewportSize({ width: 1366, height: 768 })
+  await button(chart(p), '탭 추가').click()
+  await button(p, '아래쪽').click()
+  await button(p, '차트').click()
+  const panes = p.locator('[data-kind=chart] .pane-content')
+  assert.equal(await panes.count(), 2)
+  for (const pane of await panes.all()) {
+    await pane.locator('.band-label').filter({ hasText: 'RSI 14' }).waitFor()
+    assert.ok(await pane.evaluate((el) => el.scrollHeight <= el.clientHeight + 1))
+  }
+})

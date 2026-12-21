@@ -49,11 +49,11 @@ export function Legend({ g, stock, bars, index, interval }: Props) {
           ))}
         </div>
       </div>
-      {g.bands.map(({ top, values: s }) => {
+      {g.bands.map(({ top, height, values: s }) => {
         const value = s.lines[0]?.[index]
         const signal = s.lines[1]?.[index]
         return (
-          <div className="band-label row" key={s.key} style={{ top: top + 7 }}>
+          <div className="band-label row" key={s.key} style={{ top: top + (height < 70 ? 1 : 7) }}>
             {s.key === 'vol' ? '거래량' : s.key.toUpperCase()} {s.periods.join(' ')}
             {s.key === 'vol' ? (
               <b className={tone(bar.close - bar.open)}>{volume(bar.volume)}주</b>

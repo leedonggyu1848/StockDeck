@@ -111,7 +111,7 @@
   flex-direction: column;
   background: var(--panel);
   overflow: hidden;
-  container-type: inline-size;
+  container-type: size;
 }
 .pane-content {
   overflow: auto;

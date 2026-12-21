@@ -330,3 +330,36 @@
     display: none;
   }
 }
+@container (max-height:325px) {
+  .company-tools {
+    padding-block: 4px;
+  }
+  .company-price {
+    padding: 6px 0 2px;
+  }
+  .quote-main strong {
+    font-size: 17px;
+  }
+  .company-content {
+    padding-top: 6px;
+  }
+  .company-nav button {
+    padding-block: 5px;
+  }
+  .company-overview {
+    gap: 7px;
+  }
+  .company-panel h3 {
+    font-size: 12px;
+    margin-bottom: 5px;
+  }
+  .metrics {
+    row-gap: 3px;
+  }
+  .metrics > div {
+    padding-bottom: 3px;
+  }
+  .flow-cards > div {
+    padding-block: 5px;
+  }
+}
