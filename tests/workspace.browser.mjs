@@ -802,7 +802,7 @@ test('4분할에서 확대해도 포인터를 옮길 때까지 같은 날짜의 
   await linked.nth(3).waitFor()
   await p.mouse.wheel(0, -150)
   await p.waitForFunction(
-    (key) => JSON.parse(localStorage.getItem(key))?.panels['tab-five'].count < 120,
+    (key) => JSON.parse(localStorage.getItem(key))?.panels['tab-five']?.count < 120,
     storageKey,
   )
   const values = await times()
