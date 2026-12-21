@@ -48,7 +48,7 @@ function sharedIds(state: Workspace, color: Color) {
   return tabIds(state.layout).filter((id) => state.links.members[id] === color)
 }
 function rightEdge(panel: ChartState) {
-  const bars = marketBars(panel.stock, panel.interval, panel.display.adjusted, panel.minutePeriod)
+  const bars = marketBars(panel.stock, panel.interval, panel.display, panel.minutePeriod)
   return bars[bars.length - viewport(panel, bars.length).offset - 1]?.time
 }
 
@@ -110,7 +110,7 @@ function synchronize(
   ) {
     const anchor = rightEdge(source)
     if (anchor !== undefined) {
-      const bars = marketBars(next.stock, next.interval, next.display.adjusted, next.minutePeriod)
+      const bars = marketBars(next.stock, next.interval, next.display, next.minutePeriod)
       if (!bars.length) return next
       const index = indexForTime(bars, anchor, next.interval)
       next = {

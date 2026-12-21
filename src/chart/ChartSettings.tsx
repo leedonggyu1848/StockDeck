@@ -55,6 +55,20 @@ export function ChartSettings({ value, save, close }: SettingsProps) {
             ))}
           </div>
         </div>
+        {live && hasToss && (
+          <label className="field">
+            일 · 주 · 월봉 원주가
+            <select
+              value={draft.unified ? 'toss' : 'krx'}
+              onChange={(e) =>
+                set({ ...draft, unified: e.target.value === 'toss', adjusted: false })
+              }
+            >
+              <option value="krx">KRX 원주가</option>
+              <option value="toss">토스 통합 원주가</option>
+            </select>
+          </label>
+        )}
         {live && !hasToss ? (
           <small>KRX 비수정 주가예요. 분할·배당락이 그대로 반영돼요.</small>
         ) : (

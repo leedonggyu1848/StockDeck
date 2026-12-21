@@ -3,7 +3,14 @@ import { reports } from '../../market/company.ts'
 import { actions, quarterReports } from '../../market/history.ts'
 import type { Listing } from '../../market/catalog.ts'
 import { clock, day, eok, won } from '../../market/format.ts'
-import { isIntraday, type Bar, type Interval } from '../../market/series.ts'
+import {
+  isIntraday,
+  usesToss,
+  pricing,
+  type Pricing,
+  type Bar,
+  type Interval,
+} from '../../market/series.ts'
 import type { EventKind, Events, Memo } from './model.ts'
 import { indexForTime, type Geometry } from '../geometry.ts'
 
@@ -39,7 +46,7 @@ export function eventsFor(
   stock: Listing,
   bars: readonly Bar[],
   interval: Interval,
-  adjusted: boolean,
+  choice: boolean | Pricing,
   events: Events,
 ) {
   const list: ChartEvent[] = []
@@ -159,7 +166,12 @@ export function eventsFor(
     add(m.time, '노트', span + ' · ' + m.interval + '봉', m.text, { memo: m })
   }
   const trades = events.trades
-  if (trades?.code === stock.code && trades.interval === interval && trades.adjusted === adjusted)
+  if (
+    trades?.code === stock.code &&
+    trades.interval === interval &&
+    trades.adjusted === pricing(choice).adjusted &&
+    usesToss(interval, trades) === usesToss(interval, choice)
+  )
     for (const f of trades.fills) {
       const side = f.side === 'buy' ? '매수' : '매도'
       add(f.time, side, '백테스트 ' + side, interval + '봉 시가 ' + won(f.price) + ' 모의 체결')

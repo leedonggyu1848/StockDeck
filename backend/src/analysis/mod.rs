@@ -62,12 +62,14 @@ pub struct Selection {
     #[serde(default)]
     adjusted: bool,
     #[serde(default)]
+    unified: bool,
+    #[serde(default)]
     expected: Option<usize>,
 }
 
 impl Selection {
     fn uses_toss(&self) -> bool {
-        self.adjusted || self.interval.intraday()
+        self.adjusted || self.unified || self.interval.intraday()
     }
 
     fn load(&self, db: &Connection) -> Result<Vec<Candle>> {

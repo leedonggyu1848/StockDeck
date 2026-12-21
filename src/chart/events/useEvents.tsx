@@ -18,7 +18,7 @@ export function useEvents(
     stock,
     interval,
     events,
-    display: { adjusted },
+    display: { adjusted, unified },
   } = state
   const [active, set] = useState<'filter' | readonly ChartEvent[] | null>(null)
   const [note, edit] = useState<Memo | null>(null)
@@ -27,8 +27,8 @@ export function useEvents(
   const archive = data.filings.data
   const interim = data.quarters.data
   const items = useMemo(
-    () => eventsFor(stock, bars, interval, adjusted, events),
-    [stock, bars, interval, adjusted, events, filings, reports, archive, interim],
+    () => eventsFor(stock, bars, interval, { adjusted, unified }, events),
+    [stock, bars, interval, adjusted, unified, events, filings, reports, archive, interim],
   )
   const visible = useMemo(
     () => items.filter((item) => events.visible.includes(item.kind)),
@@ -43,7 +43,7 @@ export function useEvents(
   function mark(fills: Fill[]) {
     change({
       ...enable(events, '매수', '매도'),
-      trades: { code: stock.code, interval, adjusted, fills },
+      trades: { code: stock.code, interval, adjusted, unified, fills },
     })
   }
   const dialogs = (

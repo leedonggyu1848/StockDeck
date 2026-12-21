@@ -35,7 +35,7 @@ export function exportChart(g: Geometry, state: ChartState, lines: readonly Draw
     name +
       '   ' +
       won(last.close) +
-      (live ? '   · ' + sourceLabel(state.interval, state.display.adjusted) : '   · 목데이터'),
+      (live ? '   · ' + sourceLabel(state.interval, state.display) : '   · 목데이터'),
     12,
     17,
     g.plotWidth - 20,

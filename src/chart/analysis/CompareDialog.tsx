@@ -24,7 +24,7 @@ export function useComparisons(chart: ChartState, bars: readonly Bar[]) {
   const {
     stock,
     interval,
-    display: { adjusted, type },
+    display: { adjusted, unified, type },
     compare,
     minutePeriod,
   } = chart
@@ -38,14 +38,14 @@ export function useComparisons(chart: ChartState, bars: readonly Bar[]) {
   const prices = usePrices(
     active,
     interval,
-    adjusted,
+    { adjusted, unified },
     minutePeriod,
     useMarket ? stock.market : undefined,
   )
   const data = useMemo(() => {
-    const source = { stock, interval, adjusted, minutePeriod, ha: type === '하이킨 아시' }
+    const source = { stock, interval, adjusted, unified, minutePeriod, ha: type === '하이킨 아시' }
     return active.map((code) => benchmark(code, source))
-  }, [stock, active, interval, adjusted, minutePeriod, type, prices.version, bars])
+  }, [stock, active, interval, adjusted, unified, minutePeriod, type, prices.version, bars])
   const { count, offset } = viewport(chart, bars.length)
   const right = bars.length - 1 - offset
   const start = right + 1 - count
@@ -67,11 +67,12 @@ export function useComparisons(chart: ChartState, bars: readonly Bar[]) {
             stock,
             interval,
             adjusted,
+            unified,
             minutePeriod,
             ha: type === '하이킨 아시',
           })
         : undefined),
-    [data, useMarket, stock, interval, adjusted, minutePeriod, type],
+    [data, useMarket, stock, interval, adjusted, unified, minutePeriod, type],
   )
   return { active, data, lines, anchor, basePrice, end, reference, prices }
 }

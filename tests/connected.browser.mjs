@@ -75,6 +75,13 @@ async function seed() {
     for (const code of ['005930', 'KOSPI'])
       insert.run(code, 1, day, JSON.stringify(day === today ? [] : rows))
   }
+  const insertDay = db.prepare('INSERT INTO toss_sessions VALUES (?,0,?, ?,unixepoch()+120,?)')
+  for (let date = start; date <= today; date += dayMs) {
+    const row = daily[(date - start) / dayMs]
+    const raw = row ? [{ ...row, close: row.close + 1 }] : []
+    for (const code of ['KOSPI', '005930']) insertDay.run(code, 0, date, JSON.stringify(raw))
+    insertDay.run('005930', 1, date, JSON.stringify(row ? [row] : []))
+  }
   const profile = {
     name: '테스트 주식회사',
     english: 'Test Inc',
@@ -414,9 +421,6 @@ test('토스증권 체결·호가를 창끼리 공유하고 수급 단위 및 �
       },
     }),
   )
-  await page.route('**/api/v1/series/005930?*adjusted=true*', (route) =>
-    route.fulfill({ json: daily }),
-  )
   await page.addInitScript(() => {
     window.EventSource = class {
       constructor(url) {
@@ -482,6 +486,21 @@ test('토스증권 체결·호가를 창끼리 공유하고 수급 단위 및 �
   await page.locator('.compare-table tbody button').waitFor()
   await button('차트 보기').click()
   await button('일').click()
+  await button('차트 유형').click()
+  await button('토스 통합 원주가').click()
+  await page
+    .locator('.chart-legend')
+    .getByText(/토스 통합 · 원주가/)
+    .waitFor()
+  const backtestRequest = page.waitForRequest('**/api/v1/backtest')
+  await button('현재 구간 백테스트').click()
+  await dialog.getByLabel('매수 조건').fill('1')
+  await dialog.getByLabel('매도 조건').fill('0')
+  await button('체결 1건 차트에 표시').waitFor()
+  const raw = (await backtestRequest).postDataJSON().selection
+  assert.equal(raw.unified, true)
+  assert.equal(raw.adjusted, false)
+  await page.keyboard.press('Escape')
   await button('차트 유형').click()
   await page.getByRole('checkbox', { name: '수정주가' }).click()
   await page

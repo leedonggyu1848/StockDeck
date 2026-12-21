@@ -13,7 +13,13 @@ export type Memo = {
   interval: Interval
   text: string
 }
-export type Trades = { code: string; interval: Interval; adjusted: boolean; fills: readonly Fill[] }
+export type Trades = {
+  code: string
+  interval: Interval
+  adjusted: boolean
+  unified?: boolean
+  fills: readonly Fill[]
+}
 export type Events = {
   visible: readonly EventKind[]
   memos: readonly Memo[]
@@ -49,6 +55,7 @@ function isTrades(v: unknown): v is Trades {
     typeof v.code === 'string' &&
     oneOf(v.interval, intervals) &&
     typeof v.adjusted === 'boolean' &&
+    (v.unified === undefined || typeof v.unified === 'boolean') &&
     Array.isArray(v.fills) &&
     v.fills.every(isFill)
   )

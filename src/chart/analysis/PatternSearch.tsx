@@ -1,5 +1,5 @@
 import { useAnalysis } from './useAnalysis.ts'
-import { isIntraday } from '../../market/series.ts'
+import { usesToss } from '../../market/series.ts'
 import { seriesPeriod } from '../../market/data.ts'
 import { live } from '../../market/mode.ts'
 import { useEffect, useMemo, useState } from 'react'
@@ -29,12 +29,10 @@ function Results({
       </p>
     )
   const returns = rows.map((s) => s.forward)
-  const current = marketBars(
-    chart.stock,
-    chart.interval,
-    chart.display.adjusted,
-    chart.minutePeriod,
-  ).slice(range[0], range[1] + 1)
+  const current = marketBars(chart.stock, chart.interval, chart.display, chart.minutePeriod).slice(
+    range[0],
+    range[1] + 1,
+  )
   const bins = [-Infinity, -5, -2, 0, 2, 5, Infinity]
   const heights = bins
     .slice(1)
@@ -77,7 +75,7 @@ function Results({
           if (!stock) return null
           const sample =
             match.sample ??
-            marketBars(stock, chart.interval, chart.display.adjusted, chart.minutePeriod).slice(
+            marketBars(stock, chart.interval, chart.display, chart.minutePeriod).slice(
               match.from,
               match.to + 1,
             )
@@ -136,10 +134,10 @@ export function PatternSearch(props: Props) {
   const {
     stock,
     interval,
-    display: { adjusted },
+    display: { adjusted, unified },
   } = chart
-  const single = live && (adjusted || isIntraday(interval))
-  const total = marketBars(stock, interval, adjusted, chart.minutePeriod).length
+  const single = live && usesToss(interval, chart.display)
+  const total = marketBars(stock, interval, chart.display, chart.minutePeriod).length
   const payload = useMemo(
     () =>
       live && !short
@@ -149,8 +147,9 @@ export function PatternSearch(props: Props) {
               interval,
               range,
               adjusted,
+              unified,
               expected: total,
-              bounds: seriesPeriod(interval, adjusted, chart.minutePeriod),
+              bounds: seriesPeriod(interval, { adjusted, unified }, chart.minutePeriod),
             },
             all: all && !single,
             horizon,
@@ -168,6 +167,7 @@ export function PatternSearch(props: Props) {
       single,
       total,
       adjusted,
+      unified,
       chart.minutePeriod,
     ],
   )

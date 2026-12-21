@@ -4,7 +4,7 @@ import { seriesPeriod } from '../../market/data.ts'
 import { useAnalysis } from './useAnalysis.ts'
 import { useMemo, useState } from 'react'
 import { clock, day, percent, tone, won } from '../../market/format.ts'
-import { isIntraday, type Bar, type Interval } from '../../market/series.ts'
+import { isIntraday, type Bar, type Interval, type Pricing } from '../../market/series.ts'
 import { Trend } from '../../ui/Trend.tsx'
 import { FormulaHelp } from '../studies/StudyForm.tsx'
 import { formulaError, parseFormula } from '../studies/formula.ts'
@@ -14,7 +14,7 @@ import { Metrics } from './Metrics.tsx'
 
 type Props = {
   code: string
-  adjusted: boolean
+  pricing: Pricing
   minutePeriod?: Bounds
   active: boolean
   bars: readonly Bar[]
@@ -24,7 +24,7 @@ type Props = {
 }
 export function Backtest({
   code,
-  adjusted,
+  pricing: { adjusted, unified },
   minutePeriod,
   active,
   bars,
@@ -49,15 +49,16 @@ export function Backtest({
               range,
               interval,
               adjusted,
+              unified,
               expected: bars.length,
-              bounds: seriesPeriod(interval, adjusted, minutePeriod),
+              bounds: seriesPeriod(interval, { adjusted, unified }, minutePeriod),
             },
             costPercent: Number(cost),
             buy: parseFormula(rules.buy),
             sell: parseFormula(rules.sell),
           }
         : null,
-    [active, error, range, code, interval, cost, rules, adjusted, minutePeriod, bars],
+    [active, error, range, code, interval, cost, rules, adjusted, unified, minutePeriod, bars],
   )
   const response = useAnalysis<NonNullable<ReturnType<typeof backtest>>>('backtest', payload)
   const result = useMemo(

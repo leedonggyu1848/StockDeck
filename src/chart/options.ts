@@ -1,3 +1,4 @@
+import type { Pricing } from '../market/series.ts'
 import { live } from '../market/mode.ts'
 import { isRecord, oneOf } from '../validation.ts'
 import { between, isColor } from './studies/config.ts'
@@ -5,10 +6,9 @@ import { between, isColor } from './studies/config.ts'
 export const chartTypes = ['캔들', '선', '영역', '하이킨 아시'] as const
 export const scales = ['일반', '로그', '백분율'] as const
 export const maxPadding = 0.6
-export type Display = {
+export type Display = Pricing & {
   type: (typeof chartTypes)[number]
   scale: (typeof scales)[number]
-  adjusted: boolean
   grid: boolean
   axis: boolean
   lastPrice: boolean
@@ -39,6 +39,7 @@ export function isDisplay(v: unknown): v is Display {
     oneOf(v.type, chartTypes) &&
     oneOf(v.scale, scales) &&
     typeof v.adjusted === 'boolean' &&
+    (v.unified === undefined || typeof v.unified === 'boolean') &&
     typeof v.grid === 'boolean' &&
     typeof v.axis === 'boolean' &&
     typeof v.lastPrice === 'boolean' &&

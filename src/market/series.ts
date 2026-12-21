@@ -15,6 +15,15 @@ export const intervals = ['1분', '5분', '15분', '1시간', '일', '주', '월
 export type Interval = (typeof intervals)[number]
 export const isIntraday = (interval: Interval) =>
   interval === '1분' || interval === '5분' || interval === '15분' || interval === '1시간'
+// unified는 일·주·월 원주가의 거래소 범위다. 분봉과 수정주가는 통합시세다.
+export type Pricing = { adjusted: boolean; unified?: boolean }
+export function pricing(input: boolean | Pricing): Pricing {
+  return typeof input === 'boolean' ? { adjusted: input } : input
+}
+export function usesToss(interval: Interval, input: boolean | Pricing) {
+  const { adjusted, unified } = pricing(input)
+  return isIntraday(interval) || adjusted || !!unified
+}
 export const dayMs = 86_400_000
 export const minuteMs = 60_000
 export const kstOffset = 9 * 60 * minuteMs

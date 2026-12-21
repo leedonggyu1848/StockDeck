@@ -3,7 +3,16 @@ import { getBars, priceSource } from './data.ts'
 import type { Bounds } from './api.ts'
 import type { Listing } from './catalog.ts'
 import { sampleEnd } from './mock.ts'
-import { aggregate, dayMs, isIntraday, tradingDay, type Bar, type Interval } from './series.ts'
+import {
+  aggregate,
+  dayMs,
+  isIntraday,
+  tradingDay,
+  pricing,
+  type Pricing,
+  type Bar,
+  type Interval,
+} from './series.ts'
 export { tradingDay } from './series.ts'
 
 export type Action = { kind: 'split' | 'dividend'; time: number; amount: number }
@@ -57,12 +66,12 @@ function unadjusted(stock: Listing, base: readonly Bar[]) {
 export function marketBars(
   stock: Listing,
   interval: Interval,
-  adjusted = !stock.quote,
+  choice: boolean | Pricing = !stock.quote,
   selected?: Bounds,
 ): readonly Bar[] {
   if (stock.quote)
-    return priceSource(stock.code, interval, adjusted, selected).read().data?.get(interval) ?? []
-  if (adjusted) return getBars(stock, interval)
+    return priceSource(stock.code, interval, choice, selected).read().data?.get(interval) ?? []
+  if (pricing(choice).adjusted) return getBars(stock, interval)
   const key = stock.code + interval
   const known = cache.get(key)
   if (known) return known

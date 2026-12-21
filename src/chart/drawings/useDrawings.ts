@@ -208,7 +208,7 @@ export function useDrawings(
     editor,
     editorBars:
       editor?.kind === 'avwap' && editor.interval !== interval
-        ? marketBars(stock, editor.interval, state.display.adjusted, state.minutePeriod)
+        ? marketBars(stock, editor.interval, state.display, state.minutePeriod)
         : bars,
     edit,
     layers,

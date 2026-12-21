@@ -54,6 +54,26 @@ function ChartTypes({
         </button>
       ))}
       <hr />
+      {live && hasToss && !isIntraday(state.interval) && (
+        <>
+          <div className="menu-label">일 · 주 · 월봉 시세</div>
+          {[false, true].map((unified) => (
+            <button
+              key={String(unified)}
+              className="menu-item"
+              aria-pressed={!state.display.adjusted && !!state.display.unified === unified}
+              onClick={() =>
+                changeView({ offset: 0, display: { unified, adjusted: false, ...autoPrice } })
+              }
+            >
+              {unified ? '토스 통합 원주가' : 'KRX 원주가'}
+              {!state.display.adjusted && !!state.display.unified === unified && (
+                <Icon name="check" size={13} />
+              )}
+            </button>
+          ))}
+        </>
+      )}
       {live && !hasToss ? (
         <div className="menu-label">KRX 원주가 · 일봉 기준</div>
       ) : (
@@ -66,7 +86,7 @@ function ChartTypes({
           }
         >
           <span className="tick">{state.display.adjusted && <Icon name="check" size={13} />}</span>
-          수정주가
+          {live ? '토스 통합 수정주가' : '수정주가'}
         </button>
       )}
     </>

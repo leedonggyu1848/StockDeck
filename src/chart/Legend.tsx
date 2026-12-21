@@ -150,7 +150,7 @@ export function Legend({ g, stock, bars, index, interval, actions, editDrawing }
               {stock.archived && stock.quote && ' · ' + day(stock.quote.time) + '까지'}
               {g.display.type === '하이킨 아시' ? ' · HA' : ''}
               {stock.quote
-                ? ' · ' + sourceLabel(interval, g.display.adjusted)
+                ? ' · ' + sourceLabel(interval, g.display)
                 : g.display.adjusted
                   ? ''
                   : ' · 원주가'}

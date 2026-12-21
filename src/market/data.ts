@@ -18,6 +18,9 @@ import {
   kstOffset,
   minuteMs,
   tradingDay,
+  pricing,
+  usesToss,
+  type Pricing,
   type Bar,
   type Interval,
 } from './series.ts'
@@ -77,13 +80,14 @@ export function currentPeriod() {
 export const firstMinuteDay = Date.UTC(2022, 10, 23)
 export const today = tradingDay(Date.now())
 export const recentMinutes = { oldest: today - 6 * dayMs, latest: today }
-export function seriesPeriod(interval: Interval, adjusted: boolean, selected?: Bounds) {
+export function seriesPeriod(interval: Interval, choice: boolean | Pricing, selected?: Bounds) {
   if (isIntraday(interval)) return selected ?? recentMinutes
-  return adjusted ? { oldest: period.oldest, latest: today } : period
+  return usesToss(interval, choice) ? { oldest: period.oldest, latest: today } : period
 }
 
-export function sourceLabel(interval: Interval, adjusted: boolean) {
-  if (!isIntraday(interval) && !adjusted) return 'KRX 원주가'
+export function sourceLabel(interval: Interval, choice: boolean | Pricing) {
+  const { adjusted } = pricing(choice)
+  if (!usesToss(interval, choice)) return 'KRX 원주가'
   return '토스 통합 · ' + (adjusted ? '수정주가' : '원주가')
 }
 
@@ -193,13 +197,14 @@ function refreshMinutes(source: Resource<Series>): Resource<Series> {
 export function priceSource(
   code: string,
   interval: Interval,
-  adjusted: boolean,
+  choice: boolean | Pricing,
   selected?: Bounds,
 ): Resource<Series> {
   const index = code === 'KOSPI' || code === 'KOSDAQ'
   const minute = isIntraday(interval)
-  if (!index && !minute && !adjusted) return resources(code).candles
-  const { oldest, latest } = seriesPeriod(interval, adjusted, selected)
+  const { adjusted } = pricing(choice)
+  if (!index && !usesToss(interval, choice)) return resources(code).candles
+  const { oldest, latest } = seriesPeriod(interval, choice, selected)
   const key = [code, minute, !index && adjusted, oldest, latest].join('.')
   const found = seriesCache.get(key)
   if (found) return found

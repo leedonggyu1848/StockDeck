@@ -25,6 +25,7 @@ type Source = {
   stock: Listing
   interval: Interval
   adjusted: boolean
+  unified?: boolean
   ha: boolean
   minutePeriod?: Bounds
 }
@@ -44,14 +45,14 @@ export function benchmark(code: string, source: Source): Benchmark {
   const { stock, interval, adjusted, ha } = source
   const listing = findListing(code)
   if (stock.quote) {
-    const base = marketBars(stock, interval, adjusted, source.minutePeriod)
-    const bars = listing ? marketBars(listing, interval, adjusted, source.minutePeriod) : []
+    const base = marketBars(stock, interval, source, source.minutePeriod)
+    const bars = listing ? marketBars(listing, interval, source, source.minutePeriod) : []
     const points = listing
       ? ha
         ? heikinAshi(bars)
         : bars
       : hasToss
-        ? (priceSource(code, interval, adjusted, source.minutePeriod).read().data?.get(interval) ??
+        ? (priceSource(code, interval, source, source.minutePeriod).read().data?.get(interval) ??
           [])
         : (benchmarks.read().data?.[code] ?? [])
     return {

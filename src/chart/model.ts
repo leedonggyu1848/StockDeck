@@ -95,7 +95,10 @@ export function restoreChart(value: Record<string, unknown>, stock: Listing): Ch
     ...(selected ? { minutePeriod: selected } : {}),
     count,
     offset,
-    display: stock.quote && !hasToss ? { ...display, adjusted: false } : display,
+    display:
+      stock.quote && !hasToss && (display.adjusted || display.unified)
+        ? { ...display, adjusted: false, unified: false }
+        : display,
     studies,
     drawings,
     drawingPrefs,

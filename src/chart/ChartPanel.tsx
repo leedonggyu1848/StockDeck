@@ -1,5 +1,5 @@
 import { priceSource, resources, sourceLabel } from '../market/data.ts'
-import { isIntraday } from '../market/series.ts'
+import { isIntraday, usesToss } from '../market/series.ts'
 import { MinutePeriod } from './MinutePeriod.tsx'
 import { useResource, useStock, type StockData } from '../market/useData.ts'
 import { StockSearch } from '../ui/StockSearch.tsx'
@@ -44,10 +44,10 @@ export function ChartPanel(props: Props) {
   const data = useStock(stock.code)
   const { display, minutePeriod } = props.state
   const source = stock.quote
-    ? priceSource(stock.code, interval, display.adjusted, minutePeriod)
+    ? priceSource(stock.code, interval, display, minutePeriod)
     : resources(stock.code).candles
   const candles = useResource(source, !!stock.quote)
-  const tossSeries = !!stock.quote && (isIntraday(interval) || display.adjusted)
+  const tossSeries = !!stock.quote && usesToss(interval, display)
   function changePeriod(selected?: typeof minutePeriod) {
     props.update({ ...props.state, minutePeriod: selected, offset: 0 })
   }
@@ -103,7 +103,7 @@ export function ChartPanel(props: Props) {
                     ...props.state,
                     interval: '일',
                     offset: 0,
-                    display: { ...display, adjusted: false, ...autoPrice },
+                    display: { ...display, adjusted: false, unified: false, ...autoPrice },
                   })
                 }
               >
@@ -122,7 +122,7 @@ export function ChartPanel(props: Props) {
                 <button onClick={candles.retry}>다시 시도</button>
               </>
             ) : (
-              sourceLabel(interval, display.adjusted) + ' 불러오는 중… ' + (candles.progress ?? '')
+              sourceLabel(interval, display) + ' 불러오는 중… ' + (candles.progress ?? '')
             )}
           </p>
         </div>
@@ -132,6 +132,7 @@ export function ChartPanel(props: Props) {
             stock.code,
             interval,
             display.adjusted,
+            usesToss(interval, display),
             minutePeriod?.oldest,
             minutePeriod?.latest,
           ].join('.')}
@@ -156,7 +157,7 @@ function ChartContent({
   toggleFull,
 }: Props & { data: StockData; full: boolean; toggleFull: () => void }) {
   const { stock, interval, studies } = state
-  const raw = marketBars(stock, interval, state.display.adjusted, state.minutePeriod)
+  const raw = marketBars(stock, interval, state.display, state.minutePeriod)
   const bars = useMemo(
     () => (state.display.type === '하이킨 아시' ? heikinAshi(raw) : raw),
     [raw, state.display.type],
@@ -242,8 +243,7 @@ function ChartContent({
             const result = findListing(match.code)
             if (!result) return
             const total =
-              match.total ??
-              marketBars(result, interval, state.display.adjusted, state.minutePeriod).length
+              match.total ?? marketBars(result, interval, state.display, state.minutePeriod).length
             const window = viewport(
               { count: match.to - match.from + 1, offset: total - match.to - 1 },
               total,
@@ -269,7 +269,10 @@ function ChartContent({
       {sheet === 'display' && (
         <ChartSettings
           value={state.display}
-          save={(display) => changeView({ display })}
+          save={(display) => {
+            const changed = sourceLabel(interval, display) !== sourceLabel(interval, state.display)
+            changeView(changed ? { display: { ...display, ...autoPrice }, offset: 0 } : { display })
+          }}
           close={closeSheet}
         />
       )}

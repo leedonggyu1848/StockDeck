@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore, useMemo, useCallback } from 'react'
 import { findListing } from './catalog.ts'
 import { benchmarks, hasToss, priceSource, type Resource, resources } from './data.ts'
 import type { Bounds } from './api.ts'
-import type { Interval } from './series.ts'
+import type { Interval, Pricing } from './series.ts'
 import { live } from './mode.ts'
 
 export function useResource<T>(source: Resource<T>, enabled: boolean) {
@@ -27,7 +27,7 @@ export type StockData = ReturnType<typeof useStock>
 export function usePrices(
   codes: readonly string[],
   interval: Interval,
-  adjusted: boolean,
+  { adjusted, unified }: Pricing,
   selected?: Bounds,
   market?: string,
 ) {
@@ -39,12 +39,12 @@ export function usePrices(
       ...new Set(
         [...all].map((code) =>
           findListing(code) || hasToss
-            ? priceSource(code, interval, adjusted, selected)
+            ? priceSource(code, interval, { adjusted, unified }, selected)
             : benchmarks,
         ),
       ),
     ]
-  }, [codes, interval, adjusted, selected, market])
+  }, [codes, interval, adjusted, unified, selected, market])
   const subscribe = useCallback(
     (notify: () => void) => {
       const unsubscribe = sources.map((s) => s.subscribe(notify))
