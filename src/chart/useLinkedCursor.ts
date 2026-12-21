@@ -1,15 +1,23 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useSyncExternalStore } from 'react'
 import type { Interval } from '../market/series.ts'
 import type { Color } from '../workspace/links.ts'
 import { clamp, indexForTime, type Geometry, type Location } from './geometry.ts'
 
 type Sample = { time: number; price: number | null; code: string; relativeY: number }
-type Packet = { group: Color; id: string; sample: Sample | null }
-// 포인터 움직임은 세션 상태에 저장하거나 워크스페이스 전체를 다시 렌더링하지 않는다.
+// 커서를 보낸 창만 지울 수 있다. 연결된 다른 창의 배율 변경은 커서 이탈이 아니다.
+const active = new Map<Color, { id: string; sample: Sample }>()
 const bus = new EventTarget()
-function send(packet: Packet) {
-  bus.dispatchEvent(new CustomEvent('cursor', { detail: packet }))
+function subscribe(listener: () => void) {
+  bus.addEventListener('cursor', listener)
+  return () => bus.removeEventListener('cursor', listener)
 }
+function send(group: Color, id: string, sample: Sample | null) {
+  if (sample) active.set(group, { id, sample })
+  else if (active.get(group)?.id === id) active.delete(group)
+  else return
+  bus.dispatchEvent(new Event('cursor'))
+}
+
 export function useLinkedCursor(
   g: Geometry,
   local: Location | null,
@@ -18,20 +26,13 @@ export function useLinkedCursor(
   interval: Interval,
 ) {
   const id = useId()
-  const [remote, receive] = useState<Sample | null>(null)
+  const remote = useSyncExternalStore(subscribe, () => {
+    const current = group && active.get(group)
+    return current && current.id !== id ? current.sample : null
+  })
   useEffect(() => {
-    receive(null)
     if (!group) return
-    function changed(e: Event) {
-      if (!(e instanceof CustomEvent)) return
-      const { detail }: CustomEvent<Packet> = e
-      if (detail.group === group && detail.id !== id) receive(detail.sample)
-    }
-    bus.addEventListener('cursor', changed)
-    return () => {
-      bus.removeEventListener('cursor', changed)
-      send({ group, id, sample: null })
-    }
+    return () => send(group, id, null)
   }, [id, group])
   useEffect(() => {
     if (!group) return
@@ -45,7 +46,7 @@ export function useLinkedCursor(
             relativeY: local.y / g.plotHeight,
           }
         : null
-    send({ group, id, sample })
+    send(group, id, sample)
   }, [g, local, group, id, code])
   if (local || !remote || !group) return local
   const i = indexForTime(g.stamps, remote.time, interval)

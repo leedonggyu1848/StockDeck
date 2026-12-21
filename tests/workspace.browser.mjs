@@ -564,6 +564,39 @@ test('창 연결로 차트와 회사정보의 종목, 두 차트의 십자선과
   assert.equal(await firstChart(p).inputValue(), 'SK하이닉스')
 })
 
+test('4분할에서 확대해도 포인터를 옮길 때까지 같은 날짜의 십자선이 유지된다', async (t) => {
+  const p = await openPage(t)
+  await button(p, '레이아웃').click()
+  await button(p, '작업공간 저장 · 불러오기').click()
+  await button(p, '4분할 · 5분 · 1시간 · 일 · 주').click()
+  for (const area of await p.locator('[data-kind=chart]').all()) {
+    await button(area, '일').click()
+  }
+  const canvas = p.locator('canvas[tabindex]')
+  const times = () =>
+    p.locator('.price-plot').evaluateAll((nodes) => nodes.map((n) => n.dataset.cursorTime))
+  const linked = p.locator('.price-plot[data-cursor-time]')
+  await canvas.first().hover({ position: { x: 290, y: 130 } })
+  await linked.nth(3).waitFor()
+  await p.mouse.wheel(0, -150)
+  await p.waitForFunction(
+    (key) => JSON.parse(localStorage.getItem(key))?.panels['tab-five'].count < 120,
+    storageKey,
+  )
+  const values = await times()
+  assert.ok(values[0])
+  assert.deepEqual(values, Array(4).fill(values[0]))
+  await canvas.last().hover({ position: { x: 180, y: 110 } })
+  await p.waitForFunction(
+    (time) => document.querySelector('.price-plot').dataset.cursorTime !== time,
+    values[0],
+  )
+  await linked.nth(3).waitFor()
+  assert.equal(new Set(await times()).size, 1)
+  await p.mouse.move(50, 25)
+  await linked.first().waitFor({ state: 'detached' })
+})
+
 test('기본 프리셋과 직접 저장한 작업공간 및 이전 상태를 복원한다', async (t) => {
   const p = await openPage(t)
   const open = async () => {
