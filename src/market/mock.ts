@@ -48,7 +48,16 @@ function intradayBars(daily: readonly Bar[], stock: Listing) {
     let open = day.open
     const highIndex = Math.floor(random() * count)
     const lowIndex = Math.floor(random() * count)
-    return Array.from({ length: count }, (_, i) => {
+    // 장 초반과 마감의 거래량을 키우되 일봉의 총 거래량은 정확히 보존한다.
+    const weights = Array.from(
+      { length: count },
+      (_, i) => (0.6 + random()) * (1 + 3 * ((2 * i) / (count - 1) - 1) ** 4),
+    )
+    const total = weights.reduce((sum, weight) => sum + weight, 0)
+    let cumulative = 0
+    return weights.map((weight, i) => {
+      const before = Math.round((day.volume * cumulative) / total)
+      cumulative += weight
       const range = day.high - day.low
       const close =
         i === count - 1
@@ -74,7 +83,7 @@ function intradayBars(daily: readonly Bar[], stock: Listing) {
           i === lowIndex
             ? day.low
             : Math.max(day.low, Math.min(open, close) - Math.round(random() * range * 0.04)),
-        volume: Math.round((day.volume * (i + 1)) / count) - Math.round((day.volume * i) / count),
+        volume: Math.round((day.volume * cumulative) / total) - before,
       }
       open = close
       return bar

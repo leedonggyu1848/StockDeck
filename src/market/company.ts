@@ -4,7 +4,7 @@ import { getBars, sampleEnd } from './mock.ts'
 
 export function fundamentals(stock: Listing) {
   const data = getBars(stock)
-  const year = data.slice(-252)
+  const year = data.slice(-52 * 5)
   const volume = data.at(-1)?.volume ?? 0
   return {
     high: Math.max(...year.map((b) => b.high)),

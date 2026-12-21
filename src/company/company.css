@@ -325,3 +325,8 @@
     margin-top: 7px;
   }
 }
+@container (max-width:390px) {
+  .company-tools .search > span {
+    display: none;
+  }
+}
