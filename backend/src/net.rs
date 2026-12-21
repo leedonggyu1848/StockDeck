@@ -65,6 +65,7 @@ impl Provider {
 
 async fn read(req: RequestBuilder) -> Result<Vec<u8>> {
     let mut res = req.send().await.map_err(|_| Error::Unavailable)?;
+    debug!(status = res.status().as_u16(), "upstream response");
     match res.status() {
         StatusCode::OK => {}
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => return Err(Error::Unauthorized),

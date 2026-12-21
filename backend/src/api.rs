@@ -1,6 +1,6 @@
 use axum::{
     Json, Router,
-    extract::{MatchedPath, Path, Query, Request, State},
+    extract::{DefaultBodyLimit, MatchedPath, Path, Query, Request, State},
     http::{StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
@@ -41,6 +41,7 @@ pub fn router(app: App) -> Router {
             "/chat",
             post(|| async { Json(serde_json::json!({"reply":"hello world"})) }),
         )
+        .layer(DefaultBodyLimit::max(65536))
         .layer(middleware::from_fn(log_api));
     Router::new()
         .nest("/api/v1", api)

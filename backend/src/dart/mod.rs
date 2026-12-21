@@ -158,14 +158,19 @@ impl Dart {
             return Err(Error::BadRequest);
         }
         let key = format!("dart.{kind}.{code}");
-        let _guard = lock.lock().await;
-        let stored: Option<Cached<T>> = self.db.cached(key.clone(), i64::MAX).await?;
-        if let Some(entry) = stored.as_ref()
-            && Utc::now().timestamp() - entry.updated < ttl
-        {
-            debug!(kind, "OpenDART cache hit");
-            return Ok(stored.unwrap());
-        }
+        // 오래 걸리는 외부 호출과 무관하게 캐시를 조회한다. 잠금을 기다렸다면 다시 확인한다.
+        let mut guard = lock.try_lock().ok();
+        let stored = loop {
+            let cached: Option<Cached<T>> = self.db.cached(key.clone(), i64::MAX).await?;
+            match cached {
+                Some(entry) if Utc::now().timestamp() - entry.updated < ttl => {
+                    debug!(kind, "OpenDART cache hit");
+                    return Ok(entry);
+                }
+                stale if guard.is_some() => break stale,
+                _ => guard = Some(lock.lock().await),
+            }
+        };
         let fetch = async { load(self.corporation(code).await?).await };
         match fetch.await {
             Ok(data) => {
