@@ -126,6 +126,7 @@ export function geometry(
   return {
     width,
     height,
+    bars,
     plotWidth,
     plotHeight,
     innerWidth,
