@@ -163,6 +163,15 @@ export function quarterReports(listing: Listing) {
   return reports
 }
 
+// 과거 연도의 정정 보고서가 늦게 접수돼도 최신 연도의 실적을 덮지 않는다.
+export function annualHistory<T extends { time: number; year: number }>(reports: readonly T[]) {
+  const history: T[] = []
+  for (const report of reports.toSorted((a, b) => a.time - b.time || a.year - b.year)) {
+    if (report.year >= (history.at(-1)?.year ?? 0)) history.push(report)
+  }
+  return history
+}
+
 // 일별 수치가 확정된 이후에만 분봉에 노출한다. 주·월봉은 마지막 포함 거래일로 정렬한다.
 export function alignHistory<T extends { time: number }>(
   rows: readonly T[],

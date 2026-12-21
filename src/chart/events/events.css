@@ -31,6 +31,9 @@
 .event-list .row {
   padding: 2px 7px 7px;
 }
+.event-list a {
+  color: var(--accent);
+}
 .event-mark {
   position: absolute;
   width: 19px;

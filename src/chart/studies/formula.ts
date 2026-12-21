@@ -30,12 +30,13 @@ const rank: Record<string, number> = {
   '*': 5,
   '/': 5,
 }
+type Field = 'open' | 'high' | 'low' | 'close' | 'volume'
 type Expr =
   | { kind: 'number'; value: number }
-  | { kind: 'field'; field: 'open' | 'high' | 'low' | 'close' | 'volume' }
+  | { kind: 'field'; field: Field }
   | { kind: 'op'; symbol: string; left: Expr; right: Expr }
   | { kind: 'function'; name: string; input: Expr; period: number }
-const fields = new Map<string, 'open' | 'high' | 'low' | 'close' | 'volume'>([
+const fields = new Map<string, Field>([
   ['O', 'open'],
   ['H', 'high'],
   ['L', 'low'],

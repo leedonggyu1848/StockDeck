@@ -1,5 +1,6 @@
 import { live } from '../../market/mode.ts'
 import { useState } from 'react'
+import { receiptUrl } from '../../market/api.ts'
 import { day } from '../../market/format.ts'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { IconButton } from '../../ui/Icon.tsx'
@@ -17,7 +18,7 @@ export function EventList({ items, jump, edit, remove }: ListProps) {
   return (
     <div className="event-list">
       {!items.length && <p className="empty-message">이 기간에 해당하는 이벤트가 없어요.</p>}
-      {items.map(({ kind, time, title, body, memo }, i) => (
+      {items.map(({ kind, time, title, body, memo, receipt }, i) => (
         <details key={memo?.id ?? title + time + i} open={items.length === 1}>
           <summary>
             <b style={{ color: styles[kind].color }}>{kind}</b>
@@ -27,6 +28,11 @@ export function EventList({ items, jump, edit, remove }: ListProps) {
           <p>{body}</p>
           <div className="row">
             {jump && <button onClick={() => jump(time)}>이 날짜로 이동</button>}
+            {receipt && (
+              <a href={receiptUrl(receipt)} target="_blank" rel="noopener noreferrer">
+                공시 원문 ↗
+              </a>
+            )}
             {memo && edit && (
               <IconButton
                 className="push"

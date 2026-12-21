@@ -1,7 +1,7 @@
 import { resources } from '../../market/data.ts'
 import { benchmark, rollingComparison, type Benchmark } from '../analysis/compare.ts'
 import type { Listing } from '../../market/catalog.ts'
-import { alignHistory, dailyHistory, quarterReports } from '../../market/history.ts'
+import { alignHistory, annualHistory, dailyHistory, quarterReports } from '../../market/history.ts'
 import { isIntraday, type Bar, type Interval } from '../../market/series.ts'
 import { bollinger, ema, macd, rsi, sma, type Series } from './averages.ts'
 import {
@@ -604,7 +604,7 @@ export function priceContext(
     get accounts() {
       accounts ??= alignHistory<Report>(
         stock.quote
-          ? (resources(stock.code).financials.read().data?.data ?? [])
+          ? annualHistory(resources(stock.code).financials.read().data?.data ?? [])
           : quarterReports(stock),
         bars,
         interval,

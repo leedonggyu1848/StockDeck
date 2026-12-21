@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { installCatalog, searchStocks, findListing } from '../src/market/catalog.ts'
 import { getBars, resource, resources, setPeriod } from '../src/market/data.ts'
 import { dayMs } from '../src/market/series.ts'
-import { marketBars, alignHistory, actions } from '../src/market/history.ts'
+import { marketBars, alignHistory, annualHistory, actions } from '../src/market/history.ts'
 import { eventsFor } from '../src/chart/events/events.ts'
 import { defaultEvents } from '../src/chart/events/model.ts'
 
@@ -74,6 +74,35 @@ test('실제 종목 검색과 일·주봉이 원주가를 공유하고 예시 �
   })
   assert.deepEqual(alignHistory([{ time: start + 2 * dayMs }], weekly, '주'), [undefined])
   assert.deepEqual(eventsFor(stock, daily, '일', false, defaultEvents), [])
+  const filings = [1, 2].map((i) => ({
+    time: start + i * dayMs,
+    title: '공시 ' + i,
+    receipt: '2025010700000' + i,
+    filer: '테스트',
+  }))
+  network.mock.mockImplementation(async () => Response.json({ data: { filings } }))
+  resources(stock.code).profile.load()
+  await new Promise((resolve) => setImmediate(resolve))
+  const events = eventsFor(stock, weekly, '주', false, defaultEvents)
+  assert.deepEqual(
+    events.map((e) => e.receipt),
+    [filings[0].receipt],
+  )
+})
+
+test('실적 지표는 접수일 이후에만 표시하고 과거 연도 정정으로 되돌리지 않는다', () => {
+  const reports = [
+    { year: 2022, time: 1 },
+    { year: 2023, time: 5 },
+    { year: 2024, time: 3 },
+    { year: 2025, time: 6 },
+  ]
+  const bars = [0, 1, 2, 3, 4, 5, 6].map((time) => ({ time, endTime: time }))
+  const rows = alignHistory(annualHistory(reports), bars, '일')
+  assert.deepEqual(
+    rows.map((row) => row?.year),
+    [undefined, 2022, 2022, 2024, 2024, 2024, 2025],
+  )
 })
 
 test('요청 실패는 명시적으로 노출하고 재시도할 수 있다', async () => {

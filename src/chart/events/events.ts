@@ -1,5 +1,4 @@
-import { resources } from '../../market/data.ts'
-import { getBars } from '../../market/data.ts'
+import { getBars, resources } from '../../market/data.ts'
 import { reports } from '../../market/company.ts'
 import { actions, quarterReports } from '../../market/history.ts'
 import type { Listing } from '../../market/catalog.ts'
@@ -14,6 +13,7 @@ export type ChartEvent = {
   title: string
   body: string
   memo?: Memo
+  receipt?: string
   index: number
 }
 export const styles: Record<EventKind, { symbol: string; color: string }> = {
@@ -37,16 +37,26 @@ export function eventsFor(
   events: Events,
 ) {
   const list: ChartEvent[] = []
-  const add = (time: number, kind: EventKind, title: string, body: string, memo?: Memo) => {
-    if (!bars.length) return
+  const last = bars.at(-1)
+  if (!last) return list
+  const add = (
+    time: number,
+    kind: EventKind,
+    title: string,
+    body: string,
+    detail?: Pick<ChartEvent, 'memo' | 'receipt'>,
+  ) => {
+    if (detail?.receipt && time > (last.endTime ?? last.time)) return
     const index = indexForTime(bars, time, interval)
     if (index === null) return
-    list.push({ time, kind, title, body, memo, index })
+    list.push({ time, kind, title, body, ...detail, index })
   }
   if (stock.quote) {
     const { profile, financials } = resources(stock.code)
     for (const f of profile.read().data?.data.filings ?? []) {
-      add(f.time, '공시', f.title, f.filer + ' · OpenDART 접수번호 ' + f.receipt)
+      add(f.time, '공시', f.title, f.filer + ' · OpenDART 접수번호 ' + f.receipt, {
+        receipt: f.receipt,
+      })
     }
     for (const r of financials.read().data?.data ?? []) {
       const items = [
@@ -54,7 +64,9 @@ export function eventsFor(
         r.profit === null ? '' : '영업이익 ' + eok(r.profit),
         r.eps === null ? '' : 'EPS ' + won(r.eps),
       ].filter(Boolean)
-      add(r.time, '실적', r.year + '년 사업보고서 접수', items.join(' · ') || 'OpenDART')
+      add(r.time, '실적', r.year + '년 사업보고서 접수', items.join(' · ') || 'OpenDART', {
+        receipt: r.receipt,
+      })
     }
   } else {
     for (const a of actions(stock)) {
@@ -116,7 +128,7 @@ export function eventsFor(
     if (m.code !== stock.code) continue
     const span =
       dateTime(m.time, m.interval) + (m.end === m.time ? '' : ' – ' + dateTime(m.end, m.interval))
-    add(m.time, '노트', span + ' · ' + m.interval + '봉', m.text, m)
+    add(m.time, '노트', span + ' · ' + m.interval + '봉', m.text, { memo: m })
   }
   const trades = events.trades
   if (trades?.code === stock.code && trades.interval === interval && trades.adjusted === adjusted)

@@ -29,13 +29,15 @@ export function useComparisons(chart: ChartState, bars: readonly Bar[]) {
   const useMarket = chart.studies.some(
     (s) => !s.hidden && ['relative', 'excess', 'correlation'].includes(s.key),
   )
-  const prices = usePrices(compare.codes, useMarket ? stock.market : undefined)
+  const active = useMemo(
+    () => compare.codes.filter((code) => code !== stock.code),
+    [compare.codes, stock.code],
+  )
+  const prices = usePrices(active, useMarket ? stock.market : undefined)
   const data = useMemo(() => {
     const source = { stock, interval, adjusted, ha: type === '하이킨 아시' }
-    return compare.codes
-      .filter((code) => code !== stock.code)
-      .map((code) => benchmark(code, source))
-  }, [stock, compare.codes, interval, adjusted, type, prices.version])
+    return active.map((code) => benchmark(code, source))
+  }, [stock, active, interval, adjusted, type, prices.version])
   const { count, offset } = viewport(chart, bars.length)
   const end = bars.length - 1 - offset
   const start = end + 1 - count
@@ -54,7 +56,7 @@ export function useComparisons(chart: ChartState, bars: readonly Bar[]) {
         : undefined),
     [data, useMarket, stock, interval, adjusted, type],
   )
-  return { data, lines, anchor, basePrice, end, reference, prices }
+  return { active, data, lines, anchor, basePrice, end, reference, prices }
 }
 type Props = {
   chart: ChartState
@@ -66,8 +68,7 @@ type Props = {
 export function CompareDialog({ chart, bars, value, change, close }: Props) {
   const [query, set] = useState('')
   const { compare, stock } = chart
-  const { anchor, end, lines, data } = value
-  const active = compare.codes.filter((code) => code !== stock.code)
+  const { anchor, end, lines, data, active } = value
   const first = bars[anchor]?.time ?? 0,
     last = bars[end]?.time ?? 0
   const prices = bars.map((b) => b.close)

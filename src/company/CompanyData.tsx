@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Annual, Filing, Profile } from '../market/api.ts'
+import { receiptUrl, type Annual, type Filing, type Profile } from '../market/api.ts'
 import type { Listing, Quote } from '../market/catalog.ts'
 import { currentPeriod, getBars } from '../market/data.ts'
 import { day, eok, number, tone, won } from '../market/format.ts'
@@ -28,10 +28,6 @@ function Notice({ state, source = 'OpenDART' }: { state: Load; source?: string }
   return null
 }
 
-function receipt(id: string) {
-  return 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=' + id
-}
-
 function Disclosures({ filings }: { filings: Filing[] }) {
   const [query, setQuery] = useState('')
   const filtered = filings.filter((f) =>
@@ -55,7 +51,7 @@ function Disclosures({ filings }: { filings: Filing[] }) {
         <a
           key={f.receipt}
           className="filing"
-          href={receipt(f.receipt)}
+          href={receiptUrl(f.receipt)}
           target="_blank"
           rel="noopener noreferrer"
         >
@@ -221,7 +217,7 @@ function Statements({ rows }: { rows: Annual[] }) {
               <td>
                 <a
                   title={day(r.time) + ' 접수'}
-                  href={receipt(r.receipt)}
+                  href={receiptUrl(r.receipt)}
                   target="_blank"
                   rel="noopener noreferrer"
                 >

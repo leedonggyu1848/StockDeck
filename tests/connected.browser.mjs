@@ -234,6 +234,17 @@ test('React에서 Rust 시세·공시·재무·비교·백테스트·패턴·채
   assert.equal(requests.filter((r) => r.url().includes('005930/candles')).length, 1)
   assert.equal(await page.getByText('목데이터').count(), 0)
   assert.equal(await button('5분').count(), 0)
+  await button('보조지표').click()
+  await button('템플릿').click()
+  await button('거래대금과 거래량 균형').waitFor()
+  assert.equal(await button('국내 수급').count(), 0)
+  await page.keyboard.press('Escape')
+  await button('공시 · 사업보고서').click()
+  assert.equal(
+    await page.locator('.event-list a').getAttribute('href'),
+    'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20250303000001',
+  )
+  await button('차트 이벤트 닫기').click()
   await button('데이터 관리').click()
   const settings = page.locator('dialog')
   await settings.getByText(/240거래일/).waitFor()

@@ -46,6 +46,10 @@ export type Annual = {
   dividend: number | null
 }
 
+export function receiptUrl(id: string) {
+  return 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=' + encodeURIComponent(id)
+}
+
 export function message(error: unknown) {
   return error instanceof Error ? error.message : '데이터를 가져오지 못했어요.'
 }

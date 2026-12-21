@@ -1,7 +1,6 @@
-import { benchmarks } from './data.ts'
-import { findListing } from './catalog.ts'
 import { useEffect, useSyncExternalStore, useMemo, useCallback } from 'react'
-import { type Resource, resources } from './data.ts'
+import { findListing } from './catalog.ts'
+import { benchmarks, type Resource, resources } from './data.ts'
 import { live } from './mode.ts'
 
 function useResource<T>(source: Resource<T>, enabled: boolean) {
@@ -12,11 +11,11 @@ function useResource<T>(source: Resource<T>, enabled: boolean) {
   return { ...state, retry: source.load }
 }
 
-export function useStock(code: string, dart = true) {
+export function useStock(code: string) {
   const data = resources(code)
   const candles = useResource(data.candles, live)
-  const profile = useResource(data.profile, live && dart)
-  const financials = useResource(data.financials, live && dart)
+  const profile = useResource(data.profile, live)
+  const financials = useResource(data.financials, live)
   return { candles, profile, financials }
 }
 
