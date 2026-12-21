@@ -1,0 +1,1663 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Orbit · 디자인 시안</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      --bg: #fff;
+      --soft: #f6f7fa;
+      --ink: #191e30;
+      --mut: #717b90;
+      --line: #e6e9f0;
+      --p: #684be7;
+      --tint: #efedff;
+      --r: #e83e57;
+      --b: #3075e9;
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font:
+        14px Arial,
+        "Noto Sans CJK KR",
+        sans-serif;
+      letter-spacing: -0.35px;
+      font-variant-numeric: tabular-nums;
+    }
+    body.dark {
+      --bg: #141720;
+      --soft: #1a1e2a;
+      --ink: #edf0fa;
+      --mut: #9aa6bc;
+      --line: #292f40;
+      --p: #ab96ff;
+      --tint: #30294e;
+      --r: #ff6076;
+      --b: #5498ff;
+      color-scheme: dark;
+    }
+    button,
+    input {
+      font: inherit;
+      color: inherit;
+      border: none;
+      background: none;
+      letter-spacing: inherit;
+    }
+    button {
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      white-space: nowrap;
+      font-weight: 600;
+    }
+    button:hover,
+    .sel {
+      background: var(--soft);
+    }
+    .active {
+      background: var(--tint);
+      color: var(--p);
+    }
+    svg {
+      width: 18px;
+      height: 18px;
+      flex: none;
+    }
+    header,
+    .row,
+    .tools,
+    footer,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    header {
+      height: 66px;
+      padding: 0 22px;
+      border-bottom: 1px solid var(--line);
+      gap: 20px;
+    }
+    nav {
+      gap: 4px;
+      color: var(--mut);
+    }
+    nav button {
+      padding: 10px 15px;
+    }
+    .brand {
+      font: bold 23px Arial;
+      letter-spacing: -1px;
+      margin-right: 16px;
+    }
+    .logo {
+      background: linear-gradient(135deg, #9572ff, #5231d8);
+      color: white;
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+    }
+    .logo svg {
+      width: 23px;
+      height: 23px;
+    }
+    .push {
+      margin-left: auto;
+    }
+    small,
+    .mut,
+    footer,
+    .tools,
+    aside {
+      color: var(--mut);
+    }
+    small,
+    footer {
+      font-size: 12px;
+    }
+    b,
+    strong,
+    h2,
+    h3 {
+      color: var(--ink);
+    }
+    .red {
+      color: var(--r);
+    }
+    .blue {
+      color: var(--b);
+    }
+    .purple {
+      color: var(--p);
+    }
+    .tag {
+      background: var(--soft);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      color: var(--mut);
+    }
+    .sep {
+      width: 1px;
+      background: var(--line);
+      height: 20px;
+      margin: 0 7px;
+    }
+    main {
+      height: calc(100dvh - 66px);
+      display: flex;
+      min-height: 620px;
+    }
+    section {
+      flex: 1;
+      min-width: 0;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+    .tools {
+      padding: 7px 14px;
+      border-bottom: 1px solid var(--line);
+      gap: 2px;
+      font-size: 13px;
+    }
+    .tools button {
+      padding: 8px 10px;
+    }
+    .plot {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+    }
+    .rail {
+      width: 49px;
+      padding: 13px 5px;
+      border-right: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .field {
+      flex: 1;
+      position: relative;
+    }
+    .legend {
+      position: absolute;
+      top: 18px;
+      left: 20px;
+      pointer-events: none;
+    }
+    .legend .row {
+      flex-wrap: wrap;
+    }
+    .legend small {
+      display: block;
+      margin-top: 11px;
+    }
+    .legend strong {
+      font-size: 20px;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      inset: 0;
+    }
+    footer {
+      border-top: 1px solid var(--line);
+      padding: 5px 18px;
+    }
+    aside {
+      width: clamp(250px, 22vw, 340px);
+      border-left: 1px solid var(--line);
+      overflow: auto;
+    }
+    h3 {
+      font-size: 16px;
+      margin: 0;
+      padding: 18px;
+    }
+    .stock {
+      width: 100%;
+      justify-content: start;
+      border-radius: 0;
+      padding: 13px 17px;
+      gap: 10px;
+      text-align: left;
+    }
+    .stock .push {
+      text-align: right;
+    }
+    .stock small {
+      display: block;
+      font-weight: 500;
+      margin-top: 4px;
+    }
+    .badge {
+      display: grid;
+      place-items: center;
+      width: 33px;
+      height: 33px;
+      color: white;
+      font: bold 11px Arial;
+      border-radius: 50%;
+      flex: none;
+    }
+    .stock.active b {
+      color: var(--p);
+    }
+    .border {
+      border-top: 1px solid var(--line);
+    }
+    .pad {
+      padding: 18px;
+    }
+    .detail {
+      overflow: auto;
+      padding: 35px 5%;
+      background: var(--soft);
+    }
+    h1 {
+      font-size: 34px;
+      margin: 12px 0 22px;
+      letter-spacing: -1px;
+    }
+    h2 {
+      margin: 0;
+      font-size: 23px;
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: 1.8fr 1fr;
+      gap: 17px;
+      margin: 20px 0;
+    }
+    .card,
+    .input {
+      border: 1px solid var(--line);
+      border-radius: 17px;
+      padding: 23px;
+      background: var(--bg);
+    }
+    .card h3 {
+      padding: 0 0 15px;
+    }
+    .metric {
+      display: flex;
+      justify-content: space-between;
+      padding: 11px 0;
+      color: var(--mut);
+    }
+    .mini {
+      height: 240px;
+      position: relative;
+    }
+    .hist {
+      background: var(--soft);
+      border: 0;
+      padding: 17px 12px;
+      width: 245px;
+    }
+    .hist button {
+      width: 100%;
+      justify-content: start;
+      color: var(--ink);
+      padding: 12px;
+      font-weight: 500;
+    }
+    .hist small {
+      display: block;
+      margin: 30px 11px 8px;
+    }
+    .chat {
+      max-width: 810px;
+      margin: auto;
+      width: 100%;
+      padding: 24px;
+      line-height: 1.8;
+      overflow: auto;
+    }
+    .chat h2 {
+      margin: 16px 0;
+    }
+    .bubble {
+      background: var(--soft);
+      border-radius: 16px 16px 3px 16px;
+      padding: 13px 18px;
+      margin: 10px 0 26px auto;
+      width: fit-content;
+      max-width: 90%;
+    }
+    .input {
+      padding: 12px 15px;
+      box-shadow: 0 5px 25px #1935650b;
+      margin-top: 25px;
+    }
+    .input input {
+      outline: none;
+      width: 100%;
+      padding: 9px 5px 18px;
+    }
+    .solid {
+      background: #694cea !important;
+      color: white;
+    }
+    .side {
+      width: 350px;
+      border-left: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+    }
+    .side .chat {
+      padding: 18px;
+    }
+    .side .card {
+      padding: 15px;
+    }
+    .side h2 {
+      font-size: 18px;
+    }
+    .side .input button {
+      font-size: 12px;
+    }
+    .spread {
+      justify-content: space-between;
+    }
+    .chartbox {
+      height: 120px;
+      position: relative;
+    }
+    .pop {
+      position: absolute;
+      top: 52px;
+      left: 24%;
+      background: var(--bg);
+      box-shadow: 0 8px 35px #13193620;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px;
+      z-index: 3;
+    }
+    .pop button {
+      display: flex;
+      width: 100%;
+      justify-content: start;
+    }
+    #toast {
+      position: fixed;
+      bottom: 25px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #35344b;
+      color: white;
+      border-radius: 10px;
+      padding: 12px 20px;
+      z-index: 5;
+    }
+    body {
+      min-width: 1020px;
+    }
+    @media (max-width: 1200px) {
+      header {
+        gap: 8px;
+      }
+      .tools button {
+        padding: 7px;
+      }
+      .detail {
+        padding: 25px;
+      }
+      .cards {
+        grid-template-columns: 1.5fr 1fr;
+      }
+      .card {
+        padding: 16px;
+      }
+      .optional {
+        display: none;
+      }
+    }
+    .side .bubble {
+      margin: 0 0 12px auto;
+    }
+    .side .input {
+      margin-top: 12px;
+    }
+    .side .metric {
+      padding: 6px 0;
+    }
+    .side .chartbox {
+      height: 94px;
+    }
+    .side h2 {
+      margin: 10px 0;
+    }
+    .side .chat {
+      line-height: 1.65;
+    }
+    body {
+      font-size: 13px;
+      min-width: 950px;
+      --shell: #f0f1f6;
+      --edge: #d7dae5;
+      --hi: #6245df;
+    }
+    body.dark {
+      --shell: #101217;
+      --bg: #191c23;
+      --soft: #20232c;
+      --edge: #323640;
+      --line: #2a2e38;
+      --p: #b09aff;
+      --hi: #9170ff;
+      --tint: #322b49;
+      --ink: #eff1f7;
+      --mut: #a0a9ba;
+      --r: #ff6577;
+      --b: #589cff;
+    }
+    header {
+      height: 46px;
+      background: var(--shell);
+      padding: 0 13px;
+      gap: 6px;
+      border-color: var(--edge);
+    }
+    header .brand {
+      font-size: 16px;
+      letter-spacing: -0.4px;
+    }
+    .logo {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+    }
+    .logo svg {
+      width: 19px;
+      height: 19px;
+    }
+    button {
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-weight: 500;
+    }
+    button:hover {
+      background: var(--tint);
+      color: var(--p);
+    }
+    svg {
+      width: 16px;
+      height: 16px;
+    }
+    .search {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 30%;
+      background: var(--soft);
+      border: 1px solid var(--edge);
+      color: var(--mut);
+      height: 30px;
+    }
+    main {
+      height: calc(100dvh - 71px);
+      min-height: 600px;
+      background: var(--shell);
+    }
+    .dock {
+      width: 51px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-direction: column;
+      padding: 10px 0;
+      border-right: 1px solid var(--edge);
+    }
+    .dock button {
+      padding: 10px;
+      color: var(--mut);
+    }
+    .dock svg {
+      width: 20px;
+      height: 20px;
+    }
+    .dock .active {
+      color: var(--p);
+    }
+    #desk,
+    .stack,
+    .pane {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      min-width: 0;
+    }
+    .stack,
+    .pane {
+      flex-direction: column;
+    }
+    .pane {
+      overflow: hidden;
+      background: var(--bg);
+      container-type: inline-size;
+    }
+    .bar {
+      height: 37px;
+      flex: none;
+      gap: 0;
+      background: var(--soft);
+      border-bottom: 1px solid var(--edge);
+      color: var(--mut);
+      padding-right: 5px;
+    }
+    .tab {
+      height: 37px;
+      background: var(--bg);
+      color: var(--ink);
+      border-radius: 0;
+      border-top: 2px solid var(--hi);
+      border-right: 1px solid var(--edge);
+      padding: 0 14px;
+      cursor: grab;
+      font-size: 13px;
+      user-select: none;
+    }
+    .tab svg {
+      color: var(--p);
+    }
+    .bar button svg {
+      width: 14px;
+    }
+    .pane.over {
+      outline: 2px solid var(--hi);
+      outline-offset: -2px;
+    }
+    .grip {
+      width: 5px;
+      cursor: col-resize;
+      background: var(--edge);
+      touch-action: none;
+    }
+    .stack .grip {
+      height: 5px;
+      width: auto;
+      cursor: row-resize;
+    }
+    .grip:hover,
+    .grip.drag {
+      background: var(--hi);
+    }
+    .tools {
+      padding: 5px 10px;
+      flex-wrap: wrap;
+    }
+    .tools button {
+      padding: 6px 9px;
+    }
+    .rail {
+      gap: 5px;
+      width: 44px;
+      overflow: auto;
+      padding: 9px 4px;
+    }
+    .rail button {
+      padding: 8px;
+    }
+    .rail svg {
+      width: 18px;
+      height: 18px;
+    }
+    .rail hr {
+      border: 0;
+      border-top: 1px solid var(--edge);
+      width: 65%;
+      margin: 4px;
+    }
+    .field {
+      min-height: 330px;
+      touch-action: none;
+      cursor: crosshair;
+    }
+    .plot {
+      min-height: 330px;
+    }
+    .pane section {
+      overflow: auto;
+      min-height: 0;
+    }
+    .pop {
+      left: 10px;
+      top: 42px;
+      min-width: 210px;
+      background: var(--soft);
+      border-color: var(--edge);
+    }
+    .pop button {
+      padding: 9px;
+    }
+    .pop b {
+      display: block;
+      padding: 8px;
+    }
+    #symbols {
+      position: fixed;
+      left: 50%;
+      top: 45px;
+      transform: translateX(-50%);
+      width: 380px;
+    }
+    .pop .stock {
+      color: var(--ink);
+    }
+    .summary {
+      padding: 16px 20px;
+      overflow: auto;
+    }
+    .summary h2 {
+      font-size: 18px;
+    }
+    .summary strong {
+      font-size: 22px;
+    }
+    .summary .badge {
+      width: 29px;
+      height: 29px;
+    }
+    .facts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0 24px;
+      margin: 13px 0;
+    }
+    .metric {
+      padding: 7px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .flow {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .flow div {
+      flex: 1;
+      background: var(--soft);
+      padding: 9px 10px;
+      border-radius: 7px;
+    }
+    .flow span {
+      display: block;
+      font-size: 14px;
+      margin-top: 4px;
+      font-weight: bold;
+    }
+    .talk {
+      padding: 16px 18px 0;
+      overflow: auto;
+      flex: 1;
+      line-height: 1.7;
+    }
+    .bubble {
+      padding: 10px 14px;
+      margin: 0 0 15px auto;
+      background: var(--tint);
+      max-width: 95%;
+    }
+    .answer {
+      max-width: 760px;
+      margin: auto;
+    }
+    .answer p {
+      margin: 9px 0 12px;
+    }
+    .answer .card {
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--soft);
+    }
+    .chartbox {
+      height: 73px;
+    }
+    .input {
+      margin: 12px auto;
+      width: min(calc(100% - 32px), 760px);
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: var(--soft);
+      border-color: var(--edge);
+    }
+    .input input {
+      padding: 5px 4px 12px;
+    }
+    .input .tag {
+      padding: 4px 8px;
+      background: var(--bg);
+    }
+    .status {
+      background: var(--shell);
+      height: 25px;
+      padding: 0 13px;
+      gap: 15px;
+      border-color: var(--edge);
+      font-size: 11px;
+    }
+    footer button {
+      padding: 5px 8px;
+    }
+    #toast {
+      bottom: 40px;
+    }
+    .legend {
+      top: 13px;
+    }
+    .legend strong {
+      font-size: 18px;
+    }
+    @container (max-width:670px) {
+      .cards {
+        grid-template-columns: 1fr;
+      }
+      .detail nav {
+        flex-wrap: wrap;
+      }
+      .legend .badge,
+      .tools .hide {
+        display: none;
+      }
+      .legend {
+        left: 10px;
+      }
+      .legend strong {
+        font-size: 15px;
+      }
+      .tools button {
+        padding: 5px;
+      }
+      .summary {
+        padding: 12px;
+      }
+      .summary strong {
+        font-size: 17px;
+      }
+      .summary .badge {
+        display: none;
+      }
+      .summary h2 {
+        font-size: 15px;
+      }
+      .facts {
+        gap: 0 14px;
+      }
+      .flow div {
+        padding: 7px;
+      }
+      .flow span {
+        font-size: 12px;
+      }
+      .input .tag {
+        font-size: 11px;
+      }
+      .talk {
+        padding: 12px 14px 0;
+      }
+      .rail {
+        gap: 1px;
+      }
+      .rail button {
+        padding: 6px;
+      }
+      .legend .row {
+        gap: 5px;
+      }
+    }
+  </style>
+  <body class="dark">
+    <div id="app"></div>
+    <div hidden id="toast"></div>
+    <script>
+      const icons = {
+        crosshair:
+          '<svg\n  class="lucide lucide-crosshair"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <circle cx="12" cy="12" r="10" />\n  <line x1="22" x2="18" y1="12" y2="12" />\n  <line x1="6" x2="2" y1="12" y2="12" />\n  <line x1="12" x2="12" y1="6" y2="2" />\n  <line x1="12" x2="12" y1="22" y2="18" />\n</svg>\n',
+        "chevron-down":
+          '<svg\n  class="lucide lucide-chevron-down"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="m6 9 6 6 6-6" />\n</svg>\n',
+        "columns-2":
+          '<svg\n  class="lucide lucide-columns-2"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <rect width="18" height="18" x="3" y="3" rx="2" />\n  <path d="M12 3v18" />\n</svg>\n',
+        text: '<svg\n  class="lucide lucide-text"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M21 5H3" />\n  <path d="M15 12H3" />\n  <path d="M17 19H3" />\n</svg>\n',
+        "trash-2":
+          '<svg\n  class="lucide lucide-trash-2"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M10 11v6" />\n  <path d="M14 11v6" />\n  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />\n  <path d="M3 6h18" />\n  <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />\n</svg>\n',
+        "maximize-2":
+          '<svg\n  class="lucide lucide-maximize-2"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M15 3h6v6" />\n  <path d="m21 3-7 7" />\n  <path d="m3 21 7-7" />\n  <path d="M9 21H3v-6" />\n</svg>\n',
+        square:
+          '<svg\n  class="lucide lucide-square"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <rect width="18" height="18" x="3" y="3" rx="2" />\n</svg>\n',
+        search:
+          '<svg\n  class="lucide lucide-search"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="m21 21-4.34-4.34" />\n  <circle cx="11" cy="11" r="8" />\n</svg>\n',
+        slash:
+          '<svg\n  class="lucide lucide-slash"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M22 2 2 22" />\n</svg>\n',
+        "chart-candlestick":
+          '<svg\n  class="lucide lucide-chart-candlestick"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M9 5v4" />\n  <rect width="4" height="6" x="7" y="9" rx="1" />\n  <path d="M9 15v2" />\n  <path d="M17 3v2" />\n  <rect width="4" height="8" x="15" y="5" rx="1" />\n  <path d="M17 13v3" />\n  <path d="M3 3v16a2 2 0 0 0 2 2h16" />\n</svg>\n',
+        "building-2":
+          '<svg\n  class="lucide lucide-building-2"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M10 12h4" />\n  <path d="M10 8h4" />\n  <path d="M14 21v-3a2 2 0 0 0-4 0v3" />\n  <path d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2" />\n  <path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" />\n</svg>\n',
+        "layout-panel-left":
+          '<svg\n  class="lucide lucide-layout-panel-left"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <rect width="7" height="18" x="3" y="3" rx="1" />\n  <rect width="7" height="7" x="14" y="3" rx="1" />\n  <rect width="7" height="7" x="14" y="14" rx="1" />\n</svg>\n',
+        x: '<svg\n  class="lucide lucide-x"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M18 6 6 18" />\n  <path d="m6 6 12 12" />\n</svg>\n',
+        "undo-2":
+          '<svg\n  class="lucide lucide-undo-2"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M9 14 4 9l5-5" />\n  <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11" />\n</svg>\n',
+        "arrow-up":
+          '<svg\n  class="lucide lucide-arrow-up"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="m5 12 7-7 7 7" />\n  <path d="M12 19V5" />\n</svg>\n',
+        "minimize-2":
+          '<svg\n  class="lucide lucide-minimize-2"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="m14 10 7-7" />\n  <path d="M20 10h-6V4" />\n  <path d="m3 21 7-7" />\n  <path d="M4 14h6v6" />\n</svg>\n',
+        sun: '<svg\n  class="lucide lucide-sun"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <circle cx="12" cy="12" r="4" />\n  <path d="M12 2v2" />\n  <path d="M12 20v2" />\n  <path d="m4.93 4.93 1.41 1.41" />\n  <path d="m17.66 17.66 1.41 1.41" />\n  <path d="M2 12h2" />\n  <path d="M20 12h2" />\n  <path d="m6.34 17.66-1.41 1.41" />\n  <path d="m19.07 4.93-1.41 1.41" />\n</svg>\n',
+        moon: '<svg\n  class="lucide lucide-moon"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />\n</svg>\n',
+        minus:
+          '<svg\n  class="lucide lucide-minus"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M5 12h14" />\n</svg>\n',
+        eye: '<svg\n  class="lucide lucide-eye"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />\n  <circle cx="12" cy="12" r="3" />\n</svg>\n',
+        orbit:
+          '<svg\n  class="lucide lucide-orbit"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M20.341 6.484A10 10 0 0 1 10.266 21.85" />\n  <path d="M3.659 17.516A10 10 0 0 1 13.74 2.152" />\n  <circle cx="12" cy="12" r="3" />\n  <circle cx="19" cy="5" r="2" />\n  <circle cx="5" cy="19" r="2" />\n</svg>\n',
+        "eye-off":
+          '<svg\n  class="lucide lucide-eye-off"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49" />\n  <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />\n  <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />\n  <path d="m2 2 20 20" />\n</svg>\n',
+        "flask-conical":
+          '<svg\n  class="lucide lucide-flask-conical"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2" />\n  <path d="M6.453 15h11.094" />\n  <path d="M8.5 2h7" />\n</svg>\n',
+        sparkles:
+          '<svg\n  class="lucide lucide-sparkles"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" />\n  <path d="M20 2v4" />\n  <path d="M22 4h-4" />\n  <circle cx="4" cy="20" r="2" />\n</svg>\n',
+        activity:
+          '<svg\n  class="lucide lucide-activity"\n  xmlns="http://www.w3.org/2000/svg"\n  width="24"\n  height="24"\n  viewBox="0 0 24 24"\n  fill="none"\n  stroke="currentColor"\n  stroke-width="2"\n  stroke-linecap="round"\n  stroke-linejoin="round"\n>\n  <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />\n</svg>\n',
+      };
+      const icon = (n) => icons[n] || "",
+        btn = (label, action = "", cls = "", title = "") =>
+          `<button class="${cls}" title="${title}" onclick="${action || "notice()"}">${label}</button>`,
+        row = (s, c = "") => '<div class="row ' + c + '">' + s + "</div>";
+      const stocks = [
+        ["삼성전자", "005930", "SAMSUNG", "#1642a8", 75300, 1.62],
+        ["SK하이닉스", "000660", "SK", "#ee4937", 184200, 2.33],
+        ["현대차", "005380", "HY", "#163763", 247500, -1.2],
+        ["NAVER", "035420", "N", "#02bd67", 181000, 0.56],
+        ["카카오", "035720", "talk", "#e9b900", 42100, -0.94],
+        ["셀트리온", "068270", "CT", "#119867", 193500, 1.31],
+        ["에코프로", "086520", "ECO", "#327cb6", 92800, -2.52],
+      ];
+      let idx = 0,
+        period = 0,
+        inds = [true, true, true, false],
+        timer,
+        span = 120;
+      const money = (v) => Math.round(v).toLocaleString("en-US"),
+        pct = (s) =>
+          `<span class="${s[5] > 0 ? "red" : "blue"}">${s[5] > 0 ? "+" : ""}${s[5].toFixed(2)}%</span>`,
+        badge = (s) =>
+          `<span class="badge" style="background:${s[3]};font-size:${s[2].length > 4 ? 6 : 13}px">${s[2]}</span>`;
+      function notice(
+        t = "디자인 시안에서는 이 기능의 위치만 확인할 수 있어요.",
+      ) {
+        toast.innerText = t;
+        toast.hidden = false;
+        clearTimeout(timer);
+        timer = setTimeout(() => (toast.hidden = true), 2900);
+      }
+      function info(s) {
+        return (
+          '<section class="detail"><div>' +
+          row(
+            badge(s) +
+              "<h2>" +
+              s[0] +
+              '</h2><span class="mut">' +
+              s[1] +
+              " · " +
+              (idx === 6 ? "KOSDAQ" : "KOSPI") +
+              "</span>" +
+              btn(
+                icon("chart-candlestick") + "차트 열기",
+                "if(!order.includes(0))order.unshift(0);solo=0;render()",
+                "push active",
+              ),
+          ) +
+          "<h1>" +
+          money(s[4]) +
+          '원　<span style="font-size:17px">' +
+          pct(s) +
+          "</span></h1><nav>" +
+          ["종합", "기업 정보", "재무제표", "투자자 동향", "뉴스·공시"]
+            .map((v, i) => btn(v, "", i ? "" : "active"))
+            .join("") +
+          '</nav><div class="cards"><div class="card">' +
+          row('<h3>주가 흐름</h3><small class="push">최근 120거래일</small>') +
+          '<div class="mini"><canvas></canvas></div></div><div class="card"><h3>주요 지표</h3>' +
+          metrics(
+            ["시가총액", "PER", "PBR", "ROE", "배당수익률", "52주 최고가"],
+            [
+              idx ? "83조 원" : "449조 원",
+              "14.2배",
+              "1.3배",
+              "9.2%",
+              "2.1%",
+              money(s[4] * 1.15) + "원",
+            ],
+          ) +
+          '</div></div><div class="card"><h3>투자자별 순매수　<small>최근 5거래일</small></h3>' +
+          ["외국인", "기관", "개인"]
+            .map((n, i) =>
+              row(
+                '<span style="width:60px">' +
+                  n +
+                  '</span><div style="flex:1;background:var(--soft);border-radius:5px"><div style="height:10px;border-radius:5px;background:var(--' +
+                  (i === 2 ? "b" : "r") +
+                  ");width:" +
+                  [63, 28, 91][i] +
+                  '%"></div></div><b style="width:100px;text-align:right">' +
+                  ["+1,230억", "+520억", "−1,750억"][i] +
+                  "</b>",
+                "metric",
+              ),
+            )
+            .join("") +
+          "</div></div></section>"
+        );
+      }
+      function metrics(keys, values) {
+        return keys
+          .map(
+            (k, i) =>
+              '<div class="metric">' + k + "<b>" + values[i] + "</b></div>",
+          )
+          .join("");
+      }
+      let order = [0, 1, 2],
+        solo = null,
+        ratio = 0.67,
+        vertical = 0.39,
+        dragged = null,
+        tool = 0,
+        hiddenLines = false,
+        draft = "",
+        shapes = {},
+        pending = null;
+      const titles = ["차트", "회사정보", "AI 채팅"],
+        pics = ["chart-candlestick", "building-2", "sparkles"],
+        ib = (name, tip, act, cls = "") => btn(icon(name), act, cls, tip);
+      function toggle(i) {
+        solo = null;
+        if (order.includes(i)) {
+          if (order.length > 1) order = order.filter((x) => x !== i);
+        } else order.push(i);
+        render();
+      }
+      function zoom(i) {
+        solo = solo === i ? null : i;
+        render();
+      }
+      function swap(i) {
+        if (dragged === null || solo !== null) return;
+        const j = order.indexOf(i),
+          k = order.indexOf(dragged);
+        [order[j], order[k]] = [order[k], order[j]];
+        dragged = null;
+        render();
+      }
+      function resizePane(e, y) {
+        e.preventDefault();
+        const bar = e.currentTarget,
+          box = bar.parentElement.getBoundingClientRect();
+        bar.setPointerCapture(e.pointerId);
+        bar.classList.add("drag");
+        bar.onpointermove = (m) => {
+          if (y)
+            vertical = Math.max(
+              0.24,
+              Math.min(0.73, (m.clientY - box.top) / box.height),
+            );
+          else
+            ratio = Math.max(
+              0.38,
+              Math.min(1 - 340 / box.width, (m.clientX - box.left) / box.width),
+            );
+          sizes();
+        };
+        bar.onlostpointercapture = () => {
+          bar.onpointermove = null;
+          bar.classList.remove("drag");
+        };
+      }
+      function sizes() {
+        const desk = document.querySelector("#desk"),
+          stack = document.querySelector(".stack");
+        if (desk.children.length > 1)
+          desk.firstElementChild.style.flex =
+            "0 0 " +
+            Math.min(ratio * 100, 100 - (340 / desk.clientWidth) * 100) +
+            "%";
+        if (stack)
+          stack.firstElementChild.style.flex = "0 0 " + vertical * 100 + "%";
+        draw();
+      }
+      function panel(i) {
+        const s = stocks[idx],
+          full = solo !== null || order.length === 1;
+        return `<div class="pane" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="event.preventDefault();swap(${i})">
+<div class="row bar"><div draggable="true" class="row tab" title="드래그로 위치 교환 · 더블클릭으로 확대 또는 복원" ondragstart="dragged=${i};event.dataTransfer.setData('text','${i}')" ondragend="dragged=null;document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'))" ondblclick="zoom(${i})">${icon(pics[i])} ${titles[i]}</div>
+${ib(solo === null ? "maximize-2" : "minimize-2", solo === null ? "창 확대" : "창 복원", "zoom(" + i + ")", "push")}${ib("x", "창 닫기", "toggle(" + i + ")")}</div>
+${i === 0 ? chart(s) : i === 1 ? (full ? info(s) : summary(s)) : conversation(s)}</div>`;
+      }
+      function summary(s) {
+        return (
+          '<div class="summary">' +
+          row(
+            badge(s) +
+              "<h2>" +
+              s[0] +
+              "</h2><small>" +
+              s[1] +
+              '</small><strong class="push">' +
+              money(s[4]) +
+              "원</strong>" +
+              pct(s),
+          ) +
+          '<div class="facts">' +
+          metrics(
+            ["시가총액", "PER", "거래량", "PBR", "배당수익률", "ROE"],
+            [
+              idx ? "83조 원" : "449조 원",
+              "14.2배",
+              "1,284만 주",
+              "1.3배",
+              "2.1%",
+              "9.2%",
+            ],
+          ) +
+          "</div>" +
+          row(
+            '<b>투자자별 순매수</b><small class="push">최근 5거래일</small>',
+          ) +
+          '<div class="flow">' +
+          ["외국인", "기관", "개인"]
+            .map(
+              (x, i) =>
+                "<div><small>" +
+                x +
+                '</small><span class="' +
+                (i === 2 ? "blue" : "red") +
+                '">' +
+                ["+1,230억", "+520억", "−1,750억"][i] +
+                "</span></div>",
+            )
+            .join("") +
+          "</div></div>"
+        );
+      }
+      function conversation(s) {
+        return (
+          '<div class="talk"><div class="answer"><div class="bubble">' +
+          s[0] +
+          " RSI 전략이랑 단순 보유를 비교해 줘.</div>" +
+          row(
+            '<span class="logo">' +
+              icon("sparkles") +
+              "</span><b>Orbit AI</b><small>예시 응답</small>",
+          ) +
+          '<p>최근 3년간 RSI 전략의 누적 수익률이 단순 보유보다 <b class="purple">5.6%p</b> 높았어요.</p><div class="card">' +
+          row('<b>누적 수익률</b><small class="push">3년 · 일봉</small>') +
+          '<div class="chartbox"><canvas class="result"></canvas></div>' +
+          row(
+            '<span class="purple">● RSI　+24.8%</span><span class="mut push">● 단순 보유　+19.2%</span>',
+          ) +
+          '</div></div></div><div class="input"><input id="promptText" placeholder="차트나 회사에 대해 질문하세요" oninput="draft=this.value">' +
+          row(
+            '<span class="tag">' +
+              s[0] +
+              " · " +
+              ["일", "주", "월"][period] +
+              "봉</span>" +
+              btn(
+                icon("flask-conical") + "백테스트",
+                "promptText.value=draft='RSI 전략을 백테스트해 줘';promptText.focus()",
+              ) +
+              ib(
+                "arrow-up",
+                "보내기",
+                "notice('시안에서는 실제 AI 요청을 보내지 않아요.')",
+                "push solid",
+              ),
+          ) +
+          "</div>"
+        );
+      }
+      function render() {
+        pending = null;
+        let ids = solo === null ? order : [solo],
+          s = stocks[idx];
+        app.innerHTML =
+          "<header>" +
+          row('<span class="logo">' + icon("orbit") + "</span>Orbit", "brand") +
+          "<small>내 워크스페이스</small>" +
+          btn(
+            icon("search") +
+              s[0] +
+              "　" +
+              s[1] +
+              "　·　" +
+              (idx === 6 ? "KOSDAQ" : "KOSPI") +
+              "　Ctrl K",
+            "symbols.hidden=!symbols.hidden",
+            "search",
+          ) +
+          ib(
+            "layout-panel-left",
+            "기본 배치 복원",
+            "order=[0,1,2];ratio=.67;vertical=.39;solo=null;render()",
+            "push",
+          ) +
+          ib(
+            "columns-2",
+            "차트와 AI 나란히",
+            "order=[0,2];solo=null;render()",
+          ) +
+          ib(
+            document.body.className ? "sun" : "moon",
+            "테마 전환",
+            "document.body.classList.toggle('dark');render()",
+          ) +
+          '</header><div class="pop" hidden id="symbols">' +
+          stocks
+            .map((a, i) =>
+              btn(
+                badge(a) +
+                  a[0] +
+                  " <small>" +
+                  a[1] +
+                  '</small><span class="push">' +
+                  money(a[4]) +
+                  "</span>" +
+                  pct(a),
+                "idx=" + i + ";render()",
+                "stock",
+              ),
+            )
+            .join("") +
+          '</div><main><div class="dock">' +
+          pics
+            .map((x, i) =>
+              ib(
+                x,
+                titles[i] + " 열기 / 닫기",
+                solo === null
+                  ? "toggle(" + i + ")"
+                  : "solo=null;if(!order.includes(" +
+                      i +
+                      "))order.push(" +
+                      i +
+                      ");render()",
+                ids.includes(i) ? "active" : "",
+              ),
+            )
+            .join("") +
+          '</div><div id="desk">' +
+          panel(ids[0]) +
+          (ids.length > 1
+            ? '<div class="grip" onpointerdown="resizePane(event,false)"></div>' +
+              (ids.length === 3
+                ? '<div class="stack">' +
+                  panel(ids[1]) +
+                  '<div class="grip" onpointerdown="resizePane(event,true)"></div>' +
+                  panel(ids[2]) +
+                  "</div>"
+                : panel(ids[1]))
+            : "") +
+          '</div></main><footer class="status"><span>●　로컬 워크스페이스</span><span>예시 데이터</span><span class="push">탭 드래그로 위치 교환　 ·　 더블클릭으로 확대</span><span>KRX　/　KRW</span></footer>';
+        if (document.querySelector("#promptText")) promptText.value = draft;
+        sizes();
+        bindChart();
+      }
+      const names = [
+          "이동평균선 5 · 20 · 60",
+          "거래량",
+          "RSI (14)",
+          "볼린저 밴드 (20, 2)",
+        ],
+        toolsList = ["선택", "추세선", "수평선", "사각형"];
+      function chart(s) {
+        return (
+          '<section><div class="tools">' +
+          btn(icon("search") + s[0], "symbols.hidden=!symbols.hidden") +
+          '<i class="sep"></i>' +
+          ["일", "주", "월"]
+            .map((x, i) =>
+              btn(x, "period=" + i + ";render()", period === i ? "active" : ""),
+            )
+            .join("") +
+          '<i class="sep"></i>' +
+          btn(
+            icon("activity") +
+              "보조지표 " +
+              inds.filter(Boolean).length +
+              icon("chevron-down"),
+            "menu.hidden=!menu.hidden",
+          ) +
+          btn(
+            icon("undo-2") + "실행 취소",
+            "lines().pop();draw()",
+            "push hide",
+          ) +
+          '</div><div id="menu" class="pop" hidden><b>차트에 표시할 지표</b>' +
+          names
+            .map((n, i) =>
+              btn(
+                (inds[i] ? "✓　" : "＋　") + n,
+                "inds[" + i + "]=!inds[" + i + "];render();menu.hidden=false",
+                inds[i] ? "purple" : "",
+              ),
+            )
+            .join("") +
+          '</div><div class="plot"><div class="rail">' +
+          ["crosshair", "slash", "minus", "square"]
+            .map((x, i) =>
+              ib(
+                x,
+                toolsList[i],
+                "choose(" + i + ")",
+                tool === i ? "active" : "",
+              ),
+            )
+            .join("") +
+          "<hr>" +
+          ib("undo-2", "마지막 도형 삭제", "lines().pop();draw()") +
+          ib(
+            hiddenLines ? "eye-off" : "eye",
+            "도형 숨기기 / 보이기",
+            "hiddenLines=!hiddenLines;render()",
+          ) +
+          ib("trash-2", "현재 차트 도형 모두 삭제", "lines().length=0;draw()") +
+          '</div><div class="field"><canvas id="price"></canvas><div class="legend">' +
+          row(
+            badge(s) +
+              "<strong>" +
+              s[0] +
+              "</strong><small>" +
+              ["일", "주", "월"][period] +
+              "봉</small><b>" +
+              money(s[4]) +
+              "원</b>" +
+              pct(s),
+          ) +
+          "<small>" +
+          (inds[0]
+            ? '이동평균　<span style="color:#e89a1c">5</span>　<span class="purple">20</span>　<span style="color:#0caf9b">60</span>　'
+            : "") +
+          (inds[3] ? "BB 20, 2" : "") +
+          "</small></div></div></div><footer>" +
+          [60, 120, 240]
+            .map((n) =>
+              btn(
+                n + "봉",
+                "span=" + n + ";render()",
+                span === n ? "active" : "",
+              ),
+            )
+            .join("") +
+          '<span class="push">' +
+          (tool
+            ? toolsList[tool] + " · 드래그로 그리기"
+            : "왼쪽 도구로 추세선 그리기") +
+          "</span></footer></section>"
+        );
+      }
+      function choose(i) {
+        tool = i;
+        hiddenLines = false;
+        render();
+      }
+      function lines() {
+        return (shapes[[idx, period, span]] ??= []);
+      }
+      function bindChart() {
+        const el = document.querySelector("#price");
+        if (!el) return;
+        const point = (e) => [
+          (e.offsetX - 12) / el.dx,
+          (e.offsetY - 83) / el.dy,
+        ];
+        el.onpointerdown = (e) => {
+          if (!tool || e.button !== 0) return;
+          el.setPointerCapture(e.pointerId);
+          pending = [tool, point(e), point(e)];
+        };
+        el.onpointermove = (e) => {
+          if (pending) {
+            pending[2] = point(e);
+            draw();
+          }
+        };
+        el.onpointerup = (e) => {
+          if (pending) {
+            pending[2] = point(e);
+            lines().push(pending);
+            pending = null;
+            draw();
+          }
+        };
+        el.onpointercancel = () => {
+          pending = null;
+          draw();
+        };
+      }
+      function overlays(el, c, line, css, W, B) {
+        el.dx = W - 32;
+        el.dy = B - 87;
+        if (hiddenLines) return;
+        c.save();
+        c.beginPath();
+        c.rect(0, 0, W, B);
+        c.clip();
+        for (const [t, a, b] of pending ? [...lines(), pending] : lines()) {
+          let x = 12 + a[0] * el.dx,
+            y = 83 + a[1] * el.dy,
+            u = 12 + b[0] * el.dx,
+            v = 83 + b[1] * el.dy;
+          line(
+            t === 2
+              ? [
+                  [0, y],
+                  [W, y],
+                ]
+              : t === 3
+                ? [
+                    [x, y],
+                    [u, y],
+                    [u, v],
+                    [x, v],
+                    [x, y],
+                  ]
+                : [
+                    [x, y],
+                    [u, v],
+                  ],
+            "#17beb3",
+            2,
+          );
+        }
+        c.restore();
+      }
+      document.addEventListener("keydown", (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+          e.preventDefault();
+          symbols.hidden = !symbols.hidden;
+        }
+        if (e.key === "Escape") {
+          if (!symbols.hidden) symbols.hidden = true;
+          else if (document.querySelector("#menu:not([hidden])"))
+            menu.hidden = true;
+          else if (tool) choose(0);
+          else {
+            solo = null;
+            render();
+          }
+        }
+      });
+      document.addEventListener("pointerdown", (e) => {
+        if (!e.target.closest(".pop,.search,.tools button"))
+          document.querySelectorAll(".pop").forEach((x) => (x.hidden = true));
+      });
+      function draw() {
+        document.querySelectorAll("canvas").forEach((el) => {
+          const page = el.id !== "price",
+            w = el.clientWidth,
+            h = el.clientHeight,
+            c = el.getContext("2d"),
+            css = (k) =>
+              getComputedStyle(document.body).getPropertyValue("--" + k);
+          el.width = w * 2;
+          el.height = h * 2;
+          c.scale(2, 2);
+          c.font = "12px Arial, sans-serif";
+          let seed = 143 + idx + (page ? 0 : period) * 3,
+            rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
+            n = page ? 120 : span,
+            v = 100,
+            prices = Array.from(
+              { length: n + 60 },
+              (_, i) => (v += rand() * 4 - 1.86 + Math.sin(i * 0.13) * 0.47),
+            );
+          const last = stocks[idx][4],
+            p = prices.map((a) => last * (1 + (a - v) / 160)),
+            a = p.slice(60),
+            lo = Math.min(...a) - last * 0.02,
+            hi = Math.max(...a) + last * 0.02;
+          const line = (pts, color, width = 1) => {
+              c.beginPath();
+              pts.forEach(([x, y]) => c.lineTo(x, y));
+              c.strokeStyle = color;
+              c.lineWidth = width;
+              c.stroke();
+            },
+            label = (t, x, y, col = css("mut")) => {
+              c.fillStyle = col;
+              c.fillText(t, x, y);
+            };
+          if (el.className) {
+            for (let j = 0; j < 2; j++) {
+              let z = 0;
+              line(
+                a.map((_, i) => [
+                  (i * w) / n,
+                  h -
+                    18 -
+                    (i / n) * h * (j ? 0.7 : 0.54) +
+                    Math.sin(i / 7) * 6 +
+                    (z = (z + rand() * 12 - 6) * 0.89),
+                ]),
+                css(j ? "p" : "mut"),
+                2,
+              );
+            }
+            return;
+          }
+          if (page) {
+            const pts = a.map((v, i) => [
+                (i * w) / (n - 1),
+                10 + ((hi - v) / (hi - lo)) * (h - 20),
+              ]),
+              col = css(stocks[idx][5] > 0 ? "r" : "b");
+            line(pts, col, 2);
+            c.lineTo(w, h);
+            c.lineTo(0, h);
+            let g = c.createLinearGradient(0, 0, 0, h);
+            g.addColorStop(0, col + "44");
+            g.addColorStop(1, col + "00");
+            c.fillStyle = g;
+            c.fill();
+            return;
+          }
+          const W = w - 70,
+            H = h - 30,
+            R = inds[2] ? H * 0.21 : 0,
+            V = inds[1] ? H * 0.16 : 0,
+            B = H - R - V,
+            dx = (W - 32) / n,
+            X = (i) => 12 + i * dx,
+            Y = (v) => 83 + ((hi - v) / (hi - lo)) * (B - 87);
+          for (let i = 0; i < 6; i++) {
+            let y = 85 + ((B - 95) * i) / 5;
+            line(
+              [
+                [0, y],
+                [W, y],
+              ],
+              css("line"),
+            );
+            label(money(hi - ((hi - lo) * i) / 5), W + 10, y + 4);
+          }
+          for (let i = 0; i < 6; i++) {
+            let x = X((i * n) / 6);
+            line(
+              [
+                [x, 80],
+                [x, H],
+              ],
+              css("line"),
+            );
+            label(
+              "−" + (n - (i * n) / 6) + ["일", "주", "개월"][period],
+              x,
+              h - 9,
+            );
+          }
+          a.forEach((v, i) => {
+            let x = X(i),
+              open = p[i + 59] + (rand() - 0.5) * last * 0.009,
+              y = Y(v),
+              o = Y(open),
+              col = css(v > open ? "r" : "b");
+            line(
+              [
+                [x, Math.min(y, o) - rand() * 11],
+                [x, Math.max(y, o) + rand() * 11],
+              ],
+              col,
+            );
+            c.fillStyle = col;
+            c.fillRect(
+              x - dx * 0.32,
+              Math.min(y, o),
+              dx * 0.64,
+              Math.max(1, Math.abs(y - o)),
+            );
+            c.fillStyle = col + "8a";
+            c.fillRect(
+              x - dx * 0.32,
+              H - R,
+              dx * 0.64,
+              -V * (0.06 + 0.73 * rand() ** 3),
+            );
+          });
+          if (inds[3])
+            for (const sign of [-1, 1])
+              line(
+                a.map((_, i) => {
+                  const values = p.slice(i + 41, i + 61),
+                    mean = values.reduce((x, y) => x + y) / 20,
+                    sd = Math.sqrt(
+                      values.reduce((x, y) => x + (y - mean) ** 2, 0) / 20,
+                    );
+                  return [X(i), Y(mean + sign * 2 * sd)];
+                }),
+                css("b") + "bb",
+                1.3,
+              );
+          if (inds[0])
+            [5, 20, 60].forEach((d, k) =>
+              line(
+                a.map((_, i) => [
+                  X(i),
+                  Y(p.slice(i + 61 - d, i + 61).reduce((x, y) => x + y) / d),
+                ]),
+                ["#e89a1c", css("p"), "#0caf9b"][k],
+                1.6,
+              ),
+            );
+          c.setLineDash([3, 3]);
+          let col = css(stocks[idx][5] > 0 ? "r" : "b");
+          line(
+            [
+              [0, Y(last)],
+              [W, Y(last)],
+            ],
+            col,
+          );
+          c.setLineDash([]);
+          c.fillStyle = col;
+          c.fillRect(W, Y(last) - 12, 69, 24);
+          label(money(last), W + 10, Y(last) + 4, "white");
+          if (V) label("거래량", 18, B + 14);
+          overlays(el, c, line, css, W, B);
+          if (R) {
+            line(
+              [
+                [0, H - R],
+                [w, H - R],
+              ],
+              css("line"),
+            );
+            label("RSI  14", 18, H - R + 18, css("ink"));
+            c.fillStyle = css("p") + "10";
+            c.fillRect(0, H - R * 0.7, W, R * 0.4);
+            [30, 70].forEach((k) => label(k, W + 10, H - (R * k) / 100 + 4));
+            line(
+              a.map((v, i) => [
+                X(i),
+                H -
+                  R *
+                    (0.5 +
+                      (0.5 * (v - p[i + 46])) /
+                        p
+                          .slice(i + 47, i + 61)
+                          .reduce(
+                            (t, v, j) => t + Math.abs(v - p[i + 46 + j]),
+                            0,
+                          )),
+              ]),
+              css("p"),
+              1.6,
+            );
+          }
+        });
+      }
+      onresize = sizes;
+      render();
+    </script>
+  </body>
+</html>
+
+<!-- Lucide icons
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
