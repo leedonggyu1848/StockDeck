@@ -7,12 +7,13 @@ import type { Fill } from './backtest.ts'
 import type { ChartEvent } from '../events/events.ts'
 import { EventList } from '../events/EventViews.tsx'
 import { clock, day, number, percent, tone, won } from '../../market/format.ts'
+import { getBars } from '../../market/mock.ts'
 import { isIntraday, type Bar } from '../../market/series.ts'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import type { ChartState } from '../model.ts'
 import { download } from '../export.ts'
-import { statistics, priceCsv, type Period } from './stats.ts'
+import { statistics, priceCsv, tradingSpan, type Period } from './stats.ts'
 import './analysis.css'
 
 import { Metrics } from './Metrics.tsx'
@@ -27,6 +28,8 @@ export function Summary({ bars }: { bars: readonly Bar[] }) {
           ['최대 상승폭', percent(info.rally), 'up'],
           ['최대 낙폭 (MDD)', percent(info.mdd), 'down'],
           ['봉별 변동성', info.volatility.toFixed(2) + '%'],
+          ['첫 시가', won(info.open)],
+          ['마지막 종가', won(info.close)],
           ['최고가', won(info.high)],
           ['최저가', won(info.low)],
           ['상승 / 하락 / 보합', info.up + ' / ' + info.down + ' / ' + info.flat],
@@ -72,16 +75,17 @@ export function RangeDialog({
   const first = selected[0],
     last = selected.at(-1)
   if (!first || !last) return null
+  const { days, through } = tradingSpan(first, last, chart.interval, getBars(chart.stock))
   const format = (time: number) => day(time) + (isIntraday(chart.interval) ? ' ' + clock(time) : '')
   return (
     <Dialog title={chart.stock.name + ' 구간 분석'} close={close} wide>
       <div className="form-stack">
         <div className="row wrap">
           <b>
-            {format(first.time)} – {format(last.time)}
+            {format(first.time)} – {format(through)}
           </b>
           <small>
-            {chart.interval}봉 {selected.length}개 ·{' '}
+            {chart.interval}봉 {selected.length}개 · {number(days)}거래일 ·{' '}
             {chart.display.adjusted ? '수정주가' : '원주가'}
           </small>
           <PeriodPicker
@@ -96,7 +100,7 @@ export function RangeDialog({
             onClick={() =>
               download(
                 new Blob([priceCsv(selected)], { type: 'text/csv;charset=utf-8' }),
-                chart.stock.name + '_' + day(first.time) + '_' + day(last.time) + '.csv',
+                chart.stock.name + '_' + day(first.time) + '_' + day(through) + '.csv',
               )
             }
           >
@@ -104,6 +108,12 @@ export function RangeDialog({
             CSV 저장
           </button>
         </div>
+        {chart.display.type === '하이킨 아시' && (
+          <small>분석과 CSV에는 하이킨 아시로 변환하기 전의 시세를 사용해요.</small>
+        )}
+        {!chart.display.adjusted && (
+          <small>원주가에서는 주식 분할과 배당락에 따른 가격 변화도 수익률에 포함돼요.</small>
+        )}
         <div className="dialog-tabs">
           {['통계', '백테스트', '유사 패턴', '관련 뉴스·공시'].map((key) => (
             <button key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>
@@ -113,7 +123,7 @@ export function RangeDialog({
           <button
             className="push"
             onClick={() => {
-              note(first.time, last.time)
+              note(first.time, through)
               close()
             }}
           >

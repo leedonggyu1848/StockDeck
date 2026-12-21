@@ -1,10 +1,28 @@
 import { clock, day } from '../../market/format.ts'
-import { isIntraday, type Interval, type Bar } from '../../market/series.ts'
+import { bucket, isIntraday, type Interval, type Bar } from '../../market/series.ts'
 
 export type Period = readonly [number, number]
 export const mean = (items: readonly number[]) =>
   items.length ? items.reduce((a, b) => a + b, 0) / items.length : 0
 export const rate = (start: number, end: number) => 100 * (end / start - 1)
+
+// 주·월봉에는 첫 거래일만 찍혀 있으므로 마지막 봉이 끝나는 실제 세션을 일봉에서 찾는다.
+export function tradingSpan(first: Bar, last: Bar, interval: Interval, daily: readonly Bar[]) {
+  const unit = isIntraday(interval) ? '일' : interval
+  const start = bucket(first.time, unit)
+  const end = bucket(last.time, unit)
+  let days = 0
+  let through = last.time
+  for (const session of daily) {
+    const current = bucket(session.time, unit)
+    if (current < start) continue
+    if (current > end) break
+    days++
+    through = Math.max(through, session.time)
+  }
+  return { days, through }
+}
+
 export function statistics(bars: readonly Bar[]) {
   const first = bars[0],
     last = bars.at(-1)
@@ -14,10 +32,8 @@ export function statistics(bars: readonly Bar[]) {
     mdd = 0,
     rally = 0
   const changes: number[] = []
-  const days = new Set<string>()
   let previous = first.open
   for (const bar of bars) {
-    days.add(day(bar.time))
     changes.push(rate(previous, bar.close))
     previous = bar.close
     peak = Math.max(peak, bar.close)
@@ -30,7 +46,8 @@ export function statistics(bars: readonly Bar[]) {
   const average = mean(changes)
   return {
     count: bars.length,
-    days: days.size,
+    open: first.open,
+    close: last.close,
     low: Math.min(...bars.map((b) => b.low)),
     high: Math.max(...bars.map((b) => b.high)),
     profit: rate(first.open, last.close),

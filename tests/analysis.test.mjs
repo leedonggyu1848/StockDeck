@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { statistics, priceCsv } from '../src/chart/analysis/stats.ts'
+import { statistics, priceCsv, tradingSpan } from '../src/chart/analysis/stats.ts'
 import { backtest } from '../src/chart/analysis/backtest.ts'
 import { defaultEvents, isEvents } from '../src/chart/events/model.ts'
 import { eventsFor, eventGroups } from '../src/chart/events/events.ts'
@@ -26,6 +26,28 @@ test('구간 통계는 시가를 기준으로 이전 고점 낙폭과 저점 상
   assert.equal(v.mdd, -25)
   assert.equal(priceCsv(data).split('\r\n').length, 5)
   assert.equal(statistics([]), null)
+})
+test('구간의 거래일은 실제 일봉을 세고 마지막 주·월봉의 끝과 분봉의 시각을 보존한다', () => {
+  const daily = getBars(samsung)
+  const weekly = getBars(samsung, '주')
+  const monthly = getBars(samsung, '월')
+  const minutes = getBars(samsung, '5분')
+  assert.deepEqual(tradingSpan(weekly.at(-2), weekly.at(-2), '주', daily), {
+    days: 5,
+    through: Date.UTC(2026, 10, 27),
+  })
+  assert.deepEqual(tradingSpan(weekly.at(-2), weekly.at(-1), '주', daily), {
+    days: 6,
+    through: daily.at(-1).time,
+  })
+  assert.deepEqual(tradingSpan(monthly[0], monthly.at(-1), '월', daily), {
+    days: daily.length,
+    through: daily.at(-1).time,
+  })
+  assert.deepEqual(tradingSpan(minutes.at(-79), minutes.at(-2), '5분', daily), {
+    days: 2,
+    through: minutes.at(-2).time,
+  })
 })
 test('이전 봉 신호를 구간 첫 시가에 적용하고 이후 봉을 참조하지 않는다', () => {
   const rules = { buy: 'C > 100', sell: 'C < 100' }

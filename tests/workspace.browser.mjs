@@ -567,11 +567,27 @@ test('상단에서 연 백테스트의 전체 이력 선택과 입력 조건은 
   await button(dialog, '기간 변경').click()
   await button(dialog, '전체 이력').click()
   await button(dialog, '기간 적용').click()
-  await dialog.getByText(/일봉 2600개/).waitFor()
+  await dialog.getByText(/일봉 2600개 · 2,600거래일/).waitFor()
   await dialog.getByLabel('매수 조건').fill('RSI(9) < 25')
   await button(dialog, '통계').click()
   await button(dialog, '백테스트').click()
   assert.equal(await dialog.getByLabel('매수 조건').inputValue(), 'RSI(9) < 25')
+})
+
+test('주봉 구간 분석은 마지막 주의 거래일을 모두 포함해 통계와 노트에 표시한다', async (t) => {
+  const p = await openPage(t)
+  await button(p, '주').click()
+  await button(p, '현재 구간 백테스트').click()
+  const dialog = p.locator('dialog')
+  await button(dialog, '기간 변경').click()
+  await dialog.getByLabel('구간 시작').fill('2026-11-23')
+  await dialog.getByLabel('구간 종료').fill('2026-11-23')
+  await button(dialog, '기간 적용').click()
+  await button(dialog, '통계').click()
+  await dialog.getByText(/주봉 1개 · 5거래일/).waitFor()
+  await dialog.getByText('2026.11.23 – 2026.11.27').waitFor()
+  await button(dialog, '리서치 노트').click()
+  await dialog.getByText(/2026\.11\.23.*2026\.11\.27/).waitFor()
 })
 
 test('모든 지표를 연 좁은 창에서는 차트만 스크롤하고 가격 창만 따로 최대화할 수 있다', async (t) => {
