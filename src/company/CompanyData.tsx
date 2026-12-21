@@ -27,7 +27,10 @@ function Overview({ stock, quote, data }: { stock: Listing; quote: Quote; data: 
     <div className="company-overview">
       <div className="company-block">
         <h3>
-          거래 정보 <small>KRX · {day(latest)} 종가</small>
+          거래 정보{' '}
+          <small>
+            KRX · {quote.market} · {day(latest)} 종가
+          </small>
         </h3>
         <Metrics
           items={[
@@ -35,8 +38,13 @@ function Overview({ stock, quote, data }: { stock: Listing; quote: Quote; data: 
             ['거래량', number(quote.volume) + '주'],
             ['거래대금', eok(quote.amount / 1e8) + '원'],
             ['상장주식', number(quote.shares) + '주'],
+            ['시총 순위', quote.capRank ? number(quote.capRank) + '위' : '—'],
+            ['거래대금 순위', quote.amountRank ? number(quote.amountRank) + '위' : '—'],
+            ['거래량 회전율', quote.shares > 0 ? ratio((100 * quote.volume) / quote.shares) : '—'],
+            ['평균 체결가', quote.volume > 0 ? won(quote.amount / quote.volume) : '—'],
           ]}
         />
+        {quote.division && <p>코스닥 소속부 · {quote.division}</p>}
         <Notice state={data.candles} source="KRX" />
         {bars.length > 0 && (
           <>

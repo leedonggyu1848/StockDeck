@@ -621,6 +621,7 @@ export function priceContext(
           : quarterReports(stock),
         bars,
         interval,
+        !!stock.quote,
       )
       return accounts
     },

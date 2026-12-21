@@ -287,6 +287,29 @@ pub(crate) fn stored_bars(
     Ok(result)
 }
 
+// 통합시세의 OHLCV는 그대로 유지한다. 거래대금과 시가총액은 같은 날에
+// 공표된 KRX 값만 부가하며 토스증권 캐시나 분봉에 역으로 기록하지 않는다.
+fn attach_krx(db: &Connection, symbol: &str, bars: &mut [Candle]) -> Result<()> {
+    let (Some(first), Some(last)) = (bars.first(), bars.last()) else {
+        return Ok(());
+    };
+    let mut stmt=db.prepare_cached("SELECT day,amount,cap,shares FROM prices WHERE code=? AND day BETWEEN ? AND ? ORDER BY day")?;
+    let mut rows = stmt.query(params![symbol, first.time, last.time])?;
+    let mut pos = 0;
+    while let Some(row) = rows.next()? {
+        let day: i64 = row.get(0)?;
+        while pos < bars.len() && bars[pos].time < day {
+            pos += 1;
+        }
+        if let Some(bar) = bars.get_mut(pos).filter(|b| b.time == day) {
+            bar.amount = Some(row.get(1)?);
+            bar.cap = Some(row.get(2)?);
+            bar.shares = Some(row.get(3)?);
+        }
+    }
+    Ok(())
+}
+
 pub(super) async fn chart(
     State(app): State<App>,
     Path(symbol): Path<String>,
@@ -303,7 +326,7 @@ pub(super) async fn chart(
     }
     toss.db
         .run(move |db| {
-            stored_bars(
+            let mut bars = stored_bars(
                 db,
                 &symbol,
                 window.minute,
@@ -312,7 +335,11 @@ pub(super) async fn chart(
                     oldest: window.oldest,
                     latest: window.latest,
                 },
-            )
+            )?;
+            if !window.minute && !is_index(&symbol) {
+                attach_krx(db, &symbol, &mut bars)?;
+            }
+            Ok(bars)
         })
         .await
         .map(Json)
@@ -326,6 +353,32 @@ mod tests {
 
     fn row(at: &str, volume: &str) -> Row {
         serde_json::from_value(json!({"timestamp":at,"volume":volume,"openPrice":"112.5","highPrice":"120.5","lowPrice":"110","closePrice":"120"})).unwrap()
+    }
+
+    #[test]
+    fn only_attaches_krx_fields_for_matching_dates_and_symbols() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(include_str!("../schema.sql")).unwrap();
+        db.execute_batch("INSERT INTO prices VALUES ('005930',1,'KOSPI','테스트',100,105,90,99,-1,12,1200,10000,100),
+        ('005930',2,'KOSPI','테스트',100,105,90,99,-1,12,1201,10000,100),
+        ('000000',3,'KOSPI','다른종목',100,105,90,99,-1,12,1202,10000,100);").unwrap();
+        let mut bars = [1, 3].map(|time| Candle {
+            time,
+            open: 110.,
+            close: 120.,
+            low: 100.,
+            high: 122.,
+            volume: 50,
+            amount: None,
+            cap: None,
+            shares: None,
+        });
+        attach_krx(&db, "005930", &mut bars).unwrap();
+        assert_eq!(bars[0].volume, 50);
+        assert_eq!(bars[0].close, 120.);
+        assert_eq!(bars[0].amount, Some(1200));
+        assert_eq!(bars[0].cap, Some(10000));
+        assert_eq!(bars[1].amount, None);
     }
 
     #[test]

@@ -274,3 +274,26 @@ test('배당 및 주식 수 변경 결정의 공시 제목과 일반 회사분�
   assert.equal(filingKind('회사분할결정'), '공시')
   assert.equal(filingKind('배당기준일안내'), '공시')
 })
+
+test('수정주가에 KRX 일봉이 덜 채워진 주의 거래대금은 부분합으로 대체하지 않는다', async () => {
+  const { aggregate } = await import('../src/market/series.ts')
+  const first = Date.UTC(2026, 0, 5)
+  const daily = [0, 1, 2].map((i) => ({
+    time: first + i * dayMs,
+    endTime: first + i * dayMs,
+    open: 102,
+    close: 104,
+    high: 107,
+    low: 99,
+    volume: 500,
+  }))
+  const a = { ...daily[0], amount: 100, cap: 200, shares: 10 }
+  const b = { ...daily[2], amount: 300, cap: 800, shares: 40 }
+  const [partial] = aggregate([a, daily[1]], '주')
+  assert.equal(partial.amount, undefined)
+  assert.equal(partial.cap, undefined)
+  const [last] = aggregate([a, daily[1], b], '주')
+  assert.equal(last.amount, undefined)
+  assert.equal(last.cap, 800)
+  assert.equal(last.shares, 40)
+})

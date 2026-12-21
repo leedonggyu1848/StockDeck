@@ -26,9 +26,16 @@ export function calculate(
         ['foreigner', 'individual', 'institution', 'institutes', 'program', 'credit'].includes(
           s.key,
         )
+      const krx = stock.quote && (s.key === 'amount' || s.key === 'cap')
       const def = shares ? { ...base, unit: '주' } : base
       const [a = 1, b = 1, c = 1] = s.periods
       const lines = def.compute(ctx, a, b, c, s.expression)
-      return { ...s, def, lines, color: s.strokes[0]?.color ?? def.color }
+      return {
+        ...s,
+        name: krx ? 'KRX ' + s.name : s.name,
+        def,
+        lines,
+        color: s.strokes[0]?.color ?? def.color,
+      }
     })
 }

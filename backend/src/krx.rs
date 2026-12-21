@@ -12,6 +12,8 @@ use crate::{
 pub struct Quote {
     pub code: String,
     pub name: String,
+    pub division: Option<String>,
+    pub rate: Option<f64>,
     pub market: &'static str,
     pub open: i64,
     pub high: i64,
@@ -36,6 +38,10 @@ struct Row {
     bas_dd: String,
     isu_cd: String,
     isu_nm: String,
+    #[serde(default)]
+    sect_tp_nm: Option<String>,
+    #[serde(default)]
+    fluc_rt: Option<String>,
     tdd_opnprc: String,
     tdd_hgprc: String,
     tdd_lwprc: String,
@@ -65,6 +71,11 @@ fn decode(bytes: &[u8], day: &str, market: &'static str) -> Result<Vec<Quote>> {
             let quote = Quote {
                 code: row.isu_cd,
                 name: row.isu_nm,
+                division: row.sect_tp_nm.filter(|v| !v.trim().is_empty() && v != "-"),
+                rate: row
+                    .fluc_rt
+                    .and_then(|r| r.parse::<f64>().ok())
+                    .filter(|r| r.is_finite()),
                 market,
                 open: natural(&row.tdd_opnprc)?,
                 high: natural(&row.tdd_hgprc)?,
@@ -130,6 +141,18 @@ mod tests {
         assert_eq!(rows[0].delta, -1);
         assert_eq!(rows[0].cap, 999_999_999_999_999);
     }
+    #[test]
+    fn reads_kosdaq_division_and_exchange_return_without_assuming_an_industry() {
+        let mut data: serde_json::Value = serde_json::from_str(FIXTURE).unwrap();
+        data["OutBlock_1"][0]["SECT_TP_NM"] = "벤처기업부".into();
+        data["OutBlock_1"][0]["FLUC_RT"] = "-0.08".into();
+        let row = decode(data.to_string().as_bytes(), "20261218", "KOSDAQ")
+            .unwrap()
+            .remove(0);
+        assert_eq!(row.division.as_deref(), Some("벤처기업부"));
+        assert_eq!(row.rate, Some(-0.08));
+    }
+
     #[test]
     fn traded_quotes_require_positive_and_consistent_prices() {
         let mut feed: serde_json::Value = serde_json::from_str(FIXTURE).unwrap();

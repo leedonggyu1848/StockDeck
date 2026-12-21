@@ -55,9 +55,13 @@ export function aggregate(bars: readonly Bar[], interval: Interval): Bar[] {
       tail.low = Math.min(tail.low, bar.low)
       tail.close = bar.close
       tail.volume += bar.volume
-      if (bar.amount != null) tail.amount = (tail.amount ?? 0) + bar.amount
+      // 거래대금은 기간 전체, 시가총액과 주식 수는 마지막 거래일의 값이 필요하다.
+      if (bar.amount != null && tail.amount != null) tail.amount += bar.amount
+      else delete tail.amount
       if (bar.cap != null) tail.cap = bar.cap
+      else delete tail.cap
       if (bar.shares != null) tail.shares = bar.shares
+      else delete tail.shares
       if (bar.endTime != null) tail.endTime = bar.endTime
     }
   }

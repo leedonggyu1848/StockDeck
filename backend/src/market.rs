@@ -48,6 +48,12 @@ pub struct Listing {
     market: String,
     price: i64,
     previous: i64,
+    division: Option<String>,
+    rate: Option<f64>,
+    #[serde(rename = "capRank")]
+    cap_rank: Option<i64>,
+    #[serde(rename = "amountRank")]
+    amount_rank: Option<i64>,
     capitalization: f64,
     volume: i64,
     amount: i64,
@@ -106,10 +112,14 @@ pub fn catalog(db: &Connection, latest: Option<i64>) -> Result<Vec<Listing>> {
              SELECT (SELECT min(code) FROM prices WHERE code > symbols.code)
              FROM symbols WHERE code IS NOT NULL
          )
-         SELECT p.code, name, market, close, close-delta, cap/1e8, volume, amount, shares, day
+         SELECT p.code, name, market, close, close-delta, cap/1e8, volume, amount, shares, p.day,
+            m.division,m.rate,
+            CASE WHEN p.day=?1 THEN rank() OVER(PARTITION BY market, p.day ORDER BY cap DESC) END,
+            CASE WHEN p.day=?1 AND amount>0 THEN rank() OVER(PARTITION BY market, p.day ORDER BY amount DESC) END
          FROM symbols s JOIN prices p ON p.code=s.code AND p.day=(
              SELECT max(day) FROM prices WHERE code=s.code AND day<=?1
          )
+         LEFT JOIN krx_listing_info m ON m.code=p.code AND m.day=p.day
          ORDER BY p.day DESC, cap DESC, p.code",
     )?;
     let rows = stmt.query_map([latest], |r| {
@@ -124,6 +134,10 @@ pub fn catalog(db: &Connection, latest: Option<i64>) -> Result<Vec<Listing>> {
             amount: r.get(7)?,
             shares: r.get(8)?,
             time: r.get(9)?,
+            division: r.get(10)?,
+            rate: r.get(11)?,
+            cap_rank: r.get(12)?,
+            amount_rank: r.get(13)?,
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -158,12 +172,26 @@ pub fn candles(db: &Connection, code: &str, bounds: Bounds) -> Result<Vec<Candle
 
 fn write_session(db: &mut Connection, day: i64, quotes: Vec<Quote>) -> Result<()> {
     let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    // 과거 일봉을 채울 때 최근 종목 상태가 이전 날짜로 돌아가지 않도록 한다.
+    let latest: Option<i64> =
+        tx.query_row("SELECT max(day) FROM sessions WHERE count>0", [], |r| {
+            r.get(0)
+        })?;
+    if !quotes.is_empty() && latest.is_none_or(|d| day >= d) {
+        tx.execute("DELETE FROM krx_listing_info", [])?;
+        let mut insert =
+            tx.prepare("INSERT INTO krx_listing_info(code,day,division,rate) VALUES (?,?,?,?)")?;
+        for q in &quotes {
+            insert.execute(params![q.code, day, q.division, q.rate])?;
+        }
+    }
     // 개발 창과 앱 창을 동시에 실행하더라도 먼저 완료된 날짜는 덮어쓰지 않는다.
     if tx.query_row(
         "SELECT EXISTS(SELECT 1 FROM sessions WHERE day=? AND count>0)",
         [day],
         |row| row.get(0),
     )? {
+        tx.commit()?;
         return Ok(());
     }
     let count = quotes.len();
@@ -198,7 +226,15 @@ fn known_days(db: &Connection, now: i64) -> Result<HashSet<i64>> {
     let rows = stmt.query_map(params![now - 900, Duration::days(7).num_seconds()], |r| {
         r.get(0)
     })?;
-    Ok(rows.collect::<rusqlite::Result<_>>()?)
+    let mut known = rows.collect::<rusqlite::Result<HashSet<_>>>()?;
+    // 이전 버전의 DB에는 등락률과 소속부가 없으므로 최근 하루만 한 번 보완한다.
+    let missing:Option<i64>=db.query_row(
+        "SELECT max(day) FROM sessions WHERE count>0 AND NOT EXISTS(SELECT 1 FROM krx_listing_info)",
+        [],|r|r.get(0))?;
+    if let Some(day) = missing {
+        known.remove(&day);
+    }
+    Ok(known)
 }
 
 impl Market {
@@ -300,6 +336,8 @@ mod tests {
         Quote {
             code: code.to_owned(),
             name: "종목".to_owned(),
+            division: None,
+            rate: Some(-4.76),
             market: "KOSPI",
             open,
             high: 130,
@@ -358,6 +396,55 @@ mod tests {
         assert_eq!(rows.len(), 2);
         assert_eq!((&*rows[0].code, rows[0].time), ("000002", 2));
         assert_eq!((&*rows[1].code, rows[1].time), ("000001", 1));
+    }
+
+    #[test]
+    fn backfills_only_latest_listing_and_ranks_active_quotes_within_market() {
+        let mut db = Connection::open_in_memory().unwrap();
+        db.execute_batch(include_str!("schema.sql")).unwrap();
+        let mut first = quote("000001", 100);
+        first.cap = 10;
+        let mut second = quote("000002", 110);
+        second.amount = 0;
+        second.division = Some("벤처기업부".into());
+        let mut other = quote("000003", 100);
+        other.market = "KOSDAQ";
+        write_session(&mut db, 2, vec![first, second, other]).unwrap();
+        write_session(&mut db, 1, vec![quote("000002", 110)]).unwrap();
+        let rows = catalog(&db, Some(2)).unwrap();
+        let a = rows.iter().find(|r| r.code == "000001").unwrap();
+        let b = rows.iter().find(|r| r.code == "000002").unwrap();
+        assert_eq!(a.cap_rank, Some(2));
+        assert_eq!(a.amount_rank, Some(1));
+        assert_eq!(b.amount_rank, None);
+        assert_eq!(b.division.as_deref(), Some("벤처기업부"));
+        assert_eq!(b.rate, Some(-4.76));
+        db.execute("DELETE FROM krx_listing_info", []).unwrap();
+        assert_eq!(known_days(&db, 10).unwrap(), HashSet::from([1]));
+        write_session(
+            &mut db,
+            2,
+            vec![
+                quote("000001", 115),
+                quote("000002", 110),
+                quote("000003", 100),
+            ],
+        )
+        .unwrap();
+        assert!(known_days(&db, 10).unwrap().contains(&2));
+        assert_eq!(
+            candles(
+                &db,
+                "000001",
+                Bounds {
+                    oldest: 2,
+                    latest: 2
+                }
+            )
+            .unwrap()[0]
+                .open,
+            100.
+        );
     }
 
     #[test]

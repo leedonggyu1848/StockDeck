@@ -5,6 +5,10 @@ export type Quote = {
   market: 'KOSPI' | 'KOSDAQ'
   price: number
   previous: number
+  rate?: number | null
+  division?: string | null
+  capRank?: number | null
+  amountRank?: number | null
   capitalization: number
   volume: number
   amount: number

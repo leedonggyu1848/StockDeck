@@ -229,7 +229,11 @@ export function ChartPlot({
       )}
       {eventGroups(g, g.events).map(({ x, items, kind }) => {
         const many = items.length > 1
-        const title = items.map((e) => e.kind + ' · ' + e.title).join(', ')
+        const title =
+          items
+            .slice(0, 3)
+            .map((e) => e.kind + ' · ' + e.title)
+            .join(', ') + (items.length > 3 ? ' 외 ' + (items.length - 3) + '건' : '')
         return (
           <button
             key={x}
