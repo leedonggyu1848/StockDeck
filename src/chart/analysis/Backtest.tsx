@@ -1,31 +1,49 @@
+import { live } from '../../market/mode.ts'
+import { currentPeriod } from '../../market/data.ts'
+import { useAnalysis } from './useAnalysis.ts'
 import { useMemo, useState } from 'react'
 import { clock, day, percent, tone, won } from '../../market/format.ts'
 import { isIntraday, type Bar, type Interval } from '../../market/series.ts'
 import { Trend } from '../../ui/Trend.tsx'
 import { FormulaHelp } from '../studies/StudyForm.tsx'
-import { formulaError } from '../studies/formula.ts'
+import { formulaError, parseFormula } from '../studies/formula.ts'
 import { backtest, strategies, type Fill } from './backtest.ts'
 import type { Period } from './stats.ts'
 import { Metrics } from './Metrics.tsx'
 
 type Props = {
+  code: string
+  active: boolean
   bars: readonly Bar[]
   range: Period
   interval: Interval
   mark: (fills: Fill[]) => void
 }
-export function Backtest({ bars, range, interval, mark }: Props) {
+export function Backtest({ code, active, bars, range, interval, mark }: Props) {
   const [rules, set] = useState(strategies.RSI)
   const [cost, setCost] = useState('0')
   const error =
     formulaError(rules.buy) ||
     formulaError(rules.sell) ||
-    (!cost || Number(cost) < 0 || Number(cost) >= 100
+    (!cost || !Number.isFinite(Number(cost)) || Number(cost) < 0 || Number(cost) >= 100
       ? '거래 비용을 0% 이상 100% 미만으로 지정하세요.'
       : '')
+  const payload = useMemo(
+    () =>
+      live && active && !error
+        ? {
+            selection: { code, range, interval, bounds: currentPeriod() },
+            costPercent: Number(cost),
+            buy: parseFormula(rules.buy),
+            sell: parseFormula(rules.sell),
+          }
+        : null,
+    [active, error, range, code, interval, cost, rules],
+  )
+  const response = useAnalysis<NonNullable<ReturnType<typeof backtest>>>('backtest', payload)
   const result = useMemo(
-    () => (error ? null : backtest(bars, range, rules, Number(cost))),
-    [error, bars, range, rules, cost],
+    () => (live ? response?.data : error ? null : backtest(bars, range, rules, Number(cost))),
+    [response, error, bars, range, rules, cost],
   )
   return (
     <div className="form-stack">
@@ -67,6 +85,12 @@ export function Backtest({ bars, range, interval, mark }: Props) {
       {error && (
         <small role="alert" className="up">
           {error}
+        </small>
+      )}
+      {payload && !response && <small role="status">전략 계산 중…</small>}
+      {response?.error && (
+        <small role="alert" className="up">
+          {response.error}
         </small>
       )}
       {result && (

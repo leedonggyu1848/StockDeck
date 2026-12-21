@@ -50,7 +50,7 @@ const fields = new Map<string, 'open' | 'high' | 'low' | 'close' | 'volume'>([
 const functions = ['SMA', 'MA', 'EMA', 'WMA', 'LAG', 'MAX', 'MIN', 'RSI', 'ABS']
 
 // 숫자와 OHLCV 시계열만 해석한다. 함수 호출, 연산자, 참조 범위는 여기서 제한한다.
-function parse(text: string): Expr {
+export function parseFormula(text: string): Expr {
   if (!text.trim() || text.length > 300) throw Error('수식을 1~300자로 입력하세요.')
   const tokens = text.toUpperCase().match(/\d+(?:\.\d+)?|[A-Z]+|>=|<=|!=|[^\s]/g) ?? []
   if (tokens.length > 100) throw Error('수식이 너무 복잡해요.')
@@ -105,7 +105,7 @@ function parse(text: string): Expr {
 }
 export function formulaError(text: string) {
   try {
-    parse(text)
+    parseFormula(text)
     return ''
   } catch (e) {
     return e instanceof Error ? e.message : '올바른 수식이 필요해요.'
@@ -150,7 +150,7 @@ export function formula(text: string, bars: readonly Bar[]): Series {
       }
     }
   }
-  return evaluate(parse(text)).map((x) =>
+  return evaluate(parseFormula(text)).map((x) =>
     x !== null && Number.isFinite(x) && Math.abs(x) < 1e18 ? x : null,
   )
 }

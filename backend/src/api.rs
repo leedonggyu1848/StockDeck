@@ -12,6 +12,7 @@ use tower_http::{compression::CompressionLayer, services::ServeDir};
 use tracing::info;
 
 use crate::{
+    analysis::backtest,
     dart::{Cached, Dart, Profile, financials::Annual},
     db::Db,
     error::Result,
@@ -30,6 +31,7 @@ pub fn router(app: App) -> Router {
         .route("/status", get(status))
         .route("/market", get(catalog))
         .route("/benchmarks", get(benchmarks))
+        .route("/backtest", post(simulate))
         .route("/sync", post(refresh))
         .route("/stocks/{code}/candles", get(candles))
         .route("/stocks/{code}/company", get(company))
@@ -108,6 +110,16 @@ async fn benchmarks(
 ) -> Result<Json<crate::benchmarks::Benchmarks>> {
     app.db
         .run(move |db| crate::benchmarks::calculate(db, bounds))
+        .await
+        .map(Json)
+}
+
+async fn simulate(
+    State(app): State<App>,
+    Json(request): Json<backtest::Request>,
+) -> Result<Json<backtest::Report>> {
+    app.db
+        .run(move |db| backtest::run(db, request))
         .await
         .map(Json)
 }

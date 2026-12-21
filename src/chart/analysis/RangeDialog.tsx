@@ -117,7 +117,7 @@ export function RangeDialog({
         <div className="dialog-tabs">
           {['통계', '백테스트', '유사 패턴', '관련 뉴스·공시'].map((key) => (
             <button key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>
-              {key}
+              {chart.stock.quote && key === '관련 뉴스·공시' ? '관련 공시' : key}
             </button>
           ))}
           <button
@@ -134,6 +134,8 @@ export function RangeDialog({
         {tab === '통계' && <Summary bars={selected} />}
         <div hidden={tab !== '백테스트'}>
           <Backtest
+            code={chart.stock.code}
+            active={tab === '백테스트'}
             bars={bars}
             interval={chart.interval}
             range={range}
