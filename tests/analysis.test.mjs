@@ -125,3 +125,15 @@ test('조건 강조는 조건식이 참인 봉만 남기고 숨긴 규칙과 잘
   assert.deepEqual([...matches.keys()], [1, 3])
   assert.equal(matches.get(1).length, 1)
 })
+
+test('직접 입력한 구간의 한국 시간 분봉 경계와 비거래일을 구분한다', async () => {
+  const { periodForDates } = await import('../src/chart/analysis/stats.ts')
+  const minute = getBars(samsung, '5분')
+  assert.deepEqual(periodForDates(minute, '5분', '2026-11-30T09:00', '2026-11-30T09:10'), [
+    minute.length - 78,
+    minute.length - 76,
+  ])
+  assert.equal(periodForDates(minute, '5분', '2026-11-29T09:00', '2026-11-29T09:10'), null)
+  assert.equal(periodForDates(data, '일', '2025-11-02', '2025-11-01'), null)
+  assert.deepEqual(periodForDates(data, '일', '2025-11-02', '2025-11-03'), [1, 2])
+})

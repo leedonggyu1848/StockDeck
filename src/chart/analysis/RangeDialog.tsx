@@ -1,3 +1,4 @@
+import { PeriodPicker } from './PeriodPicker.tsx'
 import { PatternSearch } from './PatternSearch.tsx'
 import type { Match } from './patterns.ts'
 import { useState } from 'react'
@@ -43,6 +44,7 @@ export function Summary({ bars }: { bars: readonly Bar[] }) {
 }
 
 type Props = {
+  testFirst: boolean
   locate: (m: Match) => void
   events: readonly ChartEvent[]
   mark: (fills: Fill[]) => void
@@ -52,8 +54,19 @@ type Props = {
   range: Period
   close: () => void
 }
-export function RangeDialog({ chart, bars, range, close, mark, events, note, locate }: Props) {
-  const [tab, setTab] = useState('통계')
+export function RangeDialog({
+  testFirst,
+  chart,
+  bars,
+  range: initial,
+  close,
+  mark,
+  events,
+  note,
+  locate,
+}: Props) {
+  const [tab, setTab] = useState(testFirst ? '백테스트' : '통계')
+  const [range, choose] = useState(initial)
   const [a, b] = range
   const selected = bars.slice(a, b + 1)
   const first = selected[0],
@@ -71,6 +84,13 @@ export function RangeDialog({ chart, bars, range, close, mark, events, note, loc
             {chart.interval}봉 {selected.length}개 ·{' '}
             {chart.display.adjusted ? '수정주가' : '원주가'}
           </small>
+          <PeriodPicker
+            key={a + '-' + b}
+            range={range}
+            interval={chart.interval}
+            bars={bars}
+            apply={choose}
+          />
           <button
             className="push"
             onClick={() =>
@@ -102,7 +122,7 @@ export function RangeDialog({ chart, bars, range, close, mark, events, note, loc
           </button>
         </div>
         {tab === '통계' && <Summary bars={selected} />}
-        {tab === '백테스트' && (
+        <div hidden={tab !== '백테스트'}>
           <Backtest
             bars={bars}
             interval={chart.interval}
@@ -112,7 +132,7 @@ export function RangeDialog({ chart, bars, range, close, mark, events, note, loc
               close()
             }}
           />
-        )}
+        </div>
         {tab === '유사 패턴' && <PatternSearch chart={chart} range={range} locate={locate} />}
         {tab === '관련 뉴스·공시' && (
           <EventList

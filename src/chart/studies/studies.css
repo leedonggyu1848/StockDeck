@@ -122,11 +122,10 @@
 .study-resize:is(:hover, :focus-visible) {
   background: linear-gradient(transparent 3px, var(--edge) 3px 5px, transparent 5px);
 }
-.band-label,
-.overlay-labels,
-.compare-legend {
-  overflow-x: auto;
-  scrollbar-width: none;
+.legend-strip {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
   white-space: nowrap;
   pointer-events: auto;
   width: max-content;
@@ -156,5 +155,49 @@
   }
   .study-popup {
     padding: 7px;
+  }
+}
+
+.legend-strip > .icon-btn {
+  width: 17px;
+  height: 18px;
+  color: var(--dim);
+  background: var(--field);
+}
+.legend-strip .previous-label {
+  transform: rotate(180deg);
+}
+.legend-scroll {
+  overflow-x: auto;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+.legend-content {
+  width: max-content;
+  gap: 13px;
+}
+.legend-scroll:has(.legend-content:empty) {
+  display: none;
+}
+.legend-strip:has(.legend-content:empty) {
+  display: none;
+}
+:root[data-theme='light'] .legend-content :is(b, span[style]),
+:root[data-theme='light'] :is(.compare-table, .event-list, .rule-item) [style*='color'] {
+  filter: brightness(0.72);
+}
+:root[data-theme='light'] .event-mark {
+  font-weight: 700;
+  text-shadow: 0 0 0 currentColor;
+}
+@container (max-width:410px) {
+  .chart-legend strong {
+    max-width: 87px;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .chart-legend .ohlc {
+    max-width: 100%;
+    overflow: hidden;
   }
 }

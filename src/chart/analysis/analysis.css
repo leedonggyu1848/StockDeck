@@ -124,3 +124,10 @@
 .rule-item small {
   overflow-wrap: anywhere;
 }
+.period-picker {
+  flex-basis: 100%;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  padding: 12px;
+  background: var(--panel);
+}

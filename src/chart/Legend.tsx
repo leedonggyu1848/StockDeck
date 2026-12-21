@@ -1,3 +1,4 @@
+import { LegendStrip } from './studies/LegendStrip.tsx'
 import { useRef, type PointerEvent } from 'react'
 import type { Bar, Interval } from '../market/series.ts'
 import type { Listing } from '../market/catalog.ts'
@@ -155,7 +156,7 @@ export function Legend({ g, stock, bars, index, interval, actions }: Props) {
               </span>
             ))}
           </div>
-          <div className="row overlay-labels">
+          <LegendStrip className="overlay-labels">
             {g.signals?.get(index)?.map((rule) => (
               <span key={rule.id} style={{ color: rule.color }}>
                 ◆ {rule.name}
@@ -164,29 +165,30 @@ export function Legend({ g, stock, bars, index, interval, actions }: Props) {
             {g.overlays.map((s) => (
               <StudyLabel key={s.id} index={index} item={s} actions={actions} />
             ))}
-          </div>
+          </LegendStrip>
           {!!g.comparisons.length && (
-            <div className="row compare-legend">
+            <LegendStrip className="compare-legend">
               {g.comparisons.map((s) => (
                 <span key={s.code} style={{ color: s.color }}>
                   {s.name} {g.formatPrice(s.prices[index] ?? 0)}
                 </span>
               ))}
-            </div>
+            </LegendStrip>
           )}
         </div>
       )}
       {g.bands.map(({ lane, top, height, items }, i) => (
         <div key={lane}>
           <BandDivider g={g} i={i} actions={actions} />
-          <div
-            className="band-label row"
-            style={{ top: top + (height < 70 ? 3 : 6), maxWidth: Math.max(100, g.plotWidth - 18) }}
+          <LegendStrip
+            className="band-label"
+            top={top + (height < 70 ? 3 : 6)}
+            maxWidth={Math.max(100, g.plotWidth - (g.display.axis ? 18 : 52))}
           >
             {items.map((s) => (
               <StudyLabel key={s.id} index={index} item={s} actions={actions} />
             ))}
-          </div>
+          </LegendStrip>
           <IconButton
             className="band-focus"
             style={{ top: top + 5 }}

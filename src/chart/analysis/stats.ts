@@ -1,5 +1,5 @@
 import { clock, day } from '../../market/format.ts'
-import type { Bar } from '../../market/series.ts'
+import { isIntraday, type Interval, type Bar } from '../../market/series.ts'
 
 export type Period = readonly [number, number]
 export const mean = (items: readonly number[]) =>
@@ -54,4 +54,19 @@ export function priceCsv(bars: readonly Bar[]) {
       )
       .join('\r\n')
   )
+}
+
+export function periodForDates(
+  bars: readonly Bar[],
+  interval: Interval,
+  from: string,
+  to: string,
+): Period | null {
+  // 일봉의 time은 KST 09시(UTC 00시)이고 분봉 입력은 한국시간이다.
+  const start = Date.parse(isIntraday(interval) ? from + '+09:00' : from)
+  const end = Date.parse(isIntraday(interval) ? to + '+09:00' : to)
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start > end) return null
+  const first = bars.findIndex((b) => b.time >= start)
+  const last = bars.findLastIndex((b) => b.time <= end)
+  return first < 0 || last < first ? null : [first, last]
 }

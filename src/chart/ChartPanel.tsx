@@ -50,7 +50,9 @@ export function ChartPanel({ state, update, open, theme, crosshair }: Props) {
   const view = viewport(state, bars.length)
   const d = useDrawings(state, bars, update)
   const [range, setRange] = useState<[number, number] | null>(null)
-  function analyze(a: number, b: number) {
+  const [testFirst, preferTest] = useState(false)
+  function analyze(a: number, b: number, test = false) {
+    preferTest(test)
     setRange([Math.min(a, b), Math.max(a, b)])
   }
   const container = useRef<HTMLDivElement>(null)
@@ -84,6 +86,8 @@ export function ChartPanel({ state, update, open, theme, crosshair }: Props) {
   const events = useEvents(state, raw, update, jump)
   const controls = {
     events: () => events.show('filter'),
+    backtest: () =>
+      analyze(bars.length - view.offset - view.count, bars.length - view.offset - 1, true),
     state,
     update,
     changeView,
@@ -125,6 +129,7 @@ export function ChartPanel({ state, update, open, theme, crosshair }: Props) {
       )}
       {range && (
         <RangeDialog
+          testFirst={testFirst}
           locate={(match) => {
             const result = findListing(match.code)
             if (!result) return

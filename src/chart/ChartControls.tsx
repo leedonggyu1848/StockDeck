@@ -21,6 +21,7 @@ export type Controls = {
   full: boolean
   snapshot: () => void
   events: () => void
+  backtest: () => void
 }
 
 function ChartTypes({
@@ -130,6 +131,15 @@ export function ChartHeader({
         onClick={() => show('compare')}
       />
       <span className="push" />
+      <button
+        className="quick-test"
+        aria-label="현재 구간 백테스트"
+        title="현재 구간 백테스트"
+        onClick={controls.backtest}
+      >
+        <Icon name="flask" size={16} />
+        <span>백테스트</span>
+      </button>
       <button className="ask-chart" title="AI 채팅으로 분석" onClick={ask}>
         <Icon name="chat" />
         AI 분석
@@ -160,6 +170,10 @@ export function ChartHeader({
           return (
             <>
               <div className="menu-label">차트</div>
+              <button className="menu-item" onClick={action(controls.backtest)}>
+                <Icon name="flask" />
+                구간 백테스트
+              </button>
               <button className="menu-item" onClick={action(() => show('display'))}>
                 <Icon name="sliders" />
                 차트 설정

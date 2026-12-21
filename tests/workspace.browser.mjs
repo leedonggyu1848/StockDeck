@@ -553,3 +553,17 @@ test('기본 프리셋과 직접 저장한 작업공간 및 이전 상태를 복
   assert.equal(await p.locator('[data-kind=chart]').count(), 1)
   assert.equal(await firstChart(p).inputValue(), 'NAVER')
 })
+
+test('상단에서 연 백테스트의 전체 이력 선택과 입력 조건은 탭을 오가도 유지된다', async (t) => {
+  const p = await openPage(t)
+  await button(p, '현재 구간 백테스트').click()
+  const dialog = p.locator('dialog')
+  await button(dialog, '기간 변경').click()
+  await button(dialog, '전체 이력').click()
+  await button(dialog, '기간 적용').click()
+  await dialog.getByText(/일봉 2600개/).waitFor()
+  await dialog.getByLabel('매수 조건').fill('RSI(9) < 25')
+  await button(dialog, '통계').click()
+  await button(dialog, '백테스트').click()
+  assert.equal(await dialog.getByLabel('매수 조건').inputValue(), 'RSI(9) < 25')
+})
