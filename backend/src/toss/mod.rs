@@ -3,6 +3,7 @@ mod client;
 mod flows;
 mod investors;
 mod quotes;
+mod sectors;
 mod series;
 mod stream;
 pub(crate) use series::stored_bars;
@@ -51,6 +52,8 @@ fn check_stock(code: &str) -> Result<()> {
 pub fn routes() -> Router<App> {
     Router::new()
         .route("/stream", get(stream::subscribe))
+        .route("/sectors", get(sectors::sectors))
+        .route("/sectors/{id}/benchmark", get(sectors::compare))
         .route("/calendar", get(calendar::calendar))
         .route("/stocks/{code}/limits", get(quotes::limits))
         .route("/stocks/{code}/warnings", get(quotes::warnings))

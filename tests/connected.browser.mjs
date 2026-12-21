@@ -400,6 +400,12 @@ test('토스증권 체결·호가를 창끼리 공유하고 수급 단위 및 �
       },
     }),
   )
+  await page.route('**/api/v1/sectors', (route) =>
+    route.fulfill({ json: [{ sectorId: '169', name: '반도체', depth: 0, parentSectorId: null }] }),
+  )
+  await page.route('**/api/v1/sectors/169/benchmark?*', (route) =>
+    route.fulfill({ json: { name: '반도체', symbols: ['005930', '01999K'], points: daily } }),
+  )
   let reads = 0
   await page.route('**/api/v1/stocks/005930/price', (route) => {
     reads++
@@ -542,6 +548,14 @@ test('토스증권 체결·호가를 창끼리 공유하고 수급 단위 및 �
   await page.locator('.compare-table tbody button').waitFor()
   await button('차트 보기').click()
   await button('일').click()
+  await button('종목 비교').click()
+  await page.getByLabel('국내 섹터 비교').selectOption('sector:169')
+  await page.locator('.compare-table').getByText('반도체 동일가중', { exact: true }).waitFor()
+  await page
+    .locator('.sector-picker')
+    .getByText(/현재 종목 포함/)
+    .waitFor()
+  await button('차트 보기').click()
   await button('차트 유형').click()
   await button('토스 통합 원주가').click()
   await page

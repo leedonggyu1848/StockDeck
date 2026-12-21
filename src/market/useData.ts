@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore, useMemo, useCallback } from 'react'
+import { isSector, sectorLine } from './sectors.ts'
 import { findListing } from './catalog.ts'
 import { benchmarks, hasToss, priceSource, type Resource, resources } from './data.ts'
 import type { Bounds } from './api.ts'
@@ -38,9 +39,11 @@ export function usePrices(
     return [
       ...new Set(
         [...all].map((code) =>
-          findListing(code) || hasToss
-            ? priceSource(code, interval, { adjusted, unified }, selected)
-            : benchmarks,
+          isSector(code)
+            ? sectorLine(code)
+            : findListing(code) || hasToss
+              ? priceSource(code, interval, { adjusted, unified }, selected)
+              : benchmarks,
         ),
       ),
     ]

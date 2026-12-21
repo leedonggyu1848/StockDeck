@@ -131,3 +131,11 @@
   padding: 12px;
   background: var(--panel);
 }
+
+.sector-picker {
+  display: grid;
+  gap: 6px;
+}
+.sector-picker select {
+  max-width: 100%;
+}

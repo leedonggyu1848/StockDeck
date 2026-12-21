@@ -54,15 +54,32 @@ pub fn calculate(db: &Connection, bounds: Bounds) -> Result<Benchmarks> {
     while let Some(row) = rows.next()? {
         let series = results.entry(row.get(0)?).or_default();
         let daily: f64 = row.get(2)?;
-        let close = series
-            .last()
-            .map_or(1000., |yesterday| yesterday.close * (1. + daily));
-        series.push(Point {
-            time: row.get(1)?,
-            close,
-        });
+        append(series, row.get(1)?, daily);
     }
     Ok(results)
+}
+
+fn append(series: &mut Vec<Point>, time: i64, daily: f64) {
+    let close = series
+        .last()
+        .map_or(1000., |prev| prev.close * (1. + daily));
+    series.push(Point { time, close });
+}
+
+pub fn sector(db: &Connection, bounds: Bounds, symbols: &[String]) -> Result<Vec<Point>> {
+    let members = serde_json::to_string(symbols).map_err(|_| Error::Internal)?;
+    let mut stmt = db.prepare_cached(
+        "SELECT day, avg(delta*1.0/(close-delta)) FROM prices
+        WHERE code IN (SELECT value FROM json_each(?1))
+        AND day BETWEEN ?2 AND ?3 AND close>0 AND close>delta AND open>0 AND volume>0
+        GROUP BY day ORDER BY day",
+    )?;
+    let mut rows = stmt.query(params![members, bounds.oldest, bounds.latest])?;
+    let mut result = Vec::new();
+    while let Some(row) = rows.next()? {
+        append(&mut result, row.get(0)?, row.get(1)?);
+    }
+    Ok(result)
 }
 
 #[cfg(test)]
@@ -90,5 +107,13 @@ mod tests {
         )
         .unwrap();
         assert_eq!(lines["KOSPI"][1].close, 1150.);
+        let bounds = Bounds {
+            oldest: 1,
+            latest: 2,
+        };
+        let selected = sector(&db, bounds, &["000001".into(), "000003".into()]).unwrap();
+        assert_eq!(selected.len(), 2);
+        assert_eq!(selected[1].close, 1100.);
+        assert!(sector(&db, bounds, &[]).unwrap().is_empty());
     }
 }

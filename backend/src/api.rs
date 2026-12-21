@@ -255,6 +255,8 @@ mod tests {
             ("stocks/005930/quarters", 503),
             ("markets/KOSPI/investors", 503),
             ("calendar", 503),
+            ("sectors", 503),
+            ("sectors/INVALID!/benchmark?oldest=0&latest=1", 400),
             ("stocks/005930/limits", 503),
             ("stocks/005930/warnings", 503),
             ("markets/005930/investors", 400),

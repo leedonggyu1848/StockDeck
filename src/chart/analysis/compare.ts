@@ -1,4 +1,5 @@
 import type { Bounds } from '../../market/api.ts'
+import { isSector, sectorLine } from '../../market/sectors.ts'
 import { benchmarks, hasToss, priceSource } from '../../market/data.ts'
 import { findListing, listings, type Listing } from '../../market/catalog.ts'
 import { heikinAshi, marketBars } from '../../market/history.ts'
@@ -16,7 +17,9 @@ export function isCompare(v: unknown): v is Compare {
     isRecord(v) &&
     Array.isArray(v.codes) &&
     new Set(v.codes).size === v.codes.length &&
-    v.codes.every((code) => markets.some((m) => m === code) || !!findListing(code)) &&
+    v.codes.every(
+      (code) => markets.some((m) => m === code) || isSector(code) || !!findListing(code),
+    ) &&
     (v.anchor === null || (typeof v.anchor === 'number' && v.anchor >= 0 && v.anchor <= 8.64e15))
   )
 }
@@ -46,6 +49,14 @@ export function benchmark(code: string, source: Source): Benchmark {
   const listing = findListing(code)
   if (stock.quote) {
     const base = marketBars(stock, interval, source, source.minutePeriod)
+    if (isSector(code)) {
+      const line = sectorLine(code).read().data
+      return {
+        code,
+        name: line ? line.name + ' 동일가중' : '섹터',
+        closes: alignCloses(base, line?.points ?? [], interval),
+      }
+    }
     const bars = listing ? marketBars(listing, interval, source, source.minutePeriod) : []
     const points = listing
       ? ha

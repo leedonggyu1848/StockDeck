@@ -1,4 +1,5 @@
-import { usePrices } from '../../market/useData.ts'
+import { isSector, sectorList, sectorLine } from '../../market/sectors.ts'
+import { useResource, usePrices } from '../../market/useData.ts'
 import { hasToss } from '../../market/data.ts'
 import { live } from '../../market/mode.ts'
 import { useMemo, useState } from 'react'
@@ -32,8 +33,13 @@ export function useComparisons(chart: ChartState, bars: readonly Bar[]) {
     (s) => !s.hidden && ['relative', 'excess', 'correlation'].includes(s.key),
   )
   const active = useMemo(
-    () => compare.codes.filter((code) => code !== stock.code),
-    [compare.codes, stock.code],
+    () =>
+      compare.codes.filter((code) => {
+        if (!live) return code !== stock.code && !isSector(code)
+        if (isSector(code)) return hasToss && !isIntraday(interval)
+        return code !== stock.code && code !== 'sector'
+      }),
+    [compare.codes, stock.code, interval],
   )
   const prices = usePrices(
     active,
@@ -96,7 +102,9 @@ export function CompareDialog({ chart, bars, value, change, close }: Props) {
   function toggle(code: string) {
     change({
       ...compare,
-      codes: active.includes(code) ? active.filter((c) => c !== code) : [...active, code],
+      codes: compare.codes.includes(code)
+        ? compare.codes.filter((c) => c !== code)
+        : [...compare.codes, code],
     })
   }
   return (
@@ -116,6 +124,9 @@ export function CompareDialog({ chart, bars, value, change, close }: Props) {
             비교 초기화
           </button>
         </div>
+        {live && hasToss && !intraday && (
+          <SectorPicker active={active} toggle={toggle} stock={stock.code} />
+        )}
         <input
           aria-label="비교 종목 검색"
           type="search"
@@ -266,5 +277,72 @@ export function CompareDialog({ chart, bars, value, change, close }: Props) {
         </div>
       </div>
     </Dialog>
+  )
+}
+
+function SectorPicker({
+  active,
+  stock,
+  toggle,
+}: {
+  active: string[]
+  stock: string
+  toggle: (code: string) => void
+}) {
+  const { data, error, retry } = useResource(sectorList, true)
+  const chosen = active.filter(isSector)
+  return (
+    <div className="sector-picker">
+      <div className="row wrap">
+        <select
+          aria-label="국내 섹터 비교"
+          value=""
+          disabled={!data}
+          onChange={(e) => toggle(e.target.value)}
+        >
+          <option value="" disabled>
+            {data ? '국내 섹터 비교 추가' : error ? '섹터 조회 실패' : '섹터 조회 중…'}
+          </option>
+          {['대분류', '중분류', '소분류'].map((name, level) => (
+            <optgroup label={name} key={name}>
+              {data
+                ?.filter((s) => s.depth === level)
+                .map((s) => (
+                  <option
+                    key={s.sectorId}
+                    disabled={chosen.includes(`sector:${s.sectorId}`)}
+                    value={'sector:' + s.sectorId}
+                  >
+                    {s.name}
+                  </option>
+                ))}
+            </optgroup>
+          ))}
+        </select>
+        {error && <button onClick={retry}>{error} · 다시 시도</button>}
+        {chosen.map((key) => {
+          const row = sectorLine(key).read().data
+          const name =
+            row?.name ?? data?.find((s) => 'sector:' + s.sectorId === key)?.name ?? '섹터'
+          return (
+            <button key={key} aria-pressed="true" onClick={() => toggle(key)}>
+              {name}{' '}
+              {row && (
+                <>
+                  · {row.symbols.length}종목{row.symbols.includes(stock) ? ' · 현재 종목 포함' : ''}
+                </>
+              )}{' '}
+              ×
+            </button>
+          )
+        })}
+      </div>
+      {chosen.length > 0 && (
+        <small>
+          토스증권의 현재 국내 구성 종목 중 그날 거래된 종목의 KRX 일별 등락률을 동일 가중으로
+          누적해요. 과거 편입·퇴출은 반영하지 않아요. 일·주·월봉에서 비교할 수 있어요.
+        </small>
+      )}
+    </div>
   )
 }
