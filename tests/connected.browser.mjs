@@ -639,3 +639,53 @@ test('첫 100건 이후의 공시도 검색하고 연도와 차트 이벤트 필
   assert.match(await entry.innerText(), /배당락일 별도/)
   assert.equal(count, 1)
 })
+
+test('과거 분석 구간의 연도별 공시를 선택해 다시 조회하고 회사정보와 공유한다', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  t.after(() => page.close())
+  page.setDefaultTimeout(6000)
+  await page.clock.setFixedTime(new Date('2027-02-01T09:00:00+09:00'))
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  let requests = 0
+  await page.route('**/api/v1/stocks/005930/filings*', (route) => {
+    const query = new URL(route.request().url()).search
+    assert.equal(query, '?year=2025')
+    if (++requests === 1)
+      return route.fulfill({ status: 502, json: { message: '연도별 조회 실패' } })
+    return route.fulfill({
+      json: {
+        updated: 1,
+        warning: null,
+        data: [
+          { time: latest, title: '사업보고서', filer: '테스트', receipt: '20250303000001' },
+          {
+            time: latest - dayMs,
+            title: '주식분할결정',
+            filer: '테스트',
+            receipt: '20250901000001',
+          },
+          { time: start, title: '구간 밖 공시', filer: '테스트', receipt: '20250106000001' },
+        ],
+      },
+    })
+  })
+  await page.goto(root)
+  await button('현재 구간 백테스트').click()
+  await button('관련 공시').click()
+  const list = page.locator('.event-list')
+  await button('2025년 공시 불러오기').waitFor()
+  assert.equal(requests, 0)
+  await button('2025년 공시 불러오기').click()
+  await list.getByText(/연도별 조회 실패/).waitFor()
+  await list.getByRole('button', { name: '다시 시도' }).click()
+  await list.getByText('주식분할결정', { exact: true }).waitFor()
+  assert.equal(await list.getByText('사업보고서', { exact: true }).count(), 1)
+  assert.equal(await list.getByText('구간 밖 공시').count(), 0)
+  await button('2025년 공시 반영됨').waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('tab', { name: '공시', exact: true }).click()
+  await page.getByLabel('공시 조회 기간').selectOption('2025')
+  await page.locator('.filing').getByText('주식분할결정 ↗', { exact: true }).waitFor()
+  await page.locator('.filing').getByText('구간 밖 공시 ↗', { exact: true }).waitFor()
+  assert.equal(requests, 2)
+})

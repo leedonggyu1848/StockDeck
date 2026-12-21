@@ -1,4 +1,5 @@
-import type { StockData } from '../../market/useData.ts'
+import { useResourceVersion, type StockData } from '../../market/useData.ts'
+import { filingArchives } from '../../market/data.ts'
 import { useMemo, useState } from 'react'
 import type { Bar } from '../../market/series.ts'
 import type { ChartState } from '../model.ts'
@@ -26,9 +27,42 @@ export function useEvents(
   const reports = data.financials.data
   const archive = data.filings.data
   const interim = data.quarters.data
+  const first = bars[0]?.time
+  const last = bars.at(-1)
+  const through = last?.endTime ?? last?.time
+  const years = useMemo(
+    () =>
+      stock.quote && first != null && through != null
+        ? filingArchives(stock.code, first, through)
+        : [],
+    [stock, first, through],
+  )
+  const sources = useMemo(() => years.map(({ source }) => source), [years])
+  const version = useResourceVersion(sources)
   const items = useMemo(
-    () => eventsFor(stock, bars, interval, { adjusted, unified }, events),
-    [stock, bars, interval, adjusted, unified, events, filings, reports, archive, interim],
+    () =>
+      eventsFor(
+        stock,
+        bars,
+        interval,
+        { adjusted, unified },
+        events,
+        sources.flatMap((s) => s.read().data?.data ?? []),
+      ),
+    [
+      stock,
+      bars,
+      interval,
+      adjusted,
+      unified,
+      events,
+      filings,
+      reports,
+      archive,
+      interim,
+      sources,
+      version,
+    ],
   )
   const visible = useMemo(
     () => items.filter((item) => events.visible.includes(item.kind)),
@@ -53,6 +87,8 @@ export function useEvents(
           items={active === 'filter' ? visible : active}
           data={active === 'filter' ? data : undefined}
           filter={active === 'filter'}
+          archives={years}
+          through={through}
           close={() => set(null)}
           events={events}
           change={change}

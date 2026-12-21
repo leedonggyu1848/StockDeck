@@ -315,3 +315,15 @@ test('국내 시장 일정의 평일 휴장, 특별 개장과 마지막 분봉 �
   assert.equal(inSession(moment('16:35'), schedule), false)
   assert.equal(inSession(moment('12:30'), { date, integrated: null }), false)
 })
+
+test('최근 1년을 벗어난 공시만 한국 날짜에 맞춰 연도별로 조회한다', async () => {
+  const { recentFilingStart: start, filingArchives } = await import('../src/market/data.ts')
+  const years = (a, b) => filingArchives('000123', a, b).map(({ year }) => year)
+  const previous = new Date(start - dayMs).getUTCFullYear()
+  assert.deepEqual(years(start - 3600000, start + dayMs), [])
+  assert.deepEqual(years(start - dayMs, start + 2 * dayMs), [previous])
+  const from = Date.UTC(previous - 2, 11, 31)
+  assert.deepEqual(years(from, from + dayMs), [previous - 1, previous - 2])
+  assert.deepEqual(years(Date.UTC(1997, 0, 1), Date.UTC(1999, 0, 1)), [1999])
+  assert.deepEqual(years(Date.UTC(1997, 0, 1), Date.UTC(1998, 0, 1)), [])
+})

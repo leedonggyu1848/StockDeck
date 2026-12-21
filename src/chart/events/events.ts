@@ -1,3 +1,4 @@
+import type { Filing } from '../../market/api.ts'
 import { getBars, resources } from '../../market/data.ts'
 import { reports } from '../../market/company.ts'
 import { actions, quarterReports } from '../../market/history.ts'
@@ -48,6 +49,7 @@ export function eventsFor(
   interval: Interval,
   choice: boolean | Pricing,
   events: Events,
+  archived: readonly Filing[] = [],
 ) {
   const list: ChartEvent[] = []
   const last = bars.at(-1)
@@ -66,7 +68,12 @@ export function eventsFor(
   }
   if (stock.quote) {
     const { profile, financials, filings, quarters } = resources(stock.code)
-    for (const f of filings.read().data?.data ?? profile.read().data?.data.filings ?? []) {
+    const recent = filings.read().data?.data ?? profile.read().data?.data.filings ?? []
+    // 연도별 공시와 최근 1년 목록의 겹치는 접수번호를 한 번만 표시한다.
+    const seen = new Set<string>()
+    for (const f of [...recent, ...archived]) {
+      if (seen.has(f.receipt)) continue
+      seen.add(f.receipt)
       const kind = filingKind(f.title)
       const note =
         kind === '배당'

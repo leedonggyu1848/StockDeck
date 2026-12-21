@@ -150,6 +150,21 @@ export function resources(code: string) {
   return found
 }
 
+// 최근 1년은 공시 목록에서 받는다. 더 오래된 기간만 연도별로 선택해 조회한다.
+export const recentFilingStart = today - 365 * dayMs
+export type FilingArchive = { year: number; source: Resource<Cached<Filing[]>> }
+export function filingArchives(code: string, first: number, last: number): FilingArchive[] {
+  const from = tradingDay(first)
+  const through = Math.min(tradingDay(last), recentFilingStart - dayMs)
+  if (through < from) return []
+  const start = Math.max(1999, new Date(from).getUTCFullYear())
+  const end = new Date(through).getUTCFullYear()
+  return Array.from({ length: end - start + 1 }, (_, i) => {
+    const year = end - i
+    return { year, source: resources(code).archive(year) }
+  })
+}
+
 const marketInvestors = (market: string) =>
   resource(() => api<Trading>('markets/' + market + '/investors'))
 export const investorMarkets = {

@@ -1,6 +1,7 @@
 import { live } from '../../market/mode.ts'
 import { useEffect, useState } from 'react'
-import { hasMoreFilings } from '../../market/data.ts'
+import { hasMoreFilings, recentFilingStart, type FilingArchive } from '../../market/data.ts'
+import { tradingDay } from '../../market/series.ts'
 import { receiptUrl } from '../../market/api.ts'
 import { Notice } from '../../market/Notice.tsx'
 import type { StockData } from '../../market/useData.ts'
@@ -11,17 +12,50 @@ import { eventKinds, type Events, type Memo } from './model.ts'
 import { dateTime, styles, type ChartEvent } from './events.ts'
 import './events.css'
 
+function ArchivePicker({ archives }: { archives: FilingArchive[] }) {
+  return (
+    <>
+      <small>1년보다 오래된 공시는 연도별로 불러올 수 있어요.</small>
+      <div className="row wrap">
+        {archives.map(({ year, source }) => {
+          const { data, loading } = source.read()
+          return (
+            <button key={year} disabled={loading || !!data} onClick={source.load}>
+              {year}년 공시 {loading ? '조회 중…' : data ? '반영됨' : '불러오기'}
+            </button>
+          )
+        })}
+      </div>
+      {archives.map(({ year, source }) => {
+        const state = source.read()
+        return (
+          (state.error || state.data?.warning) && (
+            <Notice
+              key={year}
+              source={'OpenDART ' + year + '년 공시'}
+              state={{ ...state, retry: source.refresh }}
+            />
+          )
+        )
+      })}
+    </>
+  )
+}
+
 type ListProps = {
   items: readonly ChartEvent[]
   data?: StockData
+  archives?: FilingArchive[]
+  through?: number
   jump?: (time: number) => void
   edit?: (m: Memo) => void
   remove?: (m: Memo) => void
 }
-export function EventList({ items, data, jump, edit, remove }: ListProps) {
+export function EventList({ items, data, jump, edit, remove, archives = [], through }: ListProps) {
   const dart = live ? data : undefined
   const [limit, setLimit] = useState(80)
-  const full = hasMoreFilings(dart?.profile.data?.data)
+  const includeRecent = through == null || tradingDay(through) >= recentFilingStart
+  const full = includeRecent && hasMoreFilings(dart?.profile.data?.data)
   const fetchFilings = full ? dart?.filings.load : undefined
   const fetchQuarters = dart?.financials.data ? dart.quarters.load : undefined
   useEffect(() => {
@@ -32,6 +66,7 @@ export function EventList({ items, data, jump, edit, remove }: ListProps) {
     !dart ||
     (dart.profile.data &&
       dart.financials.data &&
+      archives.every(({ source }) => source.read().data) &&
       (!full || dart.filings.data) &&
       (!fetchQuarters || dart.quarters.data))
   return (
@@ -42,10 +77,7 @@ export function EventList({ items, data, jump, edit, remove }: ListProps) {
           {full && <Notice source="OpenDART 최근 1년 전체 공시" state={dart.filings} />}
           <Notice source="OpenDART 연간 실적" state={dart.financials} />
           {fetchQuarters && <Notice source="OpenDART 분기 실적" state={dart.quarters} />}
-          <small>
-            공시는 최근 1년 기준이에요. 이전 공시는 회사정보의 공시 탭에서 연도별로 검색할 수
-            있어요.
-          </small>
+          {!!archives.length && <ArchivePicker archives={archives} />}
         </>
       )}
       {complete && !items.length && (
@@ -102,6 +134,8 @@ export function EventDialog({
   items,
   data,
   filter,
+  archives,
+  through,
   jump,
   edit,
 }: EventProps) {
@@ -153,6 +187,8 @@ export function EventDialog({
         <EventList
           items={items}
           data={data}
+          archives={archives}
+          through={through}
           jump={jump}
           edit={edit}
           remove={(memo) => {

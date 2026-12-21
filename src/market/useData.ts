@@ -48,6 +48,21 @@ export function usePrices(
       ),
     ]
   }, [codes, interval, adjusted, unified, selected, market])
+  useEffect(() => {
+    sources.forEach((s) => s.load())
+  }, [sources])
+  const version = useResourceVersion(sources)
+  const failure = sources.find((s) => s.read().error)
+  return {
+    version,
+    loading: sources.some((s) => !s.read().data && !s.read().error),
+    error: failure?.read().error,
+    retry: failure?.refresh,
+  }
+}
+
+// 여러 자료를 구독하되, 조회 시작 시점은 화면별로 결정한다.
+export function useResourceVersion(sources: readonly Resource<unknown>[]) {
   const subscribe = useCallback(
     (notify: () => void) => {
       const unsubscribe = sources.map((s) => s.subscribe(notify))
@@ -55,25 +70,12 @@ export function usePrices(
     },
     [sources],
   )
-  useEffect(() => {
-    sources.forEach((s) => s.load())
-  }, [sources])
-  const version = useSyncExternalStore(subscribe, () =>
+  return useSyncExternalStore(subscribe, () =>
     sources
-      .map((s) =>
-        s.read().error
-          ? 'E'
-          : s.read().data
-            ? (s.read().loading ? 'u' : 'r') + s.read().version
-            : 'L',
-      )
+      .map((s) => {
+        const { version, loading, error } = s.read()
+        return version + (loading ? 'pending' : error ? 'error' : 'done')
+      })
       .join(','),
   )
-  const failure = sources.find((s) => s.read().error)
-  return {
-    version,
-    loading: version.includes('L'),
-    error: failure?.read().error,
-    retry: failure?.refresh,
-  }
 }

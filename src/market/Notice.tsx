@@ -1,7 +1,7 @@
 import { day } from './format.ts'
 import type { StockData } from './useData.ts'
 
-type Load = StockData[keyof StockData]
+type Load = Pick<StockData[keyof StockData], 'data' | 'error' | 'retry'>
 
 export function Notice({ state, source = 'OpenDART' }: { state: Load; source?: string }) {
   if (state.error)
