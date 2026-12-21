@@ -1,5 +1,6 @@
 import { live } from '../../market/mode.ts'
-import { currentPeriod } from '../../market/data.ts'
+import type { Bounds } from '../../market/api.ts'
+import { seriesPeriod } from '../../market/data.ts'
 import { useAnalysis } from './useAnalysis.ts'
 import { useMemo, useState } from 'react'
 import { clock, day, percent, tone, won } from '../../market/format.ts'
@@ -13,13 +14,24 @@ import { Metrics } from './Metrics.tsx'
 
 type Props = {
   code: string
+  adjusted: boolean
+  minutePeriod?: Bounds
   active: boolean
   bars: readonly Bar[]
   range: Period
   interval: Interval
   mark: (fills: Fill[]) => void
 }
-export function Backtest({ code, active, bars, range, interval, mark }: Props) {
+export function Backtest({
+  code,
+  adjusted,
+  minutePeriod,
+  active,
+  bars,
+  range,
+  interval,
+  mark,
+}: Props) {
   const [rules, set] = useState(strategies.RSI)
   const [cost, setCost] = useState('0')
   const error =
@@ -32,13 +44,20 @@ export function Backtest({ code, active, bars, range, interval, mark }: Props) {
     () =>
       live && active && !error
         ? {
-            selection: { code, range, interval, bounds: currentPeriod() },
+            selection: {
+              code,
+              range,
+              interval,
+              adjusted,
+              expected: bars.length,
+              bounds: seriesPeriod(interval, adjusted, minutePeriod),
+            },
             costPercent: Number(cost),
             buy: parseFormula(rules.buy),
             sell: parseFormula(rules.sell),
           }
         : null,
-    [active, error, range, code, interval, cost, rules],
+    [active, error, range, code, interval, cost, rules, adjusted, minutePeriod, bars],
   )
   const response = useAnalysis<NonNullable<ReturnType<typeof backtest>>>('backtest', payload)
   const result = useMemo(

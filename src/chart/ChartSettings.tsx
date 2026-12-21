@@ -1,3 +1,4 @@
+import { hasToss } from '../market/data.ts'
 import { live } from '../market/mode.ts'
 import { useState } from 'react'
 import { day } from '../market/format.ts'
@@ -54,11 +55,11 @@ export function ChartSettings({ value, save, close }: SettingsProps) {
             ))}
           </div>
         </div>
-        {live ? (
+        {live && !hasToss ? (
           <small>KRX 비수정 주가예요. 분할·배당락이 그대로 반영돼요.</small>
         ) : (
           <label className="field">
-            분할·배당 반영 수정주가
+            {live ? '토스증권 통합 시세 · 수정주가' : '분할·배당 반영 수정주가'}
             <input
               type="checkbox"
               checked={draft.adjusted}

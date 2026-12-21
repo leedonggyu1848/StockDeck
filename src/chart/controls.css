@@ -57,6 +57,19 @@
     padding: 6px;
   }
 }
+.chart-tools .minute-period {
+  color: var(--accent);
+  padding: 5px 6px;
+  background: var(--tint);
+}
+@container (max-width:766px) {
+  .chart-tools .timeframes button {
+    padding-inline: 4px;
+  }
+  .chart-tools:has(.minute-period) .quick-compare {
+    display: none;
+  }
+}
 @container (max-width:684px) {
   .chart-tools .timeframes {
     display: none;

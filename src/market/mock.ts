@@ -41,9 +41,9 @@ function dailyBars(stock: Listing): Bar[] {
   return result.reverse()
 }
 
-function intradayBars(daily: readonly Bar[], stock: Listing) {
+function intradayBars(daily: readonly Bar[], stock: Listing, step: number) {
   const random = randomSequence(Number(stock.code) + 53)
-  const count = 78
+  const count = 390 / step
   return daily.slice(-40).flatMap((day) => {
     let open = day.open
     const highIndex = Math.floor(random() * count)
@@ -72,7 +72,7 @@ function intradayBars(daily: readonly Bar[], stock: Listing) {
               ),
             )
       const bar: Bar = {
-        time: day.time + i * 5 * minuteMs,
+        time: day.time + i * step * minuteMs,
         open,
         close,
         high:
@@ -100,8 +100,8 @@ export function getBars(stock: Listing, interval: Interval = '일'): readonly Ba
   const bars =
     interval === '일'
       ? dailyBars(stock)
-      : interval === '5분'
-        ? intradayBars(getBars(stock), stock)
+      : interval === '5분' || interval === '1분'
+        ? intradayBars(getBars(stock), stock, interval === '1분' ? 1 : 5)
         : aggregate(getBars(stock, isIntraday(interval) ? '5분' : '일'), interval)
   cache.set(key, bars)
   return bars

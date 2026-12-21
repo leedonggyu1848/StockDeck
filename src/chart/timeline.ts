@@ -1,4 +1,4 @@
-import { dayMs, minuteMs, type Bar, type Interval } from '../market/series.ts'
+import { dayMs, minuteMs, tradingDay, type Bar, type Interval } from '../market/series.ts'
 import { maxPadding } from './options.ts'
 
 type Stamp = Pick<Bar, 'time'>
@@ -13,10 +13,11 @@ export function nextTime(time: number, interval: Interval) {
   if (interval === '월')
     return nextWeekday(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1))
   if (interval === '주') return time + dayMs * (8 - (date.getUTCDay() || 7))
-  const day = Math.floor(time / dayMs) * dayMs
+  const day = tradingDay(time)
   if (interval === '일') return nextWeekday(day + dayMs)
-  const next = time + minuteMs * (interval === '1시간' ? 60 : interval === '15분' ? 15 : 5)
-  return next < day + 390 * minuteMs ? next : nextWeekday(day + dayMs)
+  const next = time + minuteMs * (interval === '1시간' ? 60 : parseInt(interval, 10))
+  const extended = time >= day + 390 * minuteMs
+  return next < day + (extended ? 660 : 390) * minuteMs ? next : nextWeekday(day + dayMs)
 }
 const clocks = new WeakMap<readonly Bar[], { interval: Interval; times: Stamp[] }>()
 export function timeline(bars: readonly Bar[], interval: Interval): readonly Stamp[] {

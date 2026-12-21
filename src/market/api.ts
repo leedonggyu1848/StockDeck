@@ -7,6 +7,7 @@ export type Status = {
   sessions: number
   bytes: number
   dartConfigured: boolean
+  tossConfigured: boolean
   sync: {
     days: number
     stopped: boolean

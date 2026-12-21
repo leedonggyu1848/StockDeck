@@ -1,7 +1,9 @@
 import { isRule, type Rule } from './analysis/rules.ts'
 import { isCompare, noCompare, type Compare } from './analysis/compare.ts'
 import type { Listing } from '../market/catalog.ts'
-import { isIntraday, intervals, type Interval } from '../market/series.ts'
+import { firstMinuteDay, hasToss, today } from '../market/data.ts'
+import type { Bounds } from '../market/api.ts'
+import { dayMs, isIntraday, intervals, type Interval } from '../market/series.ts'
 import { oneOf, isRecord } from '../validation.ts'
 
 import { isEvents, defaultEvents, type Events } from './events/model.ts'
@@ -22,6 +24,7 @@ export type ChartState = {
   kind: 'chart'
   stock: Listing
   interval: Interval
+  minutePeriod?: Bounds
   count: number
   rules: readonly Rule[]
   compare: Compare
@@ -52,7 +55,18 @@ export function chartState(stock: Listing): ChartState {
 
 export function restoreChart(value: Record<string, unknown>, stock: Listing): ChartState | null {
   const { interval, count, offset, drawingPrefs = defaults, events = defaultEvents } = value
-  const { compare = noCompare, rules = [] } = value
+  const { compare = noCompare, rules = [], minutePeriod } = value
+  const selected =
+    isRecord(minutePeriod) &&
+    typeof minutePeriod.oldest === 'number' &&
+    typeof minutePeriod.latest === 'number' &&
+    minutePeriod.oldest >= firstMinuteDay &&
+    minutePeriod.latest <= today &&
+    minutePeriod.oldest <= minutePeriod.latest &&
+    minutePeriod.oldest % dayMs === 0 &&
+    minutePeriod.latest % dayMs === 0
+      ? { oldest: minutePeriod.oldest, latest: minutePeriod.latest }
+      : undefined
   const drawings = readDrawings(value.drawings)
   const display = value.display === undefined ? standard : value.display
   const studies = readStudies(value.studies)
@@ -77,10 +91,11 @@ export function restoreChart(value: Record<string, unknown>, stock: Listing): Ch
   return {
     kind: 'chart',
     stock,
-    interval: stock.quote && isIntraday(interval) ? '일' : interval,
+    interval: stock.quote && !hasToss && isIntraday(interval) ? '일' : interval,
+    ...(selected ? { minutePeriod: selected } : {}),
     count,
     offset,
-    display: stock.quote ? { ...display, adjusted: false } : display,
+    display: stock.quote && !hasToss ? { ...display, adjusted: false } : display,
     studies,
     drawings,
     drawingPrefs,

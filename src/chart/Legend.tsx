@@ -3,6 +3,7 @@ import { useRef, type PointerEvent } from 'react'
 import type { Bar, Interval } from '../market/series.ts'
 import type { Listing } from '../market/catalog.ts'
 import { day, number, percent, tone, won } from '../market/format.ts'
+import { sourceLabel } from '../market/data.ts'
 import { Mark } from '../ui/StockSearch.tsx'
 import { IconButton } from '../ui/Icon.tsx'
 import { resizeStudies } from './studies/lanes.ts'
@@ -148,7 +149,11 @@ export function Legend({ g, stock, bars, index, interval, actions, editDrawing }
               {interval}봉 · {stock.market}
               {stock.archived && stock.quote && ' · ' + day(stock.quote.time) + '까지'}
               {g.display.type === '하이킨 아시' ? ' · HA' : ''}
-              {g.display.adjusted ? '' : ' · 원주가'}
+              {stock.quote
+                ? ' · ' + sourceLabel(interval, g.display.adjusted)
+                : g.display.adjusted
+                  ? ''
+                  : ' · 원주가'}
             </small>
             <b>{won(bar.close)}</b>
             <span className={tone(delta)}>{percent((delta / previous) * 100)}</span>

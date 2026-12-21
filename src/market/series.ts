@@ -11,29 +11,33 @@ export type Bar = {
   endTime?: number
 }
 
-export const intervals = ['5분', '15분', '1시간', '일', '주', '월'] as const
+export const intervals = ['1분', '5분', '15분', '1시간', '일', '주', '월'] as const
 export type Interval = (typeof intervals)[number]
 export const isIntraday = (interval: Interval) =>
-  interval === '5분' || interval === '15분' || interval === '1시간'
+  interval === '1분' || interval === '5분' || interval === '15분' || interval === '1시간'
 export const dayMs = 86_400_000
 export const minuteMs = 60_000
+export const kstOffset = 9 * 60 * minuteMs
+export const tradingDay = (time: number) => Math.floor((time + kstOffset) / dayMs) * dayMs
 
 // 한국 장 시작 09:00은 UTC 00:00이다. 분봉은 각 세션 시작부터 묶는다.
 export function bucket(time: number, interval: Interval) {
-  const date = new Date(time)
+  const date = new Date(time + kstOffset)
   switch (interval) {
     case '월':
       return date.getUTCFullYear() * 12 + date.getUTCMonth()
     case '주':
-      return Math.floor((time + 3 * dayMs) / (7 * dayMs))
+      return Math.floor((tradingDay(time) + 3 * dayMs) / (7 * dayMs))
     case '일':
-      return Math.floor(time / dayMs)
+      return tradingDay(time) / dayMs
     case '1시간':
       return Math.floor(time / (60 * minuteMs))
     case '15분':
       return Math.floor(time / (15 * minuteMs))
     case '5분':
       return Math.floor(time / (5 * minuteMs))
+    case '1분':
+      return Math.floor(time / minuteMs)
   }
 }
 

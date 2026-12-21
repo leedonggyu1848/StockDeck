@@ -1,3 +1,5 @@
+import { MinutePeriod } from './MinutePeriod.tsx'
+import { hasToss } from '../market/data.ts'
 import { live } from '../market/mode.ts'
 import { useId, useRef, type ReactNode } from 'react'
 import { day, number, won } from '../market/format.ts'
@@ -12,7 +14,7 @@ import { viewport, zoom, type Location } from './geometry.ts'
 import { resetView, type ViewChange } from './navigation.ts'
 import './controls.css'
 
-const intervals = live ? allIntervals.filter((i) => !isIntraday(i)) : allIntervals
+const dailyIntervals = allIntervals.filter((i) => !isIntraday(i))
 
 export type ChartSheet = 'display' | 'date' | 'saved' | 'compare' | 'rules'
 export type Controls = {
@@ -51,7 +53,7 @@ function ChartTypes({
         </button>
       ))}
       <hr />
-      {live ? (
+      {live && !hasToss ? (
         <div className="menu-label">KRX 원주가 · 일봉 기준</div>
       ) : (
         <button
@@ -59,7 +61,7 @@ function ChartTypes({
           role="checkbox"
           aria-checked={state.display.adjusted}
           onClick={() =>
-            changeView({ display: { adjusted: !state.display.adjusted, ...autoPrice } })
+            changeView({ offset: 0, display: { adjusted: !state.display.adjusted, ...autoPrice } })
           }
         >
           <span className="tick">{state.display.adjusted && <Icon name="check" size={13} />}</span>
@@ -81,6 +83,7 @@ export function ChartHeader({
 }) {
   const { state, update, show, toggleFull, full, snapshot, changeView } = controls
   const { stock, interval, studies } = state
+  const intervals = live && !hasToss ? dailyIntervals : allIntervals
   const selectInterval = (i: typeof interval) =>
     update({ ...state, interval: i, offset: 0, display: { ...state.display, ...autoPrice } })
   return (
@@ -119,6 +122,19 @@ export function ChartHeader({
           </option>
         ))}
       </select>
+      {live && isIntraday(interval) && (
+        <MinutePeriod
+          period={state.minutePeriod}
+          select={(minutePeriod) =>
+            update({
+              ...state,
+              minutePeriod,
+              offset: 0,
+              display: { ...state.display, ...autoPrice },
+            })
+          }
+        />
+      )}
       <span className="divider" />
       <Popover
         label="차트 유형"

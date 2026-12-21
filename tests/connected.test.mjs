@@ -154,3 +154,46 @@ test('상장 전과 거래정지 기간은 비교선과 상관계수에서 결�
     null,
   ])
 })
+
+test('통합시세 분봉은 한국 장전부터 같은 날로 묶고 조회 구간과 수정 여부를 구분한다', async (t) => {
+  const { priceSource, seriesPeriod } = await import('../src/market/data.ts')
+  const { day, clock } = await import('../src/market/format.ts')
+  const { bucket } = await import('../src/market/series.ts')
+  const start = Date.UTC(2026, 0, 5)
+  const before = start - 60 * 60_000
+  assert.equal(day(before), '2026.01.05')
+  assert.equal(clock(before), '08:00')
+  assert.equal(bucket(before, '일'), bucket(start, '일'))
+  assert.equal(bucket(before, '주'), bucket(start, '주'))
+  const dates = { oldest: start, latest: start + 7 * dayMs }
+  setPeriod({ oldest: start, latest: start }, true)
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (path) => {
+    const url = new URL(path, 'http://localhost')
+    calls.push(url)
+    const day = Number(url.searchParams.get('oldest')) - 60 * 60_000
+    return Response.json(
+      [0, 1, 5].map((i) => ({
+        time: day + i * 60_000,
+        open: 10,
+        close: 11,
+        low: 9,
+        high: 11,
+        volume: 50,
+      })),
+    )
+  })
+  const source = priceSource('005930', '5분', false, dates)
+  assert.equal(priceSource('005930', '1시간', false, dates), source)
+  assert.notEqual(priceSource('005930', '5분', true, dates), source)
+  assert.deepEqual(seriesPeriod('1분', false, dates), dates)
+  source.load()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(calls.length, 2)
+  assert.equal(calls[0].searchParams.get('adjusted'), 'false')
+  assert.equal(Number(calls[1].searchParams.get('oldest')), dates.latest)
+  assert.equal(source.read().data.get('1분').length, 6)
+  assert.equal(source.read().data.get('5분')[0].volume, 100)
+  assert.equal(source.read().data.get('1시간')[0].time, before)
+  setPeriod(dates, false)
+})

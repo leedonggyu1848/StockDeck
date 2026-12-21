@@ -1,14 +1,16 @@
 import { useEffect, useSyncExternalStore, useMemo, useCallback } from 'react'
 import { findListing } from './catalog.ts'
-import { benchmarks, type Resource, resources } from './data.ts'
+import { benchmarks, hasToss, priceSource, type Resource, resources } from './data.ts'
+import type { Bounds } from './api.ts'
+import type { Interval } from './series.ts'
 import { live } from './mode.ts'
 
-function useResource<T>(source: Resource<T>, enabled: boolean) {
+export function useResource<T>(source: Resource<T>, enabled: boolean) {
   const state = useSyncExternalStore(source.subscribe, source.read)
   useEffect(() => {
     if (enabled) source.load()
   }, [enabled, source])
-  return { ...state, retry: source.load }
+  return { ...state, retry: source.refresh }
 }
 
 export function useStock(code: string) {
@@ -20,17 +22,27 @@ export function useStock(code: string) {
 }
 export type StockData = ReturnType<typeof useStock>
 
-export function usePrices(codes: readonly string[], market?: string) {
+export function usePrices(
+  codes: readonly string[],
+  interval: Interval,
+  adjusted: boolean,
+  selected?: Bounds,
+  market?: string,
+) {
   const sources = useMemo(() => {
     if (!live) return []
     const all = new Set(codes)
     if (market && all.size === 0) all.add(market)
     return [
       ...new Set(
-        [...all].map((code) => (findListing(code) ? resources(code).candles : benchmarks)),
+        [...all].map((code) =>
+          findListing(code) || hasToss
+            ? priceSource(code, interval, adjusted, selected)
+            : benchmarks,
+        ),
       ),
     ]
-  }, [codes, market])
+  }, [codes, interval, adjusted, selected, market])
   const subscribe = useCallback(
     (notify: () => void) => {
       const unsubscribe = sources.map((s) => s.subscribe(notify))
@@ -42,13 +54,21 @@ export function usePrices(codes: readonly string[], market?: string) {
     sources.forEach((s) => s.load())
   }, [sources])
   const version = useSyncExternalStore(subscribe, () =>
-    sources.map((s) => (s.read().data ? '1' : s.read().error ? 'E' : '0')).join(''),
+    sources
+      .map((s) =>
+        s.read().error
+          ? 'E'
+          : s.read().data
+            ? (s.read().loading ? 'u' : 'r') + s.read().version
+            : 'L',
+      )
+      .join(','),
   )
   const failure = sources.find((s) => s.read().error)
   return {
     version,
-    loading: version.includes('0'),
+    loading: version.includes('L'),
     error: failure?.read().error,
-    retry: failure?.load,
+    retry: failure?.refresh,
   }
 }

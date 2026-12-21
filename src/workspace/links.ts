@@ -1,7 +1,7 @@
 import type { ChartState } from '../chart/model.ts'
 import { atDate, indexForTime, viewport } from '../chart/geometry.ts'
 import { autoPrice } from '../chart/options.ts'
-import { getBars } from '../market/data.ts'
+import { marketBars } from '../market/history.ts'
 import { isRecord, oneOf } from '../validation.ts'
 import { isTabId, tabIds, type TabId } from './layout.ts'
 import type { Panel, Workspace } from './state.ts'
@@ -48,7 +48,7 @@ function sharedIds(state: Workspace, color: Color) {
   return tabIds(state.layout).filter((id) => state.links.members[id] === color)
 }
 function rightEdge(panel: ChartState) {
-  const bars = getBars(panel.stock, panel.interval)
+  const bars = marketBars(panel.stock, panel.interval, panel.display.adjusted, panel.minutePeriod)
   return bars[bars.length - viewport(panel, bars.length).offset - 1]?.time
 }
 
@@ -110,7 +110,7 @@ function synchronize(
   ) {
     const anchor = rightEdge(source)
     if (anchor !== undefined) {
-      const bars = getBars(next.stock, next.interval)
+      const bars = marketBars(next.stock, next.interval, next.display.adjusted, next.minutePeriod)
       if (!bars.length) return next
       const index = indexForTime(bars, anchor, next.interval)
       next = {

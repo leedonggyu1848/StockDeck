@@ -29,7 +29,7 @@ export function Connection({ children }: { children: ReactNode }) {
           return
         }
         installCatalog(listings, archive)
-        setPeriod({ oldest, latest })
+        setPeriod({ oldest, latest }, status.tossConfigured)
         setReady(true)
       } catch (e) {
         if (!controller.signal.aborted) fail(message(e))
@@ -246,6 +246,20 @@ export function MarketStatus() {
               )}
             </div>
             <hr />
+            <div className="field">
+              토스증권
+              <b>
+                {!status
+                  ? '확인 중'
+                  : status.tossConfigured
+                    ? '인증 정보 설정됨'
+                    : '인증 정보 미설정'}
+              </b>
+            </div>
+            <small>
+              분봉과 수정주가는 종목을 열 때 조회해요. 토스증권 시세에는 NXT 거래가 포함될 수 있어
+              KRX 일봉과 가격·거래량이 다를 수 있어요.
+            </small>
             <div className="field">
               OpenDART{' '}
               <b>

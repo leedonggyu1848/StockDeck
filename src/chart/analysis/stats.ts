@@ -8,7 +8,15 @@ export const rate = (start: number, end: number) => 100 * (end / start - 1)
 
 // 주·월봉에는 첫 거래일만 찍혀 있으므로 마지막 봉이 끝나는 실제 세션을 일봉에서 찾는다.
 export function tradingSpan(first: Bar, last: Bar, interval: Interval, daily: readonly Bar[]) {
-  const unit = isIntraday(interval) ? '일' : interval
+  if (isIntraday(interval)) {
+    const keys = new Set(
+      daily
+        .map((s) => bucket(s.time, '일'))
+        .filter((day) => day >= bucket(first.time, '일') && day <= bucket(last.time, '일')),
+    )
+    return { days: keys.size, through: last.time }
+  }
+  const unit = interval
   const start = bucket(first.time, unit)
   const end = bucket(last.time, unit)
   let days = 0

@@ -1,4 +1,7 @@
-import { useStock, type StockData } from '../market/useData.ts'
+import { priceSource, resources, sourceLabel } from '../market/data.ts'
+import { isIntraday } from '../market/series.ts'
+import { MinutePeriod } from './MinutePeriod.tsx'
+import { useResource, useStock, type StockData } from '../market/useData.ts'
 import { StockSearch } from '../ui/StockSearch.tsx'
 import type { Color } from '../workspace/links.ts'
 import { RuleDialog } from './analysis/RuleDialog.tsx'
@@ -39,7 +42,15 @@ type Props = ViewProps<ChartState> & { theme: Theme; crosshair?: Color }
 export function ChartPanel(props: Props) {
   const { stock, interval } = props.state
   const data = useStock(stock.code)
-  const { candles } = data
+  const { display, minutePeriod } = props.state
+  const source = stock.quote
+    ? priceSource(stock.code, interval, display.adjusted, minutePeriod)
+    : resources(stock.code).candles
+  const candles = useResource(source, !!stock.quote)
+  const tossSeries = !!stock.quote && (isIntraday(interval) || display.adjusted)
+  function changePeriod(selected?: typeof minutePeriod) {
+    props.update({ ...props.state, minutePeriod: selected, offset: 0 })
+  }
   const container = useRef<HTMLDivElement>(null)
   const [full, setFull] = useState(false)
   const [failure, setFailure] = useState('')
@@ -79,6 +90,21 @@ export function ChartPanel(props: Props) {
                 })
               }
             />
+            {isIntraday(interval) && <MinutePeriod period={minutePeriod} select={changePeriod} />}
+            {tossSeries && (
+              <button
+                onClick={() =>
+                  props.update({
+                    ...props.state,
+                    interval: '일',
+                    offset: 0,
+                    display: { ...display, adjusted: false, ...autoPrice },
+                  })
+                }
+              >
+                KRX 일봉으로
+              </button>
+            )}
           </div>
           <p className="empty-message" role="status">
             {candles.error ? (
@@ -88,13 +114,19 @@ export function ChartPanel(props: Props) {
             ) : candles.data ? (
               '저장된 기간에 거래가 있는 봉이 없어요.'
             ) : (
-              'KRX 일봉을 불러오고 있어요…'
+              sourceLabel(interval, display.adjusted) + ' 불러오는 중… ' + (candles.progress ?? '')
             )}
           </p>
         </div>
       ) : (
         <ChartContent
-          key={props.state.stock.code + props.state.interval}
+          key={[
+            stock.code,
+            interval,
+            display.adjusted,
+            minutePeriod?.oldest,
+            minutePeriod?.latest,
+          ].join('.')}
           {...props}
           data={data}
           full={full}
@@ -116,7 +148,7 @@ function ChartContent({
   toggleFull,
 }: Props & { data: StockData; full: boolean; toggleFull: () => void }) {
   const { stock, interval, studies } = state
-  const raw = marketBars(stock, interval, state.display.adjusted)
+  const raw = marketBars(stock, interval, state.display.adjusted, state.minutePeriod)
   const bars = useMemo(
     () => (state.display.type === '하이킨 아시' ? heikinAshi(raw) : raw),
     [raw, state.display.type],
@@ -201,7 +233,9 @@ function ChartContent({
           locate={(match) => {
             const result = findListing(match.code)
             if (!result) return
-            const total = match.total ?? marketBars(result, interval, state.display.adjusted).length
+            const total =
+              match.total ??
+              marketBars(result, interval, state.display.adjusted, state.minutePeriod).length
             const window = viewport(
               { count: match.to - match.from + 1, offset: total - match.to - 1 },
               total,

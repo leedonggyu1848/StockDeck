@@ -1,4 +1,5 @@
 import type { Listing } from './catalog.ts'
+import { kstOffset } from './series.ts'
 const integer = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 })
 export const number = (n: number) => integer.format(n)
 export const won = (n: number) => number(n) + '원'
@@ -17,5 +18,6 @@ export function eok(value: number) {
   if (Math.abs(value) < 10000) return number(value) + '억'
   return (value / 10000).toLocaleString('ko-KR', { maximumFractionDigits: 1 }) + '조'
 }
-export const day = (time: number) => new Date(time).toISOString().slice(0, 10).replaceAll('-', '.')
-export const clock = (time: number) => new Date(time + 9 * 3600000).toISOString().slice(11, 16)
+export const day = (time: number) =>
+  new Date(time + kstOffset).toISOString().slice(0, 10).replaceAll('-', '.')
+export const clock = (time: number) => new Date(time + kstOffset).toISOString().slice(11, 16)

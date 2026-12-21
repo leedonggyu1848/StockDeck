@@ -1,4 +1,5 @@
-import { benchmarks } from '../../market/data.ts'
+import type { Bounds } from '../../market/api.ts'
+import { benchmarks, hasToss, priceSource } from '../../market/data.ts'
 import { findListing, listings, type Listing } from '../../market/catalog.ts'
 import { heikinAshi, marketBars } from '../../market/history.ts'
 import { bucket, type Bar, type Interval } from '../../market/series.ts'
@@ -20,7 +21,13 @@ export function isCompare(v: unknown): v is Compare {
   )
 }
 const colors = ['#28b6b1', '#e79d32', '#e872c7', '#7497fb', '#b4a4fc', '#8bb867']
-type Source = { stock: Listing; interval: Interval; adjusted: boolean; ha: boolean }
+type Source = {
+  stock: Listing
+  interval: Interval
+  adjusted: boolean
+  ha: boolean
+  minutePeriod?: Bounds
+}
 type Closes = readonly (number | null)[]
 export type Benchmark = { code: string; name: string; closes: Closes }
 
@@ -37,12 +44,19 @@ export function benchmark(code: string, source: Source): Benchmark {
   const { stock, interval, adjusted, ha } = source
   const listing = findListing(code)
   if (stock.quote) {
-    const base = marketBars(stock, interval)
-    const bars = listing ? marketBars(listing, interval) : []
-    const points = listing ? (ha ? heikinAshi(bars) : bars) : (benchmarks.read().data?.[code] ?? [])
+    const base = marketBars(stock, interval, adjusted, source.minutePeriod)
+    const bars = listing ? marketBars(listing, interval, adjusted, source.minutePeriod) : []
+    const points = listing
+      ? ha
+        ? heikinAshi(bars)
+        : bars
+      : hasToss
+        ? (priceSource(code, interval, adjusted, source.minutePeriod).read().data?.get(interval) ??
+          [])
+        : (benchmarks.read().data?.[code] ?? [])
     return {
       code,
-      name: listing?.name ?? code + ' 동일가중',
+      name: listing?.name ?? code + (hasToss ? ' 지수' : ' 동일가중'),
       closes: alignCloses(base, points, interval),
     }
   }

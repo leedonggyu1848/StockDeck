@@ -7,7 +7,7 @@ import type { Fill } from './backtest.ts'
 import type { ChartEvent } from '../events/events.ts'
 import { EventList } from '../events/EventViews.tsx'
 import { clock, day, number, percent, tone, won } from '../../market/format.ts'
-import { getBars } from '../../market/data.ts'
+import { marketBars } from '../../market/history.ts'
 import type { StockData } from '../../market/useData.ts'
 import { isIntraday, type Bar } from '../../market/series.ts'
 import { Dialog } from '../../ui/Dialog.tsx'
@@ -78,7 +78,12 @@ export function RangeDialog({
   const first = selected[0],
     last = selected.at(-1)
   if (!first || !last) return null
-  const { days, through } = tradingSpan(first, last, chart.interval, getBars(chart.stock))
+  const { days, through } = tradingSpan(
+    first,
+    last,
+    chart.interval,
+    isIntraday(chart.interval) ? selected : marketBars(chart.stock, '일', chart.display.adjusted),
+  )
   const format = (time: number) => day(time) + (isIntraday(chart.interval) ? ' ' + clock(time) : '')
   return (
     <Dialog title={chart.stock.name + ' 구간 분석'} close={close} wide>
@@ -138,6 +143,8 @@ export function RangeDialog({
         <div hidden={tab !== '백테스트'}>
           <Backtest
             code={chart.stock.code}
+            adjusted={chart.display.adjusted}
+            minutePeriod={chart.minutePeriod}
             active={tab === '백테스트'}
             bars={bars}
             interval={chart.interval}

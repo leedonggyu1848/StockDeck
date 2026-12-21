@@ -1,8 +1,10 @@
 import { sampleDetails } from './catalog.ts'
-import { getBars } from './data.ts'
+import { getBars, priceSource } from './data.ts'
+import type { Bounds } from './api.ts'
 import type { Listing } from './catalog.ts'
 import { sampleEnd } from './mock.ts'
-import { aggregate, dayMs, isIntraday, type Bar, type Interval } from './series.ts'
+import { aggregate, dayMs, isIntraday, tradingDay, type Bar, type Interval } from './series.ts'
+export { tradingDay } from './series.ts'
 
 export type Action = { kind: 'split' | 'dividend'; time: number; amount: number }
 const cache = new Map<string, readonly Bar[]>()
@@ -52,12 +54,19 @@ function unadjusted(stock: Listing, base: readonly Bar[]) {
     .reverse()
 }
 
-export function marketBars(stock: Listing, interval: Interval, adjusted = true): readonly Bar[] {
-  if (stock.quote || adjusted) return getBars(stock, interval)
+export function marketBars(
+  stock: Listing,
+  interval: Interval,
+  adjusted = !stock.quote,
+  selected?: Bounds,
+): readonly Bar[] {
+  if (stock.quote)
+    return priceSource(stock.code, interval, adjusted, selected).read().data?.get(interval) ?? []
+  if (adjusted) return getBars(stock, interval)
   const key = stock.code + interval
   const known = cache.get(key)
   if (known) return known
-  const base = isIntraday(interval) ? '5분' : '일'
+  const base = interval === '1분' ? '1분' : isIntraday(interval) ? '5분' : '일'
   const bars =
     interval === base
       ? unadjusted(stock, getBars(stock, base))
@@ -80,10 +89,6 @@ export function heikinAshi(bars: readonly Bar[]): Bar[] {
     }
     return previous
   })
-}
-
-export function tradingDay(time: number) {
-  return Math.floor(time / dayMs) * dayMs
 }
 
 export function investorDay(stock: Listing, b: Bar, age: number) {

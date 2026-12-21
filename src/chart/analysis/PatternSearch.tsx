@@ -1,5 +1,6 @@
 import { useAnalysis } from './useAnalysis.ts'
-import { currentPeriod } from '../../market/data.ts'
+import { isIntraday } from '../../market/series.ts'
+import { seriesPeriod } from '../../market/data.ts'
 import { live } from '../../market/mode.ts'
 import { useEffect, useMemo, useState } from 'react'
 import { findListing, listings } from '../../market/catalog.ts'
@@ -28,10 +29,12 @@ function Results({
       </p>
     )
   const returns = rows.map((s) => s.forward)
-  const current = marketBars(chart.stock, chart.interval, chart.display.adjusted).slice(
-    range[0],
-    range[1] + 1,
-  )
+  const current = marketBars(
+    chart.stock,
+    chart.interval,
+    chart.display.adjusted,
+    chart.minutePeriod,
+  ).slice(range[0], range[1] + 1)
   const bins = [-Infinity, -5, -2, 0, 2, 5, Infinity]
   const heights = bins
     .slice(1)
@@ -74,7 +77,7 @@ function Results({
           if (!stock) return null
           const sample =
             match.sample ??
-            marketBars(stock, chart.interval, chart.display.adjusted).slice(
+            marketBars(stock, chart.interval, chart.display.adjusted, chart.minutePeriod).slice(
               match.from,
               match.to + 1,
             )
@@ -135,17 +138,38 @@ export function PatternSearch(props: Props) {
     interval,
     display: { adjusted },
   } = chart
+  const single = live && (adjusted || isIntraday(interval))
+  const total = marketBars(stock, interval, adjusted, chart.minutePeriod).length
   const payload = useMemo(
     () =>
       live && !short
         ? {
-            selection: { code: stock.code, interval, range, bounds: currentPeriod() },
-            all,
+            selection: {
+              code: stock.code,
+              interval,
+              range,
+              adjusted,
+              expected: total,
+              bounds: seriesPeriod(interval, adjusted, chart.minutePeriod),
+            },
+            all: all && !single,
             horizon,
             volumeWeight: weight / 100,
           }
         : null,
-    [short, stock.code, interval, range, all, horizon, weight],
+    [
+      short,
+      stock.code,
+      interval,
+      range,
+      all,
+      horizon,
+      weight,
+      single,
+      total,
+      adjusted,
+      chart.minutePeriod,
+    ],
   )
   const response = useAnalysis<Match[]>('patterns', payload)
   const rows = live ? response?.data : demoRows
@@ -180,7 +204,7 @@ export function PatternSearch(props: Props) {
           onChange={(e) => scope(e.target.value === 'all')}
         >
           <option value="one">현재 종목</option>
-          <option value="all">전체 {listings.length}종목</option>
+          {!single && <option value="all">전체 {listings.length}종목</option>}
         </select>
         <label className="row">
           거래량 비중
@@ -205,6 +229,7 @@ export function PatternSearch(props: Props) {
       </div>
       <small>
         선택 구간 시작 전까지 이후 수익률이 확인된 사례를 찾아요.{' '}
+        {single && '전 종목 검색은 KRX 원주가의 일·주·월봉에서 사용할 수 있어요. '}
         {live && all && '현재 종목 목록을 기준으로 검색해 상장폐지된 종목은 제외돼요.'} 같은
         종목에서 겹치는 구간을 제외하고 양의 점수 상위 30건을 표시해요.
       </small>
