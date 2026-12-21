@@ -99,8 +99,8 @@ function Exchange({ question, open }: { question: Question; open: Props['open'] 
         <Comparison report={answer.report} />
       ) : answer.kind === 'help' ? (
         <p>
-          지금은 목데이터로 주가·재무·수급 요약과 RSI·이동평균 백테스트를 볼 수 있어요. “최근 1년
-          RSI 전략을 비교해 줘”처럼 질문해 보세요.
+          지금은 목데이터로 주가·재무·수급 요약과 1~5년 일봉 기반 RSI·이동평균 백테스트를 볼 수
+          있어요. “최근 1년 RSI 전략을 비교해 줘”처럼 질문해 보세요.
         </p>
       ) : (
         <>

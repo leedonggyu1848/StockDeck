@@ -40,3 +40,15 @@ test('백테스트 붙여쓰기와 띄어쓰기를 모두 인식한다', () => {
   for (const text of ['백테스트', '백 테스트'])
     assert.equal(reply({ stock: samsung, text }).kind, 'simulation')
 })
+
+test('주가 분석과 재무 분석을 구분하고 지원하지 않는 전략에는 다른 결과를 채우지 않는다', () => {
+  const respond = (text) => reply({ text, stock: samsung })
+  assert.equal(
+    mentionedStock('Samsung Electronics 분석', mentionedStock('NAVER', samsung)).code,
+    '005930',
+  )
+  assert.equal(respond('주가 분석').link, 'chart')
+  assert.equal(respond('재무 분석').link, 'company')
+  assert.equal(respond('10년 RSI 전략').kind, 'help')
+  assert.equal(respond('MACD 전략 백테스트').kind, 'help')
+})
