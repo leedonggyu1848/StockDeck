@@ -2,6 +2,7 @@ import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
+import { anchorCount, drawingKinds, hasText, tools } from '../src/chart/drawings/model.ts'
 import { storageKey } from '../src/workspace/storage.ts'
 
 let server, browser
@@ -57,6 +58,10 @@ async function drag(p, source, a, b) {
 }
 async function readState(p) {
   return p.evaluate((key) => JSON.parse(localStorage.getItem(key)), storageKey)
+}
+async function chooseDrawing(p, label) {
+  await button(p, '모든 드로잉 도구').click()
+  await button(p.locator('.drawing-library'), label).click()
 }
 
 test('앱 상단에 통합 검색이 없고 각 종목 선택, 복제 및 테마가 독립적으로 유지된다', async (t) => {
@@ -337,22 +342,51 @@ test('차트 유형·좌표·우클릭, 전체 화면, PNG 내보내기와 저�
   assert.equal((await state()).display.type, '영역')
 })
 
+test('그리기 도구 전체를 마우스로 사용하고 새로고침 후 레이어와 주석을 복원한다', async (t) => {
+  const p = await openPage(t)
+  const plot = p.locator('canvas[tabindex]')
+  for (const kind of drawingKinds) {
+    await chooseDrawing(p, tools[kind])
+    const points = kind === 'polygon' ? 4 : anchorCount(kind)
+    if (points === 2) {
+      await drag(p, plot, [185, 266], [426, 150])
+    } else {
+      for (let i = 0; i < points; i++) {
+        await plot.click({ position: { x: 180 + i * 75, y: 244 - i * 3 - (i % 2) * 84 } })
+      }
+      if (kind === 'polygon') await p.keyboard.press('Enter')
+      if (hasText(kind)) {
+        await p.getByLabel('도형 내용').fill('차트 ' + tools[kind])
+        await button(p, '적용').click()
+      }
+    }
+    await p.keyboard.press('Escape')
+  }
+  await p.reload()
+  await button(p, '도형 레이어').click()
+  assert.equal(await p.locator('.layer-row').count(), drawingKinds.length)
+  const drawings = (await readState(p)).panels['tab-chart'].drawings
+  assert.deepEqual(
+    drawings.map((d) => d.kind),
+    drawingKinds,
+  )
+  for (const d of drawings) {
+    if (hasText(d.kind)) assert.equal(d.text, '차트 ' + tools[d.kind])
+  }
+})
+
 test('도형의 다점 입력, 다중 선택, 복제·취소, 잠금과 주기 간 표시', async (t) => {
   const p = await openPage(t)
   const plot = p.locator('canvas[tabindex]')
   const point = (x, y) => plot.click({ position: { x, y } })
-  const library = async (label) => {
-    await button(p, '모든 드로잉 도구').click()
-    await button(p.locator('.drawing-library'), label).click()
-  }
-  await library('평행 채널')
+  await chooseDrawing(p, '평행 채널')
   await point(130, 255)
   await point(260, 188)
   await point(275, 258)
   await button(p, '선택 도형 편집').click()
   await p.getByLabel('모든 봉 주기에서 표시').check()
   await button(p, '적용').click()
-  await library('다각형')
+  await chooseDrawing(p, '다각형')
   await point(480, 242)
   await point(550, 163)
   await point(680, 266)
