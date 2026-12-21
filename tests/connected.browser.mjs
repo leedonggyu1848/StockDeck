@@ -689,3 +689,74 @@ test('과거 분석 구간의 연도별 공시를 선택해 다시 조회하고 
   await page.locator('.filing').getByText('구간 밖 공시 ↗', { exact: true }).waitFor()
   assert.equal(requests, 2)
 })
+
+test('거래 중 숨겼던 차트를 장 마감 뒤 다시 열면 오늘 분봉만 한 번 더 받는다', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  t.after(() => page.close())
+  page.setDefaultTimeout(5000)
+  const date = '2026-12-21'
+  const at = (hh) => new Date(date + 'T' + hh + ':10+09:00')
+  const today = Date.parse(date)
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  await page.clock.setFixedTime(at('13:20'))
+  await page.addInitScript(() => {
+    window.EventSource = class {
+      close() {}
+    }
+  })
+  await page.route('**/api/v1/market', async (route) => {
+    const data = await (await route.fetch()).json()
+    data.status.tossConfigured = true
+    await route.fulfill({ json: data })
+  })
+  await page.route('**/api/v1/calendar', (route) =>
+    route.fulfill({
+      json: {
+        today: {
+          date,
+          integrated: {
+            regularMarket: {
+              startTime: at('09:00').toISOString(),
+              endTime: at('15:30').toISOString(),
+            },
+          },
+        },
+      },
+    }),
+  )
+  await page.route('**/api/v1/stocks/005930/price', (route) =>
+    route.fulfill({ json: { lastPrice: '1000', timestamp: null } }),
+  )
+  const queries = []
+  await page.route('**/api/v1/series/005930?*', (route) => {
+    const query = new URL(route.request().url()).searchParams
+    queries.push([Number(query.get('oldest')), Number(query.get('latest'))])
+    const price = queries.length === 1 ? 12345 : 12567
+    return route.fulfill({
+      json: [{ ...daily[0], time: today, open: price, high: price, low: price, close: price }],
+    })
+  })
+  await page.goto(root)
+  await button('1분').click()
+  await page.locator('.chart-legend').getByText('12,345원').waitFor()
+  await button('일').click()
+  await page
+    .locator('.chart-legend')
+    .getByText(/KRX 원주가/)
+    .waitFor()
+  await page.clock.setFixedTime(at('21:10'))
+  await button('1분').click()
+  await page.locator('.chart-legend').getByText('12,567원').waitFor()
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await button('일').click()
+  await page
+    .locator('.chart-legend')
+    .getByText(/KRX 원주가/)
+    .waitFor()
+  await button('1분').click()
+  await page.locator('.chart-legend').getByText('12,567원').waitFor()
+  assert.deepEqual(queries, [
+    [today - 6 * dayMs, today],
+    [today, today],
+  ])
+})

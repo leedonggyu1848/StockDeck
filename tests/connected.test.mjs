@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { installCatalog, searchStocks, findListing } from '../src/market/catalog.ts'
-import { getBars, inSession, resource, resources, setPeriod } from '../src/market/data.ts'
+import { getBars, sessionRefreshTime, resource, resources, setPeriod } from '../src/market/data.ts'
 import { dayMs } from '../src/market/series.ts'
 import { marketBars, alignHistory, annualHistory, actions } from '../src/market/history.ts'
 import { eventsFor } from '../src/chart/events/events.ts'
@@ -240,7 +240,8 @@ test('장중 갱신은 한국 평일 장전 거래부터 장후 마감 직후까
     ['2026-12-21T20:02', false],
     ['2026-12-20T10:05', false],
   ]) {
-    assert.equal(inSession(Date.parse(date + ':00+09:00')), ok)
+    const tick = Date.parse(date + ':05+09:00')
+    assert.equal(sessionRefreshTime(tick) === tick, ok)
   }
 })
 
@@ -309,11 +310,15 @@ test('국내 시장 일정의 평일 휴장, 특별 개장과 마지막 분봉 �
       afterMarket: null,
     },
   }
-  assert.equal(inSession(moment('09:30'), schedule), false)
-  assert.equal(inSession(moment('10:10'), schedule), true)
-  assert.equal(inSession(moment('16:31'), schedule), true)
-  assert.equal(inSession(moment('16:35'), schedule), false)
-  assert.equal(inSession(moment('12:30'), { date, integrated: null }), false)
+  assert.equal(sessionRefreshTime(moment('09:30'), schedule), 0)
+  assert.equal(sessionRefreshTime(moment('10:10'), schedule), moment('10:09') + 5000)
+  assert.equal(sessionRefreshTime(moment('10:10') + 5000, schedule), moment('10:10') + 5000)
+  assert.equal(sessionRefreshTime(moment('16:31'), schedule), moment('16:30') + 5000)
+  assert.equal(sessionRefreshTime(moment('22:35'), schedule), moment('16:31') + 5000)
+  assert.equal(sessionRefreshTime(moment('12:30'), { date, integrated: null }), 0)
+  assert.equal(sessionRefreshTime(moment('07:59')), 0)
+  assert.equal(sessionRefreshTime(moment('23:30')), moment('20:01') + 5000)
+  assert.equal(sessionRefreshTime(moment('13:30') - dayMs), 0)
 })
 
 test('최근 1년을 벗어난 공시만 한국 날짜에 맞춰 연도별로 조회한다', async () => {
