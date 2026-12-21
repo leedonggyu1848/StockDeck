@@ -56,6 +56,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map_err(|_| "HTTPS 초기화에 실패했습니다.")?;
     let krx = Provider::new(client.clone(), "KRX", config("KRX_API_KEY"), 350);
     let dart = Provider::new(client, "OpenDART", config("OPENDART_API_KEY"), 200);
+    println!("http://{}/", listener.local_addr()?);
     info!(address=%listener.local_addr()?,krx=krx.configured(),opendart=dart.configured(),"StockDeck ready");
     if !dart.configured() {
         warn!("OPENDART_API_KEY missing")

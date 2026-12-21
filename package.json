@@ -7,12 +7,13 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "dev": "vite --host 127.0.0.1",
+    "dev": "node scripts/launch.mjs --dev",
     "build": "npm run typecheck && vite build",
     "typecheck": "tsc --noEmit",
-    "preview": "vite preview --host 127.0.0.1",
+    "preview": "node scripts/launch.mjs",
     "test": "node --test tests/*.test.mjs",
-    "test:ui": "npm run build && node --test tests/*.browser.mjs"
+    "test:ui": "npm run build && node --test tests/*.browser.mjs",
+    "test:rust": "cargo test --locked --manifest-path backend/Cargo.toml"
   },
   "dependencies": {
     "react": "^19.3.1",

@@ -1,19 +1,67 @@
 import { spawn } from 'node:child_process'
-import { preview } from 'vite'
+import { createInterface } from 'node:readline'
+import { createServer } from 'vite'
 
-const server = await preview({ preview: { host: '127.0.0.1', port: 4173, strictPort: true } })
-server.printUrls()
-const url = server.resolvedUrls.local[0]
+const dev = process.argv.includes('--dev')
+const backend = spawn(
+  'cargo',
+  ['run', '--locked', '--manifest-path', 'backend/Cargo.toml', ...(dev ? [] : ['--release'])],
+  {
+    stdio: ['inherit', 'pipe', 'inherit'],
+    env: dev ? { ...process.env, STOCKDECK_PORT: '0' } : process.env,
+  },
+)
+let vite
+let stopping = false
+
+function stop() {
+  if (stopping) return
+  stopping = true
+  backend.kill('SIGINT')
+}
+process.once('SIGINT', stop)
+process.once('SIGTERM', stop)
+backend.once('error', () => {
+  console.error('Rust의 cargo를 실행할 수 없습니다. Rust 설치 상태를 확인하세요.')
+  process.exitCode = 1
+})
+backend.once('exit', async (code) => {
+  if (!stopping) process.exitCode = code ?? 1
+  stopping = true
+  await vite?.close()
+})
+
+async function ready(url) {
+  if (dev) {
+    vite = await createServer({
+      server: { host: '127.0.0.1', proxy: { '/api': url } },
+    })
+    if (stopping) return vite.close()
+    await vite.listen()
+    vite.printUrls()
+  } else if (process.argv.includes('--open')) openWindow(url)
+}
+
+const lines = createInterface({ input: backend.stdout })
+lines.on('line', (line) => {
+  console.log(line)
+  if (!/^http:\/\/127\.0\.0\.1:\d+\/$/.test(line)) return
+  ready(line).catch((error) => {
+    console.error(error.message)
+    process.exitCode = 1
+    stop()
+  })
+})
+
 const browsers = ['google-chrome', 'chromium', 'chromium-browser']
-
-function openWindow() {
+function openWindow(url) {
   const browser = browsers.shift()
   const instance = browser
     ? spawn(browser, [`--app=${url}`, '--window-size=1440,900'], { stdio: 'ignore' })
     : spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [url], { stdio: 'ignore' })
   instance.once('error', () => {
-    if (browser) openWindow()
+    if (browser) openWindow(url)
     else console.warn('브라우저에서 위 주소를 열어 주세요.')
   })
+  instance.unref()
 }
-openWindow()
