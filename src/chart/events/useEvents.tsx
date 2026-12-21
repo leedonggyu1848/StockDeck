@@ -1,4 +1,4 @@
-import { resources } from '../../market/data.ts'
+import type { StockData } from '../../market/useData.ts'
 import { useMemo, useState } from 'react'
 import type { Bar } from '../../market/series.ts'
 import type { ChartState } from '../model.ts'
@@ -10,6 +10,7 @@ import type { Fill } from '../analysis/backtest.ts'
 export function useEvents(
   state: ChartState,
   bars: readonly Bar[],
+  data: StockData,
   update: (v: ChartState) => void,
   jump: (time: number) => void,
 ) {
@@ -21,9 +22,8 @@ export function useEvents(
   } = state
   const [active, set] = useState<'filter' | readonly ChartEvent[] | null>(null)
   const [note, edit] = useState<Memo | null>(null)
-  const source = resources(stock.code)
-  const filings = source.profile.read().data
-  const reports = source.financials.read().data
+  const filings = data.profile.data
+  const reports = data.financials.data
   const items = useMemo(
     () => eventsFor(stock, bars, interval, adjusted, events),
     [stock, bars, interval, adjusted, events, filings, reports],
@@ -49,6 +49,7 @@ export function useEvents(
       {active && (
         <EventDialog
           items={active === 'filter' ? visible : active}
+          data={active === 'filter' ? data : undefined}
           filter={active === 'filter'}
           close={() => set(null)}
           events={events}

@@ -292,6 +292,27 @@ test('React에서 Rust 시세·공시·재무·비교·백테스트·패턴·채
   assert.ok(await page.evaluate(() => !!localStorage.getItem('stockdeck.krx.workspace.v1')))
 })
 
+test('OpenDART 조회 실패를 공시가 없는 상태와 구별하고 같은 분석 창에서 재시도한다', async (t) => {
+  const p = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  t.after(() => p.close())
+  p.setDefaultTimeout(6000)
+  await p.route(
+    '**/api/v1/stocks/005930/company',
+    (route) => route.fulfill({ status: 502, json: { message: '공시 조회 오류' } }),
+    { times: 1 },
+  )
+  await p.goto(root)
+  const button = (name) => p.getByRole('button', { name, exact: true })
+  await button('현재 구간 백테스트').click()
+  await button('관련 공시').click()
+  const list = p.locator('.event-list')
+  await list.getByText(/공시 조회 오류/).waitFor()
+  assert.equal(await list.locator('.empty-message').count(), 0)
+  await list.getByRole('button', { name: '다시 시도' }).click()
+  await list.getByText('사업보고서', { exact: true }).waitFor()
+  assert.equal(await list.getByRole('alert').count(), 0)
+})
+
 test('시세가 하나도 없을 때 키 오류를 알리고 사용자가 선택해야 데모를 연다', async (t) => {
   const p = await browser.newPage()
   t.after(() => p.close())

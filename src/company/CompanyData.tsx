@@ -4,29 +4,10 @@ import type { Listing, Quote } from '../market/catalog.ts'
 import { getBars } from '../market/data.ts'
 import { day, eok, number, tone, won } from '../market/format.ts'
 import { dayMs } from '../market/series.ts'
-import type { useStock } from '../market/useData.ts'
+import type { StockData } from '../market/useData.ts'
+import { Notice } from '../market/Notice.tsx'
 import type { CompanyState } from './model.ts'
 import { Metrics } from './Metrics.tsx'
-
-type Data = ReturnType<typeof useStock>
-type Load = Data[keyof Data]
-
-function Notice({ state, source = 'OpenDART' }: { state: Load; source?: string }) {
-  if (state.error)
-    return (
-      <p role="alert">
-        {source} · {state.error} <button onClick={state.retry}>다시 시도</button>
-      </p>
-    )
-  if (!state.data) return <p role="status">{source}에서 조회 중…</p>
-  if ('warning' in state.data && state.data.warning)
-    return (
-      <p role="status">
-        {state.data.warning} {day(state.data.updated * 1000)}에 저장한 자료예요.
-      </p>
-    )
-  return null
-}
 
 function Disclosures({ filings }: { filings: Filing[] }) {
   const [query, setQuery] = useState('')
@@ -65,7 +46,7 @@ function Disclosures({ filings }: { filings: Filing[] }) {
   )
 }
 
-function Overview({ stock, quote, data }: { stock: Listing; quote: Quote; data: Data }) {
+function Overview({ stock, quote, data }: { stock: Listing; quote: Quote; data: StockData }) {
   const latest = quote.time
   const bars = getBars(stock).filter((b) => b.time > latest - 364 * dayMs)
   const low = Math.min(...bars.map((b) => b.low))
@@ -249,7 +230,7 @@ export function CompanyData({
   stock: Listing
   quote: Quote
   section: CompanyState['section']
-  data: Data
+  data: StockData
 }) {
   if (section === '개요') return <Overview stock={stock} quote={quote} data={data} />
   if (section === '재무')

@@ -1,4 +1,4 @@
-import { useStock } from '../market/useData.ts'
+import { useStock, type StockData } from '../market/useData.ts'
 import { StockSearch } from '../ui/StockSearch.tsx'
 import type { Color } from '../workspace/links.ts'
 import { RuleDialog } from './analysis/RuleDialog.tsx'
@@ -38,7 +38,8 @@ import './chart.css'
 type Props = ViewProps<ChartState> & { theme: Theme; crosshair?: Color }
 export function ChartPanel(props: Props) {
   const { stock, interval } = props.state
-  const { candles } = useStock(stock.code)
+  const data = useStock(stock.code)
+  const { candles } = data
   const container = useRef<HTMLDivElement>(null)
   const [full, setFull] = useState(false)
   const [failure, setFailure] = useState('')
@@ -95,6 +96,7 @@ export function ChartPanel(props: Props) {
         <ChartContent
           key={props.state.stock.code + props.state.interval}
           {...props}
+          data={data}
           full={full}
           toggleFull={toggleFull}
         />
@@ -105,13 +107,14 @@ export function ChartPanel(props: Props) {
 
 function ChartContent({
   state,
+  data,
   update,
   open,
   theme,
   crosshair,
   full,
   toggleFull,
-}: Props & { full: boolean; toggleFull: () => void }) {
+}: Props & { data: StockData; full: boolean; toggleFull: () => void }) {
   const { stock, interval, studies } = state
   const raw = marketBars(stock, interval, state.display.adjusted)
   const bars = useMemo(
@@ -144,7 +147,7 @@ function ChartContent({
     })
   }
   const comparison = useComparisons(state, bars)
-  const events = useEvents(state, raw, update, jump)
+  const events = useEvents(state, raw, data, update, jump)
   const controls = {
     selectVwap: () => {
       if (focus !== 'price') focusLane('')
@@ -212,6 +215,7 @@ function ChartContent({
             })
           }}
           events={events.items}
+          data={data}
           note={events.create}
           mark={events.mark}
           chart={state}

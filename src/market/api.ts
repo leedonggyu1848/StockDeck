@@ -61,7 +61,9 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
       ...options,
       signal: options?.signal ?? AbortSignal.timeout(60_000),
     })
-  } catch {
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'TimeoutError')
+      throw Error('응답 대기 시간이 지났어요. 잠시 후 다시 시도하세요.')
     throw Error('로컬 서버에 연결할 수 없어요. StockDeck 실행 상태를 확인하세요.')
   }
   if (!res.ok) {

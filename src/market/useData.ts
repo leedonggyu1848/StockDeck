@@ -18,6 +18,7 @@ export function useStock(code: string) {
   const financials = useResource(data.financials, live)
   return { candles, profile, financials }
 }
+export type StockData = ReturnType<typeof useStock>
 
 export function usePrices(codes: readonly string[], market?: string) {
   const sources = useMemo(() => {

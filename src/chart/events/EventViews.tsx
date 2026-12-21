@@ -1,6 +1,8 @@
 import { live } from '../../market/mode.ts'
 import { useState } from 'react'
 import { receiptUrl } from '../../market/api.ts'
+import { Notice } from '../../market/Notice.tsx'
+import type { StockData } from '../../market/useData.ts'
 import { day } from '../../market/format.ts'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { IconButton } from '../../ui/Icon.tsx'
@@ -10,14 +12,25 @@ import './events.css'
 
 type ListProps = {
   items: readonly ChartEvent[]
+  data?: StockData
   jump?: (time: number) => void
   edit?: (m: Memo) => void
   remove?: (m: Memo) => void
 }
-export function EventList({ items, jump, edit, remove }: ListProps) {
+export function EventList({ items, data, jump, edit, remove }: ListProps) {
+  const dart = live ? data : undefined
+  const complete = !dart || (dart.profile.data && dart.financials.data)
   return (
     <div className="event-list">
-      {!items.length && <p className="empty-message">이 기간에 해당하는 이벤트가 없어요.</p>}
+      {dart && (
+        <>
+          <Notice source="OpenDART 공시" state={dart.profile} />
+          <Notice source="OpenDART 실적" state={dart.financials} />
+        </>
+      )}
+      {complete && !items.length && (
+        <p className="empty-message">이 기간에 해당하는 이벤트가 없어요.</p>
+      )}
       {items.map(({ kind, time, title, body, memo, receipt }, i) => (
         <details key={memo?.id ?? title + time + i} open={items.length === 1}>
           <summary>
@@ -57,7 +70,16 @@ type EventProps = {
   close: () => void
   filter?: boolean
 } & ListProps
-export function EventDialog({ events, change, close, items, filter, jump, edit }: EventProps) {
+export function EventDialog({
+  events,
+  change,
+  close,
+  items,
+  data,
+  filter,
+  jump,
+  edit,
+}: EventProps) {
   const { visible } = events
   return (
     <Dialog title={filter ? '이벤트 표시 설정' : '차트 이벤트'} close={close} wide>
@@ -103,6 +125,7 @@ export function EventDialog({ events, change, close, items, filter, jump, edit }
         </small>
         <EventList
           items={items}
+          data={data}
           jump={jump}
           edit={edit}
           remove={(memo) => {
