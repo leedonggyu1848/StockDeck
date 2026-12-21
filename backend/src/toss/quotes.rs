@@ -50,7 +50,9 @@ pub(super) struct Info {
 struct Details {
     nxt_supported: bool,
     krx_trading_suspended: bool,
-    nxt_trading_suspended: bool,
+    nxt_trading_suspended: Option<bool>,
+    #[serde(default)]
+    liquidation_trading: Option<bool>,
 }
 
 pub(super) async fn price(State(app): State<App>, Path(code): Path<String>) -> Result<Json<Price>> {

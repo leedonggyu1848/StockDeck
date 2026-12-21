@@ -418,6 +418,35 @@ test('토스증권 체결·호가를 창끼리 공유하고 수급 단위 및 �
           },
         ],
         warnings: [],
+        investors: {
+          unit: 'SHARES',
+          records: [
+            {
+              time: latest,
+              groups: {
+                foreigner: { net: 21 },
+                individual: { net: 13 },
+                institution: { net: -34 },
+              },
+            },
+          ],
+        },
+      },
+    }),
+  )
+  await page.route('**/api/v1/markets/KOSPI/investors', (route) =>
+    route.fulfill({
+      json: {
+        unit: 'KRW',
+        records: [
+          {
+            time: latest,
+            groups: {
+              foreigner: { net: -500_000_000 },
+              bank: { buy: 200_000_000, sell: 75_000_000, net: 125_000_000 },
+            },
+          },
+        ],
       },
     }),
   )
@@ -468,6 +497,14 @@ test('토스증권 체결·호가를 창끼리 공유하고 수급 단위 및 �
   await page.locator('.stock-trends').getByText('2.51%').waitFor()
   assert.match(await page.locator('.trend-details').innerText(), /242억원/)
   assert.match(await page.locator('.flow-cards').innerText(), /\+21/)
+  await button('KOSPI').click()
+  await page
+    .locator('.stock-trends')
+    .getByText(/단위 억 원/)
+    .waitFor()
+  await button('기관 상세').click()
+  await page.locator('.investor-table').getByText('+1.25', { exact: true }).waitFor()
+  assert.equal(await page.locator('.trend-details').count(), 0)
   await button('5분').click()
   await button('분봉 조회 기간').waitFor()
   await page.locator('canvas[tabindex]').waitFor()

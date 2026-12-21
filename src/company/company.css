@@ -526,3 +526,29 @@
   color: var(--accent);
   background: var(--field);
 }
+
+.investor-table {
+  overflow-x: auto;
+}
+.investor-span {
+  margin-top: 9px;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.investor-table table {
+  margin: 5px 0 10px;
+  white-space: nowrap;
+}
+.investor-table td,
+.investor-table th {
+  padding: 6px 4px;
+}
+.investor-table .detail-start {
+  border-top: 2px solid var(--dim);
+}
+.stock-trends section {
+  min-width: 0;
+}
+.stock-trends section > small {
+  line-height: 1.6;
+}

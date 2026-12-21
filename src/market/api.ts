@@ -42,7 +42,8 @@ export type StockInfo = {
   koreanMarketDetail: {
     nxtSupported: boolean
     krxTradingSuspended: boolean
-    nxtTradingSuspended: boolean
+    nxtTradingSuspended: boolean | null
+    liquidationTrading: boolean | null
   } | null
 }
 export type StockFlow = {
@@ -55,14 +56,22 @@ export type StockFlow = {
   other: number | null
   program: number | null
   foreignRate: number | null
+  foreignQuantity?: number | null
   shortRatio: number | null
   shortVolume: number | null
+  shortAmount?: number | null
+  shortAmountRatio?: number | null
   shortBalance?: number | null
   credit: number | null
   creditRate: number | null
   loan: number | null
+  loanQuantity?: number | null
+  stockLoan?: number | null
 }
-export type FlowHistory = { records: StockFlow[]; warnings: string[] }
+export type Deal = { buy: number | null; sell: number | null; net: number | null }
+export type TradingDay = { time: number; updatedAt: string | null; groups: Record<string, Deal> }
+export type Trading = { unit: 'SHARES' | 'KRW'; records: TradingDay[] }
+export type FlowHistory = { records: StockFlow[]; warnings: string[]; investors: Trading }
 
 export type Earnings = {
   year: number

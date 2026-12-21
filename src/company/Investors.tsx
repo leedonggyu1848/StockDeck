@@ -1,28 +1,39 @@
 import { useState } from 'react'
-import { resources } from '../market/data.ts'
+import { resources, investorMarkets } from '../market/data.ts'
 import { useResource } from '../market/useData.ts'
 import type { Listing } from '../market/catalog.ts'
-import type { StockFlow } from '../market/api.ts'
+import type { StockFlow, TradingDay, Trading, Deal } from '../market/api.ts'
+import { quotedAt } from '../market/realtime.ts'
 import { day, number, signed, tone, eok } from '../market/format.ts'
 
 const investors = [
-  ['foreign', '외국인'],
-  ['institute', '기관'],
-  ['retail', '개인'],
+  ['foreigner', '외국인'],
+  ['institution', '기관'],
+  ['individual', '개인'],
 ] as const
 const institutions = [
-  ['pension', '연기금'],
-  ['fund', '투신'],
-  ['other', '기타 기관'],
+  ['financialInvestment', '금융투자'],
+  ['insurance', '보험'],
+  ['trust', '투신'],
+  ['privateEquityFund', '사모펀드'],
+  ['bank', '은행'],
+  ['otherFinancialInstitution', '기타금융'],
+  ['pensionFund', '연기금'],
 ] as const
+const categories = [...investors, ['otherCorporation', '기타법인']] as const
 const latest = [
   ['foreignRate', '외국인 보유율', '%'],
+  ['foreignQuantity', '외국인 보유 수량', '주'],
   ['program', '프로그램 순매수', '순매수'],
   ['shortVolume', '공매도 거래량', '주'],
-  ['shortRatio', '공매도 비중', '%'],
+  ['shortRatio', '공매도 거래량 비중', '%'],
+  ['shortAmount', '공매도 거래대금', '원'],
+  ['shortAmountRatio', '공매도 거래대금 비중', '%'],
   ['credit', '신용융자 잔고', '주'],
   ['creditRate', '신용잔고율', '%'],
-  ['loan', '대차잔고', '원'],
+  ['stockLoan', '신용대주 잔고', '주'],
+  ['loanQuantity', '대차잔고 수량', '주'],
+  ['loan', '대차잔고 금액', '원'],
 ] as const
 
 function reading(value: number, unit: string) {
@@ -65,95 +76,158 @@ function Recent({ rows }: { rows: StockFlow[] }) {
   )
 }
 
-export function Investors({ stock }: { stock: Listing }) {
+function total(rows: TradingDay[], group: string, field: keyof Deal) {
+  let sum = 0
+  for (const row of rows) {
+    const value = row.groups[group]?.[field]
+    if (value == null) return null
+    sum += value
+  }
+  return sum
+}
+
+const decimals = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 })
+function display(value: number | null | undefined, won: boolean, net = true) {
+  if (value == null) return '—'
+  if (!won) return net ? signed(value) : number(value)
+  const sign = net && value > 0 ? '+' : ''
+  if (value !== 0 && Math.abs(value) < 1_000_000) return (value < 0 ? '−' : sign) + '0.01 미만'
+  return sign + decimals.format(value / 1e8)
+}
+
+function Summary({ trading }: { trading: Trading }) {
   const [period, choose] = useState(5)
   const [detail, show] = useState(false)
-  const { loading, data, error, retry } = useResource(resources(stock.code).flows, true)
-  const keys = detail ? institutions : investors
-  const rows =
-    data?.records.filter((row) => investors.some(([key]) => row[key] != null)).slice(-period) ?? []
-  const warning = error || data?.warnings.join(' · ')
+  const rows = trading.records.slice(-period)
+  const won = trading.unit === 'KRW'
+  const update = rows.at(-1)?.updatedAt
+  if (!rows.length) return <p>투자자별 거래 자료가 없어요.</p>
   return (
-    <div className="company-overview stock-trends">
+    <section>
+      <h3>
+        {won ? '시장 순매수' : '종목별 순매수'}{' '}
+        <small>토스증권 · 단위 {won ? '억 원' : '주'}</small>
+      </h3>
+      <div className="row period-switch">
+        {[1, 5, 10, 20].map((n) => (
+          <button key={n} aria-pressed={n === period} onClick={() => choose(n)}>
+            {n}일
+          </button>
+        ))}
+        <button className="push" aria-pressed={detail} onClick={() => show(!detail)}>
+          기관 상세
+        </button>
+      </div>
+      <div className="flow-cards">
+        {investors.map(([key, label]) => {
+          const net = total(rows, key, 'net')
+          return (
+            <div key={key}>
+              <span>{label}</span>
+              <strong className={tone(net ?? 0)}>{display(net, won)}</strong>
+            </div>
+          )
+        })}
+      </div>
+      <div className="investor-span row">
+        <small>
+          {day(rows[0]!.time)} – {day(rows.at(-1)!.time)} · {rows.length}거래일
+        </small>
+        {update && <small className="push">{quotedAt(update)} 갱신</small>}
+      </div>
+      <div className="investor-table">
+        {detail ? (
+          <table>
+            <thead>
+              <tr>
+                <th>기간 합계</th>
+                <th>매수</th>
+                <th>매도</th>
+                <th>순매수</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...categories, ...institutions].map(([key, title]) => {
+                const net = total(rows, key, 'net')
+                return (
+                  <tr key={key} className={key === 'financialInvestment' ? 'detail-start' : ''}>
+                    <th scope="row">{title}</th>
+                    <td>{display(total(rows, key, 'buy'), won, false)}</td>
+                    <td>{display(total(rows, key, 'sell'), won, false)}</td>
+                    <td className={tone(net ?? 0)}>{display(net, won)}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>거래일</th>
+                {categories.map(([key, label]) => (
+                  <th key={key}>{label}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.toReversed().map((row) => (
+                <tr key={row.time}>
+                  <td>{day(row.time).slice(5)}</td>
+                  {categories.map(([key]) => {
+                    const net = row.groups[key]?.net
+                    return (
+                      <td key={key} className={tone(net ?? 0)}>
+                        {display(net, won)}
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+      <small>
+        {won
+          ? '시장 외국인 거래대금은 등록·미등록 외국인의 합계예요.'
+          : '종목 수급은 KRX·NXT 통합 거래량이며 외국인은 등록외국인 기준이에요. 프로그램은 KRX 기준이에요.'}{' '}
+        장중 잠정치는 바뀔 수 있어요. 미발표 수치와 그 합계는 —로 표시해요.
+      </small>
+    </section>
+  )
+}
+
+export function Investors({ stock }: { stock: Listing }) {
+  const [scope, choose] = useState<'종목' | 'KOSPI' | 'KOSDAQ'>('종목')
+  const single = scope === '종목'
+  const stockFlows = useResource(resources(stock.code).recentFlows, single)
+  const market = useResource(investorMarkets[single ? stock.market : scope], !single)
+  const { loading, error, retry } = single ? stockFlows : market
+  const warning = error || (single && stockFlows.data?.warnings.join(' · '))
+  const trading = single ? stockFlows.data?.investors : market.data
+  return (
+    <>
+      <div className="row period-switch">
+        {(['종목', 'KOSPI', 'KOSDAQ'] as const).map((s) => (
+          <button key={s} aria-pressed={scope === s} onClick={() => choose(s)}>
+            {s}
+          </button>
+        ))}
+        <button className="push refresh-trends" disabled={loading} onClick={retry}>
+          수급 다시 조회
+        </button>
+      </div>
       {loading && <p role="status">토스증권에서 수급을 조회하고 있어요…</p>}
       {warning && (
         <p role="alert">
           {warning} <button onClick={retry}>다시 시도</button>
         </p>
       )}
-      {data && (
-        <>
-          <section>
-            <h3>
-              종목별 순매수 <small>토스증권 · 단위 주</small>
-            </h3>
-            <div className="row period-switch">
-              {[5, 10, 20].map((n) => (
-                <button key={n} aria-pressed={n === period} onClick={() => choose(n)}>
-                  {n}일
-                </button>
-              ))}
-              <button className="push" aria-pressed={detail} onClick={() => show(!detail)}>
-                기관 상세
-              </button>
-            </div>
-            {rows.length ? (
-              <>
-                <div className="flow-cards">
-                  {keys.map(([key, label]) => {
-                    const total = rows.every((row) => row[key] != null)
-                      ? rows.reduce((sum, row) => sum + (row[key] ?? 0), 0)
-                      : null
-                    return (
-                      <div key={key}>
-                        <span>{label}</span>
-                        <strong className={total == null ? '' : tone(total)}>
-                          {total === null ? '—' : signed(total)}
-                        </strong>
-                      </div>
-                    )
-                  })}
-                </div>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>거래일</th>
-                      {keys.map(([key, label]) => (
-                        <th key={key}>{label}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.toReversed().map((row) => (
-                      <tr key={row.time}>
-                        <td>{day(row.time).slice(5)}</td>
-                        {keys.map(([key]) => {
-                          const value = row[key]
-                          return (
-                            <td key={key} className={value == null ? '' : tone(value)}>
-                              {value == null ? '—' : signed(value)}
-                            </td>
-                          )
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </>
-            ) : (
-              <p>투자자별 거래 자료가 없어요.</p>
-            )}
-          </section>
-          <Recent rows={data.records} />
-          <small>
-            투자자별 순매수는 KRX·NXT 통합, 프로그램은 KRX 기준이에요. 장중 잠정치는 바뀔 수 있어요.
-            아직 발표되지 않은 수치와 그 합계는 —로 표시해요.
-          </small>
-          <button className="refresh-trends" disabled={loading} onClick={retry}>
-            수급 다시 조회
-          </button>
-        </>
-      )}
-    </div>
+      <div className="company-overview stock-trends">
+        {trading && <Summary trading={trading} />}
+        {single && stockFlows.data && <Recent rows={stockFlows.data.records} />}
+      </div>
+    </>
   )
 }

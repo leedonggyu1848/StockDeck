@@ -130,16 +130,27 @@ function ListingDetails({ code }: { code: string }) {
                 ? '보통주 외'
                 : data.securityType,
           ],
-          ['KRX', !detail ? '—' : detail.krxTradingSuspended ? '거래 정지' : '정상'],
+          [
+            'KRX',
+            !detail
+              ? '—'
+              : detail.liquidationTrading
+                ? '정리매매'
+                : detail.krxTradingSuspended
+                  ? '거래 정지'
+                  : '정상',
+          ],
           [
             'NXT',
             !detail
               ? '—'
               : !detail.nxtSupported
                 ? '미지원'
-                : detail.nxtTradingSuspended
-                  ? '거래 정지'
-                  : '대상 종목',
+                : detail.nxtTradingSuspended == null
+                  ? '거래 상태 미제공'
+                  : detail.nxtTradingSuspended
+                    ? '거래 정지'
+                    : '대상 종목',
           ],
         ]}
       />

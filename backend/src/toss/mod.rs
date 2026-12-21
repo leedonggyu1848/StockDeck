@@ -1,5 +1,6 @@
 mod client;
 mod flows;
+mod investors;
 mod quotes;
 mod series;
 mod stream;
@@ -49,6 +50,7 @@ fn check_stock(code: &str) -> Result<()> {
 pub fn routes() -> Router<App> {
     Router::new()
         .route("/stream", get(stream::subscribe))
+        .route("/markets/{market}/investors", get(investors::market))
         .route("/stocks/{code}/price", get(quotes::price))
         .route("/stocks/{code}/orderbook", get(quotes::orderbook))
         .route("/stocks/{code}/info", get(quotes::info))

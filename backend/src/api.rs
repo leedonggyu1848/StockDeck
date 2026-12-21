@@ -253,6 +253,8 @@ mod tests {
             ("stocks/005930/filings?year=1800", 400),
             ("stocks/005930/filings", 503),
             ("stocks/005930/quarters", 503),
+            ("markets/KOSPI/investors", 503),
+            ("markets/005930/investors", 400),
         ] {
             let response = call(
                 Request::get(format!("/api/v1/{path}"))

@@ -8,6 +8,7 @@ import {
   type Profile,
   type Filing,
   type Quarter,
+  type Trading,
 } from './api.ts'
 import type { Listing } from './catalog.ts'
 import { getBars as sampleBars } from './mock.ts'
@@ -114,6 +115,7 @@ function stockResources(code: string) {
     }),
     info: resource(() => api<StockInfo>(path + 'info')),
     flows: resource(() => fetchFlows(code, flowStart())),
+    recentFlows: resource(() => fetchFlows(code, today - 45 * dayMs)),
     profile: resource(() => api<Cached<Profile>>(path + 'company')),
     filings: resource(() => api<Cached<Filing[]>>(path + 'filings')),
     archive(year: number) {
@@ -137,6 +139,13 @@ export function resources(code: string) {
     byCode.set(code, found)
   }
   return found
+}
+
+const marketInvestors = (market: string) =>
+  resource(() => api<Trading>('markets/' + market + '/investors'))
+export const investorMarkets = {
+  KOSPI: marketInvestors('KOSPI'),
+  KOSDAQ: marketInvestors('KOSDAQ'),
 }
 
 function flowStart() {

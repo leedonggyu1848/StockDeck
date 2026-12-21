@@ -1,6 +1,6 @@
 //! 종목별 순매수는 주 단위다. 당일 잠정치와 다음 날 발표하는 잔고를
 //! 구분하기 위해 없는 항목은 0으로 대체하지 않는다.
-use super::{Group, Toss, check_stock};
+use super::{Group, Toss, check_stock, investors::Trading};
 use crate::{
     api::App,
     dates,
@@ -60,21 +60,27 @@ struct Flow {
     fund: Option<i64>,
     other: Option<i64>,
     foreign_rate: Option<f64>,
+    foreign_quantity: Option<i64>,
     program: Option<i64>,
     short_volume: Option<i64>,
     short_ratio: Option<f64>,
+    short_amount: Option<f64>,
+    short_amount_ratio: Option<f64>,
     credit: Option<i64>,
     credit_rate: Option<f64>,
+    stock_loan: Option<i64>,
     loan: Option<f64>,
+    loan_quantity: Option<i64>,
 }
 
 #[derive(Serialize)]
 pub(super) struct History {
     records: Vec<Flow>,
+    investors: Trading,
     warnings: Vec<String>,
 }
 
-fn quantity(v: &Value) -> Result<Option<i64>> {
+pub(super) fn quantity(v: &Value) -> Result<Option<i64>> {
     if v.is_null() {
         return Ok(None);
     }
@@ -114,6 +120,7 @@ impl Flow {
                     );
                 }
                 self.foreign_rate = percent(&v["foreignerHolding"]["holdingRate"])?;
+                self.foreign_quantity = quantity(&v["foreignerHolding"]["holdingQuantity"])?;
             }
             Kind::Program => {
                 self.program = net(&v["arbitrage"])?
@@ -123,13 +130,17 @@ impl Flow {
             Kind::Short => {
                 self.short_volume = quantity(&v["shortSellingVolume"])?;
                 self.short_ratio = percent(&v["shortSellingVolumeRate"])?;
+                self.short_amount = quantity(&v["shortSellingAmount"])?.map(|n| n as f64 / 1e8);
+                self.short_amount_ratio = percent(&v["shortSellingAmountRate"])?;
             }
             Kind::Credit => {
                 self.credit = quantity(&v["marginLoan"]["balanceQuantity"])?;
                 self.credit_rate = percent(&v["marginLoan"]["balanceRate"])?;
+                self.stock_loan = quantity(&v["stockLoan"]["balanceQuantity"])?;
             }
             Kind::Lending => {
                 self.loan = quantity(&v["balanceAmount"])?.map(|won| won as f64 / 1e8);
+                self.loan_quantity = quantity(&v["balanceQuantity"])?;
             }
         }
         Ok(())
@@ -138,12 +149,12 @@ impl Flow {
 
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Page {
-    records: Vec<Value>,
+pub(super) struct Page {
+    pub(super) records: Vec<Value>,
     next_until: Option<String>,
 }
 
-fn stamp(s: &str) -> Result<i64> {
+pub(super) fn stamp(s: &str) -> Result<i64> {
     s.parse::<NaiveDate>()
         .map(dates::stamp)
         .map_err(|_| Error::InvalidData)
@@ -226,6 +237,7 @@ pub(super) async fn history(
         fetch(Kind::Lending)
     );
     let mut rows = BTreeMap::new();
+    let mut investors = Trading::stock();
     let mut warnings = vec![];
     let mut failure = None;
     for (kind, data) in [
@@ -243,6 +255,9 @@ pub(super) async fn history(
                         ..Default::default()
                     });
                     row.add(kind, &value)?;
+                    if matches!(kind, Kind::Investor) && time >= bounds.latest - 60 * DAY {
+                        investors.append(time, &value)?;
+                    }
                 }
             }
             Err(error) => {
@@ -257,7 +272,9 @@ pub(super) async fn history(
     {
         return Err(error);
     }
+    investors.recent();
     Ok(Json(History {
+        investors,
         records: rows.into_values().collect(),
         warnings,
     }))
@@ -294,6 +311,7 @@ mod tests {
         assert_eq!(flow.program, Some(-1));
         flow.add(Kind::Credit,&json!({"marginLoan":{"balanceQuantity":"133","balanceRate":"0.003"},"stockLoan":{"balanceQuantity":"4"}})).unwrap();
         assert_eq!(flow.credit, Some(133));
+        assert_eq!(flow.stock_loan, Some(4));
         assert_eq!(flow.credit_rate, Some(0.3));
         flow.add(Kind::Lending, &json!({"balanceAmount":"150000000"}))
             .unwrap();
