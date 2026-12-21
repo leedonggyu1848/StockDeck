@@ -118,6 +118,7 @@ function stockResources(code: string) {
         ['월', aggregate(daily, '월')],
       ])
     }),
+    capitalRanks: resource(() => api<[number, number][]>(path + 'capital-ranks')),
     info: resource(() => api<StockInfo>(path + 'info')),
     limits: resource(() => api<PriceLimits>(path + 'limits')),
     warnings: resource(async () => ({

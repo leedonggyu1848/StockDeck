@@ -116,6 +116,32 @@ export type Earnings = {
 }
 export type Quarter = Earnings & { quarter: number }
 export type Annual = Earnings & {
+  details?: Partial<
+    Record<
+      | 'assets'
+      | 'equity'
+      | 'liabilities'
+      | 'cash'
+      | 'inventory'
+      | 'receivables'
+      | 'currentRatio'
+      | 'roa'
+      | 'grossMargin'
+      | 'operating'
+      | 'investing'
+      | 'financing'
+      | 'buyback'
+      | 'issued'
+      | 'treasury'
+      | 'retired'
+      | 'netDebt'
+      | 'coverage'
+      | 'roic'
+      | 'ebitda'
+      | 'capex',
+      number | null
+    >
+  > | null
   eps: number | null
   bps: number | null
   roe: number | null

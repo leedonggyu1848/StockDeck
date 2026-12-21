@@ -1,0 +1,259 @@
+.company-panel .company-nav {
+  overflow-x: auto;
+  white-space: nowrap;
+  gap: clamp(8px, 2.6cqw, 22px);
+}
+.company-nav button {
+  flex-shrink: 0;
+}
+.indicators {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  padding-bottom: 16px;
+}
+.indicators button,
+.indicators select {
+  font-size: inherit;
+  border-radius: 5px;
+  padding: 4px 6px;
+  color: var(--dim);
+}
+.indicators select {
+  background: var(--field);
+  border: 1px solid var(--line);
+  max-width: 100%;
+}
+.indicators button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  color: var(--accent);
+  font-weight: 650;
+}
+.ind-toolbar,
+.ind-caption,
+.ind-date,
+.ind-edit,
+.ind-stats {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-content: space-between;
+}
+.ind-toolbar,
+.ind-stats {
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.ind-toolbar > div {
+  background: var(--field);
+  padding: 2px;
+  border-radius: 7px;
+}
+.ind-edit button:first-child {
+  margin-left: auto;
+}
+.ind-date {
+  position: sticky;
+  top: 36px;
+  z-index: 1;
+  background: var(--panel);
+  padding: 6px 0;
+  white-space: nowrap;
+}
+.ind-date input {
+  accent-color: var(--accent);
+  min-width: 28px;
+  width: 0;
+  flex: 1;
+}
+.ind-date button {
+  color: var(--accent);
+}
+.ind-caption,
+.ind-stats,
+.indicators small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.ind-caption {
+  margin: 4px 0;
+}
+.ind-events {
+  height: 14px;
+  position: relative;
+  background: var(--field);
+  margin: 8px 3px;
+}
+.ind-events button {
+  position: absolute;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 12px;
+  top: 1px;
+  padding: 0;
+  min-width: 0;
+}
+.ind-events button:hover {
+  width: 8px;
+  z-index: 1;
+}
+.ind-metric {
+  border-top: 1px solid var(--line);
+}
+.ind-grid {
+  display: grid;
+  grid-template-columns: minmax(96px, 24%) minmax(0, 1fr) minmax(74px, 17%);
+  align-items: center;
+  gap: 10px;
+  min-height: 57px;
+}
+.ind-grid > button {
+  text-align: left;
+  padding: 6px 0;
+  font-size: 11px;
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+.ind-grid strong {
+  display: block;
+  font-size: 14px;
+  color: var(--text);
+}
+.ind-grid > span {
+  text-align: right;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.ind-grid > small {
+  text-align: center;
+}
+.ind-plot {
+  height: 39px;
+  position: relative;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.ind-plot svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+}
+.ind-plot path {
+  vector-effect: non-scaling-stroke;
+}
+.ind-plot i,
+.ind-plot b {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--muted);
+  pointer-events: none;
+}
+.ind-plot b {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.ind-stats {
+  padding: 7px;
+  background: var(--field);
+  border-radius: 6px;
+  color: var(--dim);
+}
+.ind-combined .ind-plot {
+  height: clamp(160px, 36cqw, 320px);
+  margin: 4px 4px 12px;
+}
+.ind-table {
+  overflow: auto;
+  max-height: 60vh;
+}
+.ind-table table {
+  width: max-content;
+  min-width: 100%;
+  white-space: nowrap;
+}
+.ind-table table :is(th, td) {
+  padding: 6px 8px;
+}
+.ind-table th {
+  position: sticky;
+  left: 0;
+  background: var(--panel);
+}
+.ind-table thead th {
+  top: 0;
+  left: auto;
+  z-index: 1;
+}
+.ind-table thead th:first-child {
+  left: 0;
+  z-index: 2;
+}
+@container (min-width:700px) {
+  .ind-date {
+    top: 46px;
+  }
+  .ind-grid {
+    min-height: 76px;
+  }
+  .ind-grid > button,
+  .ind-grid > span,
+  .ind-stats,
+  .ind-caption {
+    font-size: 13px;
+  }
+  .ind-grid strong {
+    font-size: 17px;
+  }
+  .ind-grid .ind-plot {
+    height: 56px;
+  }
+}
+.ind-grid > button {
+  display: block;
+}
+.ind-editor {
+  background: var(--field);
+  padding: 8px;
+  border-radius: 6px;
+}
+.indicators .ind-toolbar > button {
+  background: var(--field);
+}
+.indicators .ind-date {
+  z-index: 3;
+}
+.company-panel:has(.indicators) .company-nav {
+  z-index: 4;
+}
+@container (max-height:450px) {
+  .company-panel:has(.indicators) .company-price {
+    display: none;
+  }
+  .indicators .ind-date {
+    top: 31px;
+    padding: 2px 0;
+  }
+  .ind-toolbar {
+    margin-bottom: 3px;
+  }
+  .ind-grid {
+    min-height: 46px;
+  }
+  .indicators .ind-caption {
+    margin: 1px 0;
+  }
+  .ind-events {
+    margin: 3px;
+  }
+}
+.ind-events .ind-milestone {
+  background: #e69c3c;
+  top: 8px;
+  height: 6px;
+  width: 6px;
+  border-radius: 50%;
+}

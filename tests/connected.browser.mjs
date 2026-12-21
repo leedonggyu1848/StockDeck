@@ -79,7 +79,8 @@ async function seed() {
       insert.run(code, 1, day, JSON.stringify(day === today ? [] : rows))
   }
   const insertDay = db.prepare('INSERT INTO toss_sessions VALUES (?,0,?, ?,unixepoch()+120,?)')
-  for (let date = start; date <= today; date += dayMs) {
+  // 통합 일봉은 1970년부터 요청하므로 상장 전 날짜에도 빈 세션을 저장한다.
+  for (let date = 0; date <= today; date += dayMs) {
     const row = daily[(date - start) / dayMs]
     const raw = row ? [{ ...row, close: row.close + 1 }] : []
     for (const code of ['KOSPI', '005930']) insertDay.run(code, 0, date, JSON.stringify(raw))
@@ -298,6 +299,16 @@ test('React에서 Rust 시세·공시·재무·비교·백테스트·패턴·채
     await page.locator('.filing').getAttribute('href'),
     'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20250303000001',
   )
+  await page.getByRole('tab', { name: '지표 추이', exact: true }).click()
+  const trends = page.locator('.indicators')
+  await trends.getByText('410억', { exact: true }).waitFor()
+  await trends.getByLabel('지표 묶음').selectOption('시장')
+  await trends.getByText('1위', { exact: true }).waitFor()
+  await trends.getByLabel('지표 묶음').selectOption('핵심 지표')
+  await trends.getByLabel('손익 기준').selectOption('분기')
+  await trends.getByText('104억', { exact: true }).waitFor()
+  await trends.getByLabel('손익 기준').selectOption('연간')
+  await trends.getByText('1,234억', { exact: true }).waitFor()
   await page.getByRole('tab', { name: '재무', exact: true }).click()
   assert.match(await page.locator('.company-content table').innerText(), /1,234/)
   await button('분기').click()

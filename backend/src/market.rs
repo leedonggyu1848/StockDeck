@@ -153,6 +153,22 @@ pub fn candles(db: &mut Client, code: &str, bounds: Bounds) -> Result<Vec<Candle
         .collect()
 }
 
+// 순위는 요청한 종목과 같은 거래일·시장의 전체 상장 종목을 기준으로 계산한다.
+pub fn capital_ranks(db: &mut Client, code: &str) -> Result<Vec<(i64, i64)>> {
+    if !valid_code(code) {
+        return Err(Error::BadRequest);
+    }
+    let rows = db.query(
+        "SELECT p.day, 1 + (SELECT count(*) FROM prices q
+         WHERE q.day=p.day AND q.market=p.market AND q.cap>p.cap)
+         FROM prices p WHERE p.code=$1 ORDER BY p.day",
+        &[&code],
+    )?;
+    rows.iter()
+        .map(|r| Ok((r.try_get(0)?, r.try_get(1)?)))
+        .collect()
+}
+
 fn write_session(db: &mut Client, day: i64, quotes: Vec<Quote>) -> Result<()> {
     let mut tx = db.transaction()?;
     tx.batch_execute("SELECT pg_advisory_xact_lock(829355102)")?;

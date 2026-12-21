@@ -1,3 +1,4 @@
+import { usePublishDate } from '../market/chartDate.ts'
 import { useResource } from '../market/useData.ts'
 import { isIntraday } from '../market/series.ts'
 import { definition } from './studies/registry.ts'
@@ -147,6 +148,8 @@ export function ChartPlot({
   const pointer = usePlotPointer({ g, d, menu, changeView, analyze })
   const { preview, range } = pointer
   const cursor = useLinkedCursor(g, pointer.cursor, crosshair, state.stock.code, interval)
+  const pointed = pointer.cursor ? bars[g.indexAt(pointer.cursor.x)] : undefined
+  usePublishDate(state.stock.code, pointed?.endTime ?? pointed?.time)
   useEffect(() => {
     if (d.tool !== 'cursor') overlay.current?.focus({ preventScroll: true })
   }, [d.tool])

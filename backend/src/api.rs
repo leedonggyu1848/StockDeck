@@ -39,6 +39,7 @@ pub fn router(app: App) -> Router {
         .route("/sync", post(refresh))
         .route("/sync/stop", post(stop))
         .route("/stocks/{code}/candles", get(candles))
+        .route("/stocks/{code}/capital-ranks", get(capital_ranks))
         .route("/stocks/{code}/company", get(company))
         .route("/stocks/{code}/filings", get(filings))
         .route("/stocks/{code}/financials", get(financials))
@@ -199,6 +200,16 @@ async fn stop(State(app): State<App>) -> StatusCode {
 async fn refresh(State(app): State<App>, Query(options): Query<SyncOptions>) -> Result<StatusCode> {
     app.market.refresh(options.days)?;
     Ok(StatusCode::ACCEPTED)
+}
+
+async fn capital_ranks(
+    State(app): State<App>,
+    Path(code): Path<String>,
+) -> Result<Json<Vec<(i64, i64)>>> {
+    app.db
+        .run(move |db| market::capital_ranks(db, &code))
+        .await
+        .map(Json)
 }
 
 async fn candles(

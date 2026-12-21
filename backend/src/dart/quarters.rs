@@ -70,7 +70,7 @@ impl Dart {
             }
             let current = dates::today().year();
             let mut result = Vec::new();
-            for year in current - 3..=current {
+            for year in current - 5..=current {
                 let yearly = annual.data.iter().find(|r| r.year == year);
                 for (quarter, report) in [(1, "11013"), (2, "11012"), (3, "11014")] {
                     let Some((consolidated, rows)) = self.statement(&corp, year, report).await?
@@ -108,6 +108,7 @@ mod tests {
         assert_eq!(third.margin, Some(-10.0));
         assert_eq!(third.income.net, None);
         let annual = Annual {
+            details: None,
             year: 2025,
             time: third.time + 100,
             receipt: "20260315000001".into(),

@@ -1,3 +1,4 @@
+import { Indicators } from './Indicators.tsx'
 import { LivePrice } from '../market/LivePrice.tsx'
 import { Metrics } from './Metrics.tsx'
 import { CompanyData } from './CompanyData.tsx'
@@ -271,7 +272,7 @@ export function CompanyPanel({ state, update, open }: ViewProps<CompanyState>) {
     name === '호가' ? showToss : name !== '수급' || !stock.quote || showToss,
   )
   const section = available.includes(state.section) ? state.section : '개요'
-  const Content = section === '호가' ? Overview : views[section]
+  const Content = section === '호가' || section === '지표 추이' ? Overview : views[section]
   const data = useStock(stock.code)
   const openChart = (item: Listing) => open(createPanel('chart', item))
   return (
@@ -305,7 +306,9 @@ export function CompanyPanel({ state, update, open }: ViewProps<CompanyState>) {
           ))}
         </div>
         <div className="company-content" role="tabpanel">
-          {stock.quote ? (
+          {section === '지표 추이' ? (
+            <Indicators stock={stock} data={data} />
+          ) : stock.quote ? (
             <CompanyData
               section={section}
               stock={stock}

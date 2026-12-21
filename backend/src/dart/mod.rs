@@ -263,7 +263,7 @@ impl Dart {
         self.cached(code, "annual", 86_400, &self.reports, async |corp| {
             let year = dates::today().year();
             let mut annual = Vec::new();
-            for y in year - 4..year {
+            for y in year - 6..year {
                 if let Some(report) = self.annual(&corp, y).await? {
                     annual.push(report)
                 }
