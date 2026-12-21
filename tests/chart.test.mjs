@@ -63,3 +63,34 @@ test('로그·백분율 축과 여백, 가격 및 시간 축 드래그, 자석�
   assert.ok(drag('pan', 200, 250).display.yShift > 0)
   assert.equal(atDate(data, 101, data.at(-200).time).offset, 149)
 })
+
+test('오른쪽 여백에 그린 도형은 실제 시세와 분리되고 드래그를 되돌리면 배율이 유지된다', async () => {
+  const { standard } = await import('../src/chart/options.ts')
+  const { nextTime } = await import('../src/chart/timeline.ts')
+  const { dragView } = await import('../src/chart/navigation.ts')
+  const data = getBars(samsung)
+  const size = { width: 800, height: 600 },
+    view = { count: 120, offset: 0 }
+  const initial = geometry(size, data, [], view, { interval: '일' })
+  const pan = (g, by) =>
+    dragView(
+      { origin: { x: 220, y: 180 }, geometry: g, kind: 'pan' },
+      { x: 220 + by * g.step, y: 180 },
+      data.length,
+    )
+  const moved = pan(initial, -20)
+  const g = geometry(size, data, [], moved, {
+    interval: '일',
+    display: { ...standard, ...moved.display },
+  })
+  const point = g.unproject({ x: g.x(data.length + 5), y: 227 })
+  assert.equal(point.time, Date.UTC(2026, 11, 8))
+  assert.equal(g.bars.length, data.length)
+  assert.ok(Math.abs(g.project(point).x - g.x(data.length + 5)) < 0.00001)
+  const restored = pan(g, 20)
+  assert.equal(restored.count, view.count)
+  assert.equal(restored.offset, 0)
+  assert.ok(Math.abs(restored.display.padding - standard.padding) < 0.00001)
+  assert.equal(nextTime(Date.UTC(2026, 10, 27, 6, 25), '5분'), Date.UTC(2026, 10, 30))
+  assert.equal(nextTime(Date.UTC(2026, 10, 30), '주'), Date.UTC(2026, 11, 7))
+})

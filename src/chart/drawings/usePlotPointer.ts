@@ -206,7 +206,7 @@ export function usePlotPointer({ g, d, menu, changeView, analyze }: Props) {
     }
     const pos = location(e)
     if (pos.y > g.priceBottom || pos.x > g.plotWidth) return
-    menu({ x: e.clientX, y: e.clientY, point: g.unproject(pos, snap), index: g.indexAt(pos.x) })
+    menu({ x: e.clientX, y: e.clientY, point: g.unproject(pos, snap), index: g.timeIndexAt(pos.x) })
   }
   const movable =
     tool === 'cursor' &&

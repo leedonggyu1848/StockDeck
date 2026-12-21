@@ -1,3 +1,4 @@
+import { timeline } from './timeline.ts'
 import type { Rule } from './analysis/rules.ts'
 import type { ChartEvent } from './events/events.ts'
 import { standard, type Display } from './options.ts'
@@ -24,7 +25,7 @@ export function zoom(view: Viewport, total: number, factor: number, anchor: numb
 }
 
 // 시간, 가격으로 저장된 도형의 위치를 매번 현재 축에 투영한다.
-export function barIndex(bars: readonly Bar[], time: number) {
+export function barIndex(bars: readonly Pick<Bar, 'time'>[], time: number) {
   let lo = 0,
     hi = bars.length
   while (lo < hi) {
@@ -35,7 +36,7 @@ export function barIndex(bars: readonly Bar[], time: number) {
   return Math.min(lo, bars.length - 1)
 }
 
-export function indexForTime(bars: readonly Bar[], time: number, interval: Interval) {
+export function indexForTime(bars: readonly Pick<Bar, 'time'>[], time: number, interval: Interval) {
   const i = barIndex(bars, time)
   const period = bucket(time, interval)
   const previous = bars[i - 1],
@@ -128,15 +129,19 @@ export function geometry(
   const priceAt = (pixel: number) => inverse(upper - ((pixel - priceTop) * span) / plotPixels)
   const indexAt = (pixel: number) =>
     clamp(start + Math.floor(pixel / step), start, start + count - 1)
+  const stamps = options.interval ? timeline(bars, options.interval) : bars
+  const timeIndexAt = (pixel: number) =>
+    clamp(start + Math.floor(pixel / step), start, stamps.length - 1)
   const project = (point: Point) => ({
     x: x(
-      (options.interval ? indexForTime(bars, point.time, options.interval) : null) ??
-        barIndex(bars, point.time),
+      (options.interval ? indexForTime(stamps, point.time, options.interval) : null) ??
+        barIndex(stamps, point.time),
     ),
     y: y(point.price),
   })
   function unproject({ x, y }: Location, snap = false): Point {
-    const bar = bars[indexAt(x)]
+    const i = timeIndexAt(clamp(x, 0, plotWidth))
+    const bar = i < start + count ? bars[i] : undefined
     const price = priceAt(clamp(y, 0, priceBottom))
     const nearest =
       bar && snap
@@ -144,7 +149,7 @@ export function geometry(
             Math.abs(next - price) < Math.abs(best - price) ? next : best,
           )
         : price
-    return { time: bar?.time ?? 0, price: Math.max(1, Math.round(nearest)) }
+    return { time: stamps[i]?.time ?? 0, price: Math.max(1, Math.round(nearest)) }
   }
   return {
     width,
@@ -168,6 +173,8 @@ export function geometry(
     y,
     priceAt,
     indexAt,
+    timeIndexAt,
+    stamps,
     project,
     unproject,
     min,

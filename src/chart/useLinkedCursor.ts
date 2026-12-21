@@ -35,7 +35,7 @@ export function useLinkedCursor(
   }, [id, group])
   useEffect(() => {
     if (!group) return
-    const bar = local && g.bars[g.indexAt(local.x)]
+    const bar = local && g.stamps[g.timeIndexAt(local.x)]
     const sample =
       local && bar && local.x <= g.plotWidth && local.y <= g.plotHeight
         ? {
@@ -48,8 +48,8 @@ export function useLinkedCursor(
     send({ group, id, sample })
   }, [g, local, group, id, code])
   if (local || !remote || !group) return local
-  const i = indexForTime(g.bars, remote.time, interval)
-  if (i === null || i < g.start || i >= g.start + g.count) return null
+  const i = indexForTime(g.stamps, remote.time, interval)
+  if (i === null || i < g.start || g.x(i) > g.plotWidth) return null
   const y =
     remote.code === code && remote.price !== null
       ? g.y(remote.price)

@@ -19,8 +19,16 @@ export function dragView(
   if (kind === 'time') return zoom(g, total, Math.exp(dx / 230), 1)
   if (kind === 'price') return { display: { yZoom: clamp(yZoom * Math.exp(-dy / 160), 0.2, 8) } }
   const movement = Math.round(dx / g.step)
-  const offset = g.offset + movement
-  const space = clamp(padding + (Math.max(0, -offset) * g.step) / g.plotWidth, 0, 0.6)
+  const fraction = g.step / g.plotWidth
+  const overflow = g.offset + movement
+  const margin = padding - standard.padding
+  // 최신 봉을 넘겨 끌어 만든 공간은 반대 방향으로 끌면 먼저 줄어든다.
+  const recover =
+    g.offset === 0 && movement > 0 && margin > 0
+      ? Math.min(movement, Math.round(margin / fraction))
+      : 0
+  const offset = overflow - recover
+  const space = clamp(padding + (Math.max(0, -overflow) - recover) * fraction, 0, 0.6)
   const count = Math.round(((1 - space) * g.plotWidth) / g.step)
   return {
     ...viewport({ offset, count }, total),

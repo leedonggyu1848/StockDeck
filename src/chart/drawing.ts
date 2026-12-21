@@ -29,8 +29,8 @@ export function paintOverlay(canvas: HTMLCanvasElement, g: Geometry, p: Palette,
     line(c, '#9979ff', to, 0, to, g.plotHeight)
   }
   if (!cursor || cursor.x > g.plotWidth || cursor.y > g.plotHeight) return
-  const i = g.indexAt(cursor.x),
-    bar = g.visible[i - g.start]
+  const i = g.timeIndexAt(cursor.x),
+    bar = g.stamps[i]
   if (!bar) return
   const x = g.x(i)
   c.setLineDash([4, 4])

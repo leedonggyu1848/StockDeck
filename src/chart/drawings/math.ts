@@ -32,13 +32,16 @@ export function regression(bars: readonly Bar[], first: number, last: number) {
 }
 export function duration(from: number, to: number) {
   const ms = Math.abs(to - from)
-  if (ms >= dayMs)
-    return (
-      Math.floor(ms / dayMs) +
-      '일 ' +
-      (ms % dayMs ? Math.floor((ms % dayMs) / minuteMs / 60) + '시간' : '')
-    )
-  return Math.round(ms / minuteMs) + '분'
+  const days = Math.floor(ms / dayMs),
+    hours = Math.floor((ms % dayMs) / minuteMs / 60),
+    minutes = Math.round(ms / minuteMs) % 60
+  return [
+    days ? days + '일' : '',
+    hours ? hours + '시간' : '',
+    minutes || !ms ? minutes + '분' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
 export type Handle = number | 'stop' | 'body'
@@ -55,7 +58,7 @@ export function handles(g: Geometry, d: Drawing): { point: Location; handle: Han
   return result
 }
 export function translate(
-  bars: readonly Bar[],
+  bars: readonly Pick<Bar, 'time'>[],
   d: Drawing,
   delta: number,
   change: number,
@@ -86,7 +89,7 @@ export function moveDrawing(
     const steps = Math.round((position.x - origin.x) / g.step)
     const price = Math.round(g.priceAt(position.y) - g.priceAt(origin.y))
     return translate(
-      g.bars,
+      g.stamps,
       d,
       steps,
       snap && anchorCount(d.kind) === 1 ? p.price - d.start.price : price,

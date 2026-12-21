@@ -206,6 +206,7 @@ function ChartContent({
       {context && (
         <ContextMenu target={context} controls={controls} close={() => menu(null)}>
           <button
+            disabled={context.index >= bars.length}
             className="menu-item"
             onClick={() => {
               events.create(context.point.time)
@@ -226,6 +227,7 @@ function ChartContent({
             보이는 구간 분석
           </button>
           <button
+            disabled={context.index >= bars.length - view.offset}
             className="menu-item"
             onClick={() => {
               analyze(context.index, bars.length - 1 - view.offset)
@@ -236,6 +238,7 @@ function ChartContent({
             여기부터 마지막 봉까지 분석
           </button>
           <button
+            disabled={context.index >= bars.length}
             className="menu-item"
             onClick={() => {
               jump(context.point.time)
@@ -252,6 +255,15 @@ function ChartContent({
             }}
           >
             <Icon name="horizontal" />이 가격에 수평선
+          </button>
+          <button
+            className="menu-item"
+            onClick={() => {
+              d.save(d.create('vertical', context.point))
+              menu(null)
+            }}
+          >
+            <Icon name="time" />이 날짜에 수직선
           </button>
         </ContextMenu>
       )}

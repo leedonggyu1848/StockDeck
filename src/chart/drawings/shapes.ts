@@ -26,6 +26,8 @@ export function shapes(g: Geometry, d: Drawing) {
     output.push({ kind: 'path', points: [from, to] })
   }
   function caption(x: number, y: number, label: string, tone?: 'good' | 'bad' | 'plain') {
+    if (d.kind !== 'horizontal' && pts.every((p) => p.x < 0) && !d.right) return
+    if (pts.every((p) => p.x > g.plotWidth) && !d.left && d.kind !== 'horizontal') return
     const width = Math.max(
       18,
       Math.min(

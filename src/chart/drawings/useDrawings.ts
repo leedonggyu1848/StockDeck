@@ -1,3 +1,4 @@
+import { timeline } from '../timeline.ts'
 import { useMemo, useState, type KeyboardEvent } from 'react'
 import type { Bar } from '../../market/series.ts'
 import type { ChartState, DrawingPrefs } from '../model.ts'
@@ -119,7 +120,7 @@ export function useDrawings(
   function duplicate(source: Lines = selected) {
     if (!source.length) return
     const copy = source.map((d) => ({
-      ...translate(bars, d, 3, Math.max(1, Math.round(d.start.price * 0.01))),
+      ...translate(timeline(bars, interval), d, 3, Math.max(1, Math.round(d.start.price * 0.01))),
       id: crypto.randomUUID(),
       code: stock.code,
       interval,
