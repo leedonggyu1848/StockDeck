@@ -60,7 +60,7 @@ function prices(c: Pen, g: Geometry, p: Palette) {
   }
   c.save()
   clip(c, g.plotWidth, 0, g.priceBottom)
-  paintMarks(c, g, true)
+  paintMarks(c, g, true, p.markFont)
   const type = g.display.type
   if (type === '선' || type === '영역') {
     const shade = c.createLinearGradient(0, g.priceTop, 0, g.priceBottom)
@@ -112,7 +112,7 @@ function prices(c: Pen, g: Geometry, p: Palette) {
     path(c, g, other.prices, { ...stroke(other.color), width: 1.9 }, (v) =>
       g.y(v * (other.factor ?? 1)),
     )
-  paintMarks(c, g, false)
+  paintMarks(c, g, false, p.markFont)
   const color = latest.close >= latest.open ? p.red : p.blue
   const y = g.y(latest.close)
   if (g.display.lastPrice) {
@@ -133,7 +133,7 @@ function prices(c: Pen, g: Geometry, p: Palette) {
 }
 
 export function paintChart(canvas: HTMLCanvasElement, g: Geometry, interval: Interval, p: Palette) {
-  const c = context(canvas, g)
+  const c = context(canvas, g, p)
   c.fillStyle = p.panel
   c.fillRect(0, 0, g.width, g.height)
   drawDates(c, g, p, interval)

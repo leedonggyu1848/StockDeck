@@ -1,20 +1,10 @@
+import { reportColor as color } from '../ui/tokens/series.ts'
 import { useRef, useState } from 'react'
 import { download } from '../chart/export.ts'
-import { IconButton } from '../ui/Icon.tsx'
+import { Button, IconButton } from '@/ui'
 import type { Plot } from './protocol.ts'
 import { png } from './export.ts'
 
-const palette = [
-  '#9171f7',
-  '#18b9a7',
-  '#e9a43a',
-  '#ef627a',
-  '#5499f5',
-  '#cb76d4',
-  '#79b846',
-  '#e58447',
-]
-const color = (i: number) => palette[i] ?? 'hsl(' + ((i * 137) % 360) + ' 60% 53%)'
 const number = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 4 })
 const axis = new Intl.NumberFormat('ko-KR', { notation: 'compact', maximumFractionDigits: 2 })
 
@@ -200,9 +190,9 @@ export function PlotView({ plot, showTable }: { plot: Plot; showTable: () => voi
       <div className="row ai-caption">
         <strong>{plot.title}</strong>
         <small>{plot.unit}</small>
-        <button className="push" onClick={showTable}>
+        <Button className="push" onClick={showTable}>
           표
-        </button>
+        </Button>
         <IconButton label="그래프 PNG 저장" icon="camera" size={15} onClick={() => void save()} />
       </div>
       <svg
@@ -254,9 +244,9 @@ export function PlotView({ plot, showTable }: { plot: Plot; showTable: () => voi
             </>
           )
           return pie ? (
-            <button key={i} aria-pressed={index === i} onClick={() => setIndex(i)}>
+            <Button key={i} aria-pressed={index === i} onClick={() => setIndex(i)}>
               {item}
-            </button>
+            </Button>
           ) : (
             <span key={i}>{item}</span>
           )

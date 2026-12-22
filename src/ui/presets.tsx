@@ -1,7 +1,9 @@
+import { Input } from './components/Fields.tsx'
+import { FormStack } from './components/Layout.tsx'
+import { Button, MenuItem, IconButton } from './components/Button.tsx'
 import { localKey } from '../market/mode.ts'
 import { useEffect, useState } from 'react'
 import { isRecord } from '../validation.ts'
-import { IconButton } from './Icon.tsx'
 
 const changed = 'stockdeck:storage'
 function read(key: string) {
@@ -79,7 +81,7 @@ export function Presets<T>({
   const title = name.trim()
   const duplicate = list.some((v) => v.name === title)
   return (
-    <div className="form-stack">
+    <FormStack>
       <form
         className="row"
         onSubmit={(e) => {
@@ -89,7 +91,7 @@ export function Presets<T>({
           setName('')
         }}
       >
-        <input
+        <Input
           className="flex-input"
           maxLength={42}
           placeholder={label + ' 이름'}
@@ -97,9 +99,9 @@ export function Presets<T>({
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
-        <button className="primary" disabled={!title}>
+        <Button variant="primary" type="submit" disabled={!title}>
           {duplicate ? '덮어쓰기' : '저장'}
-        </button>
+        </Button>
       </form>
       {error && (
         <small role="alert" className="up">
@@ -109,9 +111,7 @@ export function Presets<T>({
       <div>
         {list.map((entry) => (
           <div key={entry.name} className="row">
-            <button className="menu-item" onClick={() => apply(entry.data)}>
-              {entry.name}
-            </button>
+            <MenuItem onClick={() => apply(entry.data)}>{entry.name}</MenuItem>
             <IconButton
               icon="trash"
               label={entry.name + ' 삭제'}
@@ -125,12 +125,12 @@ export function Presets<T>({
         <div>
           <div className="menu-label">기본 제공</div>
           {defaults.map((entry) => (
-            <button key={entry.name} className="menu-item" onClick={() => apply(entry.data)}>
+            <MenuItem key={entry.name} onClick={() => apply(entry.data)}>
               {entry.name}
-            </button>
+            </MenuItem>
           ))}
         </div>
       )}
-    </div>
+    </FormStack>
   )
 }

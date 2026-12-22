@@ -1,7 +1,6 @@
 import { message } from '../market/api.ts'
 import { useEffect, useState } from 'react'
-import { Icon, IconButton } from '../ui/Icon.tsx'
-import { Popover } from '../ui/Popover.tsx'
+import { IconButton, MenuItem, Icon, Popover } from '@/ui'
 import type { ModelChoice, ModelList } from './protocol.ts'
 import { listModels } from './reply.ts'
 
@@ -53,16 +52,16 @@ function Options({ provider, selected, choose }: Props) {
             <p role="status">이전에 선택한 모델이 목록에 없어요. 다시 선택하세요.</p>
           )}
           {models.map(({ id, name }) => (
-            <button
+            <MenuItem
               key={id}
-              className="menu-item"
+
               title={id}
               aria-pressed={selected === id}
               onClick={() => choose({ provider, id })}
             >
               <span>{name}</span>
               {selected === id && <Icon name="check" size={15} />}
-            </button>
+            </MenuItem>
           ))}
           {provider === 'openai' && <p>OpenAI API 사용량은 별도 과금돼요.</p>}
         </>

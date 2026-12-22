@@ -1,6 +1,22 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "react", "import", "jsx-a11y", "promise", "node", "oxc", "unicorn"],
+  "settings": {
+    "jsx-a11y": {
+      "components": {
+        "Button": "button",
+        "IconButton": "button",
+        "MenuItem": "button",
+        "CheckItem": "button",
+        "Input": "input",
+        "Checkbox": "input",
+        "Select": "select",
+        "Textarea": "textarea",
+        "Table": "table",
+        "Form": "form"
+      }
+    }
+  },
   "categories": {
     "correctness": "error"
   },
@@ -72,6 +88,7 @@
     "import/no-duplicates": "error",
     "import/no-mutable-exports": "error",
     "import/no-self-import": "error",
+    "jsx-a11y/control-has-associated-label": ["error", { "labelAttributes": ["label"] }],
     "jsx-a11y/no-noninteractive-tabindex": [
       "error",
       {

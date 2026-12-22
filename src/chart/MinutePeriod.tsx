@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { firstMinuteDay, recentMinutes, today } from '../market/data.ts'
 import { dayMs } from '../market/series.ts'
 import type { Bounds } from '../market/api.ts'
-import { Dialog } from '../ui/Dialog.tsx'
+import { Button, Input, Form, FormActions, Dialog } from '@/ui'
 import { isoDay } from './ChartSettings.tsx'
 
 type Props = { period?: Bounds; select: (period: Bounds | undefined) => void }
@@ -14,7 +14,7 @@ export function MinutePeriod({ period, select }: Props) {
   const days = Math.floor((Date.parse(to) - Date.parse(from)) / dayMs) + 1
   return (
     <>
-      <button
+      <Button
         aria-label="분봉 조회 기간"
         title="분봉 조회 기간"
         className="minute-period"
@@ -25,11 +25,10 @@ export function MinutePeriod({ period, select }: Props) {
         }}
       >
         기간
-      </button>
+      </Button>
       {open && (
         <Dialog title="분봉 조회 기간" close={() => setOpen(false)}>
-          <form
-            className="form-stack"
+          <Form
             onSubmit={(e) => {
               e.preventDefault()
               const oldest = Date.parse(from),
@@ -46,8 +45,7 @@ export function MinutePeriod({ period, select }: Props) {
           >
             <div className="dialog-tabs">
               {[7, 30, 90, 365].map((n) => (
-                <button
-                  type="button"
+                <Button
                   key={n}
                   aria-pressed={days === n && to === isoDay(today)}
                   onClick={() => {
@@ -56,44 +54,38 @@ export function MinutePeriod({ period, select }: Props) {
                   }}
                 >
                   최근 {n}일
-                </button>
+                </Button>
               ))}
             </div>
-            <label className="field">
-              시작일
-              <input
-                type="date"
-                required
-                min={isoDay(firstMinuteDay)}
-                max={to || isoDay(today)}
-                value={from}
-                onChange={(e) => setFrom(e.target.value)}
-              />
-            </label>
-            <label className="field">
-              종료일
-              <input
-                type="date"
-                required
-                min={from || isoDay(firstMinuteDay)}
-                max={isoDay(today)}
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-              />
-            </label>
+            <Input
+              label="시작일"
+              type="date"
+              required
+              min={isoDay(firstMinuteDay)}
+              max={to || isoDay(today)}
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+            />
+            <Input
+              label="종료일"
+              type="date"
+              required
+              min={from || isoDay(firstMinuteDay)}
+              max={isoDay(today)}
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+            />
             <small>
               토스증권의 국내 1분봉으로 계산해요. NXT 장전·장후 체결을 포함하고 거래량이 0인 봉은
               제외해요. 긴 기간은 처음 조회할 때 시간이 걸려요.
             </small>
-            <div className="form-actions">
-              <button type="button" onClick={() => setOpen(false)}>
-                취소
-              </button>
-              <button type="submit" className="primary">
+            <FormActions>
+              <Button onClick={() => setOpen(false)}>취소</Button>
+              <Button variant="primary" type="submit">
                 분봉 불러오기
-              </button>
-            </div>
-          </form>
+              </Button>
+            </FormActions>
+          </Form>
         </Dialog>
       )}
     </>

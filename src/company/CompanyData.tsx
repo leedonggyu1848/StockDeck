@@ -1,3 +1,4 @@
+import { Button } from '@/ui'
 import { Statements } from './Statements.tsx'
 import { OrderBook } from './OrderBook.tsx'
 import { useResource, type StockData } from '../market/useData.ts'
@@ -105,7 +106,7 @@ function ListingDetails({ code }: { code: string }) {
       <p>
         {error ? (
           <>
-            {error} <button onClick={retry}>다시 시도</button>
+            {error} <Button onClick={retry}>다시 시도</Button>
           </>
         ) : (
           '상장 정보 조회 중…'

@@ -3,8 +3,17 @@ import { live } from '../market/mode.ts'
 import { useState } from 'react'
 import { day } from '../market/format.ts'
 import { resolvePriceBasis, toPricingParams, type Bar } from '../market/series.ts'
-import { Dialog } from '../ui/Dialog.tsx'
-import { Presets } from '../ui/presets.tsx'
+import {
+  Button,
+  Checkbox,
+  Input,
+  Select,
+  Form,
+  FormActions,
+  Segmented,
+  Dialog,
+  Presets,
+} from '@/ui'
 import { findListing } from '../market/catalog.ts'
 import { isRecord } from '../validation.ts'
 import { palette } from './canvas.ts'
@@ -25,8 +34,7 @@ export function ChartSettings({ chart, save, close }: SettingsProps) {
   const p = palette()
   return (
     <Dialog title="차트 설정" close={close}>
-      <form
-        className="form-stack"
+      <Form
         onSubmit={(e) => {
           e.preventDefault()
           save(draft)
@@ -35,58 +43,43 @@ export function ChartSettings({ chart, save, close }: SettingsProps) {
       >
         <div className="field">
           차트 유형
-          <div className="dialog-tabs">
-            {chartTypes.map((type) => (
-              <button
-                key={type}
-                type="button"
-                aria-pressed={draft.type === type}
-                onClick={() => setDraft({ ...draft, type })}
-              >
-                {type}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="차트 유형"
+            options={chartTypes}
+            value={draft.type}
+            onChange={(type) => setDraft({ ...draft, type })}
+          />
         </div>
         <div className="field">
           가격 축
-          <div className="dialog-tabs">
-            {scales.map((scale) => (
-              <button
-                key={scale}
-                type="button"
-                aria-pressed={draft.scale === scale}
-                onClick={() => setDraft({ ...draft, scale })}
-              >
-                {scale}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="가격 축"
+            options={scales}
+            value={draft.scale}
+            onChange={(scale) => setDraft({ ...draft, scale })}
+          />
         </div>
         {live && hasToss && (
-          <label className="field">
-            시세 기준
-            <select
-              value={resolvePriceBasis(chart.interval, draft)}
-              onChange={(e) => {
-                const option = options.find(({ basis }) => basis === e.target.value)
-                if (option) setDraft({ ...draft, ...toPricingParams(option.basis) })
-              }}
-            >
-              {options.map(({ basis, label }) => (
-                <option key={basis} value={basis}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            label="시세 기준"
+            value={resolvePriceBasis(chart.interval, draft)}
+            onChange={(e) => {
+              const option = options.find(({ basis }) => basis === e.target.value)
+              if (option) setDraft({ ...draft, ...toPricingParams(option.basis) })
+            }}
+          >
+            {options.map(({ basis, label }) => (
+              <option key={basis} value={basis}>
+                {label}
+              </option>
+            ))}
+          </Select>
         )}
         {live && !hasToss && <small>KRX 비수정 주가예요. 분할·배당락이 그대로 반영돼요.</small>}
         {!live && (
           <label className="field">
             분할·배당 반영 수정주가
-            <input
-              type="checkbox"
+            <Checkbox
               checked={draft.adjusted}
               onChange={(e) => setDraft({ ...draft, adjusted: e.target.checked })}
             />
@@ -107,20 +100,19 @@ export function ChartSettings({ chart, save, close }: SettingsProps) {
           ).map(([key, title, color]) => (
             <label className="row" key={key}>
               {title}
-              <input
+              <Input
                 type="color"
                 value={draft[key] || color}
                 onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
               />
             </label>
           ))}
-          <button
-            type="button"
+          <Button
             className="push"
             onClick={() => setDraft({ ...draft, background: '', rising: '', falling: '' })}
           >
             테마 색상
-          </button>
+          </Button>
         </div>
         <label className="field">
           오른쪽 여백 {Math.round(draft.padding * 100)}%
@@ -143,8 +135,7 @@ export function ChartSettings({ chart, save, close }: SettingsProps) {
             ] as const
           ).map(([key, title]) => (
             <label className="row" key={key}>
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={draft[key]}
                 onChange={(e) => setDraft({ ...draft, [key]: e.target.checked })}
               />
@@ -152,21 +143,16 @@ export function ChartSettings({ chart, save, close }: SettingsProps) {
             </label>
           ))}
         </div>
-        <div className="form-actions">
-          <button
-            type="button"
-            onClick={() => setDraft({ ...defaultDisplay(chart.stock), unified: undefined })}
-          >
+        <FormActions>
+          <Button onClick={() => setDraft({ ...defaultDisplay(chart.stock), unified: undefined })}>
             기본값
-          </button>
-          <button type="button" onClick={close}>
-            취소
-          </button>
-          <button type="submit" className="primary">
+          </Button>
+          <Button onClick={close}>취소</Button>
+          <Button variant="primary" type="submit">
             적용
-          </button>
-        </div>
-      </form>
+          </Button>
+        </FormActions>
+      </Form>
     </Dialog>
   )
 }
@@ -183,34 +169,31 @@ export function JumpDate({ bars, time, jump, close }: DateProps) {
     max = isoDay(bars.at(-1)?.time ?? 0)
   return (
     <Dialog title="날짜로 이동" close={close}>
-      <form
-        className="form-stack"
+      <Form
         onSubmit={(e) => {
           e.preventDefault()
           jump(Date.parse(value))
           close()
         }}
       >
-        <label className="field">
-          이동할 날짜
-          <input
-            type="date"
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            min={min}
-            max={max}
-            required
-          />
-        </label>
+        <Input
+          label="이동할 날짜"
+          type="date"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          min={min}
+          max={max}
+          required
+        />
         <small>
           {min} ~ {max} 구간에서 선택하세요. 해당 날짜에 봉이 없으면 다음 봉으로 이동해요.
         </small>
-        <div className="form-actions">
-          <button type="submit" className="primary">
+        <FormActions>
+          <Button variant="primary" type="submit">
             이동
-          </button>
-        </div>
-      </form>
+          </Button>
+        </FormActions>
+      </Form>
     </Dialog>
   )
 }

@@ -1,3 +1,4 @@
+import { Button, Table } from '@/ui'
 import { useState } from 'react'
 import type { InvestorRankings } from '../market/api.ts'
 import { findListing, type Listing } from '../market/catalog.ts'
@@ -22,7 +23,7 @@ export function Rankings({ data, stock, openChart }: Props) {
           {stock.name} 수급 순위 <small>토스증권 · 억 원</small>
         </h3>
         <div className="investor-table">
-          <table aria-label="현재 종목 투자자별 금액 순위">
+          <Table aria-label="현재 종목 투자자별 금액 순위">
             <thead>
               <tr>
                 <th>투자자</th>
@@ -50,7 +51,7 @@ export function Rankings({ data, stock, openChart }: Props) {
                 )
               })}
             </tbody>
-          </table>
+          </Table>
         </div>
         <small>
           KRX·NXT 통합 금액 기준으로 순매수·순매도 각각 상위 100개까지 받아요. 순위에 없거나
@@ -64,23 +65,23 @@ export function Rankings({ data, stock, openChart }: Props) {
         </h3>
         <div className="row wrap period-switch">
           {investors.map(([key, label]) => (
-            <button key={key} aria-pressed={key === group} onClick={() => setGroup(key)}>
+            <Button key={key} aria-pressed={key === group} onClick={() => setGroup(key)}>
               {label}
-            </button>
+            </Button>
           ))}
-          <button className="push" aria-pressed={buy} onClick={() => setBuy(true)}>
+          <Button className="push" aria-pressed={buy} onClick={() => setBuy(true)}>
             순매수
-          </button>
-          <button aria-pressed={!buy} onClick={() => setBuy(false)}>
+          </Button>
+          <Button aria-pressed={!buy} onClick={() => setBuy(false)}>
             순매도
-          </button>
+          </Button>
         </div>
         <small>
           ETF를 포함한 원래 순위 중 KRX 일봉을 저장한 종목만 보여요. 종목명을 누르면 차트가 열려요.
         </small>
         {available.length ? (
           <div className="investor-table">
-            <table aria-label="국내 주식 금액 순위" className="ranking-table">
+            <Table aria-label="국내 주식 금액 순위" className="ranking-table">
               <thead>
                 <tr>
                   <th>순위</th>
@@ -93,12 +94,12 @@ export function Rankings({ data, stock, openChart }: Props) {
                   <tr key={listing.code} aria-current={listing.code === stock.code}>
                     <th scope="row">{row.rank}</th>
                     <td>
-                      <button
+                      <Button
                         onClick={() => openChart(listing)}
                         aria-label={listing.name + ' 차트 열기'}
                       >
                         {listing.name}
-                      </button>
+                      </Button>
                     </td>
                     <td className={buy ? 'up' : 'down'}>
                       {amountInEok(Number(row.amount), false)}
@@ -106,7 +107,7 @@ export function Rankings({ data, stock, openChart }: Props) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         ) : (
           <p>표시할 순위가 없어요.</p>

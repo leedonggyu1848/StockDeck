@@ -1,0 +1,28 @@
+.tab-list {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  gap: 4%;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.tab-list button {
+  flex-shrink: 0;
+  border-radius: 0;
+  padding: var(--space-7) var(--space-1);
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  font-size: var(--font-sm);
+}
+.tab-list button[aria-selected='true'] {
+  color: var(--text);
+  border-color: var(--edge);
+  font-weight: var(--weight-semibold);
+}
+.dialog-tabs {
+  display: flex;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+.dialog-tabs button {
+  font-size: var(--font-sm);
+}

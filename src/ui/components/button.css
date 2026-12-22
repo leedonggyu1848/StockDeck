@@ -1,0 +1,93 @@
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  padding: var(--space-6) var(--space-9);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  white-space: nowrap;
+  color: var(--dim);
+  font-weight: var(--weight-medium);
+  user-select: none;
+}
+button:hover:enabled,
+button[aria-expanded='true'] {
+  color: var(--text);
+  background: var(--hover);
+}
+button:disabled {
+  opacity: 0.36;
+  cursor: default;
+}
+button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--tint);
+}
+button.primary {
+  background: var(--solid);
+  color: var(--on-solid);
+  font-weight: var(--weight-semibold);
+}
+button.primary:hover:enabled {
+  background: var(--solid-hover);
+  color: var(--on-solid);
+}
+.icon-btn {
+  width: var(--control-height);
+  height: var(--control-height);
+  flex: none;
+  padding: 0;
+  color: var(--muted);
+}
+.menu-label {
+  color: var(--muted);
+  padding: var(--space-7) var(--space-9);
+  font-size: var(--font-xs);
+  font-weight: var(--weight-semibold);
+}
+.menu-item {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  padding: var(--space-9) var(--space-10);
+  gap: var(--space-10);
+}
+.menu-item svg {
+  color: var(--muted);
+}
+.menu-item:hover svg {
+  color: var(--accent);
+}
+.tick {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-chip);
+  border: 1px solid var(--muted);
+}
+[aria-checked='true'] .tick {
+  background: var(--solid);
+  border-color: var(--solid);
+  color: var(--on-solid);
+}
+button.secondary {
+  background: var(--field);
+  border: 1px solid var(--border);
+}
+button.danger {
+  color: var(--red);
+}
+button.danger:hover:enabled {
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 12%, transparent);
+}
+button.button-sm {
+  font-size: var(--font-sm);
+  padding: var(--space-4) var(--space-7);
+}
+button.button-lg {
+  font-size: var(--font-lg);
+  padding: var(--space-8) var(--space-14);
+}

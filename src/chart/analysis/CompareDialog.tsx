@@ -6,8 +6,7 @@ import { useMemo, useState } from 'react'
 import { findListing, searchStocks } from '../../market/catalog.ts'
 import { clock, day, percent, tone } from '../../market/format.ts'
 import { isIntraday, kstOffset, type Bar } from '../../market/series.ts'
-import { Dialog } from '../../ui/Dialog.tsx'
-import { IconButton } from '../../ui/Icon.tsx'
+import { Button, IconButton, Input, Select, FormStack, FormActions, Table, Dialog } from '@/ui'
 import { barIndex, viewport } from '../geometry.ts'
 import { isoDay } from '../ChartSettings.tsx'
 import type { ChartState } from '../model.ts'
@@ -111,25 +110,25 @@ export function CompareDialog({ chart, bars, value, change, close }: Props) {
   }
   return (
     <Dialog title={stock.name + ' 종목 비교'} close={close} wide>
-      <div className="form-stack">
+      <FormStack>
         <div className="row wrap">
           {markets
             .filter((code) => !live || code !== 'sector')
             .map((code) => (
-              <button key={code} aria-pressed={active.includes(code)} onClick={() => toggle(code)}>
+              <Button key={code} aria-pressed={active.includes(code)} onClick={() => toggle(code)}>
                 {code === 'sector'
                   ? stock.sector + ' 업종'
                   : code + (live ? (hasToss ? ' 지수' : ' 동일가중') : '')}
-              </button>
+              </Button>
             ))}
-          <button className="push" onClick={() => change(noCompare)}>
+          <Button className="push" onClick={() => change(noCompare)}>
             비교 초기화
-          </button>
+          </Button>
         </div>
         {live && hasToss && !intraday && (
           <SectorPicker active={active} toggle={toggle} stock={stock.code} />
         )}
-        <input
+        <Input
           aria-label="비교 종목 검색"
           type="search"
           placeholder="이름, 초성 또는 코드 검색"
@@ -141,13 +140,13 @@ export function CompareDialog({ chart, bars, value, change, close }: Props) {
             .filter((s) => s !== stock)
             .slice(0, 40)
             .map((s) => (
-              <button
+              <Button
                 key={s.code}
                 aria-pressed={active.includes(s.code)}
                 onClick={() => toggle(s.code)}
               >
                 {s.name}
-              </button>
+              </Button>
             ))}
         </div>
         {live && (
@@ -155,21 +154,21 @@ export function CompareDialog({ chart, bars, value, change, close }: Props) {
             {active.map(
               (code) =>
                 findListing(code) && (
-                  <button key={code} aria-pressed="true" onClick={() => toggle(code)}>
+                  <Button key={code} aria-pressed="true" onClick={() => toggle(code)}>
                     {findListing(code)?.name} ×
-                  </button>
+                  </Button>
                 ),
             )}
             {value.prices.loading && <small>비교 시세를 불러오고 있어요…</small>}
             {value.prices.error && (
-              <button onClick={value.prices.retry}>{value.prices.error} 다시 시도</button>
+              <Button onClick={value.prices.retry}>{value.prices.error} 다시 시도</Button>
             )}
           </div>
         )}
         <div className="row wrap">
           <label className="row">
             기준일
-            <input
+            <Input
               type={intraday ? 'datetime-local' : 'date'}
               min={inputTime(bars[0]?.time ?? 0)}
               max={inputTime(last)}
@@ -180,12 +179,12 @@ export function CompareDialog({ chart, bars, value, change, close }: Props) {
               }}
             />
           </label>
-          <button
+          <Button
             aria-pressed={compare.anchor === null}
             onClick={() => change({ ...compare, anchor: null })}
           >
             첫 표시 봉
-          </button>
+          </Button>
           <small className="push">
             {day(last)} {intraday && clock(last) + ' 봉'} 종가까지
           </small>
@@ -201,7 +200,7 @@ export function CompareDialog({ chart, bars, value, change, close }: Props) {
         )}
         {lines.length > 0 && (
           <div className="compare-table">
-            <table>
+            <Table variant="compact">
               <thead>
                 <tr>
                   {[
@@ -254,7 +253,7 @@ export function CompareDialog({ chart, bars, value, change, close }: Props) {
                   )
                 })}
               </tbody>
-            </table>
+            </Table>
           </div>
         )}
         <small>
@@ -272,12 +271,12 @@ export function CompareDialog({ chart, bars, value, change, close }: Props) {
           {data[0]?.name ?? stock.market + (live ? (hasToss ? ' 지수' : ' 동일가중') : '')} 기준으로
           계산해요.
         </small>
-        <div className="form-actions">
-          <button className="primary" onClick={close}>
+        <FormActions>
+          <Button variant="primary" onClick={close}>
             차트 보기
-          </button>
-        </div>
-      </div>
+          </Button>
+        </FormActions>
+      </FormStack>
     </Dialog>
   )
 }
@@ -296,7 +295,7 @@ function SectorPicker({
   return (
     <div className="sector-picker">
       <div className="row wrap">
-        <select
+        <Select
           aria-label="국내 섹터 비교"
           value=""
           disabled={!data}
@@ -320,14 +319,14 @@ function SectorPicker({
                 ))}
             </optgroup>
           ))}
-        </select>
-        {error && <button onClick={retry}>{error} · 다시 시도</button>}
+        </Select>
+        {error && <Button onClick={retry}>{error} · 다시 시도</Button>}
         {chosen.map((key) => {
           const row = sectorLine(key).read().data
           const name =
             row?.name ?? data?.find((s) => 'sector:' + s.sectorId === key)?.name ?? '섹터'
           return (
-            <button key={key} aria-pressed="true" onClick={() => toggle(key)}>
+            <Button key={key} aria-pressed="true" onClick={() => toggle(key)}>
               {name}{' '}
               {row && (
                 <>
@@ -335,7 +334,7 @@ function SectorPicker({
                 </>
               )}{' '}
               ×
-            </button>
+            </Button>
           )
         })}
       </div>

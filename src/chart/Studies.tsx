@@ -2,9 +2,18 @@ import { isStudyAvailable } from './studies/availability.ts'
 import { hasToss } from '../market/data.ts'
 import { live } from '../market/mode.ts'
 import { useState } from 'react'
-import { Icon, IconButton } from '../ui/Icon.tsx'
-import { Popover } from '../ui/Popover.tsx'
-import { Presets, useLocal } from '../ui/presets.tsx'
+import {
+  IconButton,
+  CheckItem,
+  MenuItem,
+  Input,
+  Select,
+  Segmented,
+  Icon,
+  Popover,
+  Presets,
+  useLocal,
+} from '@/ui'
 import { copyStudy, defaultStudy, readStudies, studyCaption, type Study } from './studies/config.ts'
 import { categories, definition, definitions, type StudyId } from './studies/registry.ts'
 import { StudyForm } from './studies/StudyForm.tsx'
@@ -67,8 +76,7 @@ function StudyList({ studies, change, edit }: ManageProps) {
               />
             </div>
             {s.lane !== 'price' && (
-              <select
-                className="input"
+              <Select
                 aria-label={title + ' 표시 창'}
                 value={s.lane}
                 onChange={(e) => {
@@ -83,7 +91,7 @@ function StudyList({ studies, change, edit }: ManageProps) {
                   </option>
                 ))}
                 <option value="">독립 창으로 분리</option>
-              </select>
+              </Select>
             )}
           </div>
         )
@@ -170,27 +178,25 @@ function StudyPicker({ studies, change, selectVwap }: PickerProps) {
     clean('Anchored VWAP AVWAP 앵커드 VWAP 기준점 거래량 가중평균가격').includes(clean(query))
   return (
     <>
-      <div className="dialog-tabs">
-        {['지표 찾기', '사용 중', '템플릿'].map((t) => (
-          <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
-            {t}
-            {t === '사용 중' ? ' ' + studies.length : ''}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        label="보조지표 보기"
+        options={['지표 찾기', '사용 중', '템플릿']}
+        value={tab}
+        onChange={setTab}
+        renderLabel={(item) => (item === '사용 중' ? item + ' ' + studies.length : item)}
+      />
       {tab === '지표 찾기' ? (
         <>
           <div className="row study-search">
-            <input
-              className="input flex-input"
+            <Input
+              className="flex-input"
               aria-label="지표 검색"
               type="search"
               placeholder="이름 또는 약어로 검색"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
-            <select
-              className="input"
+            <Select
               aria-label="지표 분류"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
@@ -200,7 +206,7 @@ function StudyPicker({ studies, change, selectVwap }: PickerProps) {
                   {live && !hasToss && t === '수급' ? '거래대금' : t}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           {live && hasToss && category === '수급' && (
             <small className="hint">
@@ -239,15 +245,13 @@ function StudyPicker({ studies, change, selectVwap }: PickerProps) {
                       save(starred ? stars.filter((x) => x !== def.key) : [...stars, def.key])
                     }
                   />
-                  <button
-                    role="checkbox"
-                    aria-checked={!!study}
+                  <CheckItem
+                    checked={!!study}
                     aria-label={def.name}
                     onClick={() =>
                       study ? change(studies.filter((s) => s.key !== def.key)) : add()
                     }
                   >
-                    <span className="tick">{study && <Icon name="check" size={13} />}</span>
                     <span>
                       {def.name}
                       {active.length > 1 && ' ×' + active.length}
@@ -255,7 +259,7 @@ function StudyPicker({ studies, change, selectVwap }: PickerProps) {
                         {def.symbol} {(study?.periods ?? def.defaults).join(' · ')}
                       </small>
                     </span>
-                  </button>
+                  </CheckItem>
                   <IconButton
                     label={def.name + ' 설정'}
                     icon="sliders"
@@ -266,14 +270,14 @@ function StudyPicker({ studies, change, selectVwap }: PickerProps) {
               )
             })}
             {showVwap && (
-              <button className="menu-item avwap-picker" onClick={selectVwap}>
+              <MenuItem className="avwap-picker" onClick={selectVwap}>
                 <Icon name="avwap" size={18} />
                 <span>
                   Anchored VWAP
                   <small>차트에서 시작 봉 선택 · 도형으로 저장</small>
                 </span>
                 <Icon name="forward" size={14} />
-              </button>
+              </MenuItem>
             )}
           </div>
         </>

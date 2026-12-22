@@ -83,43 +83,11 @@
   max-height: 330px;
   overflow: auto;
 }
-.ai-answer table {
-  border-collapse: collapse;
-  width: 100%;
-  font-size: var(--font-sm);
-  text-align: right;
-}
-.ai-answer th,
-.ai-answer td {
-  padding: var(--space-6) var(--space-10);
-  max-width: 300px;
-  white-space: nowrap;
-}
-.ai-answer th {
-  position: sticky;
-  top: 0;
-  background: var(--raised);
-  font-weight: var(--weight-medium);
-  color: var(--muted);
-  z-index: 1;
-}
 .ai-answer th button {
   font: inherit;
   padding: 0;
   color: inherit;
   white-space: nowrap;
-}
-.ai-answer td {
-  border-top: 1px solid var(--line);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.ai-answer th:first-child,
-.ai-answer td:first-child {
-  text-align: left;
-}
-.ai-answer tr:hover td {
-  background: var(--field);
 }
 .ai-actions,
 .ai-keys,

@@ -1,8 +1,7 @@
 import { WorkspaceDialog } from './WorkspaceDialog.tsx'
 import { type Workspace, createPanel, labels, newTab, type Panel } from './state.ts'
 import { useState } from 'react'
-import { Icon } from '../ui/Icon.tsx'
-import { Popover } from '../ui/Popover.tsx'
+import { MenuItem, Icon, Popover } from '@/ui'
 import { useCommands } from './commands.tsx'
 import type { TabId } from './layout.ts'
 
@@ -14,7 +13,8 @@ export function AddButton({ anchor, active, global = false }: AddProps) {
     <Popover
       label={global ? '창 추가' : '탭 추가'}
       align={global ? 'right' : 'left'}
-      className={global ? 'primary add-window' : 'icon-btn'}
+      variant={global ? 'primary' : 'ghost'}
+      className={global ? 'add-window' : 'icon-btn'}
       trigger={
         <>
           <Icon name="plus" />
@@ -27,8 +27,7 @@ export function AddButton({ anchor, active, global = false }: AddProps) {
         <>
           <div className="menu-label">새 탭 열기</div>
           {(['chart', 'company', 'chat'] as const).map((kind) => (
-            <button
-              className="menu-item"
+            <MenuItem
               key={kind}
               onClick={() => {
                 dispatch({
@@ -42,7 +41,7 @@ export function AddButton({ anchor, active, global = false }: AddProps) {
             >
               <Icon name={kind} size={17} />
               {labels[kind]}
-            </button>
+            </MenuItem>
           ))}
         </>
       )}
@@ -56,25 +55,23 @@ export function TabOptions({ id, panel }: { id: TabId; panel: Panel }) {
     <Popover label="창 메뉴" align="right" trigger={<Icon name="more" />}>
       {(close) => (
         <>
-          <button
-            className="menu-item"
+          <MenuItem
             onClick={() => {
               dispatch({ type: 'open', anchor: id, id: newTab(), panel })
               close()
             }}
           >
             <Icon name="duplicate" />탭 복제
-          </button>
+          </MenuItem>
           <hr />
-          <button
-            className="menu-item"
+          <MenuItem
             onClick={() => {
               close()
               dispatch({ type: 'close', id })
             }}
           >
             <Icon name="close" />탭 닫기
-          </button>
+          </MenuItem>
         </>
       )}
     </Popover>
@@ -101,8 +98,7 @@ export function LayoutMenu({ state }: { state: Workspace }) {
       >
         {(close) => (
           <>
-            <button
-              className="menu-item"
+            <MenuItem
               onClick={() => {
                 close()
                 setManage(true)
@@ -110,11 +106,10 @@ export function LayoutMenu({ state }: { state: Workspace }) {
             >
               <Icon name="save" />
               작업공간 저장 · 불러오기
-            </button>
+            </MenuItem>
             <hr />
             <div className="menu-label">창 배치</div>
-            <button
-              className="menu-item"
+            <MenuItem
               onClick={() => {
                 dispatch({ type: 'arrange' })
                 close()
@@ -122,16 +117,15 @@ export function LayoutMenu({ state }: { state: Workspace }) {
             >
               <Icon name="layout" />
               기본 배치로 정리
-            </button>
-            <button
-              className="menu-item"
+            </MenuItem>
+            <MenuItem
               onClick={() => {
                 dispatch({ type: 'merge' })
                 close()
               }}
             >
               <Icon name="layers" />한 그룹에 모으기
-            </button>
+            </MenuItem>
           </>
         )}
       </Popover>

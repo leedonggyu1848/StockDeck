@@ -2,7 +2,7 @@ import type { Geometry } from './geometry.ts'
 import { standard, type Display } from './options.ts'
 import type { Stroke } from './studies/config.ts'
 import type { Series } from './indicators.ts'
-export function context(canvas: HTMLCanvasElement, g: Geometry) {
+export function context(canvas: HTMLCanvasElement, g: Geometry, p: Palette) {
   const scale = window.devicePixelRatio || 1
   const w = Math.round(g.width * scale)
   const h = Math.round(g.height * scale)
@@ -12,7 +12,7 @@ export function context(canvas: HTMLCanvasElement, g: Geometry) {
   if (!ctx) throw new Error('Canvas 2D가 필요합니다.')
   ctx.setTransform(scale, 0, 0, scale, 0, 0)
   ctx.clearRect(0, 0, g.width, g.height)
-  ctx.font = '11px Arial, sans-serif'
+  ctx.font = p.axisFont
   ctx.textBaseline = 'middle'
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
@@ -30,6 +30,12 @@ export function palette(display: Display = standard) {
     dim: get('dim'),
     panel: display.background || get('panel'),
     text: get('text'),
+    range: get('range'),
+    target: get('target'),
+    stop: get('stop'),
+    onSolid: get('on-solid'),
+    axisFont: get('font-xs') + ' ' + get('font-numeric'),
+    markFont: 'bold ' + get('font-xs') + ' sans-serif',
   }
 }
 export type Palette = ReturnType<typeof palette>

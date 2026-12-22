@@ -12,9 +12,17 @@ import {
   toPricingParams,
   type Bar,
 } from '../market/series.ts'
-import { Icon, IconButton } from '../ui/Icon.tsx'
-import { StockSearch } from '../ui/StockSearch.tsx'
-import { Floating, Popover } from '../ui/Popover.tsx'
+import {
+  Button,
+  IconButton,
+  CheckItem,
+  MenuItem,
+  Icon,
+  Floating,
+  Popover,
+  StockToolbar,
+  Timeframes,
+} from '@/ui'
 import type { ChartState, Point, Study } from './model.ts'
 import { priceOptionsFor, autoPrice, chartTypes, scales } from './options.ts'
 import { Studies } from './Studies.tsx'
@@ -47,9 +55,9 @@ function ChartTypes({
     <>
       <div className="menu-label">차트 유형</div>
       {chartTypes.map((type) => (
-        <button
+        <MenuItem
           key={type}
-          className="menu-item"
+
           aria-pressed={type === state.display.type}
           onClick={() => {
             changeView({ display: { type, ...autoPrice } })
@@ -58,7 +66,7 @@ function ChartTypes({
         >
           {type}
           {state.display.type === type && <Icon name="check" />}
-        </button>
+        </MenuItem>
       ))}
       <hr />
       {live && hasToss && (
@@ -69,9 +77,9 @@ function ChartTypes({
             .map(({ basis, label }) => {
               const active = resolvePriceBasis(state.interval, state.display) === basis
               return (
-                <button
+                <MenuItem
                   key={basis}
-                  className="menu-item"
+
                   aria-pressed={active}
                   onClick={() => {
                     const price = toPricingParams(active ? 'toss-adjusted' : basis)
@@ -81,26 +89,25 @@ function ChartTypes({
                 >
                   {label}
                   {active && <Icon name="check" size={13} />}
-                </button>
+                </MenuItem>
               )
             })}
         </>
       )}
       {live && !hasToss && <div className="menu-label">KRX 원주가 · 일봉 기준</div>}
       {!live && (
-        <button
-          className="menu-item"
-          role="checkbox"
-          aria-checked={state.display.adjusted}
+        <CheckItem
+          menu
+
+          checked={state.display.adjusted}
           onClick={() =>
             changeView(
               displayChange(state, { ...state.display, adjusted: !state.display.adjusted }),
             )
           }
         >
-          <span className="tick">{state.display.adjusted && <Icon name="check" size={13} />}</span>
           수정주가
-        </button>
+        </CheckItem>
       )}
     </>
   )
@@ -120,39 +127,13 @@ export function ChartHeader({
   const intervals = live && !hasToss ? dailyIntervals : allIntervals
   const selectInterval = (i: typeof interval) => update(changeSeries(state, { interval: i }))
   return (
-    <div className="chart-tools row">
-      <StockSearch
-        label="차트 종목 검색"
-        stock={stock}
-        onSelect={(stock) => update(changeSeries(state, { stock }))}
-      />
-      <div className="timeframes row">
-        {intervals.map((i) => (
-          <button
-            key={i}
-            title={i + '봉'}
-            aria-pressed={i === interval}
-            onClick={() => selectInterval(i)}
-          >
-            {i}
-          </button>
-        ))}
-      </div>
-      <select
-        className="interval-picker"
-        aria-label="봉 주기"
-        value={interval}
-        onChange={(e) => {
-          const choice = intervals.find((i) => i === e.target.value)
-          if (choice) selectInterval(choice)
-        }}
-      >
-        {intervals.map((i) => (
-          <option key={i} value={i}>
-            {i}봉
-          </option>
-        ))}
-      </select>
+    <StockToolbar
+      className="chart-tools"
+      label="차트 종목 검색"
+      stock={stock}
+      onSelect={(stock) => update(changeSeries(state, { stock }))}
+    >
+      <Timeframes options={intervals} value={interval} onChange={selectInterval} />
       {live && isIntraday(interval) && (
         <MinutePeriod
           period={state.minutePeriod}
@@ -181,7 +162,7 @@ export function ChartHeader({
         onClick={() => show('compare')}
       />
       <span className="push" />
-      <button
+      <Button
         className="quick-test"
         aria-label="현재 구간 백테스트"
         title="현재 구간 백테스트"
@@ -189,11 +170,11 @@ export function ChartHeader({
       >
         <Icon name="flask" size={16} />
         <span>백테스트</span>
-      </button>
-      <button className="ask-chart" aria-label="AI 채팅 열기" title="AI 채팅 열기" onClick={ask}>
+      </Button>
+      <Button className="ask-chart" aria-label="AI 채팅 열기" title="AI 채팅 열기" onClick={ask}>
         <Icon name="chat" />
         AI 채팅
-      </button>
+      </Button>
       <IconButton
         icon="sliders"
         label="차트 설정"
@@ -220,49 +201,49 @@ export function ChartHeader({
           return (
             <>
               <div className="menu-label">차트</div>
-              <button className="menu-item" onClick={action(controls.backtest)}>
+              <MenuItem onClick={action(controls.backtest)}>
                 <Icon name="flask" />
                 구간 백테스트
-              </button>
-              <button className="menu-item" onClick={action(() => show('display'))}>
+              </MenuItem>
+              <MenuItem onClick={action(() => show('display'))}>
                 <Icon name="sliders" />
                 차트 설정
-              </button>
-              <button className="menu-item" onClick={action(() => show('date'))}>
+              </MenuItem>
+              <MenuItem onClick={action(() => show('date'))}>
                 <Icon name="calendar" />
                 날짜로 이동
-              </button>
-              <button className="menu-item" onClick={action(() => show('compare'))}>
+              </MenuItem>
+              <MenuItem onClick={action(() => show('compare'))}>
                 <Icon name="compare" />
                 종목 · 지수 비교
-              </button>
-              <button className="menu-item" onClick={action(() => show('rules'))}>
+              </MenuItem>
+              <MenuItem onClick={action(() => show('rules'))}>
                 <Icon name="indicator" />
                 조건 강조{state.rules.length ? ' · ' + state.rules.length : ''}
-              </button>
-              <button className="menu-item" onClick={action(controls.events)}>
+              </MenuItem>
+              <MenuItem onClick={action(controls.events)}>
                 <Icon name="book" />
                 이벤트 · 노트
-              </button>
-              <button className="menu-item" onClick={action(() => show('saved'))}>
+              </MenuItem>
+              <MenuItem onClick={action(() => show('saved'))}>
                 <Icon name="save" />
                 차트 저장 · 불러오기
-              </button>
-              <button className="menu-item" onClick={action(snapshot)}>
+              </MenuItem>
+              <MenuItem onClick={action(snapshot)}>
                 <Icon name="camera" />
                 PNG로 저장
-              </button>
-              <button className="menu-item" onClick={action(toggleFull)}>
+              </MenuItem>
+              <MenuItem onClick={action(toggleFull)}>
                 <Icon name="maximize" />
                 {full ? '전체 화면 종료' : '차트 전체 화면'}
-              </button>
+              </MenuItem>
               <hr />
               <ChartTypes {...{ state, changeView, close }} />
             </>
           )
         }}
       </Popover>
-    </div>
+    </StockToolbar>
   )
 }
 
@@ -285,7 +266,7 @@ export function ChartFooter({
   return (
     <div className="chart-footer row">
       {[30, 60, 120, 240].map((n) => (
-        <button
+        <Button
           key={n}
           className="quick-range"
           aria-pressed={n === view.count && !all}
@@ -293,16 +274,16 @@ export function ChartFooter({
           onClick={() => showRange(n)}
         >
           {n}봉
-        </button>
+        </Button>
       ))}
-      <button
+      <Button
         aria-label="전체 기간 보기"
         title={'전체 기간 보기 · ' + number(bars.length) + '봉'}
         aria-pressed={all}
         onClick={() => showRange(bars.length)}
       >
         전체
-      </button>
+      </Button>
       <span className="divider" />
       <IconButton
         icon="minus"
@@ -339,9 +320,9 @@ export function ChartFooter({
         {(close) => (
           <>
             {scales.map((scale) => (
-              <button
+              <MenuItem
                 key={scale}
-                className="menu-item"
+
                 aria-pressed={state.display.scale === scale}
                 onClick={() => {
                   changeView({ display: { scale, ...autoPrice } })
@@ -349,18 +330,17 @@ export function ChartFooter({
                 }}
               >
                 {scale}
-              </button>
+              </MenuItem>
             ))}
             <hr />
-            <button
-              className="menu-item"
+            <MenuItem
               onClick={() => {
                 changeView({ display: autoPrice })
                 close()
               }}
             >
               가격 축 자동 맞춤
-            </button>
+            </MenuItem>
           </>
         )}
       </Popover>
@@ -391,8 +371,7 @@ export function ContextMenu({
         </div>
         {children}
         <hr />
-        <button
-          className="menu-item"
+        <MenuItem
           onClick={() => {
             controls.changeView(resetView)
             close()
@@ -400,9 +379,8 @@ export function ContextMenu({
         >
           <Icon name="reset" />
           차트 초기화
-        </button>
-        <button
-          className="menu-item"
+        </MenuItem>
+        <MenuItem
           onClick={() => {
             controls.snapshot()
             close()
@@ -410,9 +388,8 @@ export function ContextMenu({
         >
           <Icon name="camera" />
           PNG로 저장
-        </button>
-        <button
-          className="menu-item"
+        </MenuItem>
+        <MenuItem
           onClick={() => {
             controls.show('display')
             close()
@@ -420,7 +397,7 @@ export function ContextMenu({
         >
           <Icon name="sliders" />
           차트 설정
-        </button>
+        </MenuItem>
       </Floating>
     </>
   )

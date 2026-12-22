@@ -1,3 +1,4 @@
+import { Button, Table } from '@/ui'
 import { useEffect } from 'react'
 import { resources } from '../market/data.ts'
 import { useResource } from '../market/useData.ts'
@@ -59,7 +60,7 @@ export function OrderBook({ code }: { code: string }) {
               ? '연결 중…'
               : '스트림 대기 · 15초 간격 조회'}
         </small>
-        <button
+        <Button
           className="push"
           onClick={() => {
             void retry()
@@ -68,7 +69,7 @@ export function OrderBook({ code }: { code: string }) {
           }}
         >
           호가 새로고침
-        </button>
+        </Button>
       </div>
       {error && <p role="alert">{error}</p>}
       {warnings.data?.items.map((w, i) => (
@@ -81,7 +82,7 @@ export function OrderBook({ code }: { code: string }) {
         (!count ? (
           <p>표시할 호가가 없어요.</p>
         ) : (
-          <table className="book-table">
+          <Table className="book-table">
             <thead>
               <tr>
                 <th>매도 잔량</th>
@@ -113,7 +114,7 @@ export function OrderBook({ code }: { code: string }) {
                 <td>{total(bids)}</td>
               </tr>
             </tfoot>
-          </table>
+          </Table>
         ))}
       {limits.data && (
         <div className="row book-limits">

@@ -16,7 +16,7 @@ import { saveChat } from './history.ts'
 import type { ChatState, ReplyUpdate, ReportState } from './model.ts'
 import type { Step } from './protocol.ts'
 import { plan } from './workspace.ts'
-import { IconButton } from '../ui/Icon.tsx'
+import { Button, IconButton } from '@/ui'
 
 type Pending = { request: string; controller: AbortController }
 type Runtime = {
@@ -209,7 +209,7 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
       {notice && (
         <div className="ai-notice row" role="status">
           <span>{notice.text}</span>
-          {notice.undo && <button onClick={notice.undo}>실행 취소</button>}
+          {notice.undo && <Button onClick={notice.undo}>실행 취소</Button>}
           <IconButton
             label="AI 작업 안내 닫기"
             icon="close"

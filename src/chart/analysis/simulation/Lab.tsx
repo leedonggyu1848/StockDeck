@@ -1,3 +1,4 @@
+import { Button, Checkbox, Input, FormStack } from '@/ui'
 import { useMemo, useEffect, useRef, useState } from 'react'
 import { live, localKey } from '../../../market/mode.ts'
 import { listings, findListing, searchStocks } from '../../../market/catalog.ts'
@@ -162,7 +163,7 @@ export function Lab({
     <section className="lab form-stack">
       <div className="row wrap">
         {(['단일 종목', '전략 비교', '일괄 검사', '포트폴리오', '최적화'] as const).map((t) => (
-          <button
+          <Button
             key={t}
             aria-pressed={task === t}
             onClick={() => {
@@ -171,7 +172,7 @@ export function Lab({
             }}
           >
             {t}
-          </button>
+          </Button>
         ))}
       </div>
       <FormulaGuide plan={plan} apply={apply} basis={basis} setBasis={setBasis} />
@@ -184,14 +185,14 @@ export function Lab({
       <details open={task === '전략 비교'}>
         <summary>전략 저장과 불러오기 · {plans.length}개</summary>
         <div className="row wrap">
-          <input
+          <Input
             aria-label="전략 이름"
             value={name}
             placeholder="전략 이름"
             maxLength={60}
             onChange={(e) => setName(e.target.value)}
           />
-          <button
+          <Button
             disabled={!name.trim()}
             onClick={() => {
               try {
@@ -203,15 +204,15 @@ export function Lab({
             }}
           >
             {plans.some((p) => p.name === plan.name) ? '전략 덮어쓰기' : '전략 저장'}
-          </button>
+          </Button>
         </div>
         {plans.map((p) => (
           <div key={p.name} className="row wrap">
             <b>{p.name}</b>
-            <button className="push" onClick={() => load(p)}>
+            <Button className="push" onClick={() => load(p)}>
               불러오기
-            </button>
-            <button onClick={() => update(plans.filter((x) => x !== p))}>삭제</button>
+            </Button>
+            <Button onClick={() => update(plans.filter((x) => x !== p))}>삭제</Button>
           </div>
         ))}
         <small>
@@ -220,22 +221,22 @@ export function Lab({
         </small>
       </details>
       {many && (
-        <div className="form-stack">
+        <FormStack>
           <label>
-            <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> 전체
-            종목 ({listings.length})
+            <Checkbox checked={all} onChange={(e) => setAll(e.target.checked)} /> 전체 종목 (
+            {listings.length})
           </label>
           {!all && (
             <>
               <div className="row wrap">
                 {codes.map((c) => (
-                  <button key={c} onClick={() => setCodes(codes.filter((x) => x !== c))}>
+                  <Button key={c} onClick={() => setCodes(codes.filter((x) => x !== c))}>
                     {findListing(c)?.name} ×
-                  </button>
+                  </Button>
                 ))}
               </div>
               <div className="row wrap">
-                <input
+                <Input
                   value={query}
                   placeholder="종목명 또는 코드"
                   aria-label="추가 종목"
@@ -245,7 +246,7 @@ export function Lab({
                   .filter((x) => !codes.includes(x.code))
                   .slice(0, 4)
                   .map((s) => (
-                    <button
+                    <Button
                       key={s.code}
                       onClick={() => {
                         setCodes([...codes, s.code])
@@ -253,7 +254,7 @@ export function Lab({
                       }}
                     >
                       ＋ {s.name}
-                    </button>
+                    </Button>
                   ))}
               </div>
             </>
@@ -265,16 +266,16 @@ export function Lab({
             현재 상장 목록 기준으로 생존 편향이 있을 수 있습니다. 전체 실행은 종목별 데이터 조회가
             발생합니다.
           </small>
-        </div>
+        </FormStack>
       )}
       {task === '최적화' && (
-        <div className="form-stack">
-          <button onClick={() => apply({ ...plan, buy: 'RSI(14) < PARAM', sell: 'RSI(14) > 70' })}>
+        <FormStack>
+          <Button onClick={() => apply({ ...plan, buy: 'RSI(14) < PARAM', sell: 'RSI(14) > 70' })}>
             PARAM 예시 적용
-          </button>
+          </Button>
           <label className="row">
             PARAM 후보
-            <input
+            <Input
               className="flex-input"
               value={parameters}
               onChange={(e) => setParameters(e.target.value)}
@@ -282,7 +283,7 @@ export function Lab({
           </label>
           <label className="row">
             학습 비율 (%)
-            <input
+            <Input
               type="number"
               min="1"
               max="99"
@@ -294,18 +295,18 @@ export function Lab({
             조건식의 PARAM을 후보별로 치환합니다. 앞 구간 수익률 1위만 뒤 구간에서 새 자금으로
             검증합니다. 동률이면 낙폭이 작은 전략을 선택합니다.
           </small>
-        </div>
+        </FormStack>
       )}
       <div className="row wrap">
         {busy ? (
           <>
             <span role="status">{busy}</span>
-            <button onClick={cancel}>실행 중단</button>
+            <Button onClick={cancel}>실행 중단</Button>
           </>
         ) : (
-          <button className="primary" onClick={run}>
+          <Button variant="primary" onClick={run}>
             {task} 실행
-          </button>
+          </Button>
         )}
         {notice && <span role="alert">{notice}</span>}
       </div>

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Dialog } from '../ui/Dialog.tsx'
-import { Icon } from '../ui/Icon.tsx'
+import { MenuItem, Input, FormStack, Dialog, Icon } from '@/ui'
 import { historyList, loadChat } from './history.ts'
 import { useChat } from './runtime.tsx'
 import type { TabId } from '../workspace/layout.ts'
@@ -28,8 +27,8 @@ export function History({ id, close }: { id: TabId; close: () => void }) {
   }
   return (
     <Dialog title="대화 기록" close={close}>
-      <div className="form-stack">
-        <input
+      <FormStack>
+        <Input
           autoFocus
           type="search"
           aria-label="대화 기록 검색"
@@ -48,9 +47,9 @@ export function History({ id, close }: { id: TabId; close: () => void }) {
         )}
         <div>
           {items?.map((item) => (
-            <button
+            <MenuItem
               key={item.session}
-              className="menu-item chat-history-item"
+              className="chat-history-item"
               onClick={() => void open(item.session)}
             >
               <Icon name="chat" />
@@ -60,10 +59,10 @@ export function History({ id, close }: { id: TabId; close: () => void }) {
                   {item.name} · {item.count}개 질문 · {date.format(item.updated)}
                 </small>
               </span>
-            </button>
+            </MenuItem>
           ))}
         </div>
-      </div>
+      </FormStack>
     </Dialog>
   )
 }

@@ -1,3 +1,4 @@
+import { Button } from '@/ui'
 import { useState } from 'react'
 import { type Profile, receiptUrl } from '../market/api.ts'
 import { hasMoreFilings, resources, today } from '../market/data.ts'
@@ -77,9 +78,9 @@ export function Disclosures({ code, profile }: { code: string; profile: Profile 
         </a>
       ))}
       {filtered.length > limit && (
-        <button className="more-filings" onClick={() => setLimit((n) => n + size)}>
+        <Button className="more-filings" onClick={() => setLimit((n) => n + size)}>
           공시 더 보기 · {number(filtered.length - limit)}건 남음
-        </button>
+        </Button>
       )}
     </section>
   )

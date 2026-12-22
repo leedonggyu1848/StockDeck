@@ -4,7 +4,7 @@ import { priceSource, resources, sourceLabel } from '../market/data.ts'
 import { isIntraday, usesToss, resolvePriceBasis } from '../market/series.ts'
 import { MinutePeriod } from './MinutePeriod.tsx'
 import { useResource, useStock, type StockData } from '../market/useData.ts'
-import { StockSearch } from '../ui/StockSearch.tsx'
+import { Button, MenuItem, Dialog, Icon, StockToolbar } from '@/ui'
 import type { Color } from '../workspace/links.ts'
 import { RuleDialog } from './analysis/RuleDialog.tsx'
 import { CompareDialog, useComparisons } from './analysis/CompareDialog.tsx'
@@ -22,11 +22,8 @@ import { ChartSettings, JumpDate, SavedCharts } from './ChartSettings.tsx'
 import type { ViewChange } from './navigation.ts'
 import { autoPrice } from './options.ts'
 import { marketBars, heikinAshi } from '../market/history.ts'
-import { Dialog } from '../ui/Dialog.tsx'
 import { StudyForm } from './studies/StudyForm.tsx'
 import type { Study, ChartState } from './model.ts'
-
-import { Icon } from '../ui/Icon.tsx'
 
 import { useDrawings } from './drawings/useDrawings.ts'
 import { DrawingToolbar } from './drawings/DrawingToolbar.tsx'
@@ -79,43 +76,43 @@ export function ChartPanel(props: Props) {
     <div className="chart-surface" ref={container}>
       {failure && (
         <div role="alert">
-          <button onClick={() => setFailure('')}>{failure}</button>
+          <Button onClick={() => setFailure('')}>{failure}</Button>
         </div>
       )}
 
       {candles.error && !!candles.data?.get(interval)?.length && (
         <div role="alert">
-          <button onClick={candles.retry}>{candles.error} · 다시 시도</button>
+          <Button onClick={candles.retry}>{candles.error} · 다시 시도</Button>
         </div>
       )}
       {stock.quote && !candles.data?.get(interval)?.length ? (
         <div className="chart-panel">
-          <div className="chart-tools row">
-            <StockSearch
-              label="차트 종목 검색"
-              stock={stock}
-              onSelect={(next) => props.update(changeSeries(props.state, { stock: next }))}
-            />
+          <StockToolbar
+            className="chart-tools"
+            label="차트 종목 검색"
+            stock={stock}
+            onSelect={(next) => props.update(changeSeries(props.state, { stock: next }))}
+          >
             {isIntraday(interval) && <MinutePeriod period={minutePeriod} select={changePeriod} />}
             {tossSeries && (
-              <button
+              <Button
                 onClick={() =>
                   props.update(changeSeries(props.state, { interval: '일', basis: 'krx-raw' }))
                 }
               >
                 KRX 일봉으로
-              </button>
+              </Button>
             )}
-          </div>
+          </StockToolbar>
           <p className="empty-message" role="status">
             {candles.error ? (
               <>
-                {candles.error} <button onClick={candles.retry}>다시 시도</button>
+                {candles.error} <Button onClick={candles.retry}>다시 시도</Button>
               </>
             ) : candles.data && !candles.loading ? (
               <>
                 저장된 기간에 거래가 있는 봉이 없어요.{' '}
-                <button onClick={candles.retry}>다시 시도</button>
+                <Button onClick={candles.retry}>다시 시도</Button>
               </>
             ) : (
               sourceLabel(interval, display) + ' 불러오는 중… ' + (candles.progress ?? '')
@@ -290,9 +287,9 @@ function ChartContent({
       )}
       {context && (
         <ContextMenu target={context} controls={controls} close={() => setContext(null)}>
-          <button
+          <MenuItem
             disabled={context.index >= bars.length - view.offset}
-            className="menu-item"
+
             onClick={() => {
               d.addVwap(context.index)
               setContext(null)
@@ -300,10 +297,10 @@ function ChartContent({
           >
             <Icon name="avwap" />
             여기서 Anchored VWAP 시작
-          </button>
-          <button
+          </MenuItem>
+          <MenuItem
             disabled={context.index >= bars.length}
-            className="menu-item"
+
             onClick={() => {
               events.create(context.point.time)
               setContext(null)
@@ -311,9 +308,8 @@ function ChartContent({
           >
             <Icon name="book" />
             리서치 노트 추가
-          </button>
-          <button
-            className="menu-item"
+          </MenuItem>
+          <MenuItem
             onClick={() => {
               analyze(bars.length - view.count - view.offset, bars.length - 1 - view.offset)
               setContext(null)
@@ -321,10 +317,10 @@ function ChartContent({
           >
             <Icon name="range" />
             보이는 구간 분석
-          </button>
-          <button
+          </MenuItem>
+          <MenuItem
             disabled={context.index >= bars.length - view.offset}
-            className="menu-item"
+
             onClick={() => {
               analyze(context.index, bars.length - 1 - view.offset)
               setContext(null)
@@ -332,35 +328,33 @@ function ChartContent({
           >
             <Icon name="flask" />
             여기부터 마지막 봉까지 분석
-          </button>
-          <button
+          </MenuItem>
+          <MenuItem
             disabled={context.index >= bars.length}
-            className="menu-item"
+
             onClick={() => {
               jump(context.point.time)
               setContext(null)
             }}
           >
             <Icon name="calendar" />이 날짜를 중앙에
-          </button>
-          <button
-            className="menu-item"
+          </MenuItem>
+          <MenuItem
             onClick={() => {
               d.save(d.create('horizontal', context.point))
               setContext(null)
             }}
           >
             <Icon name="horizontal" />이 가격에 수평선
-          </button>
-          <button
-            className="menu-item"
+          </MenuItem>
+          <MenuItem
             onClick={() => {
               d.save(d.create('vertical', context.point))
               setContext(null)
             }}
           >
             <Icon name="time" />이 날짜에 수직선
-          </button>
+          </MenuItem>
         </ContextMenu>
       )}
       {editor && (

@@ -1,3 +1,4 @@
+import { Button } from '@/ui'
 import { quotedAt, usePrice } from './realtime.ts'
 import { won } from './format.ts'
 
@@ -12,8 +13,7 @@ export function LivePrice({ code }: { code: string }) {
         ? '실시간 연결 중'
         : '스트림 대기 · 15초마다 시세 조회')
   return (
-    <button
-      type="button"
+    <Button
       className="live-price"
       title={hint + ' · 클릭해 현재가 다시 조회'}
       onClick={() => void retry()}
@@ -30,6 +30,6 @@ export function LivePrice({ code }: { code: string }) {
       ) : (
         '통합 시세 조회 중…'
       )}
-    </button>
+    </Button>
   )
 }

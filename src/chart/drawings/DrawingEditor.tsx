@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { won } from '../../market/format.ts'
 import { isIntraday, type Bar } from '../../market/series.ts'
-import { Dialog } from '../../ui/Dialog.tsx'
+import { Button, Checkbox, Input, Textarea, Form, FormActions, Dialog } from '@/ui'
 import { dateTime } from '../events/events.ts'
 import { periodForDates } from '../analysis/stats.ts'
 import { StrokeField } from '../studies/StudyForm.tsx'
@@ -33,8 +33,7 @@ export function DrawingEditor({
   )
   return (
     <Dialog title={tools[draft.kind] + ' 편집'} close={close}>
-      <form
-        className="form-stack"
+      <Form
         onSubmit={(e) => {
           e.preventDefault()
           if (draft.kind !== 'avwap') save(draft)
@@ -45,7 +44,7 @@ export function DrawingEditor({
           <>
             <label className="field">
               기준 봉 ({draft.interval}봉)
-              <input
+              <Input
                 type={isIntraday(draft.interval) ? 'datetime-local' : 'date'}
                 aria-label="Anchored VWAP 기준 봉"
                 required
@@ -67,7 +66,7 @@ export function DrawingEditor({
           </>
         )}
         {hasText(draft.kind) && (
-          <textarea
+          <Textarea
             required
             autoFocus
             value={draft.text}
@@ -91,7 +90,7 @@ export function DrawingEditor({
               return (
                 <label className="field" key={field}>
                   {label}
-                  <input
+                  <Input
                     type="number"
                     required
                     min={1}
@@ -122,64 +121,49 @@ export function DrawingEditor({
           </>
         )}
         {['horizontal', 'price'].includes(draft.kind) && (
-          <label className="field">
-            가격
-            <input
-              type="number"
-              min={1}
-              max={1e15}
-              required
-              value={draft.start.price || ''}
-              onChange={(e) =>
-                setDraft({ ...draft, start: { ...draft.start, price: Number(e.target.value) } })
-              }
-            />
-          </label>
+          <Input
+            label="가격"
+            type="number"
+            min={1}
+            max={1e15}
+            required
+            value={draft.start.price || ''}
+            onChange={(e) =>
+              setDraft({ ...draft, start: { ...draft.start, price: Number(e.target.value) } })
+            }
+          />
         )}
         <StrokeField name="스타일" value={draft} change={(v) => setDraft({ ...draft, ...v })} />
         {canExtend && (
           <div className="row">
-            <label className="row">
-              <input
-                type="checkbox"
-                checked={draft.left}
-                onChange={(e) => setDraft({ ...draft, left: e.target.checked })}
-              />
-              왼쪽 연장
-            </label>
-            <label className="row">
-              <input
-                type="checkbox"
-                checked={draft.right}
-                onChange={(e) => setDraft({ ...draft, right: e.target.checked })}
-              />
-              오른쪽 연장
-            </label>
+            <Checkbox
+              label="왼쪽 연장"
+              checked={draft.left}
+              onChange={(e) => setDraft({ ...draft, left: e.target.checked })}
+            />
+            <Checkbox
+              label="오른쪽 연장"
+              checked={draft.right}
+              onChange={(e) => setDraft({ ...draft, right: e.target.checked })}
+            />
           </div>
         )}
-        <label className="row">
-          <input
-            type="checkbox"
-            checked={draft.allIntervals}
-            onChange={(e) => setDraft({ ...draft, allIntervals: e.target.checked })}
-          />
-          모든 봉 주기에서 표시
-        </label>
-        <label className="row">
-          <input
-            type="checkbox"
-            checked={draft.locked}
-            onChange={(e) => setDraft({ ...draft, locked: e.target.checked })}
-          />
-          도형 잠금
-        </label>
-        <div className="form-actions">
-          <button type="button" onClick={close}>
-            취소
-          </button>
-          <button
+        <Checkbox
+          label="모든 봉 주기에서 표시"
+          checked={draft.allIntervals}
+          onChange={(e) => setDraft({ ...draft, allIntervals: e.target.checked })}
+        />
+        <Checkbox
+          label="도형 잠금"
+          checked={draft.locked}
+          onChange={(e) => setDraft({ ...draft, locked: e.target.checked })}
+        />
+        <FormActions>
+          <Button onClick={close}>취소</Button>
+          <Button
+            variant="primary"
             type="submit"
-            className="primary"
+
             disabled={
               (draft.kind === 'avwap' && !first) ||
               (positions && !summary.valid) ||
@@ -187,9 +171,9 @@ export function DrawingEditor({
             }
           >
             적용
-          </button>
-        </div>
-      </form>
+          </Button>
+        </FormActions>
+      </Form>
     </Dialog>
   )
 }

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { IconButton } from '../../ui/Icon.tsx'
+import { IconButton } from '@/ui'
 
 type Props = { children: ReactNode; className: string; top?: number; maxWidth?: number }
 export function LegendStrip({ children, className, top, maxWidth }: Props) {

@@ -1,9 +1,9 @@
+import { Button } from './components/Button.tsx'
 import { useId, useRef, useState } from 'react'
 import { searchStocks, type Listing } from '../market/catalog.ts'
 import { change, number, percent, tone } from '../market/format.ts'
 import { Icon } from './Icon.tsx'
 import { Floating } from './Popover.tsx'
-import './search.css'
 
 export function Mark({ stock }: { stock: Listing }) {
   return (
@@ -82,9 +82,9 @@ export function StockSearch({ stock, onSelect, label }: Props) {
           </div>
           <div role="listbox" id={id} aria-label={label}>
             {results.map((s, i) => (
-              <button
+              <Button
                 key={s.code}
-                type="button"
+
                 role="option"
                 tabIndex={-1}
                 id={id + i}
@@ -106,7 +106,7 @@ export function StockSearch({ stock, onSelect, label }: Props) {
                   {number(s.price)}
                   <small className={tone(change(s))}>{percent(change(s))}</small>
                 </span>
-              </button>
+              </Button>
             ))}
           </div>
           {!results.length && <p className="empty-message">일치하는 종목이 없어요.</p>}

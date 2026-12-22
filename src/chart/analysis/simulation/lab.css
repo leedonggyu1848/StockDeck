@@ -48,26 +48,6 @@
   overflow: auto;
   max-height: 320px;
 }
-.lab-table table {
-  width: 100%;
-  text-align: right;
-  white-space: nowrap;
-  font-size: var(--font-sm);
-  border-collapse: collapse;
-}
-.lab-table :is(td, th) {
-  padding: var(--space-8) var(--space-9);
-  border-bottom: 1px solid var(--line);
-}
-.lab-table th {
-  position: sticky;
-  top: 0;
-  background: var(--field);
-  color: var(--dim);
-}
-.lab-table :is(td, th):first-child {
-  text-align: left;
-}
 .lab-results {
   padding-top: var(--space-12);
   border-top: 1px solid var(--line);

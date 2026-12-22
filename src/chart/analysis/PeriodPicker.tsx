@@ -1,3 +1,4 @@
+import { Button, Input, FormStack } from '@/ui'
 import { useState } from 'react'
 import { isIntraday, type Bar, type Interval } from '../../market/series.ts'
 import { dateTime } from '../events/events.ts'
@@ -13,15 +14,15 @@ export function PeriodPicker({ bars, interval, range, apply }: Props) {
       .replace(' ', 'T')
   const [start, setStart] = useState(format(a))
   const [end, setEnd] = useState(format(b))
-  if (!open) return <button onClick={() => setOpen(true)}>기간 변경</button>
+  if (!open) return <Button onClick={() => setOpen(true)}>기간 변경</Button>
   const period = periodForDates(bars, interval, start, end)
   const type = isIntraday(interval) ? 'datetime-local' : 'date'
   return (
-    <div className="form-stack period-picker">
+    <FormStack className="period-picker">
       <div className="row wrap">
         <label className="row">
           시작
-          <input
+          <Input
             type={type}
             aria-label="구간 시작"
             min={format(0)}
@@ -32,7 +33,7 @@ export function PeriodPicker({ bars, interval, range, apply }: Props) {
         </label>
         <label className="row">
           종료
-          <input
+          <Input
             type={type}
             aria-label="구간 종료"
             min={format(0)}
@@ -43,20 +44,20 @@ export function PeriodPicker({ bars, interval, range, apply }: Props) {
         </label>
       </div>
       <div className="row wrap">
-        <button
+        <Button
           onClick={() => {
             setStart(format(0))
             setEnd(format(bars.length - 1))
           }}
         >
           전체 이력
-        </button>
+        </Button>
         {period ? (
           <small>{period[1] - period[0] + 1}봉</small>
         ) : (
           <small className="up">조회할 수 있는 봉이 없어요.</small>
         )}
-        <button
+        <Button
           className="push"
           onClick={() => {
             setStart(format(a))
@@ -65,9 +66,10 @@ export function PeriodPicker({ bars, interval, range, apply }: Props) {
           }}
         >
           취소
-        </button>
-        <button
-          className="primary"
+        </Button>
+        <Button
+          variant="primary"
+
           disabled={!period}
           onClick={() => {
             if (period) {
@@ -77,9 +79,9 @@ export function PeriodPicker({ bars, interval, range, apply }: Props) {
           }}
         >
           기간 적용
-        </button>
+        </Button>
       </div>
       <small>선택한 범위 안에서 봉 시작 시각을 기준으로 집계해요.</small>
-    </div>
+    </FormStack>
   )
 }

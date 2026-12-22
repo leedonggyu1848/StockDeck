@@ -1,0 +1,55 @@
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font-size: var(--font-sm);
+}
+.data-table :is(td, th) {
+  padding: var(--space-9) 0;
+  border-bottom: 1px solid var(--line);
+}
+.data-table th {
+  font-weight: var(--weight-medium);
+  color: var(--muted);
+}
+.data-table :is(th, td):first-child {
+  text-align: left;
+}
+.data-table[data-variant='compact'],
+.data-table[data-variant='sticky'] {
+  white-space: nowrap;
+}
+.data-table[data-variant='compact'] {
+  font-size: var(--font-data);
+}
+.data-table[data-variant='compact'] :is(td, th) {
+  padding: var(--space-6) var(--space-4);
+}
+.data-table[data-variant='sticky'] :is(td, th) {
+  padding: var(--space-8) var(--space-9);
+}
+.data-table:is([data-variant='sticky'], [data-variant='report']) th {
+  position: sticky;
+  top: 0;
+  background: var(--raised);
+  z-index: 1;
+}
+.data-table[data-variant='sticky'] th {
+  background: var(--field);
+  color: var(--dim);
+  font-weight: var(--weight-bold);
+}
+.data-table[data-variant='report'] :is(th, td) {
+  padding: var(--space-6) var(--space-10);
+  border-bottom: 0;
+  max-width: 300px;
+  white-space: nowrap;
+}
+.data-table[data-variant='report'] td {
+  border-top: 1px solid var(--line);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.data-table[data-variant='report'] tr:hover td {
+  background: var(--field);
+}

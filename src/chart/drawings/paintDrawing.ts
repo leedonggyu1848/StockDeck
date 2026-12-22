@@ -14,7 +14,7 @@ export function drawShape(c: Pen, g: Geometry, d: Drawing, selected: boolean, p:
   c.fillStyle = d.color + '24'
   c.setLineDash(d.dash === 'dot' ? [1, 4] : d.dash === 'dash' ? [7, 4] : [])
   const toneColor = (tone?: string) =>
-    tone === 'good' ? '#167e6b' : tone === 'bad' ? '#bb4259' : d.color
+    tone === 'good' ? p.target : tone === 'bad' ? p.stop : d.color
   for (const shape of shapes(g, d)) {
     c.save()
     switch (shape.kind) {
@@ -35,7 +35,7 @@ export function drawShape(c: Pen, g: Geometry, d: Drawing, selected: boolean, p:
           point.x,
           point.y,
           tone === 'plain' ? p.panel : toneColor(tone),
-          tone === 'plain' ? d.color : tone ? '#fff' : p.panel,
+          tone === 'plain' ? d.color : tone ? p.onSolid : p.panel,
           width,
         )
         break

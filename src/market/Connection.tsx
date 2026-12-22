@@ -1,4 +1,4 @@
-import { Dialog } from '../ui/Dialog.tsx'
+import { Button, Select, FormStack, FormActions, Dialog } from '@/ui'
 import { useEffect, useState, type ReactNode } from 'react'
 import { api, message, type Catalog, type Status } from './api.ts'
 import { installCatalog } from './catalog.ts'
@@ -52,8 +52,9 @@ export function Connection({ children }: { children: ReactNode }) {
         <>
           <p role="alert">{error}</p>
           <div className="row">
-            <button
-              className="primary"
+            <Button
+              variant="primary"
+
               onClick={() => {
                 setError('')
                 void refresh()
@@ -62,7 +63,7 @@ export function Connection({ children }: { children: ReactNode }) {
               }}
             >
               다시 연결
-            </button>
+            </Button>
             <a href="?demo=1">예시 데이터로 열기</a>
           </div>
         </>
@@ -141,7 +142,7 @@ export function MarketStatus() {
     <>
       <span className={warning ? 'status-dot offline' : 'status-dot online'} title={hint} />
       <span title={hint}>KRX 일봉 · {day(latest)} 기준</span>
-      <button
+      <Button
         className="status-link"
         aria-label="데이터 관리"
         title={hint}
@@ -151,20 +152,20 @@ export function MarketStatus() {
         }}
       >
         {summary}
-      </button>
+      </Button>
       {todayChanged && (
-        <button className="status-link" onClick={apply}>
+        <Button className="status-link" onClick={apply}>
           새 날짜 반영
-        </button>
+        </Button>
       )}
       {changed && !todayChanged && (
-        <button className="status-link" onClick={apply}>
+        <Button className="status-link" onClick={apply}>
           {status.sessions}거래일 반영
-        </button>
+        </Button>
       )}
       {open && (
         <Dialog title="데이터 관리" close={() => setOpen(false)}>
-          <div className="form-stack">
+          <FormStack>
             <div className="field">
               적용된 KRX 일봉{' '}
               <b>
@@ -192,22 +193,20 @@ export function MarketStatus() {
               기간이 바뀌지 않아요.
             </small>
             <hr />
-            <label className="field">
-              조회 기간
-              <select
-                aria-label="시세 수집 기간"
-                disabled={busy || sync?.running}
-                value={days}
-                onChange={(event) => setDays(Number(event.target.value))}
-              >
-                <option value={0}>기본 설정</option>
-                {[1, 3, 5, 10].map((n) => (
-                  <option key={n} value={365 * n}>
-                    최근 {n}년
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Select
+              label="조회 기간"
+              aria-label="시세 수집 기간"
+              disabled={busy || sync?.running}
+              value={days}
+              onChange={(event) => setDays(Number(event.target.value))}
+            >
+              <option value={0}>기본 설정</option>
+              {[1, 3, 5, 10].map((n) => (
+                <option key={n} value={365 * n}>
+                  최근 {n}년
+                </option>
+              ))}
+            </Select>
             <small>
               저장하지 않은 평일마다 KRX에 두 시장을 각각 요청해요. 긴 기간은 시간이 더 걸리고 API
               호출 한도를 사용할 수 있어요. 기간을 줄여도 기존 자료는 유지돼요.
@@ -244,34 +243,34 @@ export function MarketStatus() {
                 )}
               </>
             )}
-            <div className="form-actions">
+            <FormActions>
               {sync?.running ? (
-                <button
+                <Button
                   disabled={busy || sync.stopped}
                   onClick={() => void syncRequest('sync/stop')}
                 >
                   수집 중지
-                </button>
+                </Button>
               ) : (
-                <button
-                  className={changed ? '' : 'primary'}
+                <Button
+                  variant={changed ? 'ghost' : 'primary'}
                   disabled={busy}
                   onClick={() => void syncRequest(days ? 'sync?days=' + days : 'sync')}
                 >
                   시세 갱신
-                </button>
+                </Button>
               )}
               {todayChanged && (
-                <button className="status-link" onClick={apply}>
+                <Button className="status-link" onClick={apply}>
                   새 날짜 반영
-                </button>
+                </Button>
               )}
               {changed && !todayChanged && (
-                <button className="primary" onClick={apply}>
+                <Button variant="primary" onClick={apply}>
                   {status.sessions}거래일 반영
-                </button>
+                </Button>
               )}
-            </div>
+            </FormActions>
             <hr />
             <div className="field">
               토스증권
@@ -313,7 +312,7 @@ export function MarketStatus() {
             {hasToss && sessions.error && (
               <small>
                 거래 일정 조회 실패 · 평일 기본 시간으로 갱신해요.{' '}
-                <button onClick={sessions.retry}>다시 시도</button>
+                <Button onClick={sessions.retry}>다시 시도</Button>
               </small>
             )}
             <div className="field">
@@ -326,7 +325,7 @@ export function MarketStatus() {
               기업 개요와 최근 공시는 1시간, 과거 연도 공시와 연간·분기 실적은 24시간 동안 저장한
               응답을 사용해요.
             </small>
-          </div>
+          </FormStack>
         </Dialog>
       )}
     </>

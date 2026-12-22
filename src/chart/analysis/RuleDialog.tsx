@@ -1,8 +1,19 @@
 import { useState } from 'react'
 import type { Bar } from '../../market/series.ts'
-import { Dialog } from '../../ui/Dialog.tsx'
-import { IconButton } from '../../ui/Icon.tsx'
+import {
+  Button,
+  IconButton,
+  Checkbox,
+  Input,
+  Select,
+  Textarea,
+  Form,
+  FormStack,
+  FormActions,
+  Dialog,
+} from '@/ui'
 import { oneOf } from '../../validation.ts'
+import { palette } from '../canvas.ts'
 import { viewport } from '../geometry.ts'
 import type { ChartState } from '../model.ts'
 import { FormulaHelp } from '../studies/StudyForm.tsx'
@@ -39,23 +50,20 @@ export function RuleDialog({ chart, bars, save, close }: Props) {
   return (
     <Dialog title="조건 강조" close={close}>
       {draft ? (
-        <form
-          className="form-stack"
+        <Form
           onSubmit={(e) => {
             e.preventDefault()
             commit()
           }}
         >
-          <label className="field">
-            조건 이름
-            <input
-              required
-              maxLength={20}
-              value={draft.name}
-              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-            />
-          </label>
-          <textarea
+          <Input
+            label="조건 이름"
+            required
+            maxLength={20}
+            value={draft.name}
+            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+          />
+          <Textarea
             maxLength={300}
             aria-label="강조 수식"
             value={draft.expression}
@@ -65,7 +73,7 @@ export function RuleDialog({ chart, bars, save, close }: Props) {
           <div className="row wrap">
             <label className="row">
               표시
-              <select
+              <Select
                 value={draft.style}
                 onChange={(e) => {
                   const style = e.target.value
@@ -75,11 +83,11 @@ export function RuleDialog({ chart, bars, save, close }: Props) {
                 {marks.map((style) => (
                   <option key={style}>{style}</option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="row push">
               강조 색상
-              <input
+              <Input
                 type="color"
                 value={draft.color}
                 onChange={(e) => setDraft({ ...draft, color: e.target.value })}
@@ -95,32 +103,29 @@ export function RuleDialog({ chart, bars, save, close }: Props) {
               현재 구간 {count}개 봉 중 {matched}개가 일치해요.
             </small>
           )}
-          <div className="form-actions">
-            <button type="button" onClick={() => setDraft(null)}>
-              취소
-            </button>
-            <button type="submit" className="primary" disabled={!!error || !draft.name.trim()}>
+          <FormActions>
+            <Button onClick={() => setDraft(null)}>취소</Button>
+            <Button variant="primary" type="submit" disabled={!!error || !draft.name.trim()}>
               목록에 반영
-            </button>
-          </div>
-        </form>
+            </Button>
+          </FormActions>
+        </Form>
       ) : (
-        <div className="form-stack">
+        <FormStack>
           <small>
             시가·고가·저가·종가·거래량 수식을 설정하세요. 같은 봉에 여러 캔들 색이 겹치면 마지막
             조건의 색이 적용돼요.
           </small>
           <div className="row wrap">
             {samples.map((rule) => (
-              <button key={rule.id} onClick={() => setDraft({ ...rule, id: crypto.randomUUID() })}>
+              <Button key={rule.id} onClick={() => setDraft({ ...rule, id: crypto.randomUUID() })}>
                 + {rule.name}
-              </button>
+              </Button>
             ))}
           </div>
           {list.map((rule) => (
             <div className="row rule-item" key={rule.id}>
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={rule.enabled}
                 aria-label={rule.name + ' 사용'}
                 onChange={() =>
@@ -143,32 +148,33 @@ export function RuleDialog({ chart, bars, save, close }: Props) {
               />
             </div>
           ))}
-          <div className="form-actions">
-            <button
+          <FormActions>
+            <Button
               onClick={() =>
                 setDraft({
                   id: crypto.randomUUID(),
                   name: '',
                   expression: 'C > SMA(C, 20)',
                   enabled: true,
-                  color: '#9979ff',
+                  color: palette().range,
                   style: '배경',
                 })
               }
             >
               직접 만들기
-            </button>
-            <button
-              className="primary push"
+            </Button>
+            <Button
+              variant="primary"
+              className="push"
               onClick={() => {
                 save(list)
                 close()
               }}
             >
               적용
-            </button>
-          </div>
-        </div>
+            </Button>
+          </FormActions>
+        </FormStack>
       )}
     </Dialog>
   )

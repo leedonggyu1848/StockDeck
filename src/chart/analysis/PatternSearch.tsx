@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { findListing, listings } from '../../market/catalog.ts'
 import { marketBars } from '../../market/history.ts'
 import { percent, tone } from '../../market/format.ts'
-import { Trend } from '../../ui/Trend.tsx'
+import { Button, Select, FormStack, Trend } from '@/ui'
 import { dateTime } from '../events/events.ts'
 import type { ChartState } from '../model.ts'
 import { Metrics } from './Metrics.tsx'
@@ -86,7 +86,7 @@ function Results({
             last = sample.at(-1)
           if (!first || !last) return null
           return (
-            <button
+            <Button
               className="pattern-row"
               key={match.code + match.from}
               onClick={() => locate(match)}
@@ -116,7 +116,7 @@ function Results({
                 {percent(match.forward)}
                 <small>새 차트 ›</small>
               </span>
-            </button>
+            </Button>
           )
         })}
       </div>
@@ -205,35 +205,35 @@ export function PatternSearch(props: Props) {
   if (short)
     return <small>5개 이상의 봉을 선택하면 유사한 가격과 거래량 흐름을 찾을 수 있어요.</small>
   return (
-    <div className="form-stack">
+    <FormStack>
       <div className="row wrap">
-        <select
+        <Select
           aria-label="패턴 검색 범위"
           value={all ? 'all' : 'one'}
           onChange={(e) => setAll(e.target.value === 'all')}
         >
           <option value="one">현재 종목</option>
           {!single && <option value="all">전체 {listings.length}종목</option>}
-        </select>
+        </Select>
         <label className="row">
           거래량 비중
-          <select value={weight} onChange={(e) => setWeight(Number(e.target.value))}>
+          <Select value={weight} onChange={(e) => setWeight(Number(e.target.value))}>
             {[0, 25, 50, 75, 100].map((n) => (
               <option key={n} value={n}>
                 {n}%
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="row">
           이후
-          <select value={horizon} onChange={(e) => setHorizon(Number(e.target.value))}>
+          <Select value={horizon} onChange={(e) => setHorizon(Number(e.target.value))}>
             {[1, 5, 10, 20, 60].map((n) => (
               <option key={n} value={n}>
                 {n}봉
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       </div>
       <small>
@@ -251,6 +251,6 @@ export function PatternSearch(props: Props) {
       ) : (
         <small role="status">과거 구간을 비교하고 있어요…</small>
       )}
-    </div>
+    </FormStack>
   )
 }

@@ -11,8 +11,7 @@ import { filingArchives, sourceLabel } from '../../market/data.ts'
 import { marketBars } from '../../market/history.ts'
 import type { StockData } from '../../market/useData.ts'
 import { isIntraday, type Bar } from '../../market/series.ts'
-import { Dialog } from '../../ui/Dialog.tsx'
-import { Icon } from '../../ui/Icon.tsx'
+import { Button, FormStack, Segmented, Dialog, Icon } from '@/ui'
 import type { ChartState } from '../model.ts'
 import { download } from '../export.ts'
 import { statistics, csvBlob, tradingSpan, type Period } from './stats.ts'
@@ -23,7 +22,7 @@ export function Summary({ bars }: { bars: readonly Bar[] }) {
   const info = statistics(bars)
   if (!info) return null
   return (
-    <div className="form-stack">
+    <FormStack>
       <Metrics
         rows={[
           ['누적 수익률', percent(info.profit), tone(info.profit)],
@@ -44,7 +43,7 @@ export function Summary({ bars }: { bars: readonly Bar[] }) {
         첫 봉 시가부터 종가를 차례로 비교해요. 최대 상승폭과 낙폭은 이전 저점과 고점 대비 종가
         변화이고, 변동성은 봉별 수익률의 표준편차예요.
       </small>
-    </div>
+    </FormStack>
   )
 }
 
@@ -89,7 +88,7 @@ export function RangeDialog({
   const format = (time: number) => day(time) + (isIntraday(chart.interval) ? ' ' + clock(time) : '')
   return (
     <Dialog title={chart.stock.name + ' 구간 분석'} close={close} wide>
-      <div className="form-stack">
+      <FormStack>
         <div className="row wrap">
           <b>
             {format(first.time)} – {format(through)}
@@ -109,7 +108,7 @@ export function RangeDialog({
             bars={bars}
             apply={setRange}
           />
-          <button
+          <Button
             className="push"
             onClick={() => {
               setExportFailed(false)
@@ -122,7 +121,7 @@ export function RangeDialog({
           >
             <Icon name="down" />
             CSV 저장
-          </button>
+          </Button>
         </div>
         {exportFailed && <small role="alert">CSV를 저장하지 못했어요. 다시 시도하세요.</small>}
         {chart.display.type === '하이킨 아시' && (
@@ -131,13 +130,14 @@ export function RangeDialog({
         {!chart.display.adjusted && (
           <small>원주가에서는 주식 분할과 배당락에 따른 가격 변화도 수익률에 포함돼요.</small>
         )}
-        <div className="dialog-tabs">
-          {['통계', '백테스트', '유사 패턴', '관련 뉴스·공시'].map((key) => (
-            <button key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>
-              {chart.stock.quote && key === '관련 뉴스·공시' ? '관련 공시' : key}
-            </button>
-          ))}
-          <button
+        <Segmented
+          label="구간 분석 항목"
+          options={['통계', '백테스트', '유사 패턴', '관련 뉴스·공시']}
+          value={tab}
+          onChange={setTab}
+          renderLabel={(key) => (chart.stock.quote && key === '관련 뉴스·공시' ? '관련 공시' : key)}
+        >
+          <Button
             className="push"
             onClick={() => {
               note(first.time, through)
@@ -146,8 +146,8 @@ export function RangeDialog({
           >
             <Icon name="pen" size={14} />
             리서치 노트
-          </button>
-        </div>
+          </Button>
+        </Segmented>
         {tab === '통계' && <Summary bars={selected} />}
         <div hidden={tab !== '백테스트'}>
           <Backtest
@@ -178,7 +178,7 @@ export function RangeDialog({
             )}
           />
         )}
-      </div>
+      </FormStack>
     </Dialog>
   )
 }

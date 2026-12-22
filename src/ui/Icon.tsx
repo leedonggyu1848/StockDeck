@@ -1,5 +1,3 @@
-import type { ButtonHTMLAttributes } from 'react'
-
 const paths = {
   star: 'M12 3l2.9 5.9 6.6.9-4.8 4.7 1.2 6.5-5.9-3.1L6.1 21l1.2-6.5-4.8-4.7 6.6-.9Z',
   up: 'M12 20V4m-6 6 6-6 6 6',
@@ -58,6 +56,7 @@ const paths = {
   expand: 'M13 4h7v7M20 4l-8 8M10 6H4v14h14v-6',
 }
 export type IconName = keyof typeof paths
+export const iconNames = Object.keys(paths) as IconName[]
 
 export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
   return (
@@ -74,23 +73,5 @@ export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
     >
       <path d={paths[name]} />
     </svg>
-  )
-}
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  icon: IconName
-  label: string
-  size?: number
-}
-export function IconButton({ icon, label, size, className = '', ...props }: ButtonProps) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      className={'icon-btn ' + className}
-      {...props}
-    >
-      <Icon name={icon} size={size} />
-    </button>
   )
 }

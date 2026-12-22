@@ -1,3 +1,4 @@
+import { Button, type ButtonProps } from './components/Button.tsx'
 import {
   useEffect,
   useId,
@@ -96,6 +97,7 @@ export function Floating({
 type PopoverProps = {
   label: string
   disabled?: boolean
+  variant?: ButtonProps['variant']
   trigger: ReactNode
   children: (close: () => void) => ReactNode
   align?: FloatingProps['align']
@@ -106,6 +108,7 @@ type PopoverProps = {
 export function Popover({
   label,
   disabled,
+  variant,
   trigger,
   children,
   align,
@@ -118,8 +121,8 @@ export function Popover({
   const close = () => setOpen(false)
   return (
     <>
-      <button
-        type="button"
+      <Button
+        variant={variant}
         disabled={disabled}
         title={label}
         aria-label={label}
@@ -130,7 +133,7 @@ export function Popover({
         onClick={() => setOpen(!open)}
       >
         {trigger}
-      </button>
+      </Button>
       {open && (
         <Floating anchor={anchor} id={id} align={align} close={close} className={popupClass} focus>
           {children(close)}

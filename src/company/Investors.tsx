@@ -1,3 +1,4 @@
+import { Button, Table } from '@/ui'
 import { useState } from 'react'
 import { Rankings } from './Rankings.tsx'
 import { investors, amountInEok } from './trading.ts'
@@ -104,13 +105,13 @@ function Summary({ trading }: { trading: Trading }) {
       </h3>
       <div className="row period-switch">
         {[1, 5, 10, 20].map((n) => (
-          <button key={n} aria-pressed={n === period} onClick={() => setPeriod(n)}>
+          <Button key={n} aria-pressed={n === period} onClick={() => setPeriod(n)}>
             {n}일
-          </button>
+          </Button>
         ))}
-        <button className="push" aria-pressed={detail} onClick={() => setDetail(!detail)}>
+        <Button className="push" aria-pressed={detail} onClick={() => setDetail(!detail)}>
           기관 상세
-        </button>
+        </Button>
       </div>
       <div className="flow-cards">
         {investors.map(([key, label]) => {
@@ -131,7 +132,7 @@ function Summary({ trading }: { trading: Trading }) {
       </div>
       <div className="investor-table">
         {detail ? (
-          <table>
+          <Table>
             <thead>
               <tr>
                 <th>기간 합계</th>
@@ -153,9 +154,9 @@ function Summary({ trading }: { trading: Trading }) {
                 )
               })}
             </tbody>
-          </table>
+          </Table>
         ) : (
-          <table>
+          <Table>
             <thead>
               <tr>
                 <th>거래일</th>
@@ -179,7 +180,7 @@ function Summary({ trading }: { trading: Trading }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         )}
       </div>
       <small>
@@ -216,18 +217,18 @@ export function Investors({
     <>
       <div className="row wrap period-switch">
         {scopes.map((s) => (
-          <button key={s} aria-pressed={scope === s} onClick={() => setScope(s)}>
+          <Button key={s} aria-pressed={scope === s} onClick={() => setScope(s)}>
             {s}
-          </button>
+          </Button>
         ))}
-        <button className="push refresh-trends" disabled={loading} onClick={retry}>
+        <Button className="push refresh-trends" disabled={loading} onClick={retry}>
           수급 다시 조회
-        </button>
+        </Button>
       </div>
       {loading && <p role="status">토스증권에서 수급을 조회하고 있어요…</p>}
       {warning && (
         <p role="alert">
-          {warning} <button onClick={retry}>다시 시도</button>
+          {warning} <Button onClick={retry}>다시 시도</Button>
         </p>
       )}
       <div className="company-overview stock-trends">

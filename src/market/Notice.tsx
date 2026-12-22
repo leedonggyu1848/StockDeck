@@ -1,3 +1,4 @@
+import { Button } from '@/ui'
 import { day } from './format.ts'
 import type { Cached } from './api.ts'
 
@@ -11,7 +12,7 @@ export function Notice({ state, source = 'OpenDART' }: { state: Load; source?: s
   if (state.error)
     return (
       <p role="alert">
-        {source} · {state.error} <button onClick={state.retry}>다시 시도</button>
+        {source} · {state.error} <Button onClick={state.retry}>다시 시도</Button>
       </p>
     )
   if (!state.data) return <p role="status">{source}에서 조회 중…</p>

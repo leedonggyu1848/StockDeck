@@ -6,8 +6,7 @@ import { receiptUrl } from '../../market/api.ts'
 import { Notice } from '../../market/Notice.tsx'
 import type { StockData } from '../../market/useData.ts'
 import { day } from '../../market/format.ts'
-import { Dialog } from '../../ui/Dialog.tsx'
-import { IconButton } from '../../ui/Icon.tsx'
+import { Button, IconButton, Textarea, Form, FormStack, FormActions, Dialog } from '@/ui'
 import { eventKinds, type Events, type Memo } from './model.ts'
 import { dateTime, styles, type ChartEvent } from './events.ts'
 import './events.css'
@@ -20,9 +19,9 @@ function ArchivePicker({ archives }: { archives: FilingArchive[] }) {
         {archives.map(({ year, source }) => {
           const { data, loading } = source.read()
           return (
-            <button key={year} disabled={loading || !!data} onClick={source.load}>
+            <Button key={year} disabled={loading || !!data} onClick={source.load}>
               {year}년 공시 {loading ? '조회 중…' : data ? '반영됨' : '불러오기'}
-            </button>
+            </Button>
           )
         })}
       </div>
@@ -98,7 +97,7 @@ export function EventList({ items, data, jump, edit, remove, archives = [], thro
           </summary>
           <p>{body}</p>
           <div className="row">
-            {jump && <button onClick={() => jump(time)}>이 날짜로 이동</button>}
+            {jump && <Button onClick={() => jump(time)}>이 날짜로 이동</Button>}
             {receipt && (
               <a href={receiptUrl(receipt)} target="_blank" rel="noopener noreferrer">
                 공시 원문 ↗
@@ -119,9 +118,9 @@ export function EventList({ items, data, jump, edit, remove, archives = [], thro
         </details>
       ))}
       {items.length > limit && (
-        <button className="more-filings" onClick={() => setLimit((v) => v + 80)}>
+        <Button className="more-filings" onClick={() => setLimit((v) => v + 80)}>
           이벤트 더 보기 · {items.length - limit}건 남음
-        </button>
+        </Button>
       )}
     </div>
   )
@@ -148,7 +147,7 @@ export function EventDialog({
   const { visible } = events
   return (
     <Dialog title={filter ? '이벤트 표시 설정' : '차트 이벤트'} close={close} wide>
-      <div className="form-stack">
+      <FormStack>
         {filter && (
           <>
             <div className="row wrap">
@@ -157,7 +156,7 @@ export function EventDialog({
                 .map((kind) => {
                   const checked = visible.includes(kind)
                   return (
-                    <button
+                    <Button
                       key={kind}
                       aria-pressed={checked}
                       onClick={() =>
@@ -169,17 +168,17 @@ export function EventDialog({
                     >
                       <b style={{ color: styles[kind].color }}>{styles[kind].symbol}</b>
                       {kind}
-                    </button>
+                    </Button>
                   )
                 })}
             </div>
             <div className="row wrap">
-              <button onClick={() => change({ ...events, visible: eventKinds })}>전체 표시</button>
-              <button onClick={() => change({ ...events, visible: [] })}>전체 숨김</button>
+              <Button onClick={() => change({ ...events, visible: eventKinds })}>전체 표시</Button>
+              <Button onClick={() => change({ ...events, visible: [] })}>전체 숨김</Button>
               {events.trades && (
-                <button className="push" onClick={() => change({ ...events, trades: null })}>
+                <Button className="push" onClick={() => change({ ...events, trades: null })}>
                   체결 표시 지우기
-                </button>
+                </Button>
               )}
             </div>
           </>
@@ -202,7 +201,7 @@ export function EventDialog({
             close()
           }}
         />
-      </div>
+      </FormStack>
     </Dialog>
   )
 }
@@ -219,8 +218,7 @@ export function MemoDialog({
   const [text, setText] = useState(memo.text)
   return (
     <Dialog title="리서치 노트" close={close}>
-      <form
-        className="form-stack"
+      <Form
         onSubmit={(e) => {
           e.preventDefault()
           if (text.trim()) save({ ...memo, text: text.trim() })
@@ -231,7 +229,7 @@ export function MemoDialog({
           {memo.end !== memo.time ? ' – ' + dateTime(memo.end, memo.interval) : ''} ·{' '}
           {memo.interval}봉
         </b>
-        <textarea
+        <Textarea
           required
           autoFocus
           maxLength={2000}
@@ -241,15 +239,13 @@ export function MemoDialog({
           onChange={(e) => setText(e.target.value)}
           placeholder="이 구간에서 관찰한 점을 적어 보세요."
         />
-        <div className="form-actions">
-          <button type="button" onClick={close}>
-            취소
-          </button>
-          <button type="submit" className="primary" disabled={!text.trim()}>
+        <FormActions>
+          <Button onClick={close}>취소</Button>
+          <Button variant="primary" type="submit" disabled={!text.trim()}>
             노트 저장
-          </button>
-        </div>
-      </form>
+          </Button>
+        </FormActions>
+      </Form>
     </Dialog>
   )
 }

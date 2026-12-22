@@ -1,3 +1,4 @@
+import { Button } from '@/ui'
 import { usePublishDate } from '../market/chartDate.ts'
 import { useResource } from '../market/useData.ts'
 import { isIntraday, type Bar } from '../market/series.ts'
@@ -223,7 +224,7 @@ export function ChartPlot({
           ) : (
             <>
               {trendError || '조회 기간에 수급 자료가 없어요.'}{' '}
-              <button onClick={trends.retry}>다시 시도</button>
+              <Button onClick={trends.retry}>다시 시도</Button>
             </>
           )}
         </div>
@@ -236,7 +237,7 @@ export function ChartPlot({
             .map((e) => e.kind + ' · ' + e.title)
             .join(', ') + (items.length > 3 ? ' 외 ' + (items.length - 3) + '건' : '')
         return (
-          <button
+          <Button
             key={x}
             className="event-mark"
             title={title}
@@ -251,7 +252,7 @@ export function ChartPlot({
             onClick={() => showEvents(items)}
           >
             {many ? items.length : styles[kind].symbol}
-          </button>
+          </Button>
         )
       })}
       <Legend

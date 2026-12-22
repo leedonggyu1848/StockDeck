@@ -5,7 +5,7 @@ import { useAnalysis } from './useAnalysis.ts'
 import { useMemo, useState } from 'react'
 import { clock, day, percent, tone, won } from '../../market/format.ts'
 import { isIntraday, type Bar, type Interval, type Pricing } from '../../market/series.ts'
-import { Trend } from '../../ui/Trend.tsx'
+import { Button, Input, FormStack, Trend } from '@/ui'
 import { FormulaHelp } from '../studies/StudyForm.tsx'
 import { formulaError, parseFormula } from '../studies/formula.ts'
 import { backtest, strategies, type Fill } from './backtest.ts'
@@ -84,30 +84,30 @@ export function Backtest({
     [active, advanced, response, error, bars, range, rules, cost],
   )
   return (
-    <div className="form-stack">
+    <FormStack>
       <div className="row wrap">
-        <button aria-pressed={!advanced} onClick={() => setAdvanced(false)}>
+        <Button aria-pressed={!advanced} onClick={() => setAdvanced(false)}>
           빠른 계산
-        </button>
-        <button aria-pressed={advanced} onClick={() => setAdvanced(true)}>
+        </Button>
+        <Button aria-pressed={advanced} onClick={() => setAdvanced(true)}>
           전략 실험실
-        </button>
+        </Button>
         <small>자금 관리 · 재무와 수급 · 다종목 · 최적화</small>
       </div>
       <div className="row wrap">
         <b>매매 조건</b>
         {(['RSI', '이동평균'] as const).map((id) => (
-          <button
+          <Button
             key={id}
             aria-pressed={rules === strategies[id]}
             onClick={() => setRules(strategies[id])}
           >
             {id} 예시
-          </button>
+          </Button>
         ))}
         <label className="row push">
           편도 비용 (%)
-          <input
+          <Input
             type="number"
             min="0"
             max="99.9999"
@@ -120,7 +120,7 @@ export function Backtest({
       {(['buy', 'sell'] as const).map((side) => (
         <label className="row" key={side}>
           {side === 'buy' ? '매수' : '매도'} 조건
-          <input
+          <Input
             className="flex-input"
             maxLength={300}
             value={rules[side]}
@@ -188,13 +188,14 @@ export function Backtest({
           <div className="row">
             <span style={{ color: 'var(--accent)' }}>전략</span>
             <small>단순 보유</small>
-            <button
-              className="primary push"
+            <Button
+              variant="primary"
+              className="push"
               disabled={!result.fills.length}
               onClick={() => mark(result.fills)}
             >
               체결 {result.fills.length}건 차트에 표시
-            </button>
+            </Button>
           </div>
           <details className="hint" onToggle={(e) => setShown(e.currentTarget.open ? 100 : 0)}>
             <summary>모의 거래 내역 · {result.fills.length}건</summary>
@@ -210,7 +211,7 @@ export function Backtest({
               ))}
             </div>
             {shown > 0 && shown < result.fills.length && (
-              <button onClick={() => setShown(shown + 100)}>100건 더 보기</button>
+              <Button onClick={() => setShown(shown + 100)}>100건 더 보기</Button>
             )}
           </details>
         </>
@@ -222,6 +223,6 @@ export function Backtest({
           외 세금·슬리피지는 제외해요.
         </small>
       )}
-    </div>
+    </FormStack>
   )
 }

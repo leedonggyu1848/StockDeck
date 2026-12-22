@@ -1,3 +1,4 @@
+import { Button } from '@/ui'
 import { useMemo, useState } from 'react'
 import type { Listing } from '../market/catalog.ts'
 import { day } from '../market/format.ts'
@@ -57,14 +58,14 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
       <div className="ind-toolbar">
         <div>
           {['추이', '비교', '표'].map((v) => (
-            <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>
+            <Button key={v} aria-pressed={view === v} onClick={() => setView(v)}>
               {v}
-            </button>
+            </Button>
           ))}
         </div>
         <div>
           {[1, 3, 5, 10, 0].map((n) => (
-            <button
+            <Button
               key={n}
               aria-pressed={years === n}
               onClick={() => {
@@ -73,7 +74,7 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
               }}
             >
               {n ? n + '년' : '전체'}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -103,35 +104,35 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
             <option>전년 대비</option>
           </select>
         )}
-        <button aria-expanded={editing} onClick={() => setEditing(!editing)}>
+        <Button aria-expanded={editing} onClick={() => setEditing(!editing)}>
           지표 편집
-        </button>
+        </Button>
       </div>
       {editing && (
         <div className="ind-editor">
           {keys.map((k, j) => (
             <div className="ind-edit" key={k}>
               {metrics[k][0]}
-              <button
+              <Button
                 aria-label={metrics[k][0] + ' 위로'}
                 disabled={!j}
                 onClick={() => move(k, -1)}
               >
                 ↑
-              </button>
-              <button
+              </Button>
+              <Button
                 disabled={j === keys.length - 1}
                 aria-label={metrics[k][0] + ' 아래로'}
                 onClick={() => move(k, 1)}
               >
                 ↓
-              </button>
-              <button
+              </Button>
+              <Button
                 disabled={keys.length === 1}
                 onClick={() => edit(keys.filter((x) => x !== k))}
               >
                 제거
-              </button>
+              </Button>
             </div>
           ))}
           <select
@@ -150,7 +151,7 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
                 </option>
               ))}
           </select>
-          <button onClick={() => edit(initial)}>기본값 복원</button>
+          <Button onClick={() => edit(initial)}>기본값 복원</Button>
         </div>
       )}
       {stock.quote && (
@@ -172,21 +173,21 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
       {first && end ? (
         <>
           <div className="ind-date">
-            <button
+            <Button
               aria-label="이전 거래일"
               disabled={i <= 0}
               onClick={() => setPinned(date(i - 1))}
             >
               ‹
-            </button>
+            </Button>
             <b>{current ? day(current.time) : '기간 밖'}</b>
-            <button
+            <Button
               aria-label="다음 거래일"
               disabled={i >= last}
               onClick={() => setPinned(date(i + 1))}
             >
               ›
-            </button>
+            </Button>
             <input
               type="range"
               aria-label="조회 거래일"
@@ -195,14 +196,14 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
               min={0}
               onChange={(e) => setPinned(date(+e.target.value))}
             />
-            <button
+            <Button
               onClick={() => {
                 setPinned(null)
                 setHover(null)
               }}
             >
               {pinned != null ? '고정 해제' : '현재'}
-            </button>
+            </Button>
           </div>
           <div className="ind-caption">
             <span>{day(first.time)}</span>
@@ -225,7 +226,7 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
             <>
               <div className="ind-events">
                 {events.toReversed().map((e, j) => (
-                  <button
+                  <Button
                     key={j}
                     title={day(e.time) + ' ' + e.title}
                     aria-label={day(e.time) + ' ' + e.title}
@@ -237,7 +238,7 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
                   />
                 ))}
                 {[...milestones].map(([n, title]) => (
-                  <button
+                  <Button
                     className="ind-milestone"
                     key={'mark' + n}
                     title={day(rows[n]!.time) + ' ' + title}

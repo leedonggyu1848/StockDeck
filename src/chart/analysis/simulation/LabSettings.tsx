@@ -1,3 +1,4 @@
+import { Button, Checkbox, Input, Select, Textarea } from '@/ui'
 import { live } from '../../../market/mode.ts'
 import { metrics, totals, type Basis } from '../../../company/indicators.ts'
 import { defaults, type Plan, type Settings } from './simulate.ts'
@@ -19,13 +20,13 @@ export function FormulaGuide({
       <div className="row wrap">
         <label>
           손익 기준{' '}
-          <select value={basis} onChange={(e) => setBasis(e.target.value as Basis)}>
+          <Select value={basis} onChange={(e) => setBasis(e.target.value as Basis)}>
             <option value="TTM">최근 4분기</option>
             {live && <option>분기</option>}
             <option>연간</option>
-          </select>
+          </Select>
         </label>
-        <button
+        <Button
           onClick={() =>
             apply({
               ...plan,
@@ -35,8 +36,8 @@ export function FormulaGuide({
           }
         >
           재무 예시
-        </button>
-        <button
+        </Button>
+        <Button
           onClick={() =>
             apply({
               ...plan,
@@ -46,7 +47,7 @@ export function FormulaGuide({
           }
         >
           수급·주봉 예시
-        </button>
+        </Button>
       </div>
       <details>
         <summary>재무·수급 수식과 상위 주기</summary>
@@ -112,7 +113,7 @@ export function ExecutionSettings({
         {Object.entries(fields).map(([k, label]) => (
           <label key={k}>
             {label}
-            <input
+            <Input
               type="number"
               min="0"
               step="any"
@@ -129,15 +130,14 @@ export function ExecutionSettings({
       <div className="row wrap">
         {(['integer', 'short', 'liquidate'] as const).map((k, i) => (
           <label key={k}>
-            <input
-              type="checkbox"
+            <Checkbox
               checked={settings[k]}
               onChange={(e) => setSettings({ ...settings, [k]: e.target.checked })}
             />
             {['정수 수량', '공매도 허용', '마지막 종가 청산'][i]}
           </label>
         ))}
-        <button onClick={() => setSettings(defaults)}>설정 초기화</button>
+        <Button onClick={() => setSettings(defaults)}>설정 초기화</Button>
       </div>
       <small>
         비중은 순자산에 레버리지를 곱한 금액 기준입니다. 손절·익절·추적 손절과 보유 기간은 종가 확인
@@ -146,14 +146,12 @@ export function ExecutionSettings({
         거래량 한도는 봉 전체 거래량 기준이며 호가 한도는 주문당 가정값입니다. 차입 비용은 음수
         현금과 공매도 평가액에 각각 적용합니다. 증거금·반대매매·대주 가능 여부는 모의하지 않습니다.
       </small>
-      <label className="field">
-        주당 현금배당 · 원주가에서 배당락일마다 한 줄
-        <textarea
-          placeholder="005930 2025-03-28 360"
-          value={dividends}
-          onChange={(e) => setDividends(e.target.value)}
-        />
-      </label>
+      <Textarea
+        label="주당 현금배당 · 원주가에서 배당락일마다 한 줄"
+        placeholder="005930 2025-03-28 360"
+        value={dividends}
+        onChange={(e) => setDividends(e.target.value)}
+      />
     </details>
   )
 }

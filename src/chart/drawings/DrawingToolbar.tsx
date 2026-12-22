@@ -1,7 +1,5 @@
 import { day } from '../../market/format.ts'
-import { Dialog } from '../../ui/Dialog.tsx'
-import { Icon, IconButton } from '../../ui/Icon.tsx'
-import { Popover } from '../../ui/Popover.tsx'
+import { Button, IconButton, MenuItem, FormStack, Dialog, Icon, Popover } from '@/ui'
 import { DrawingEditor } from './DrawingEditor.tsx'
 import { anchorCaption } from './avwap.ts'
 import type { DrawingController } from './useDrawings.ts'
@@ -32,23 +30,20 @@ function Layers({ d }: { d: DrawingController }) {
   const { current, selected } = d
   return (
     <Dialog title="도형 레이어" close={() => d.showLayers(false)}>
-      <div className="form-stack">
+      <FormStack>
         <small>현재 차트의 도형이에요. 목록 위쪽 도형이 앞에 표시돼요.</small>
         {current.some((s) => s.origin === 'ai' && !s.locked) && (
-          <button
-            className="menu-item"
-            onClick={() => d.remove(current.filter((s) => s.origin === 'ai'))}
-          >
+          <MenuItem onClick={() => d.remove(current.filter((s) => s.origin === 'ai'))}>
             <Icon name="trash" />
             잠금 해제된 AI 도형 삭제
-          </button>
+          </MenuItem>
         )}
         {!current.length && <div className="empty-message">그려진 도형이 없어요.</div>}
         {current.toReversed().map((s, i) => {
           const title = tools[s.kind] + ' ' + (current.length - i)
           return (
             <div className="layer-row row" key={s.id}>
-              <button
+              <Button
                 className="flex-input"
                 aria-pressed={selected.includes(s)}
                 onClick={() => {
@@ -66,7 +61,7 @@ function Layers({ d }: { d: DrawingController }) {
                     <small>{day(s.start.time).slice(5)}</small>
                   </>
                 )}
-              </button>
+              </Button>
               <IconButton
                 icon="up"
                 label={title + ' 앞으로'}
@@ -107,7 +102,7 @@ function Layers({ d }: { d: DrawingController }) {
             </div>
           )
         })}
-      </div>
+      </FormStack>
     </Dialog>
   )
 }
@@ -152,8 +147,7 @@ export function DrawingToolbar({ d }: { d: DrawingController }) {
                 <section key={title}>
                   <div className="menu-label">{title}</div>
                   {keys.map((key) => (
-                    <button
-                      className="menu-item"
+                    <MenuItem
                       key={key}
                       aria-pressed={tool === key}
                       onClick={() => {
@@ -163,7 +157,7 @@ export function DrawingToolbar({ d }: { d: DrawingController }) {
                     >
                       {tools[key]}
                       {tool === key && <Icon name="check" size={13} />}
-                    </button>
+                    </MenuItem>
                   ))}
                 </section>
               ))}

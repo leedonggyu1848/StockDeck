@@ -7,10 +7,8 @@ import { sampleDetails, type Listing } from '../market/catalog.ts'
 import { useState } from 'react'
 import { getBars, hasToss } from '../market/data.ts'
 import { annualResults, flows, flowTotal, fundamentals, reports } from '../market/company.ts'
-import { change, day, eok, number, percent, signed, tone, volume, won } from '../market/format.ts'
-import { StockSearch, Mark } from '../ui/StockSearch.tsx'
-import { Icon } from '../ui/Icon.tsx'
-import { Trend } from '../ui/Trend.tsx'
+import { change, day, eok, number, signed, tone, volume, won } from '../market/format.ts'
+import { Button, Table, Tabs, Mark, PriceChange, StockToolbar, Trend } from '@/ui'
 import type { ViewProps } from '../workspace/commands.tsx'
 import { createPanel } from '../workspace/state.ts'
 import { sections, type CompanyState } from './model.ts'
@@ -36,9 +34,7 @@ function Quote({ stock }: Props) {
         <div className="row">
           {stock.quote && hasToss && <small>KRX {day(stock.quote.time).slice(5)}</small>}
           <strong>{won(stock.price)}</strong>
-          <span className={tone(delta)}>
-            {signed(delta)}원 ({percent(change(stock))})
-          </span>
+          <PriceChange amount={delta} rate={change(stock)} />
         </div>
         {stock.quote && hasToss && !stock.archived && <LivePrice code={stock.code} />}
       </div>
@@ -153,12 +149,12 @@ function Financials({ stock }: Props) {
         연간 실적 <small>단위 · 억 원</small>
       </h3>
       <div className="row">
-        <button aria-pressed={field === 'sales'} onClick={() => setField('sales')}>
+        <Button aria-pressed={field === 'sales'} onClick={() => setField('sales')}>
           매출액
-        </button>
-        <button aria-pressed={field === 'profit'} onClick={() => setField('profit')}>
+        </Button>
+        <Button aria-pressed={field === 'profit'} onClick={() => setField('profit')}>
           영업이익
-        </button>
+        </Button>
       </div>
       <div className="financial-bars">
         {rows.map((r) => (
@@ -174,7 +170,7 @@ function Financials({ stock }: Props) {
           </div>
         ))}
       </div>
-      <table>
+      <Table>
         <thead>
           <tr>
             <th>연도</th>
@@ -193,7 +189,7 @@ function Financials({ stock }: Props) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
     </div>
   )
 }
@@ -203,13 +199,13 @@ function Investors({ stock }: Props) {
     <>
       <div className="row period-switch">
         {[5, 10, 20].map((n) => (
-          <button key={n} aria-pressed={n === period} onClick={() => setPeriod(n)}>
+          <Button key={n} aria-pressed={n === period} onClick={() => setPeriod(n)}>
             {n}일
-          </button>
+          </Button>
         ))}
       </div>
       <FlowCards stock={stock} period={period} />
-      <table>
+      <Table>
         <thead>
           <tr>
             <th>날짜</th>
@@ -232,7 +228,7 @@ function Investors({ stock }: Props) {
               </tr>
             ))}
         </tbody>
-      </table>
+      </Table>
     </>
   )
 }
@@ -276,35 +272,30 @@ export function CompanyPanel({ state, update, open }: ViewProps<CompanyState>) {
   const openChart = (item: Listing) => open(createPanel('chart', item))
   return (
     <div className="company-panel">
-      <div className="company-tools row">
-        <StockSearch
-          label="회사정보 종목 검색"
-          stock={stock}
-          onSelect={(stock) => update({ ...state, stock })}
-        />
-        <button className="push" onClick={() => openChart(stock)}>
-          <Icon name="chart" />
+      <StockToolbar
+        className="company-tools"
+        label="회사정보 종목 검색"
+        stock={stock}
+        onSelect={(stock) => update({ ...state, stock })}
+      >
+        <Button icon="chart" className="push" onClick={() => openChart(stock)}>
           차트 열기
-        </button>
-      </div>
+        </Button>
+      </StockToolbar>
       <div className="company-scroll" key={stock.code + section}>
         {stock.archived && stock.quote && (
           <p className="empty-message">저장된 마지막 시세 · {day(stock.quote.time)} 기준</p>
         )}
         <Quote stock={stock} />
-        <div className="company-nav" role="tablist" aria-label="회사정보 항목">
-          {available.map((name) => (
-            <button
-              role="tab"
-              key={name}
-              aria-selected={name === section}
-              onClick={() => update({ ...state, section: name })}
-            >
-              {stock.quote && name === '뉴스·공시' ? '공시' : name}
-            </button>
-          ))}
-        </div>
-        <div className="company-content" role="tabpanel">
+        <Tabs
+          className="company-nav"
+          panelClassName="company-content"
+          label="회사정보 항목"
+          options={available}
+          value={section}
+          onChange={(section) => update({ ...state, section })}
+          renderLabel={(name) => (stock.quote && name === '뉴스·공시' ? '공시' : name)}
+        >
           {section === '지표 추이' ? (
             <Indicators stock={stock} data={data} />
           ) : stock.quote ? (
@@ -318,7 +309,7 @@ export function CompanyPanel({ state, update, open }: ViewProps<CompanyState>) {
           ) : (
             <Content stock={stock} />
           )}
-        </div>
+        </Tabs>
       </div>
     </div>
   )

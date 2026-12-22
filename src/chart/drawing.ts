@@ -15,7 +15,7 @@ type Overlay = {
 }
 
 export function paintOverlay(canvas: HTMLCanvasElement, g: Geometry, p: Palette, overlay: Overlay) {
-  const c = context(canvas, g)
+  const c = context(canvas, g, p)
   const { cursor, lines, selected, preview, interval } = overlay
   for (const d of lines) {
     if (!preview.some((next) => next.id === d.id)) drawShape(c, g, d, selected.includes(d), p)
@@ -23,10 +23,10 @@ export function paintOverlay(canvas: HTMLCanvasElement, g: Geometry, p: Palette,
   for (const d of preview) drawShape(c, g, d, true, p)
   if (overlay.range) {
     const [from, to] = overlay.range
-    c.fillStyle = '#9979ff35'
+    c.fillStyle = p.range + '35'
     c.fillRect(from, 0, to - from, g.plotHeight)
-    line(c, '#9979ff', from, 0, from, g.plotHeight)
-    line(c, '#9979ff', to, 0, to, g.plotHeight)
+    line(c, p.range, from, 0, from, g.plotHeight)
+    line(c, p.range, to, 0, to, g.plotHeight)
   }
   if (!cursor || cursor.x > g.plotWidth || cursor.y > g.plotHeight) return
   const i = g.timeIndexAt(cursor.x),

@@ -2,10 +2,9 @@ import { LegendStrip } from './studies/LegendStrip.tsx'
 import { useRef, type PointerEvent } from 'react'
 import type { Bar, Interval } from '../market/series.ts'
 import type { Listing } from '../market/catalog.ts'
-import { day, number, percent, tone, won } from '../market/format.ts'
+import { day, number, tone, won } from '../market/format.ts'
 import { sourceLabel } from '../market/data.ts'
-import { Mark } from '../ui/StockSearch.tsx'
-import { IconButton } from '../ui/Icon.tsx'
+import { Button, IconButton, Mark, PriceChange } from '@/ui'
 import { resizeStudies } from './studies/lanes.ts'
 import { label } from './studies/paintStudies.ts'
 import { studyCaption, type Study } from './studies/config.ts'
@@ -43,13 +42,13 @@ function StudyLabel({
   const title = item.key === 'vol' && item.name === 'VOL' ? '거래량' : studyCaption(item)
   return (
     <span className="study-label row">
-      <button
+      <Button
         className="study-title"
         title={item.def.name + ' · 설정'}
         onClick={() => actions.edit(study)}
       >
         {title}
-      </button>
+      </Button>
       {item.key !== 'profile' &&
         item.lines.map((line, i) => (
           <b
@@ -158,7 +157,7 @@ export function Legend({ g, stock, bars, index, interval, actions, editDrawing }
                   : ' · 원주가'}
             </small>
             <b>{won(bar.close)}</b>
-            <span className={tone(delta)}>{percent((delta / previous) * 100)}</span>
+            <PriceChange rate={(delta / previous) * 100} />
           </div>
           <div className="row ohlc">
             {(['open', 'high', 'low', 'close'] as const).map((key, i) => (
@@ -170,14 +169,14 @@ export function Legend({ g, stock, bars, index, interval, actions, editDrawing }
           <LegendStrip className="overlay-labels">
             {[...g.avwaps].map(([d, line]) => (
               <span key={d.id} className="study-label row avwap-label">
-                <button
+                <Button
                   className="study-title"
                   title={anchorCaption(d) + (d.locked ? ' · 잠김' : ' · 기준 봉 및 스타일 편집')}
                   disabled={d.locked}
                   onClick={() => editDrawing(d)}
                 >
                   {anchorCaption(d)}
-                </button>
+                </Button>
                 <b style={{ color: d.color }}>{label(line.values[index], '')}</b>
               </span>
             ))}

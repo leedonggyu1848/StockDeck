@@ -1,8 +1,7 @@
 import { LinkMenu } from './LinkMenu.tsx'
 import { defaults } from './links.ts'
 import { useRef, useState, useLayoutEffect, type DragEvent } from 'react'
-import { Popover } from '../ui/Popover.tsx'
-import { Icon, IconButton } from '../ui/Icon.tsx'
+import { Button, IconButton, MenuItem, Icon, Popover } from '@/ui'
 import { isTabId, type Group, type Destination, type TabId } from './layout.ts'
 import { labels, type Panel, type Workspace } from './state.ts'
 import { AddButton, TabOptions } from './Menus.tsx'
@@ -141,7 +140,7 @@ export function TabGroup({ group, state, compact }: Props) {
                   }
                 }}
               >
-                <button
+                <Button
                   className="tab-main"
                   role="tab"
                   aria-selected={id === tab}
@@ -168,7 +167,7 @@ export function TabGroup({ group, state, compact }: Props) {
                 >
                   <Icon name={doc.kind} size={15} />
                   <span>{title}</span>
-                </button>
+                </Button>
                 <IconButton
                   className="tab-close"
                   size={13}
@@ -191,8 +190,7 @@ export function TabGroup({ group, state, compact }: Props) {
                     const doc = state.panels[item]
                     if (!doc) return null
                     return (
-                      <button
-                        className="menu-item"
+                      <MenuItem
                         key={item}
                         onClick={() => {
                           dispatch({ type: 'select', id: item })
@@ -203,7 +201,7 @@ export function TabGroup({ group, state, compact }: Props) {
                         <Icon name={doc.kind} />
                         {tabTitle(doc)}
                         {item === id && <Icon name="check" />}
-                      </button>
+                      </MenuItem>
                     )
                   })}
                 </>

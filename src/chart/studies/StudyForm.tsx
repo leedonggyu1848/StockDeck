@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { IconButton } from '../../ui/Icon.tsx'
+import { Button, IconButton, Checkbox, Input, Select, Textarea, Form, FormStack } from '@/ui'
 import { oneOf } from '../../validation.ts'
 import {
   decimalField,
@@ -40,13 +40,13 @@ export function StrokeField({
   return (
     <div className="stroke-row">
       <span>{name}</span>
-      <input
+      <Input
         type="color"
         aria-label={name + ' 색상'}
         value={value.color}
         onChange={(e) => change({ ...value, color: e.target.value })}
       />
-      <select
+      <Select
         aria-label={name + ' 굵기'}
         value={value.width}
         onChange={(e) => change({ ...value, width: Number(e.target.value) })}
@@ -56,8 +56,8 @@ export function StrokeField({
             {n}px
           </option>
         ))}
-      </select>
-      <select
+      </Select>
+      <Select
         aria-label={name + ' 선 모양'}
         value={value.dash}
         onChange={(e) => {
@@ -70,7 +70,7 @@ export function StrokeField({
             {['실선', '파선', '점선'][i]}
           </option>
         ))}
-      </select>
+      </Select>
       <input
         type="range"
         min="0"
@@ -95,8 +95,7 @@ export function StudyForm({ value, save, cancel }: Props) {
       ? formulaError(study.expression)
       : ''
   return (
-    <form
-      className="form-stack"
+    <Form
       onSubmit={(e) => {
         e.preventDefault()
         if (!error) save({ ...study, name: study.name.trim() || def.symbol, periods })
@@ -106,37 +105,32 @@ export function StudyForm({ value, save, cancel }: Props) {
         <b>{def.name} 설정</b>
         <IconButton className="push" label="설정 취소" icon="close" onClick={cancel} />
       </div>
-      <label className="field">
-        표시 이름
-        <input
-          maxLength={24}
-          value={study.name}
-          onChange={(e) => setStudy({ ...study, name: e.target.value })}
-        />
-      </label>
+      <Input
+        label="표시 이름"
+        maxLength={24}
+        value={study.name}
+        onChange={(e) => setStudy({ ...study, name: e.target.value })}
+      />
       {def.key === 'custom' && (
         <>
-          <textarea
+          <Textarea
             aria-label="지표 수식"
             maxLength={300}
             value={study.expression}
             onChange={(e) => setStudy({ ...study, expression: e.target.value })}
           />
           <FormulaHelp />
-          <label className="row">
-            <input
-              type="checkbox"
-              checked={study.lane === 'price'}
-              onChange={(e) => setStudy({ ...study, lane: e.target.checked ? 'price' : study.id })}
-            />
-            가격 차트에 겹치기
-          </label>
+          <Checkbox
+            label="가격 차트에 겹치기"
+            checked={study.lane === 'price'}
+            onChange={(e) => setStudy({ ...study, lane: e.target.checked ? 'price' : study.id })}
+          />
         </>
       )}
       {def.fields.map((field, i) => (
         <label key={field} className="field">
           {field}
-          <input
+          <Input
             type="number"
             required
             min={decimalField(def, i) ? 0.01 : 1}
@@ -147,7 +141,7 @@ export function StudyForm({ value, save, cancel }: Props) {
           />
         </label>
       ))}
-      <div className="form-stack stroke-fields">
+      <FormStack className="stroke-fields">
         <small>색상 · 굵기 · 선 모양 · 불투명도</small>
         {study.strokes.map((s, i) => (
           <StrokeField
@@ -159,15 +153,14 @@ export function StudyForm({ value, save, cancel }: Props) {
             }
           />
         ))}
-      </div>
+      </FormStack>
       {error && (
         <small role="alert" className="up">
           {error}
         </small>
       )}
       <div className="row">
-        <button
-          type="button"
+        <Button
           onClick={() => {
             const base = defaultStudy(def)
             setStudy({ ...base, id: study.id, lane: study.lane, height: study.height })
@@ -175,11 +168,11 @@ export function StudyForm({ value, save, cancel }: Props) {
           }}
         >
           기본값
-        </button>
-        <button type="submit" className="primary push" disabled={!!error}>
+        </Button>
+        <Button variant="primary" type="submit" className="push" disabled={!!error}>
           적용
-        </button>
+        </Button>
       </div>
-    </form>
+    </Form>
   )
 }

@@ -1,3 +1,4 @@
+import { reportColors } from '../ui/tokens/series.ts'
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -7,12 +8,11 @@ import { getBars, resources } from '../market/data.ts'
 import { useResource } from '../market/useData.ts'
 import { change, day, percent, tone, won } from '../market/format.ts'
 import { sampleEnd } from '../market/mock.ts'
-import { Icon } from '../ui/Icon.tsx'
-import { Trend } from '../ui/Trend.tsx'
+import { Button, Table, Icon, Trend } from '@/ui'
 import { openChart } from './chartActions.ts'
 import { csv, plotTable } from './export.ts'
 import { PlotView } from './Plot.tsx'
-import type { Step, Table, Block } from './protocol.ts'
+import type { Step, Table as TableData, Block } from './protocol.ts'
 import type { ReportState } from './model.ts'
 import { describe } from './workspace.ts'
 import './answer.css'
@@ -22,7 +22,7 @@ const company = (code: string): Step => ({ type: 'company', code, section: '개�
 const format = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 5 })
 const sort = new Intl.Collator('ko-KR', { numeric: true })
 
-function TableView({ table, run, back }: { table: Table; run: Run; back?: () => void }) {
+function TableView({ table, run, back }: { table: TableData; run: Run; back?: () => void }) {
   const [column, setColumn] = useState(-1)
   const [descending, setDescending] = useState(false)
   const rows =
@@ -50,8 +50,8 @@ function TableView({ table, run, back }: { table: Table; run: Run; back?: () => 
       <div className="row ai-caption">
         <strong>{table.title}</strong>
         <span className="push" />
-        {back && <button onClick={back}>그래프</button>}
-        <button
+        {back && <Button onClick={back}>그래프</Button>}
+        <Button
           onClick={() =>
             download(
               new Blob([csv({ ...table, rows })], { type: 'text/csv;charset=utf-8' }),
@@ -60,10 +60,10 @@ function TableView({ table, run, back }: { table: Table; run: Run; back?: () => 
           }
         >
           CSV 저장
-        </button>
+        </Button>
       </div>
       <div className="ai-scroll">
-        <table aria-label={table.title}>
+        <Table variant="report" aria-label={table.title}>
           <thead>
             <tr>
               {table.columns.map((name, i) => (
@@ -71,7 +71,7 @@ function TableView({ table, run, back }: { table: Table; run: Run; back?: () => 
                   key={i}
                   aria-sort={column === i ? (descending ? 'descending' : 'ascending') : 'none'}
                 >
-                  <button
+                  <Button
                     aria-label={name}
                     onClick={() => {
                       setColumn(i)
@@ -80,7 +80,7 @@ function TableView({ table, run, back }: { table: Table; run: Run; back?: () => 
                   >
                     {name}
                     {column === i ? (descending ? ' ↓' : ' ↑') : ''}
-                  </button>
+                  </Button>
                 </th>
               ))}
             </tr>
@@ -93,13 +93,13 @@ function TableView({ table, run, back }: { table: Table; run: Run; back?: () => 
                   return (
                     <td key={j}>
                       {stock ? (
-                        <button
+                        <Button
                           className="ai-link"
                           title={stock.name + ' 차트 열기'}
                           onClick={() => run([openChart(stock.code)])}
                         >
                           {stock.code} <Icon name="chart" size={12} />
-                        </button>
+                        </Button>
                       ) : typeof value === 'number' ? (
                         format.format(value)
                       ) : (
@@ -111,16 +111,16 @@ function TableView({ table, run, back }: { table: Table; run: Run; back?: () => 
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       </div>
       {codes.length > 1 && codes.length <= 7 && (
         <div className="ai-actions">
-          <button onClick={() => run([{ ...openChart(codes[0]!), compare: codes.slice(1) }])}>
+          <Button onClick={() => run([{ ...openChart(codes[0]!), compare: codes.slice(1) }])}>
             <Icon name="compare" size={14} />
             비교 차트
-          </button>
+          </Button>
           {codes.length <= 4 && (
-            <button onClick={() => run(codes.map(openChart))}>나란히 보기</button>
+            <Button onClick={() => run(codes.map(openChart))}>나란히 보기</Button>
           )}
         </div>
       )}
@@ -151,7 +151,10 @@ function Stock({ stock, run }: { stock: Listing; run: Run }) {
             <Trend
               label={stock.name + ' 최근 ' + bars.length + '거래일 종가'}
               lines={[
-                { values: bars.map((b) => b.close), color: delta >= 0 ? '#ef627a' : '#5499f5' },
+                {
+                  values: bars.map((b) => b.close),
+                  color: delta >= 0 ? reportColors[3] : reportColors[4],
+                },
               ]}
               fill
             />
@@ -161,11 +164,11 @@ function Stock({ stock, run }: { stock: Listing; run: Run }) {
         )}
       </div>
       <div className="ai-actions">
-        <button onClick={() => run([openChart(stock.code)])}>
+        <Button onClick={() => run([openChart(stock.code)])}>
           <Icon name="chart" size={14} />
           차트 열기
-        </button>
-        <button onClick={() => run([company(stock.code)])}>회사정보</button>
+        </Button>
+        <Button onClick={() => run([company(stock.code)])}>회사정보</Button>
       </div>
     </div>
   )
@@ -187,12 +190,12 @@ function Link({ href, children }: { href?: string; children?: ReactNode }) {
   const stock = findListing(match?.[2])
   if (stock && run)
     return (
-      <button
+      <Button
         className="ai-link"
         onClick={() => run([match?.[1] === 'chart' ? openChart(stock.code) : company(stock.code)])}
       >
         {children}
-      </button>
+      </Button>
     )
   if (href && /^https:\/\/dart\.fss\.or\.kr\/dsaf001\/main\.do\?rcpNo=\d{14}$/.test(href))
     return (
@@ -206,7 +209,7 @@ function Link({ href, children }: { href?: string; children?: ReactNode }) {
 function MarkdownTable({ children }: { children?: ReactNode }) {
   return (
     <div className="ai-scroll">
-      <table>{children}</table>
+      <Table variant="report">{children}</Table>
     </div>
   )
 }
@@ -285,10 +288,10 @@ export default function AnswerView({
             return (
               steps.length > 0 && (
                 <div className="ai-proposal" key={i}>
-                  <button onClick={() => run(steps)}>
+                  <Button onClick={() => run(steps)}>
                     <Icon name="forward" size={13} />
                     {block.label}
-                  </button>
+                  </Button>
                   <small>{steps.map(describe).join(' / ')}</small>
                 </div>
               )
@@ -297,10 +300,10 @@ export default function AnswerView({
           case 'followUp':
             return (
               compose && (
-                <button key={i} className="ai-follow" onClick={() => compose(block.question)}>
+                <Button key={i} className="ai-follow" onClick={() => compose(block.question)}>
                   {block.label}
                   <Icon name="forward" size={13} />
-                </button>
+                </Button>
               )
             )
           default:
@@ -309,10 +312,10 @@ export default function AnswerView({
       })}
       {compose && (
         <div className="ai-actions">
-          <button onClick={() => run([{ type: 'report' }])}>
+          <Button onClick={() => run([{ type: 'report' }])}>
             <Icon name="report" size={14} />
             보고서로 열기
-          </button>
+          </Button>
         </div>
       )}
     </div>

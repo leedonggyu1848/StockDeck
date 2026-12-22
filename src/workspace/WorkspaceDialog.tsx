@@ -1,6 +1,5 @@
 import { samsung } from '../market/catalog.ts'
-import { Dialog } from '../ui/Dialog.tsx'
-import { Presets, useLocal } from '../ui/presets.tsx'
+import { MenuItem, FormStack, Dialog, Presets, useLocal } from '@/ui'
 import { useCommands } from './commands.tsx'
 import { workspacePresets } from './presets.ts'
 import type { Workspace } from './state.ts'
@@ -28,20 +27,19 @@ export function WorkspaceDialog({ state, close }: { state: Workspace; close: () 
   }
   return (
     <Dialog title="작업공간 저장 · 불러오기" close={close}>
-      <div className="form-stack">
+      <FormStack>
         <small>
           탭, 종목, 창 배치, 연결 그룹, 지표와 도형을 함께 저장해요. 다른 작업공간을 열면 현재
           상태는 직전 작업공간으로 남아요.
         </small>
         {last.value && (
-          <button
-            className="menu-item"
+          <MenuItem
             onClick={() => {
               if (last.value) apply(last.value)
             }}
           >
             직전 작업공간 복원
-          </button>
+          </MenuItem>
         )}
         <Presets<string>
           label="작업공간"
@@ -51,7 +49,7 @@ export function WorkspaceDialog({ state, close }: { state: Workspace; close: () 
           defaults={templates}
           apply={apply}
         />
-      </div>
+      </FormStack>
     </Dialog>
   )
 }

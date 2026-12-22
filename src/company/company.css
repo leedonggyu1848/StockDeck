@@ -7,8 +7,8 @@
   font-size: var(--font-sm);
 }
 .company-tools {
-  padding: var(--space-7) var(--inset);
-  border-bottom: 1px solid var(--line);
+  padding-inline: var(--inset);
+  font-size: inherit;
 }
 .company-tools .search {
   width: min(65%, 270px);
@@ -48,25 +48,10 @@
   height: 40px;
 }
 .company-nav {
-  display: flex;
-  border-bottom: 1px solid var(--line);
-  gap: 4%;
   position: sticky;
   top: 0;
   background: var(--panel);
   z-index: 1;
-}
-.company-nav button {
-  border-radius: 0;
-  padding: var(--space-7) var(--space-1);
-  color: var(--muted);
-  border-bottom: 2px solid transparent;
-  font-size: var(--font-sm);
-}
-.company-nav button[aria-selected='true'] {
-  color: var(--text);
-  border-color: var(--edge);
-  font-weight: var(--weight-semibold);
 }
 .company-content {
   padding-top: var(--space-11);
@@ -172,23 +157,7 @@
   opacity: 0.52;
 }
 .company-content table {
-  width: 100%;
-  font-size: var(--font-sm);
-  border-collapse: collapse;
-  text-align: right;
   margin-top: var(--space-14);
-}
-.company-content th,
-.company-content td {
-  padding: var(--space-9) 0;
-  border-bottom: 1px solid var(--line);
-}
-.company-content th {
-  font-weight: var(--weight-medium);
-  color: var(--muted);
-}
-.company-content :is(th, td):first-child {
-  text-align: left;
 }
 .period-switch {
   margin-bottom: var(--space-12);

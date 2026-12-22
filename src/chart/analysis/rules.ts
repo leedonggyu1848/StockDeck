@@ -66,10 +66,10 @@ export function highlights(bars: readonly Bar[], rules: readonly Rule[]) {
   return out
 }
 
-export function paintMarks(c: Pen, g: Geometry, background: boolean) {
+export function paintMarks(c: Pen, g: Geometry, background: boolean, font: string) {
   if (!g.signals?.size) return
   c.save()
-  c.font = 'bold 11px sans-serif'
+  c.font = font
   c.textAlign = 'center'
   const occupied = new Map<string, number>()
   g.visible.forEach((bar, i) => {

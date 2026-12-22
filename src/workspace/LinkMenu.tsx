@@ -1,5 +1,4 @@
-import { Icon } from '../ui/Icon.tsx'
-import { Popover } from '../ui/Popover.tsx'
+import { Button, CheckItem, Icon, Popover } from '@/ui'
 import { useCommands } from './commands.tsx'
 import type { TabId } from './layout.ts'
 import { colorHex, colors, defaults, properties, type Links } from './links.ts'
@@ -25,16 +24,16 @@ export function LinkMenu({ id, links, company }: Props) {
         <>
           <div className="menu-label">창 연결 · {color ?? '연결 안 함'}</div>
           <div className="row link-colors">
-            <button
+            <Button
               title="연결 해제"
               aria-label="연결 해제"
               aria-pressed={!color}
               onClick={() => dispatch({ type: 'join', id, color: null })}
             >
               <Icon name="close" />
-            </button>
+            </Button>
             {colors.map((c) => (
-              <button
+              <Button
                 key={c}
                 title={c + ' 그룹'}
                 aria-label={c + ' 그룹'}
@@ -44,7 +43,7 @@ export function LinkMenu({ id, links, company }: Props) {
                 <i style={{ background: colorHex[c] }}>
                   {color === c && <Icon name="check" size={13} />}
                 </i>
-              </button>
+              </Button>
             ))}
           </div>
           {color && (
@@ -57,18 +56,15 @@ export function LinkMenu({ id, links, company }: Props) {
               {properties
                 .filter((item) => !company || item === '종목')
                 .map((item) => (
-                  <button
+                  <CheckItem
+                    menu
                     key={item}
-                    className="menu-item"
-                    role="checkbox"
-                    aria-checked={checked.includes(item)}
+
+                    checked={checked.includes(item)}
                     onClick={() => dispatch({ type: 'sync', id, item })}
                   >
-                    <span className="tick">
-                      {checked.includes(item) && <Icon name="check" size={13} />}
-                    </span>
                     {item}
-                  </button>
+                  </CheckItem>
                 ))}
             </>
           )}

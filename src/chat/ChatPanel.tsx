@@ -3,9 +3,7 @@ import { ModelPicker } from './ModelPicker.tsx'
 import { removeChat } from './history.ts'
 import { Result } from './Results.tsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Dialog } from '../ui/Dialog.tsx'
-import { Icon, IconButton } from '../ui/Icon.tsx'
-import { StockSearch } from '../ui/StockSearch.tsx'
+import { Button, IconButton, Checkbox, FormStack, Dialog, Icon, StockSearch } from '@/ui'
 import type { ViewProps } from '../workspace/commands.tsx'
 import type { TabId } from '../workspace/layout.ts'
 import { forget, providerName } from './reply.ts'
@@ -59,26 +57,31 @@ function DeleteChat({
         if (!busy) close()
       }}
     >
-      <div className="form-stack">
+      <FormStack>
         <p>
           이 탭의 대화와 초안, 브라우저 대화 기록과 연결된 AI 세션을 삭제합니다. 따로 저장한
           작업공간과 보고서에는 사본이 남아요.
         </p>
         {error && <p role="alert">{error}</p>}
         <div className="row">
-          <button disabled={busy} onClick={close}>
+          <Button disabled={busy} onClick={close}>
             취소
-          </button>
+          </Button>
           {error && (
-            <button disabled={busy} onClick={() => (localFailed ? reset() : void remove(true))}>
+            <Button disabled={busy} onClick={() => (localFailed ? reset() : void remove(true))}>
               {localFailed ? '이 탭만 비우기' : '브라우저 기록만 삭제'}
-            </button>
+            </Button>
           )}
-          <button className="primary push" disabled={busy} onClick={() => void remove(localFailed)}>
+          <Button
+            variant="primary"
+            className="push"
+            disabled={busy}
+            onClick={() => void remove(localFailed)}
+          >
             {busy ? '삭제 중…' : '삭제하기'}
-          </button>
+          </Button>
         </div>
-      </div>
+      </FormStack>
     </Dialog>
   )
 }
@@ -117,7 +120,7 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
       {history && <History id={id} close={() => setHistory(false)} />}
       {deleting && <DeleteChat state={state} update={update} close={() => setDeleting(false)} />}
       <div className="chat-tools row">
-        <button
+        <Button
           className="provider"
           title="AI 연결 상태 다시 확인"
           onClick={() => void providerName().then(setProvider)}
@@ -128,7 +131,7 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
             : provider === 'openai'
               ? 'OpenAI API · 유료'
               : (provider ?? (provider === null ? '연결 확인' : '연결 중'))}
-        </button>
+        </Button>
         {provider && (
           <ModelPicker
             key={provider}
@@ -143,7 +146,7 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
             예시<span> 데이터</span>
           </small>
         )}
-        <button
+        <Button
           aria-label="새 대화"
           title="새 대화"
           className="push new-chat"
@@ -160,7 +163,7 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
         >
           <Icon name="plus" size={14} />
           <span>새 대화</span>
-        </button>
+        </Button>
         <IconButton label="대화 기록" icon="time" size={15} onClick={() => setHistory(true)} />
         <IconButton
           icon="trash"
@@ -192,28 +195,28 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
                 : '질문과 분석에 필요한 화면·시세 자료를 AI에 전송해요.'}
             </small>
             <div className="chat-starters">
-              <button
+              <Button
                 onClick={() =>
                   compose(stock.name + '의 현재 차트를 분석하고 지지선과 저항선을 그려 줘.')
                 }
               >
                 <Icon name="chart" size={14} />
                 차트 분석
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={() =>
                   compose(stock.name + '의 최근 연간 실적을 표와 막대그래프로 보여 줘.')
                 }
               >
                 <Icon name="company" size={14} />
                 실적 추이
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={() => compose('이 작업공간에서 사용할 수 있는 기능과 사용법을 알려 줘.')}
               >
                 <Icon name="help" size={14} />
                 사용법
-              </button>
+              </Button>
             </div>
           </div>
         ) : (
@@ -241,7 +244,7 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
                 </p>
               ) : question.error ? (
                 <div className="chat-error" role="alert">
-                  {question.error} <button onClick={() => compose(question.text)}>다시 작성</button>
+                  {question.error} <Button onClick={() => compose(question.text)}>다시 작성</Button>
                 </div>
               ) : question.answer ? (
                 <Result id={id} item={question} />
@@ -278,18 +281,19 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
             className="auto-apply"
             title="이번 답변에 실행안이 하나면 바로 적용해요. 도형 삭제는 버튼으로만 실행해요."
           >
-            <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
+            <Checkbox checked={auto} onChange={(e) => setAuto(e.target.checked)} />
             바로 적용
           </label>
           {pending ? (
-            <button className="push" onClick={() => runtime.stop(id)}>
+            <Button className="push" onClick={() => runtime.stop(id)}>
               중지
-            </button>
+            </Button>
           ) : (
             <IconButton
+              variant="primary"
               label="보내기"
               icon="send"
-              className="primary push"
+              className="push"
               disabled={!draft.trim()}
               onClick={send}
             />

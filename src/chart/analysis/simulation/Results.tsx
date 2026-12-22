@@ -4,7 +4,7 @@ import type { Plan, Simulation } from './simulate.ts'
 import type { Fill } from '../backtest.ts'
 import { findListing } from '../../../market/catalog.ts'
 import { day, clock, percent, won, tone } from '../../../market/format.ts'
-import { Trend } from '../../../ui/Trend.tsx'
+import { Button, Table, Trend } from '@/ui'
 import { Metrics } from '../Metrics.tsx'
 
 const pct = (v: number | null) => (v == null ? '—' : percent(v))
@@ -36,7 +36,7 @@ export function Results({
             <p key={i}>{w}</p>
           ))}
           {warnings.length > count && (
-            <button onClick={() => setCount(count + 100)}>더 보기</button>
+            <Button onClick={() => setCount(count + 100)}>더 보기</Button>
           )}
         </details>
       )}
@@ -45,7 +45,7 @@ export function Results({
         <>
           {task === '최적화' && <b>학습 구간 순위</b>}
           <div className="lab-table">
-            <table>
+            <Table variant="sticky">
               <thead>
                 <tr>
                   {['대상', '수익률', 'MDD', '승률', '청산', '샤프', '수익 팩터', ''].map((k) => (
@@ -63,14 +63,14 @@ export function Results({
                     <td>{s.closed}</td>
                     <td>{num(s.sharpe)}</td>
                     <td>{num(s.factor)}</td>
-                    <td>{plan && <button onClick={() => apply(plan)}>조건 적용</button>}</td>
+                    <td>{plan && <Button onClick={() => apply(plan)}>조건 적용</Button>}</td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
           {rows.length > count && (
-            <button onClick={() => setCount(count + 100)}>100건 더 보기</button>
+            <Button onClick={() => setCount(count + 100)}>100건 더 보기</Button>
           )}
         </>
       )}
@@ -138,7 +138,7 @@ function Performance({
       <details>
         <summary>연도별·월별 수익률</summary>
         <div className="lab-table">
-          <table>
+          <Table variant="sticky">
             <thead>
               <tr>
                 <th>연도</th>
@@ -164,7 +164,7 @@ function Performance({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       </details>
       {!!r.positions.length && (
@@ -180,7 +180,7 @@ function Performance({
       <details>
         <summary>거래별 실현 손익 · 체결 {r.fills.length}건</summary>
         <div className="lab-table">
-          <table>
+          <Table variant="sticky">
             <thead>
               <tr>
                 {['날짜', '종목', '주문', '사유', '가격', '수량', '비용', '실현 손익'].map((k) => (
@@ -204,18 +204,18 @@ function Performance({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
         {count < r.fills.length && (
-          <button onClick={() => setCount(count + 100)}>100건 더 보기</button>
+          <Button onClick={() => setCount(count + 100)}>100건 더 보기</Button>
         )}
       </details>
-      <button
+      <Button
         disabled={!fills.length}
         onClick={() => mark(fills.map(({ time, price, side }) => ({ time, price, side })))}
       >
         {name(code)} 체결 {fills.length}건 차트에 표시
-      </button>
+      </Button>
     </>
   )
 }

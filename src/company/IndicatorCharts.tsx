@@ -1,10 +1,11 @@
+import { indicatorColors as colors } from '../ui/tokens/series.ts'
+import { Button, Table } from '@/ui'
 import { memo, useState, useMemo } from 'react'
 import { day, eok, number, tone } from '../market/format.ts'
 import { metrics, changeAt, type Key, type Point } from './indicators.ts'
 
 type Cursor = { i: number; hover: (n: number) => void; pin: (n: number) => void }
 type ChartProps = { rows: Point[]; fields: Key[]; cursor: Cursor }
-const colors = ['var(--accent)', '#de9344', '#1bad95', '#9a75df', '#db6288', '#588de4']
 export const position = (i: number, last: number) => (last ? (100 * i) / last : 50)
 const decimal = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 })
 function format(value: number | null | undefined, unit: string) {
@@ -176,10 +177,10 @@ export function Metric({
   return (
     <div className="ind-metric">
       <div className="ind-grid">
-        <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        <Button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
           {metrics[field][0]}
           <strong>{format(v, unit)}</strong>
-        </button>
+        </Button>
         {stats.sorted.length ? (
           <Plot rows={rows} fields={fields} cursor={cursor} {...stats} />
         ) : (
@@ -252,15 +253,15 @@ export function Heat({ rows, fields, cursor, unit }: ChartProps & { unit: (k: Ke
   }, [rows, cursor.i])
   return (
     <div className="ind-table">
-      <table>
+      <Table>
         <thead>
           <tr>
             <th>분기 말·선택일</th>
             {ends.map((i) => (
               <th key={i}>
-                <button aria-pressed={cursor.i === i} onClick={() => cursor.pin(i)}>
+                <Button aria-pressed={cursor.i === i} onClick={() => cursor.pin(i)}>
                   {day(rows[i]!.time).slice(2)}
-                </button>
+                </Button>
               </th>
             ))}
           </tr>
@@ -293,7 +294,7 @@ export function Heat({ rows, fields, cursor, unit }: ChartProps & { unit: (k: Ke
             )
           })}
         </tbody>
-      </table>
+      </Table>
     </div>
   )
 }

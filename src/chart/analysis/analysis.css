@@ -100,27 +100,6 @@
 .compare-table {
   overflow: auto;
 }
-.compare-table table {
-  width: 100%;
-  border-collapse: collapse;
-  white-space: nowrap;
-  font-size: var(--font-data);
-  text-align: right;
-}
-.compare-table td,
-.compare-table th {
-  text-align: right;
-  border-bottom: 1px solid var(--line);
-  padding: var(--space-6) var(--space-4);
-}
-.compare-table td:first-child,
-.compare-table th:first-child {
-  text-align: left;
-}
-.compare-table th {
-  font-weight: var(--weight-medium);
-  color: var(--muted);
-}
 .rule-item small {
   overflow-wrap: anywhere;
 }

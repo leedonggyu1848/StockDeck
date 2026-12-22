@@ -1,3 +1,4 @@
+import { Button, Table } from '@/ui'
 import { useEffect, useState } from 'react'
 import { receiptUrl, type Earnings } from '../market/api.ts'
 import { day, number, tone } from '../market/format.ts'
@@ -21,9 +22,9 @@ function Results({ rows }: { rows: Row[] }) {
     <>
       <div className="row period-switch">
         {metrics.map((k) => (
-          <button key={k} aria-pressed={metric === k} onClick={() => setMetric(k)}>
+          <Button key={k} aria-pressed={metric === k} onClick={() => setMetric(k)}>
             {labels[k]}
-          </button>
+          </Button>
         ))}
       </div>
       <div className="financial-bars">
@@ -43,7 +44,7 @@ function Results({ rows }: { rows: Row[] }) {
           )
         })}
       </div>
-      <table className="income-table">
+      <Table className="income-table">
         <thead>
           <tr>
             <th>보고서</th>
@@ -75,7 +76,7 @@ function Results({ rows }: { rows: Row[] }) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
     </>
   )
 }
@@ -101,9 +102,9 @@ export function Statements({ data }: { data: StockData }) {
       </h3>
       <div className="row period-switch">
         {periods.map((p) => (
-          <button key={p} aria-pressed={period === p} onClick={() => setPeriod(p)}>
+          <Button key={p} aria-pressed={period === p} onClick={() => setPeriod(p)}>
             {p}
-          </button>
+          </Button>
         ))}
       </div>
       <Notice state={source} source={'OpenDART ' + period + ' 실적'} />
