@@ -514,7 +514,7 @@ test('버튼·휠·시간 축으로 끝까지 축소하고 새로고침과 구�
   await button(p, '240봉').click()
   const { width, height } = await plot.boundingBox()
   await drag(p, plot, [40, height - 10], [width - 110, height - 10])
-  const intraday = '2026.10.06 – 2026.11.30'
+  const intraday = '2026.10.06 09:00 – 2026.11.30 15:29'
   await full(intraday)
   await button(p, '최신 봉으로 초기화').click()
   assert.ok(await out.isEnabled())
