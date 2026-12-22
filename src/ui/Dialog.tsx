@@ -14,6 +14,8 @@ export function Dialog({ title, close, children, wide }: Props) {
     return () => element?.close()
   }, [])
   return createPortal(
+    // 키보드는 dialog의 기본 Escape 취소와 닫기 버튼으로 처리한다. 클릭은 바깥 영역만 검사한다.
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
     <dialog
       ref={ref}
       aria-labelledby={id}

@@ -16,7 +16,7 @@ export function Mark({ stock }: { stock: Listing }) {
 type Props = { stock: Listing; onSelect: (stock: Listing) => void; label: string }
 export function StockSearch({ stock, onSelect, label }: Props) {
   const ref = useRef<HTMLInputElement>(null)
-  const shell = useRef<HTMLDivElement>(null)
+  const shell = useRef<HTMLLabelElement>(null)
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [index, setIndex] = useState(0)
@@ -40,7 +40,7 @@ export function StockSearch({ stock, onSelect, label }: Props) {
     document.getElementById(id + current)?.scrollIntoView({ block: 'nearest' })
   }
   return (
-    <div className="search" ref={shell} onClick={() => ref.current?.focus()}>
+    <label className="search" ref={shell}>
       <Icon name="search" size={15} />
       <input
         aria-label={label}
@@ -112,6 +112,6 @@ export function StockSearch({ stock, onSelect, label }: Props) {
           {!results.length && <p className="empty-message">일치하는 종목이 없어요.</p>}
         </Floating>
       )}
-    </div>
+    </label>
   )
 }

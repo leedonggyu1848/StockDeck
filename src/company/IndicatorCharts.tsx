@@ -100,6 +100,35 @@ function Plot({
   return (
     <div
       className="ind-plot"
+      role="slider"
+      tabIndex={0}
+      aria-label={fields.map((k) => metrics[k][0]).join(', ') + ' 거래일'}
+      aria-valuemin={0}
+      aria-valuemax={last}
+      aria-valuenow={Math.max(0, cursor.i)}
+      aria-valuetext={cursor.i < 0 ? '기간 밖' : day(rows[cursor.i]!.time)}
+      onKeyDown={(e) => {
+        const current = Math.max(0, cursor.i)
+        switch (e.key) {
+          case 'Home':
+            cursor.pin(0)
+            break
+          case 'End':
+            cursor.pin(last)
+            break
+          case 'ArrowLeft':
+          case 'ArrowDown':
+            cursor.pin(Math.max(0, current - 1))
+            break
+          case 'ArrowRight':
+          case 'ArrowUp':
+            cursor.pin(Math.min(last, current + 1))
+            break
+          default:
+            return
+        }
+        e.preventDefault()
+      }}
       onPointerMove={(e) => cursor.hover(at(e.currentTarget, e.clientX))}
       onPointerLeave={() => cursor.hover(-1)}
       onClick={(e) => cursor.pin(at(e.currentTarget, e.clientX))}

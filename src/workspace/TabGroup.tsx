@@ -82,6 +82,8 @@ export function TabGroup({ group, state, compact }: Props) {
     if (anchor) dispatch({ type: 'move', id: source, anchor, where })
   }
   return (
+    // 드롭 영역은 창 전체다. 키보드 사용자는 탭 메뉴에서 같은 이동 명령을 실행한다.
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <section
       data-kind={panel.kind}
       className={'pane' + (selected ? ' focused' : '')}

@@ -78,15 +78,15 @@ export function ChartPanel(props: Props) {
   return (
     <div className="chart-surface" ref={container}>
       {failure && (
-        <button role="alert" onClick={() => setFailure('')}>
-          {failure}
-        </button>
+        <div role="alert">
+          <button onClick={() => setFailure('')}>{failure}</button>
+        </div>
       )}
 
       {candles.error && !!candles.data?.get(interval)?.length && (
-        <button role="alert" onClick={candles.retry}>
-          {candles.error} · 다시 시도
-        </button>
+        <div role="alert">
+          <button onClick={candles.retry}>{candles.error} · 다시 시도</button>
+        </div>
       )}
       {stock.quote && !candles.data?.get(interval)?.length ? (
         <div className="chart-panel">
@@ -226,7 +226,9 @@ function ChartContent({
   }
   const last = bars[bars.length - view.offset - 1]
   return (
-    <div className="chart-panel" onKeyDown={d.onKeyDown}>
+    // 자식 캔버스와 도형 도구가 보낸 단축키를 한 곳에서 처리한다.
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+    <div className="chart-panel" role="group" aria-label="차트" onKeyDown={d.onKeyDown}>
       {events.dialogs}
       {sheet === 'rules' && (
         <RuleDialog
