@@ -169,7 +169,10 @@ test('복합 동작을 선택하거나 질문 한 건에 바로 적용하고 기
   await button(chat(p), action.label).click()
   await p.locator('.ai-report .ai-answer').waitFor()
   await p.locator('.pane[data-kind=chart]').nth(1).waitFor()
-  await pause()
+  await p.waitForFunction((key) => {
+    const state = JSON.parse(localStorage.getItem(key))
+    return state?.panels['tab-chart'].drawings[0]?.origin === 'ai'
+  }, storageKey)
   const state = await p.evaluate((key) => JSON.parse(localStorage.getItem(key)), storageKey)
   assert.equal(state.panels['tab-chart'].drawings[0].origin, 'ai')
   assert.equal(
@@ -209,4 +212,56 @@ test('다른 채팅으로 전환한 뒤에도 원래 탭에만 답하고 미허�
   await p.locator('.pane[data-kind=chat] .tab-main').first().click()
   await chat(p).locator('.ai-answer').waitFor()
   assert.equal(await chat(p).getByText('대기', { exact: true }).count(), 1)
+})
+
+test('닫은 대화를 검색해서 다시 열고 서버와 브라우저 기록을 함께 삭제한다', async (t) => {
+  const p = await open(t)
+  let deleted
+  await p.route('**/api/v1/chat/forget', (route) => {
+    deleted = route.request().postDataJSON().session
+    return route.fulfill({ json: { ok: true } })
+  })
+  await ask(p, '주봉을 비교해 줘')
+  await chat(p).locator('.ai-answer').waitFor()
+  await button(chat(p), '새 대화').click()
+  await p.locator('.pane[data-kind=chat] .tab-close').first().click()
+  await p.reload()
+  await button(chat(p), '대화 기록').click()
+  const search = p.getByLabel('대화 기록 검색')
+  await search.fill('없는 질문')
+  await p.getByText('검색 결과가 없어요.').waitFor()
+  await search.fill('005930')
+  await p.locator('.chat-history-item').click()
+  await chat(p).locator('.ai-answer').waitFor()
+  assert.equal(await chat(p).locator('.bubble').innerText(), '주봉을 비교해 줘')
+  const [turn] = await Promise.all([
+    p.waitForRequest((r) => r.url().endsWith('/chat')),
+    ask(p, '이어서'),
+  ])
+  assert.equal(turn.postDataJSON().session, 'a'.repeat(64))
+  await chat(p).locator('.ai-answer').nth(1).waitFor()
+  await button(chat(p), '대화 삭제').click()
+  await button(p, '삭제하기').click()
+  await chat(p).locator('.welcome').waitFor()
+  assert.equal(deleted, 'a'.repeat(64))
+  await button(chat(p), '대화 기록').click()
+  await p.getByText('저장된 대화가 없어요.').waitFor()
+})
+
+test('서버 연결이 끊긴 상태에서는 사용자가 명시한 경우에만 브라우저 기록을 지운다', async (t) => {
+  const p = await open(t)
+  await p.route('**/api/v1/chat/forget', (route) => route.fulfill({ status: 503, json: {} }))
+  await ask(p)
+  await chat(p).locator('.ai-answer').waitFor()
+  await button(chat(p), '대화 기록').click()
+  await p.locator('.chat-history-item').click()
+  assert.equal(await p.locator('.pane[data-kind=chat] .tab-main').count(), 1)
+  await button(chat(p), '대화 삭제').click()
+  await button(p, '삭제하기').click()
+  await button(p, '브라우저 기록만 삭제').waitFor()
+  assert.equal(await chat(p).locator('.ai-answer').count(), 1)
+  await button(p, '브라우저 기록만 삭제').click()
+  await chat(p).locator('.welcome').waitFor()
+  await button(chat(p), '대화 기록').click()
+  await p.getByText('저장된 대화가 없어요.').waitFor()
 })

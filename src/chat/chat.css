@@ -236,3 +236,19 @@
   color: var(--accent);
   font-weight: 600;
 }
+.chat-history-item {
+  text-align: left;
+  white-space: normal;
+}
+.chat-history-item span {
+  overflow-wrap: anywhere;
+}
+@container (max-width:345px) {
+  .chat-tools {
+    margin-inline: 4px;
+    gap: 1px;
+  }
+  .chat-tools small {
+    font-size: 10px;
+  }
+}

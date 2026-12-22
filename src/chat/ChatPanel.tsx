@@ -1,3 +1,5 @@
+import { History } from './History.tsx'
+import { removeChat } from './history.ts'
 import { Result } from './Results.tsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Dialog } from '../ui/Dialog.tsx'
@@ -17,21 +19,37 @@ function DeleteChat({
 }: Pick<ViewProps<ChatState>, 'state' | 'update'> & { close: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [localFailed, setLocalFailed] = useState(false)
   function reset() {
     update({ kind: 'chat', stock: state.stock, questions: [], draft: '', origin: state.origin })
     close()
   }
-  async function remove() {
+  async function remove(localOnly: boolean) {
     setBusy(true)
-    try {
-      if (state.session) await forget(state.session)
-      reset()
-    } catch {
-      setError(
-        '호스트의 기록을 삭제하지 못했어요. 연결을 확인하거나 이 탭의 기록만 지울 수 있어요.',
-      )
-      setBusy(false)
+    if (state.session && !localOnly) {
+      try {
+        await forget(state.session)
+      } catch {
+        setError(
+          '호스트의 기록을 삭제하지 못했어요. 연결을 확인하거나 브라우저의 기록만 지울 수 있어요.',
+        )
+        setBusy(false)
+        return
+      }
     }
+    if (state.session) {
+      try {
+        await removeChat(state.session)
+      } catch {
+        setError(
+          '대화 기록 저장소에 접근할 수 없어요. 이 탭만 비우면 브라우저에 사본이 남을 수 있어요.',
+        )
+        setLocalFailed(true)
+        setBusy(false)
+        return
+      }
+    }
+    reset()
   }
   return (
     <Dialog
@@ -42,8 +60,8 @@ function DeleteChat({
     >
       <div className="form-stack">
         <p>
-          이 탭의 대화와 초안, 연결된 AI 세션을 삭제합니다. 따로 저장한 작업공간과 보고서에는 사본이
-          남아요.
+          이 탭의 대화와 초안, 브라우저 대화 기록과 연결된 AI 세션을 삭제합니다. 따로 저장한
+          작업공간과 보고서에는 사본이 남아요.
         </p>
         {error && <p role="alert">{error}</p>}
         <div className="row">
@@ -51,11 +69,11 @@ function DeleteChat({
             취소
           </button>
           {error && (
-            <button disabled={busy} onClick={reset}>
-              탭 기록만 삭제
+            <button disabled={busy} onClick={() => (localFailed ? reset() : void remove(true))}>
+              {localFailed ? '이 탭만 비우기' : '브라우저 기록만 삭제'}
             </button>
           )}
-          <button className="primary push" disabled={busy} onClick={remove}>
+          <button className="primary push" disabled={busy} onClick={() => void remove(localFailed)}>
             {busy ? '삭제 중…' : '삭제하기'}
           </button>
         </div>
@@ -70,6 +88,7 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
   const stick = useRef(true)
   const { questions, stock, draft } = state
   const runtime = useChat()
+  const [history, showHistory] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [provider, setProvider] = useState<string | null>()
   const [auto, setAuto] = useState(false)
@@ -94,6 +113,7 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
   }, [questions])
   return (
     <div className="chat-panel">
+      {history && <History id={id} close={() => showHistory(false)} />}
       {deleting && <DeleteChat state={state} update={update} close={() => setDeleting(false)} />}
       <div className="chat-tools row">
         <button
@@ -115,6 +135,7 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
         >
           <Icon name="plus" size={14} />새 대화
         </button>
+        <IconButton label="대화 기록" icon="time" size={15} onClick={() => showHistory(true)} />
         <IconButton
           icon="trash"
           size={14}
