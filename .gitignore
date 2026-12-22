@@ -12,3 +12,6 @@ test-results/
 /data/*
 !/data/.gitkeep
 *.dump
+
+/.stockdeck-ai/*
+!/.stockdeck-ai/.gitkeep

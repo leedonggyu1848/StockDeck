@@ -66,7 +66,7 @@ const plot = z
       .array(
         z.strictObject({
           name: title,
-          values: z.array(z.number().min(-1e20).max(1e20).nullable()).max(240),
+          values: z.array(z.number().min(-1e18).max(1e18).nullable()).max(240),
         }),
       )
       .min(1)
