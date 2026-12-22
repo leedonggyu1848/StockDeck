@@ -1,7 +1,7 @@
 import { unlinked, linkedEdit, linkChange, type Links, type LinkAction } from './links.ts'
 import { type ChartState, chartState } from '../chart/model.ts'
 import type { CompanyState } from '../company/model.ts'
-import type { ChatState } from '../chat/model.ts'
+import { applyReply, type ReplyUpdate, type ChatState } from '../chat/model.ts'
 import { samsung, type Listing } from '../market/catalog.ts'
 import {
   activate,
@@ -63,6 +63,7 @@ export function initialWorkspace(): Workspace {
 
 export type Action =
   | LinkAction
+  | ReplyUpdate
   | { type: 'restore'; state: Workspace }
   | { type: 'select' | 'close' | 'maximize'; id: TabId }
   | { type: 'edit'; id: TabId; panel: Panel }
@@ -113,16 +114,30 @@ export function reduceWorkspace(state: Workspace, action: Action): Workspace {
       return linkChange(state, action)
     case 'theme':
       return { ...state, theme: state.theme === 'dark' ? 'light' : 'dark' }
+    case 'reply': {
+      const panel = state.panels[action.id]
+      if (panel?.kind !== 'chat') return state
+      const next = applyReply(panel, action)
+      return panel === next ? state : { ...state, panels: { ...state.panels, [action.id]: next } }
+    }
     case 'edit':
       if (state.panels[action.id]?.kind !== action.panel.kind) return state
       return linkedEdit(state, action.id, action.panel)
-    case 'open':
+    case 'open': {
+      const anchor = action.anchor && state.panels[action.anchor]
+      let panel = action.panel
+      if (panel.kind === 'chat' && anchor && action.anchor) {
+        if (anchor === panel)
+          panel = { kind: 'chat', stock: panel.stock, draft: panel.draft, questions: [] }
+        else if (anchor.kind === 'chart') panel = { ...panel, origin: action.anchor }
+      }
       return {
         ...state,
         layout: insertTab(layout, action.id, action.anchor, 'center'),
-        panels: { ...state.panels, [action.id]: action.panel },
+        panels: { ...state.panels, [action.id]: panel },
         current: action.id,
       }
+    }
     case 'move': {
       if (!locate(layout, action.id) || !locate(layout, action.anchor)) return state
       return {

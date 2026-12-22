@@ -1,53 +1,202 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Dialog } from '../ui/Dialog.tsx'
 import { Icon, IconButton } from '../ui/Icon.tsx'
 import { StockSearch } from '../ui/StockSearch.tsx'
 import type { ViewProps } from '../workspace/commands.tsx'
-import { greeting, reply } from './reply.ts'
-import type { ChatState, Question } from './model.ts'
+import type { TabId } from '../workspace/layout.ts'
+import { forget, providerName } from './reply.ts'
+import type { ChatState } from './model.ts'
+import { useChat } from './runtime.tsx'
 import './chat.css'
 
-export function ChatPanel({ state, update }: ViewProps<ChatState>) {
+function DeleteChat({
+  state,
+  update,
+  close,
+}: Pick<ViewProps<ChatState>, 'state' | 'update'> & { close: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  function reset() {
+    update({ kind: 'chat', stock: state.stock, questions: [], draft: '', origin: state.origin })
+    close()
+  }
+  async function remove() {
+    setBusy(true)
+    try {
+      if (state.session) await forget(state.session)
+      reset()
+    } catch {
+      setError(
+        '호스트의 기록을 삭제하지 못했어요. 연결을 확인하거나 이 탭의 기록만 지울 수 있어요.',
+      )
+      setBusy(false)
+    }
+  }
+  return (
+    <Dialog
+      title="대화 삭제"
+      close={() => {
+        if (!busy) close()
+      }}
+    >
+      <div className="form-stack">
+        <p>
+          이 탭의 대화와 초안, 연결된 AI 세션을 삭제합니다. 따로 저장한 작업공간과 보고서에는 사본이
+          남아요.
+        </p>
+        {error && <p role="alert">{error}</p>}
+        <div className="row">
+          <button disabled={busy} onClick={close}>
+            취소
+          </button>
+          {error && (
+            <button disabled={busy} onClick={reset}>
+              탭 기록만 삭제
+            </button>
+          )}
+          <button className="primary push" disabled={busy} onClick={remove}>
+            {busy ? '삭제 중…' : '삭제하기'}
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  )
+}
+
+export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { id: TabId }) {
   const messages = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
+  const stick = useRef(true)
   const { questions, stock, draft } = state
-  const [answers, setAnswers] = useState(new Map<Question, string>())
+  const runtime = useChat()
+  const [deleting, setDeleting] = useState(false)
+  const [provider, setProvider] = useState<string | null>()
+  const pending = questions.at(-1)?.pending
+  useEffect(() => {
+    void providerName().then(setProvider)
+  }, [pending])
   function send() {
-    const text = draft.trim()
-    if (!text) return
-    const question = { stock, text }
-    update({ ...state, draft: '', questions: [...questions, question] })
-    setAnswers((current) => new Map(current).set(question, '…'))
-    void reply()
-      .catch(() => greeting)
-      .then((answer) => {
-        setAnswers((current) => new Map(current).set(question, answer))
-      })
+    if (pending || !draft.trim()) return
+    stick.current = true
+    runtime.send(id, draft)
+    input.current?.focus()
+  }
+  function compose(text: string) {
+    update({ ...state, draft: text })
     input.current?.focus()
   }
   useLayoutEffect(() => {
     const el = messages.current
-    if (el) el.scrollTop = el.scrollHeight
-  }, [questions.length])
-
+    if (el && stick.current) el.scrollTop = el.scrollHeight
+  }, [questions])
   return (
     <div className="chat-panel">
-      <div className="messages" ref={messages} role="log" aria-label="대화">
+      {deleting && <DeleteChat state={state} update={update} close={() => setDeleting(false)} />}
+      <div className="chat-tools row">
+        <button
+          className="provider"
+          title="AI 연결 상태 다시 확인"
+          onClick={() => void providerName().then(setProvider)}
+        >
+          <span className={provider ? 'online' : ''} />
+          {provider === 'codex'
+            ? 'Codex'
+            : (provider ?? (provider === null ? '연결 확인' : '연결 중'))}
+        </button>
+        {!stock.quote && <small>예시 데이터</small>}
+        <button
+          className="push"
+          onClick={() =>
+            open({ kind: 'chat', stock, questions: [], draft: '', origin: state.origin })
+          }
+        >
+          <Icon name="plus" size={14} />새 대화
+        </button>
+        <IconButton
+          icon="trash"
+          size={14}
+          label="대화 삭제"
+          disabled={!!pending || (!draft && !questions.length)}
+          onClick={() => setDeleting(true)}
+        />
+      </div>
+      <div
+        className="messages"
+        ref={messages}
+        role="log"
+        aria-label="대화"
+        onScroll={(e) => {
+          const el = e.currentTarget
+          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 50
+        }}
+      >
         {questions.length === 0 ? (
           <div className="welcome">
-            <Icon name="chat" size={26} />
-            <h2>StockDeck AI</h2>
-            <small>AI 연결 전이에요. 지금은 테스트 답변만 표시해요.</small>
+            <h2 className="row">
+              <Icon name="chat" size={21} />
+              StockDeck AI
+            </h2>
+            <small>
+              {provider === null
+                ? '호스트에서 npm run ai를 실행하세요.'
+                : '질문과 분석에 필요한 화면·시세 자료를 AI에 전송해요.'}
+            </small>
+            <div className="chat-starters">
+              <button
+                onClick={() =>
+                  compose(stock.name + '의 현재 차트를 분석하고 지지선과 저항선을 그려 줘.')
+                }
+              >
+                <Icon name="chart" size={14} />
+                차트 분석
+              </button>
+              <button
+                onClick={() =>
+                  compose(stock.name + '의 최근 연간 실적을 표와 막대그래프로 보여 줘.')
+                }
+              >
+                <Icon name="company" size={14} />
+                실적 추이
+              </button>
+              <button
+                onClick={() => compose('이 작업공간에서 사용할 수 있는 기능과 사용법을 알려 줘.')}
+              >
+                <Icon name="help" size={14} />
+                사용법
+              </button>
+            </div>
           </div>
         ) : (
           questions.map((question, i) => (
             <article className="exchange" key={i}>
               <div className="bubble">{question.text}</div>
               <div className="row bot-label">
-                <img src="/stockdeck.svg" alt="" width="24" height="24" />
+                <img src="/stockdeck.svg" alt="" width="20" height="20" />
                 <strong>StockDeck AI</strong>
-                <small>테스트 · {question.stock.name}</small>
+                <small>{question.stock.name}</small>
               </div>
-              <p>{answers.get(question) ?? greeting}</p>
+              {!!question.sources?.length && (
+                <details className="chat-sources">
+                  <summary>조회 자료 {question.sources.length}건</summary>
+                  {question.sources.map((source) => (
+                    <div key={source}>{source}</div>
+                  ))}
+                </details>
+              )}
+              {question.pending ? (
+                <p className="stream">
+                  {question.partial ||
+                    (question.sources?.length ? '자료 분석 중…' : '답변 준비 중…')}
+                </p>
+              ) : question.error ? (
+                <div className="chat-error" role="alert">
+                  {question.error} <button onClick={() => compose(question.text)}>다시 작성</button>
+                </div>
+              ) : question.answer ? (
+                <p className="stream">{question.answer.markdown}</p>
+              ) : (
+                <small>이전 버전에서 저장한 질문</small>
+              )}
             </article>
           ))
         )}
@@ -55,9 +204,10 @@ export function ChatPanel({ state, update }: ViewProps<ChatState>) {
       <div className="composer">
         <textarea
           rows={1}
+          maxLength={4000}
           ref={input}
           aria-label="AI 메시지"
-          placeholder="메시지를 입력하세요"
+          placeholder={stock.name + '에 대해 물어보세요'}
           value={draft}
           onChange={(e) => update({ ...state, draft: e.target.value })}
           onKeyDown={(e) => {
@@ -73,13 +223,19 @@ export function ChatPanel({ state, update }: ViewProps<ChatState>) {
             stock={stock}
             onSelect={(stock) => update({ ...state, stock })}
           />
-          <IconButton
-            label="보내기"
-            icon="send"
-            className="primary push"
-            disabled={!draft.trim()}
-            onClick={send}
-          />
+          {pending ? (
+            <button className="push" onClick={() => runtime.stop(id)}>
+              중지
+            </button>
+          ) : (
+            <IconButton
+              label="보내기"
+              icon="send"
+              className="primary push"
+              disabled={!draft.trim()}
+              onClick={send}
+            />
+          )}
         </div>
       </div>
     </div>

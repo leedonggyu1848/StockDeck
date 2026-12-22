@@ -1,5 +1,7 @@
 import { postgres } from '../scripts/postgres.mjs'
-let pg
+import { bridge } from '../scripts/ai/bridge.mjs'
+import { codexProvider } from '../scripts/ai/codex.mjs'
+let pg, ai
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
@@ -142,6 +144,12 @@ before(async () => {
   dataDir = await mkdtemp(join(tmpdir(), 'stockdeck-test-'))
   await seed()
   pg = await postgres(true)
+  ai = await bridge(
+    codexProvider(dataDir, () => spawn(process.execPath, ['tests/fixtures/codex.mjs'])),
+    join(dataDir, 'chats'),
+  )
+  ai.listen(join(dataDir, 'test-ai.sock'))
+  await once(ai, 'listening')
   server = spawn('cargo', ['run', '--locked', '--manifest-path', 'backend/Cargo.toml'], {
     env: {
       ...process.env,
@@ -177,6 +185,7 @@ after(async () => {
     server.kill('SIGINT')
     await exited
   }
+  ai?.close()
   pg?.close()
   if (dataDir) await rm(dataDir, { recursive: true, force: true })
 })
@@ -346,12 +355,48 @@ test('React에서 Rust 시세·공시·재무·비교·백테스트·패턴·채
   const input = page.getByLabel('AI 메시지')
   await input.fill(secret)
   await input.press('Enter')
-  await page.getByText('hello world', { exact: true }).waitFor()
+  await page
+    .locator('.exchange')
+    .getByText(/답변입니다/)
+    .waitFor()
   const chat = requests.find((r) => r.url().endsWith('/chat'))
-  assert.ok(chat)
-  assert.equal(chat.postData(), null)
+  assert.equal(chat.postDataJSON().question, secret)
+  assert.equal(chat.postDataJSON().session, null)
   await page.reload()
-  await page.getByText('hello world', { exact: true }).waitFor()
+  await page
+    .locator('.exchange')
+    .getByText(/답변입니다/)
+    .waitFor()
+  await input.fill('조회')
+  await input.press('Enter')
+  await page
+    .locator('.exchange')
+    .getByText(/조회 결과/)
+    .waitFor()
+  assert.ok(
+    requests.some(
+      (r) => r.url().endsWith('/chat/query') && r.postDataJSON().data.result.source === 'KRX 일봉',
+    ),
+  )
+  assert.match(
+    requests
+      .filter((r) => r.url().endsWith('/chat'))
+      .at(-1)
+      .postDataJSON().session,
+    /^[a-f0-9]{64}$/,
+  )
+  await input.fill('중지')
+  await input.press('Enter')
+  await page.locator('.chat-panel').getByRole('button', { name: '중지', exact: true }).click()
+  await page.getByText(/답변을 중지했어요/).waitFor()
+  await button('대화 삭제').click()
+  await button('삭제하기').click()
+  await page.locator('.welcome').waitFor()
+  assert.equal(await page.locator('.exchange').count(), 0)
+  const logs = await Promise.all(
+    (await readdir(join(dataDir, 'logs'))).map((f) => readFile(join(dataDir, 'logs', f), 'utf8')),
+  )
+  assert.ok(!logs.join('').includes(secret))
   assert.ok(await page.evaluate(() => !!localStorage.getItem('stockdeck.krx.workspace.v1')))
 })
 

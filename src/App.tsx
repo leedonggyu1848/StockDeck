@@ -1,3 +1,4 @@
+import { ChatRuntime } from './chat/runtime.tsx'
 import { MarketStatus } from './market/Connection.tsx'
 import { live } from './market/mode.ts'
 import { hasToss } from './market/data.ts'
@@ -109,7 +110,9 @@ export function App() {
             </Popover>
           </div>
         </header>
-        <Desk state={state} />
+        <ChatRuntime state={state}>
+          <Desk state={state} />
+        </ChatRuntime>
         <footer className="status row">
           {live ? (
             <MarketStatus />

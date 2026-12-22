@@ -136,3 +136,68 @@
     padding-bottom: 6px;
   }
 }
+.chat-tools {
+  margin: 2px 8px;
+  gap: 4px;
+  font-size: 12px;
+}
+.chat-tools button {
+  padding: 4px 6px;
+}
+.chat-tools small {
+  font-size: 11px;
+}
+.provider span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.provider span.online {
+  background: var(--mint);
+}
+.chat-starters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+}
+.chat-starters button {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  font-size: 12px;
+  padding: 5px 10px;
+}
+.welcome h2 {
+  font-size: 16px;
+}
+.chat-sources {
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 5px;
+}
+.chat-sources summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.chat-error {
+  margin-top: 5px;
+  color: var(--red);
+}
+.chat-error button {
+  color: var(--accent);
+  font-size: 12px;
+}
+.stream {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@container (max-height:435px) {
+  .welcome {
+    min-height: 100px;
+    gap: 6px;
+  }
+  .chat-tools {
+    margin-block: 0;
+  }
+}

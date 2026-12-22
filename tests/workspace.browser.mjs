@@ -205,8 +205,9 @@ test('회사정보에서 재무·수급과 모의 공시를 살펴보고 같은 
   assert.equal(await search(p, '차트').last().inputValue(), '셀트리온')
 })
 
-test('임의 메시지에 hello world만 표시하고 대화와 초안을 탭별로 보존한다', async (t) => {
+test('AI 연결이 꺼져 있을 때도 전송 오류와 초안을 탭별로 보존한다', async (t) => {
   const p = await openPage(t)
+  await p.route('**/api/v1/chat', (route) => route.fulfill({ json: { message: '연결 없음' } }))
   const chat = p.locator('.pane[data-kind=chat]')
   const input = p.getByRole('textbox', { name: 'AI 메시지' })
   await typeStock(search(chat, '대화'), '000660')
@@ -214,7 +215,11 @@ test('임의 메시지에 hello world만 표시하고 대화와 초안을 탭별
     await input.fill(question)
     await input.press('Enter')
     await chat.getByText(question, { exact: true }).waitFor()
-    assert.equal(await chat.locator('.exchange p').last().innerText(), 'hello world')
+    await chat
+      .locator('.exchange')
+      .last()
+      .getByText(/호스트에서 npm run ai/)
+      .waitFor()
   }
   await input.fill('작성 중인 질문')
   await button(chat, '탭 추가').click()

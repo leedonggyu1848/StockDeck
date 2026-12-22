@@ -1,12 +1,60 @@
 import { findListing, type Listing } from '../market/catalog.ts'
 import { isRecord } from '../validation.ts'
+import { isTabId, type TabId } from '../workspace/layout.ts'
+import { answerSchema, sessionSchema, type Answer } from './protocol.ts'
 
-export type Question = { stock: Listing; text: string }
+export type Question = {
+  stock: Listing
+  text: string
+  answer?: Answer
+  error?: string
+  sources?: readonly string[]
+  pending?: string
+  partial?: string
+}
 export type ChatState = {
   kind: 'chat'
   stock: Listing
   draft: string
   questions: readonly Question[]
+  session?: string
+  origin?: TabId
+}
+export type ReplyUpdate = {
+  type: 'reply'
+  id: TabId
+  request: string
+  result:
+    | { type: 'delta'; text: string }
+    | { type: 'lookup'; source: string }
+    | { type: 'done'; answer: Answer; session: string }
+    | { type: 'failed'; message: string }
+}
+export function applyReply(state: ChatState, { request, result }: ReplyUpdate): ChatState {
+  const last = state.questions.at(-1)
+  if (!last || last.pending !== request) return state
+  const question = { ...last }
+  let session = state.session
+  switch (result.type) {
+    case 'delta':
+      question.partial = (last.partial ?? '') + result.text
+      break
+    case 'lookup':
+      question.sources = [...new Set([...(last.sources ?? []), result.source])]
+      break
+    case 'done':
+      session = result.session
+      question.answer = result.answer
+      break
+    case 'failed':
+      question.error = result.message
+      break
+  }
+  if (result.type === 'done' || result.type === 'failed') {
+    delete question.pending
+    delete question.partial
+  }
+  return { ...state, session, questions: [...state.questions.slice(0, -1), question] }
 }
 
 export function restoreChat(value: Record<string, unknown>, stock: Listing): ChatState | null {
@@ -16,7 +64,23 @@ export function restoreChat(value: Record<string, unknown>, stock: Listing): Cha
     if (!isRecord(item) || typeof item.text !== 'string') return null
     const source = findListing(item.stock)
     if (!source) return null
-    questions.push({ stock: source, text: item.text })
+    const question: Question = { stock: source, text: item.text }
+    const reply = answerSchema.safeParse(item.answer)
+    if (reply.success) question.answer = reply.data
+    else if (typeof item.error === 'string') question.error = item.error
+    else if (item.pending) question.error = '페이지를 닫아 답변이 중단됐어요.'
+    else if (item.answer) question.error = '저장한 답변을 읽을 수 없어요.'
+    if (Array.isArray(item.sources))
+      question.sources = item.sources.filter((x) => typeof x === 'string').slice(0, 16)
+    questions.push(question)
   }
-  return { kind: 'chat', stock, draft: value.draft, questions }
+  const session = sessionSchema.safeParse(value.session)
+  return {
+    kind: 'chat',
+    stock,
+    draft: value.draft,
+    questions,
+    ...(session.success ? { session: session.data } : {}),
+    ...(isTabId(value.origin) ? { origin: value.origin } : {}),
+  }
 }

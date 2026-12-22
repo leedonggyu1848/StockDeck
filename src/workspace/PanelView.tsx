@@ -17,5 +17,5 @@ export const PanelView = memo(function PanelView({ id, panel, theme, crosshair }
     return (
       <ChartPanel crosshair={crosshair} state={panel} update={update} open={open} theme={theme} />
     )
-  return <ChatPanel state={panel} update={update} open={open} />
+  return <ChatPanel id={id} state={panel} update={update} open={open} />
 })
