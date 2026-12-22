@@ -1,0 +1,204 @@
+import { definitions, type ChartState } from '../chart/model.ts'
+import { sections } from '../company/model.ts'
+import { api, type Cached } from '../market/api.ts'
+import { findListing, searchStocks, sampleDetails, type Listing } from '../market/catalog.ts'
+import { flows, reports } from '../market/company.ts'
+import { hasToss, resources } from '../market/data.ts'
+import { change } from '../market/format.ts'
+import { quarterReports } from '../market/history.ts'
+import { sampleEnd } from '../market/mock.ts'
+import { groups, type TabId } from '../workspace/layout.ts'
+import type { Workspace } from '../workspace/state.ts'
+import { candleData, chartSummary, parseStamp, readResource, stamp } from './chartData.ts'
+import type { ChatRequest, Query } from './protocol.ts'
+
+export const queryNames: Record<Query['kind'], string> = {
+  help: '기능 안내',
+  workspace: '열린 창',
+  studies: '지표 목록',
+  search: '종목 검색',
+  quote: '일봉 시세',
+  price: '최근 체결',
+  orderbook: '호가',
+  chart: '차트 구간',
+  candles: '시세 이력',
+  financials: '연간 재무',
+  quarters: '분기 실적',
+  profile: '기업 개요',
+  filings: '공시',
+  flows: '수급',
+  backtest: '전략 비교',
+}
+
+export function chartTabs(workspace: Workspace, preferred?: TabId) {
+  const active = groups(workspace.layout).map((g) => g.active)
+  const tabs = groups(workspace.layout).flatMap((g) => g.tabs)
+  const ids = new Set([preferred, workspace.current, ...active, ...tabs])
+  return [...ids].flatMap((id) => {
+    const panel = id && workspace.panels[id]
+    return panel?.kind === 'chart' && id ? [{ id, chart: panel }] : []
+  })
+}
+
+function resolveStock(subject: string, selected: Listing) {
+  if (!subject) return selected
+  const known = findListing(subject)
+  if (known) return known
+  const matches = searchStocks(subject)
+  const exact = matches.find((s) => s.name === subject)
+  if (exact) return exact
+  if (matches.length === 1) return matches[0]!
+  throw Error('종목이 모호하거나 없어요. search에서 코드를 확인하세요.')
+}
+
+function quote(s: Listing) {
+  return {
+    code: s.code,
+    name: s.name,
+    market: s.market,
+    date: stamp(s.quote?.time ?? sampleEnd),
+    close: s.price,
+    previous: s.previous,
+    changePct: change(s),
+    capEok: s.capitalization,
+    volume: s.quote?.volume,
+    archived: !!s.archived,
+    source: s.quote ? 'KRX 일봉' : '예시 데이터',
+  }
+}
+
+function rows<T extends { time: number }>(items: T[], q: Query, limit = 12) {
+  const until = q.until ? parseStamp(q.until) : Infinity
+  return items
+    .filter((r) => r.time <= until)
+    .sort((a, b) => b.time - a.time)
+    .slice(0, Math.min(q.count ?? limit, limit))
+    .map(({ time, ...row }) => ({ date: stamp(time), ...row }))
+}
+
+function dated<T extends { time: number }>(cached: Cached<T[]>, q: Query) {
+  return { updated: cached.updated, warning: cached.warning, rows: rows(cached.data, q) }
+}
+
+async function lookup(s: Listing, chart: ChartState | undefined, q: Query, signal: AbortSignal) {
+  const source = resources(s.code)
+  const sample = !s.quote
+  switch (q.kind) {
+    case 'quote':
+      return quote(s)
+    case 'chart':
+    case 'backtest':
+    case 'candles':
+      return candleData(s, chart, q, signal)
+    case 'price':
+    case 'orderbook':
+      if (sample || !hasToss) throw Error('토스증권 실시간 자료를 사용할 수 없어요.')
+      return {
+        source: '토스증권 통합',
+        data: await api('stocks/' + s.code + '/' + q.kind, { signal }),
+      }
+    case 'profile': {
+      if (sample) return { description: sampleDetails(s).description, sector: s.sector }
+      const { data, warning, updated } = await readResource(source.profile, signal)
+      const { name, english, ceo, established, industryCode, fiscalMonth } = data
+      return { name, english, ceo, established, industryCode, fiscalMonth, warning, updated }
+    }
+    case 'filings':
+      if (sample) return { rows: reports(s).filter((x) => x.label === '공시') }
+      return dated(await readResource(source.filings, signal), q)
+    case 'flows':
+      if (sample) return { unit: '억 원', rows: flows(s).slice(0, Math.min(q.count ?? 5, 20)) }
+      if (!hasToss) throw Error('토스증권 수급 자료가 없어요.')
+      {
+        const data = await readResource(source.recentFlows, signal)
+        return { unit: '순매수 주', warnings: data.warnings, rows: rows(data.records, q, 20) }
+      }
+    case 'financials':
+    case 'quarters': {
+      const data = sample
+        ? {
+            rows: rows(
+              quarterReports(s).filter((r) => q.kind === 'quarters' || r.quarter === 4),
+              q,
+            ),
+          }
+        : q.kind === 'financials'
+          ? dated(await readResource(source.financials, signal), q)
+          : dated(await readResource(source.quarters, signal), q)
+      return { unit: '매출·이익·자산 억원, 주당 원, 이익률·ROE %, date=공개일', ...data }
+    }
+  }
+  throw Error('등록되지 않은 자료예요.')
+}
+
+// Capture the turn's selected stock and workspace. Never send drafts, chat history, notes,
+// saved layouts, credentials or arbitrary fields from the application state.
+export function project(workspace: Workspace, stock: Listing, preferred?: TabId) {
+  const charts = chartTabs(workspace, preferred).map((x) => x.chart)
+  const mode = stock.quote ? 'live' : 'demo'
+  const context: ChatRequest['context'] = {
+    mode,
+    code: stock.code,
+    name: stock.name,
+    charts: charts.slice(0, 8).map(chartSummary),
+  }
+  async function query(q: Query, signal: AbortSignal) {
+    signal.throwIfAborted()
+    const subject = q.subject.trim()
+    switch (q.kind) {
+      case 'help':
+        return {
+          app: 'StockDeck 국내 주식 분석. 주문·계좌 조회 불가',
+          sections,
+          sources:
+            mode === 'demo'
+              ? ['예시 데이터']
+              : ['KRX', 'OpenDART (키 또는 캐시 필요)', ...(hasToss ? ['토스증권'] : [])],
+          queries: queryNames,
+          features: [
+            '창 분할·연결',
+            '차트 비교·도형·보조지표',
+            '구간 통계·유사 패턴·백테스트',
+            '회사정보·재무·공시·수급',
+            'AI 보고서·CSV·PNG',
+          ],
+          units: '종가·호가 원, 시가총액 억 원, 거래량 주, 한국 시간. 누락값 null',
+        }
+      case 'workspace':
+        return {
+          mode,
+          theme: workspace.theme,
+          panels: groups(workspace.layout)
+            .slice(0, 12)
+            .map((g) => {
+              const p = workspace.panels[g.active]
+              return p?.kind === 'company'
+                ? { kind: p.kind, code: p.stock.code, section: p.section }
+                : p?.kind === 'chart'
+                  ? chartSummary(p)
+                  : { kind: p?.kind }
+            }),
+        }
+      case 'studies':
+        return definitions
+          .filter(
+            (d) =>
+              d.key !== 'custom' &&
+              [d.name, d.key, d.category, d.symbol].some((v) =>
+                v.toLowerCase().includes(subject.toLowerCase()),
+              ),
+          )
+          .map((d) => [d.key, d.name, d.fields, d.defaults])
+      case 'search':
+        return searchStocks(subject)
+          .slice(0, Math.min(q.count ?? 6, 12))
+          .map(({ code, name, market }) => ({ code, name, market }))
+    }
+    const s = resolveStock(subject, stock)
+    const candidates = charts.filter((c) => c.stock.code === s.code)
+    const chart = candidates.find((c) => c.interval === q.interval) ?? candidates[0]
+    const result = await lookup(s, chart, q, signal)
+    return { mode, code: s.code, name: s.name, kind: q.kind, result }
+  }
+  return { context, query }
+}

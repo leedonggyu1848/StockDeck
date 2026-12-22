@@ -1,0 +1,93 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { initialWorkspace } from '../src/workspace/state.ts'
+import { samsung } from '../src/market/catalog.ts'
+import { marketBars } from '../src/market/history.ts'
+import { statistics } from '../src/chart/analysis/stats.ts'
+import { resource } from '../src/market/data.ts'
+import { project } from '../src/chat/project.ts'
+import { readResource, parseStamp, stamp } from '../src/chat/chartData.ts'
+import { requestSchema } from '../src/chat/protocol.ts'
+
+const signal = new AbortController().signal
+const q = (kind, subject = '', n = null) => ({
+  kind,
+  subject,
+  count: n,
+  until: null,
+  interval: null,
+})
+test('차트 주기와 이전 구간·가격 기준을 유지하고 원문·메모·세션 정보는 전달하지 않는다', async () => {
+  const state = initialWorkspace()
+  const chart = state.panels['tab-chart']
+  chart.offset = 25
+  chart.count = 145
+  chart.interval = '주'
+  chart.display = { ...chart.display, adjusted: false }
+  state.panels['tab-chat'].draft = 'private'
+  state.panels['tab-chat'].questions = [{ stock: samsung, text: 'private' }]
+  chart.drawings = [
+    {
+      code: samsung.code,
+      interval: '주',
+      kind: 'note',
+      text: 'private',
+      start: { time: 1, price: 100 },
+      end: { time: 1, price: 100 },
+    },
+  ]
+  const { context, query } = project(state, samsung)
+  requestSchema.parse({ question: '검사', context, session: null })
+  const { result: data } = await query(q('chart'), signal)
+  const bars = marketBars(samsung, '주', false).slice(-170, -25)
+  assert.deepEqual(data.stats, statistics(bars))
+  assert.equal(data.rows.at(-1)[0], context.charts[0].to)
+  assert.match(data.source, /예시 원주가/)
+  assert.ok(data.sampled && data.rows.length <= 64)
+  assert.ok(data.rows.some((row) => row[2] === data.stats.high))
+  assert.ok(data.indicators.some((item) => item.key === 'macd'))
+  assert.ok(
+    !JSON.stringify([context, data, await query(q('workspace'), signal)]).includes('private'),
+  )
+})
+test('모의 데이터에 실시간 시세를 섞지 않고 요청한 회사 정보와 전략만 제공한다', async () => {
+  const { query } = project(initialWorkspace(), samsung)
+  assert.equal((await query(q('search', '하이닉스'), signal))[0].code, '000660')
+  for (const kind of [
+    'quote',
+    'financials',
+    'profile',
+    'quarters',
+    'flows',
+    'filings',
+    'backtest',
+    'candles',
+  ]) {
+    const value = await query(q(kind, '000660', 4), signal)
+    assert.equal(value.code, '000660')
+    assert.equal(value.mode, 'demo')
+    assert.ok(value.result)
+  }
+  await assert.rejects(query(q('price'), signal), /실시간/)
+  await assert.rejects(query(q('quote', '../'), signal), /종목/)
+  assert.throws(() => parseStamp('2026-02-30'))
+  assert.equal(stamp(parseStamp('2026-12-01T09:50'), '5분'), '2026-12-01T09:50+09:00')
+})
+test('시세 로딩 중 AI 조회만 취소해도 기존 화면의 자료 구독은 유지된다', async () => {
+  const controller = new AbortController()
+  let complete
+  const source = resource(
+    () =>
+      new Promise((r) => {
+        complete = r
+      }),
+  )
+  const first = readResource(source, controller.signal)
+  const second = readResource(source, signal)
+  controller.abort()
+  await assert.rejects(first, { name: 'AbortError' })
+  assert.ok(source.active())
+  complete(3)
+  assert.equal(await second, 3)
+  assert.ok(!source.active())
+})
