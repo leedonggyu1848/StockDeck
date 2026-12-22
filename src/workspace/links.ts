@@ -1,6 +1,6 @@
 import type { ChartState } from '../chart/model.ts'
 import { atDate, indexForTime, viewport } from '../chart/geometry.ts'
-import { autoPrice } from '../chart/options.ts'
+import { changeSeries } from '../chart/transitions.ts'
 import { marketBars } from '../market/history.ts'
 import { isRecord, oneOf } from '../validation.ts'
 import { isTabId, tabIds, type TabId } from './layout.ts'
@@ -72,9 +72,7 @@ function synchronize(
     target.stock !== source.stock
   const stock = changed ? source.stock : target.stock
   if (target.kind === 'company') return changed ? { ...target, stock } : target
-  let next = changed
-    ? { ...target, stock, offset: 0, display: { ...target.display, ...autoPrice } }
-    : target
+  let next = changed ? changeSeries(target, { stock }) : target
   if (source.kind !== 'chart') return next
   const prev = previous?.kind === 'chart' ? previous : undefined
   if (
@@ -82,12 +80,7 @@ function synchronize(
     source.interval !== prev?.interval &&
     next.interval !== source.interval
   ) {
-    next = {
-      ...next,
-      interval: source.interval,
-      offset: 0,
-      display: { ...next.display, ...autoPrice },
-    }
+    next = changeSeries(next, { interval: source.interval })
   }
   if (fields.includes('지표') && source.studies !== prev?.studies)
     next = { ...next, studies: source.studies }

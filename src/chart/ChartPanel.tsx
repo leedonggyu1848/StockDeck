@@ -1,3 +1,4 @@
+import { changeSeries } from './transitions.ts'
 import { definition } from './studies/registry.ts'
 import { priceSource, resources, sourceLabel } from '../market/data.ts'
 import { isIntraday, usesToss } from '../market/series.ts'
@@ -57,7 +58,7 @@ export function ChartPanel(props: Props) {
   const candles = useResource(source, !!stock.quote)
   const tossSeries = !!stock.quote && usesToss(interval, display)
   function changePeriod(selected?: typeof minutePeriod) {
-    props.update({ ...props.state, minutePeriod: selected, offset: 0 })
+    props.update(changeSeries(props.state, { minutePeriod: selected }))
   }
   const container = useRef<HTMLDivElement>(null)
   const [full, setFull] = useState(false)
@@ -94,14 +95,7 @@ export function ChartPanel(props: Props) {
             <StockSearch
               label="차트 종목 검색"
               stock={stock}
-              onSelect={(next) =>
-                props.update({
-                  ...props.state,
-                  stock: next,
-                  offset: 0,
-                  display: { ...props.state.display, ...autoPrice },
-                })
-              }
+              onSelect={(next) => props.update(changeSeries(props.state, { stock: next }))}
             />
             {isIntraday(interval) && <MinutePeriod period={minutePeriod} select={changePeriod} />}
             {tossSeries && (
@@ -266,12 +260,7 @@ function ChartContent({
               total,
             )
             setRange(null)
-            open({
-              ...state,
-              ...window,
-              stock: result,
-              display: { ...state.display, ...autoPrice },
-            })
+            open({ ...changeSeries(state, { stock: result }), ...window })
           }}
           events={events.items}
           data={data}

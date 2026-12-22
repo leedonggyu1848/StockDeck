@@ -1,3 +1,4 @@
+import { changeSeries } from './transitions.ts'
 import { LivePrice } from '../market/LivePrice.tsx'
 import { MinutePeriod } from './MinutePeriod.tsx'
 import { hasToss } from '../market/data.ts'
@@ -110,16 +111,13 @@ export function ChartHeader({
   const { state, update, show, toggleFull, full, snapshot, changeView } = controls
   const { stock, interval, studies } = state
   const intervals = live && !hasToss ? dailyIntervals : allIntervals
-  const selectInterval = (i: typeof interval) =>
-    update({ ...state, interval: i, offset: 0, display: { ...state.display, ...autoPrice } })
+  const selectInterval = (i: typeof interval) => update(changeSeries(state, { interval: i }))
   return (
     <div className="chart-tools row">
       <StockSearch
         label="차트 종목 검색"
         stock={stock}
-        onSelect={(stock) =>
-          update({ ...state, stock, offset: 0, display: { ...state.display, ...autoPrice } })
-        }
+        onSelect={(stock) => update(changeSeries(state, { stock }))}
       />
       <div className="timeframes row">
         {intervals.map((i) => (
@@ -151,14 +149,7 @@ export function ChartHeader({
       {live && isIntraday(interval) && (
         <MinutePeriod
           period={state.minutePeriod}
-          select={(minutePeriod) =>
-            update({
-              ...state,
-              minutePeriod,
-              offset: 0,
-              display: { ...state.display, ...autoPrice },
-            })
-          }
+          select={(minutePeriod) => update(changeSeries(state, { minutePeriod }))}
         />
       )}
       <span className="divider" />

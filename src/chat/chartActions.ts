@@ -1,7 +1,7 @@
 import { isChatStudy, type StudyContext } from '../chart/studies/availability.ts'
 import { anchorPoint } from '../chart/drawings/avwap.ts'
 import { newDrawing, withAnchors, type Drawing } from '../chart/drawings/model.ts'
-import { autoPrice } from '../chart/options.ts'
+import { changeSeries } from '../chart/transitions.ts'
 import { chartState, type ChartState } from '../chart/model.ts'
 import { isCompare } from '../chart/analysis/compare.ts'
 import { definition, definitions } from '../chart/studies/registry.ts'
@@ -136,11 +136,7 @@ export async function configureChart(
     throw Error('분봉에는 토스증권 연결이 필요해요.')
   const reset = interval !== chart.interval || step.bars !== null || step.months !== null
   const next: ChartState = {
-    ...chart,
-    interval,
-    ...(reset
-      ? { offset: 0, count: step.bars ?? chart.count, display: { ...chart.display, ...autoPrice } }
-      : {}),
+    ...(reset ? changeSeries(chart, { interval, count: step.bars ?? chart.count }) : chart),
     studies: addStudies(chart.studies, step.studies, { live: !!stock.quote, hasToss }),
   }
   if (step.compare.length) {
