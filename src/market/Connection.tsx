@@ -12,6 +12,7 @@ const refresh = () => api<void>('sync', { method: 'POST' })
 
 export function Connection({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
+  const [waiting, setWaiting] = useState<Status>()
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
@@ -25,8 +26,12 @@ export function Connection({ children }: { children: ReactNode }) {
         if (controller.signal.aborted) return
         const { oldest, latest, sync } = status
         if (oldest === null || latest === null || !listings.length) {
-          if (!sync.running)
-            throw Error(sync.error || '저장된 거래일이 없어요. KRX 이용 승인을 확인하세요.')
+          setWaiting(status)
+          if (!sync.running) {
+            if (sync.error) throw Error(sync.error)
+            if (sync.stopped) throw Error('시세 수집을 중지했어요. 다시 연결하면 수집을 재개해요.')
+            throw Error('표시할 종목이 없어요. KRX 이용 승인과 수집 기간을 확인하세요.')
+          }
           timer = window.setTimeout(load, 1500)
           return
         }
@@ -44,32 +49,54 @@ export function Connection({ children }: { children: ReactNode }) {
     }
   }, [attempt])
   if (ready) return children
+  const sync = waiting?.sync
   return (
     <main className="connecting">
       <img src="/stockdeck.svg" width="44" height="44" alt="" />
       <h1>StockDeck</h1>
       {error ? (
-        <>
-          <p role="alert">{error}</p>
-          <div className="row">
-            <Button
-              variant="primary"
-
-              onClick={() => {
-                setError('')
-                void refresh()
-                  .catch(() => undefined)
-                  .then(() => setAttempt((v) => v + 1))
-              }}
-            >
-              다시 연결
-            </Button>
-            <a href="?demo=1">예시 데이터로 열기</a>
-          </div>
-        </>
+        <p role="alert">{error}</p>
       ) : (
-        <p role="status">KRX 최근 거래일을 확인하고 있어요…</p>
+        <p role="status">
+          {sync?.stopped
+            ? 'KRX 시세 수집을 중지하고 있어요…'
+            : sync?.total
+              ? 'KRX 수집 대상 날짜 ' + sync.completed + '/' + sync.total + ' 확인'
+              : 'KRX 수집 대상 날짜를 준비하고 있어요…'}
+        </p>
       )}
+      {waiting && sync && sync.total > 0 && (
+        <>
+          <progress
+            className="sync-progress"
+            aria-label="수집 대상 날짜 확인"
+            aria-valuetext={sync.total + '일 중 ' + sync.completed + '일 확인'}
+            max={sync.total}
+            value={sync.completed}
+          />
+          <small>
+            저장된 거래일 {waiting.sessions}일
+            {!error && !sync.stopped && ' · 첫 종목이 준비되면 자동으로 열려요.'}
+          </small>
+        </>
+      )}
+      <div className="row">
+        {error && (
+          <Button
+            variant="primary"
+            onClick={() => {
+              setError('')
+              setWaiting(undefined)
+              void refresh()
+                .catch(() => undefined)
+                .then(() => setAttempt((v) => v + 1))
+            }}
+          >
+            다시 연결
+          </Button>
+        )}
+        <a href="?demo=1">예시 데이터로 열기</a>
+      </div>
     </main>
   )
 }

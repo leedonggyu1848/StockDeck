@@ -8,7 +8,6 @@
 }
 .connecting :is(h1, p) {
   margin: 0;
-  text-align: center;
 }
 .connecting p {
   color: var(--dim);
@@ -18,7 +17,13 @@
 }
 .connecting a {
   color: var(--accent);
-  margin-left: var(--space-10);
+}
+.connecting :is(small, p) {
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.connecting .sync-progress {
+  max-width: 340px;
 }
 .status .status-dot.offline {
   background: var(--gold);

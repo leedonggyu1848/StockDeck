@@ -1746,3 +1746,88 @@ test('좁은 재무 표에서 영업이익률을 유지하고 넘칠 때만 보�
   await page.setViewportSize({ width: 411, height: 840 })
   await page.locator('.income-hint').waitFor({ state: 'detached' })
 })
+
+test('첫 수집은 확인한 날짜 수와 저장 거래일을 나눠 표시하고 중지·재시도·첫 종목을 반영한다', async (t) => {
+  const p = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  t.after(() => p.close())
+  p.setDefaultTimeout(5000)
+  await p.clock.install()
+  const sync = { running: true, total: 0, completed: 0, days: 49, stopped: false, error: null }
+  let ready = false,
+    retries = 0
+  await p.route('**/api/v1/market', (r) =>
+    ready
+      ? r.continue()
+      : r.fulfill({
+          json: {
+            status: { oldest: null, latest: null, sessions: 0, sync },
+            listings: [],
+            archive: [],
+          },
+        }),
+  )
+  await p.route('**/api/v1/sync', async (r) => {
+    assert.equal(r.request().method(), 'POST')
+    retries++
+    await r.fulfill({ status: 202 })
+  })
+  await p.goto(root)
+  const status = p.getByRole('status')
+  await status.getByText(/준비하고 있어요/).waitFor()
+  const demo = p.getByRole('link', { name: '예시 데이터로 열기' })
+  assert.equal(await demo.getAttribute('href'), '?demo=1')
+  assert.equal(await p.getByRole('progressbar').count(), 0)
+  sync.total = 35
+  sync.completed = 12
+  await p.clock.fastForward(1600)
+  await status.getByText(/수집 대상 날짜 12\/35 확인/).waitFor()
+  await p.getByText(/저장된 거래일 0일/).waitFor()
+  assert.equal(await p.getByRole('progressbar').getAttribute('value'), '12')
+  assert.equal(await p.getByRole('progressbar').getAttribute('max'), '35')
+  assert.equal(await p.locator('canvas').count(), 0)
+  sync.stopped = true
+  await p.clock.fastForward(1600)
+  await status.getByText(/중지하고 있어요/).waitFor()
+  sync.running = false
+  await p.clock.fastForward(1600)
+  await p
+    .getByRole('alert')
+    .getByText(/수집을 중지했어요/)
+    .waitFor()
+  sync.stopped = false
+  sync.error = '수집 실패'
+  const retry = p.getByRole('button', { name: '다시 연결' })
+  await retry.click()
+  await p.getByRole('alert').getByText('수집 실패').waitFor()
+  Object.assign(sync, { running: true, error: null, completed: 13 })
+  await retry.click()
+  await status.getByText(/13\/35 확인/).waitFor()
+  ready = true
+  await p.clock.fastForward(1600)
+  await p.locator('.desk').waitFor()
+  assert.equal(await p.locator('.connecting').count(), 0)
+  assert.equal(retries, 2)
+})
+
+test('수집 중에도 오류를 기다리지 않고 예시 데이터로 열 수 있다', async (t) => {
+  const p = await browser.newPage()
+  t.after(() => p.close())
+  p.setDefaultTimeout(5000)
+  await p.route('**/api/v1/market', (r) =>
+    r.fulfill({
+      json: {
+        status: {
+          oldest: null,
+          latest: null,
+          sessions: 0,
+          sync: { running: true, total: 35, completed: 12 },
+        },
+        listings: [],
+      },
+    }),
+  )
+  await p.goto(root)
+  await p.getByText(/12\/35 확인/).waitFor()
+  await p.getByRole('link', { name: '예시 데이터로 열기' }).click()
+  await p.getByText('목데이터', { exact: false }).waitFor()
+})
