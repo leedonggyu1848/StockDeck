@@ -354,6 +354,7 @@ test('React에서 Rust 시세·공시·재무·비교·백테스트·패턴·채
   await trends.getByLabel('지표 묶음').selectOption('시장')
   await trends.getByText('1위', { exact: true }).waitFor()
   await trends.getByLabel('지표 묶음').selectOption('핵심 지표')
+  await trends.getByRole('button', { name: '지표 설정' }).click()
   await trends.getByLabel('손익 기준').selectOption('분기')
   await trends.getByText('104억', { exact: true }).waitFor()
   await trends.getByLabel('손익 기준').selectOption('연간')
@@ -1463,6 +1464,44 @@ test('일괄 검사는 기준 종목을 재사용하고 비교 종목들의 통�
   assert.equal(batches[0].warmup, null)
   assert.equal(batches[0].from, daily[120].time)
   assert.equal(batches[0].latest, latest)
+})
+
+test('기본 분할 화면에 첫 지표의 값과 추이가 보이고 지표 창을 바로 확대할 수 있다', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+  page.setDefaultTimeout(5000)
+  t.after(() => page.close())
+  await page.goto(root)
+  await page.getByRole('tab', { name: '지표 추이', exact: true }).click()
+  const panel = page.locator('.company-panel')
+  await panel.locator('.ind-events button').first().waitFor()
+  const metric = panel.locator('.ind-grid').first()
+  await metric.locator('.ind-plot svg path[stroke-linecap]').first().waitFor()
+  assert.match(await metric.locator('strong').innerText(), /[0-9]/)
+  for (const [width, height] of [
+    [1280, 720],
+    [1366, 768],
+    [1440, 900],
+    [1024, 768],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await page.waitForFunction(() => {
+      const scroll = document.querySelector('.company-scroll')
+      const grid = scroll.querySelector('.ind-grid').getBoundingClientRect()
+      const top = scroll.querySelector('.ind-header').getBoundingClientRect().bottom
+      return (
+        !scroll.scrollTop &&
+        grid.top >= top &&
+        grid.bottom <= scroll.getBoundingClientRect().bottom &&
+        scroll.scrollWidth <= scroll.clientWidth
+      )
+    })
+  }
+  assert.equal(await panel.getByLabel('손익 기준').isVisible(), false)
+  await panel.getByRole('button', { name: '지표 추이 확대' }).click()
+  await panel.getByLabel('손익 기준').waitFor()
+  await page.getByRole('button', { name: '창 복원' }).click()
+  await panel.getByRole('button', { name: '지표 설정' }).click()
+  await panel.getByLabel('손익 기준').waitFor()
 })
 
 test('지표가 첫 화면이어도 잘린 최근 공시를 채우고 휴장일 접수 공시를 다음 거래일로 연다', async (t) => {

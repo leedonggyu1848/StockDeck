@@ -233,7 +233,14 @@ export function TabGroup({ group, state, compact }: Props) {
           if (!selected) dispatch({ type: 'select', id })
         }}
       >
-        <PanelView crosshair={crosshair} key={id} id={id} panel={panel} theme={state.theme} />
+        <PanelView
+          canMaximize={!compact && !state.maximized}
+          crosshair={crosshair}
+          key={id}
+          id={id}
+          panel={panel}
+          theme={state.theme}
+        />
       </div>
       {hint && <div className={'drop-zone zone-' + hint}>{hints[hint]}</div>}
     </section>

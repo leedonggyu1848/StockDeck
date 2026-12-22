@@ -44,11 +44,28 @@
 .ind-edit button:first-child {
   margin-left: auto;
 }
-.ind-date {
+.ind-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ind-context .ind-archives {
+  flex: 1;
+}
+.ind-context .ind-archives[open] {
+  flex-basis: 100%;
+}
+.ind-tools {
+  display: none;
+}
+.ind-header {
   position: sticky;
   top: 36px;
   z-index: 1;
   background: var(--panel);
+}
+.ind-date {
   padding: var(--space-6) 0;
   white-space: nowrap;
 }
@@ -71,6 +88,7 @@
   margin: var(--space-4) 0;
 }
 .ind-events {
+  flex: 1;
   height: 14px;
   position: relative;
   background: var(--field);
@@ -187,7 +205,7 @@
   z-index: 2;
 }
 @container (min-width:700px) {
-  .ind-date {
+  .ind-header {
     top: 46px;
   }
   .ind-grid {
@@ -214,7 +232,7 @@
 .indicators .ind-toolbar > button {
   background: var(--field);
 }
-.indicators .ind-date {
+.indicators .ind-header {
   z-index: 3;
 }
 .company-panel:has(.indicators) .company-nav {
@@ -224,12 +242,41 @@
   .company-panel:has(.indicators) .company-price {
     display: none;
   }
-  .indicators .ind-date {
+  .indicators .ind-header {
     top: 31px;
-    padding: var(--space-2) 0;
+  }
+  .indicators .ind-date {
+    padding: 0;
+  }
+  .indicators .ind-main {
+    margin-bottom: var(--space-1);
+  }
+  .indicators[data-settings='false'] .ind-options {
+    display: none;
+  }
+  .ind-tools {
+    display: flex;
+    margin-left: auto;
+    align-items: center;
+    font-size: var(--font-xs);
+    gap: var(--space-2);
+  }
+  .ind-tools button {
+    height: var(--control-sm);
+    padding: 0 var(--space-4);
+  }
+  .ind-tools button[aria-expanded='true'] {
+    color: var(--accent);
+    background: var(--field);
+  }
+  .ind-main button {
+    padding-inline: var(--space-4);
   }
   .ind-toolbar {
     margin-bottom: var(--space-3);
+  }
+  .ind-grid > button {
+    padding-block: var(--space-4);
   }
   .ind-grid {
     min-height: 46px;
@@ -252,7 +299,7 @@
   font-size: var(--font-xs);
   color: var(--muted);
 }
-.ind-archives summary {
+.indicators .ind-archives summary {
   padding-block: var(--space-3);
 }
 .ind-archives[open] {

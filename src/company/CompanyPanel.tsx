@@ -263,7 +263,13 @@ const views = {
   '뉴스·공시': News,
 }
 
-export function CompanyPanel({ id, state, update, open }: ViewProps<CompanyState> & { id: TabId }) {
+export function CompanyPanel({
+  id,
+  state,
+  update,
+  open,
+  maximize,
+}: ViewProps<CompanyState> & { id: TabId; maximize?: () => void }) {
   const { stock } = state
   const showToss = !!stock.quote && hasToss && !stock.archived
   const available = sections.filter((name) =>
@@ -311,7 +317,7 @@ export function CompanyPanel({ id, state, update, open }: ViewProps<CompanyState
         >
           <CurrentVisit.Provider key={section} value={visit}>
             {section === '지표 추이' ? (
-              <Indicators stock={stock} data={data} />
+              <Indicators stock={stock} data={data} maximize={maximize} />
             ) : stock.quote ? (
               <CompanyData
                 section={section}

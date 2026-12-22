@@ -8,13 +8,27 @@ import { useCommands } from './commands.tsx'
 import type { TabId } from './layout.ts'
 import { newTab, type Panel, type Theme } from './state.ts'
 
-type Props = { crosshair?: Color; id: TabId; panel: Panel; theme: Theme }
-export const PanelView = memo(function PanelView({ id, panel, theme, crosshair }: Props) {
+type Props = { canMaximize: boolean; crosshair?: Color; id: TabId; panel: Panel; theme: Theme }
+export const PanelView = memo(function PanelView({
+  id,
+  panel,
+  theme,
+  crosshair,
+  canMaximize,
+}: Props) {
   const dispatch = useCommands()
   const update = (next: Panel) => dispatch({ type: 'edit', id, panel: next })
   const open = (next: Panel) => dispatch({ type: 'open', id: newTab(), anchor: id, panel: next })
   if (panel.kind === 'company')
-    return <CompanyPanel id={id} state={panel} update={update} open={open} />
+    return (
+      <CompanyPanel
+        id={id}
+        maximize={canMaximize ? () => dispatch({ type: 'maximize', id }) : undefined}
+        state={panel}
+        update={update}
+        open={open}
+      />
+    )
   if (panel.kind === 'chart')
     return (
       <ChartPanel crosshair={crosshair} state={panel} update={update} open={open} theme={theme} />

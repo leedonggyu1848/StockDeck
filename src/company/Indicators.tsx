@@ -1,4 +1,4 @@
-import { Select, Slider, Button } from '@/ui'
+import { Select, Slider, Button, IconButton } from '@/ui'
 import { useMemo, useState } from 'react'
 import { useVisitState } from './visits.tsx'
 import type { Listing } from '../market/catalog.ts'
@@ -16,7 +16,16 @@ import { profitMilestones, comparisonRows, indicatorIndex } from './indicatorAna
 import { Heat, Combined, Metric, position } from './IndicatorCharts.tsx'
 import './indicators.css'
 
-export function Indicators({ stock, data }: { stock: Listing; data: StockData }) {
+export function Indicators({
+  stock,
+  data,
+  maximize,
+}: {
+  stock: Listing
+  data: StockData
+  maximize?: () => void
+}) {
+  const [settings, setSettings] = useState(false)
   const [years, setYears] = useVisitState('years', 3)
   const [basis, setBasis] = useVisitState('basis', 'TTM')
   const [view, setView] = useVisitState('view', '추이')
@@ -28,10 +37,11 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
   const remote = useChartDate(stock.code)
 
   const compareMode = view === '비교'
-  const { keys, all, initial, edit, move, selection, setSelection } =
-    useIndicatorPreferences(compareMode)
+  const preferences = useIndicatorPreferences(compareMode)
+  const { keys, selection, setSelection } = preferences
   const values = useIndicatorData(stock, data, basis, years, keys)
-  const { rows, events, flowBlocked, emptyReason } = values
+  const { rows, events, flowBlocked, emptyReason, archives } = values
+  const pendingYears = archives.filter(({ source }) => !source.read().data).length
   const visibleKeys =
     flowBlocked && selection === '핵심 지표' ? keys.filter((k) => !flowKinds[k]) : keys
   const normalized = useMemo(
@@ -52,9 +62,10 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
     pin: (n: number) => setPinned(date(n)),
   }
   const report = current?.report
+  const summary = compareMode ? scale : basis === 'TTM' ? '최근 4분기' : basis
   return (
-    <section className="indicators">
-      <div className="ind-toolbar">
+    <section className="indicators" data-settings={settings}>
+      <div className="ind-toolbar ind-main">
         <div>
           {['추이', '비교', '표'].map((v) => (
             <Button key={v} aria-pressed={view === v} onClick={() => setView(v)}>
@@ -76,8 +87,6 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
             </Button>
           ))}
         </div>
-      </div>
-      <div className="ind-toolbar">
         <Select
           variant="compact"
           aria-label="지표 묶음"
@@ -88,6 +97,33 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
             <option key={k}>{k}</option>
           ))}
         </Select>
+      </div>
+      <div className="ind-context">
+        {archives.length > 0 && (
+          <details className="ind-archives">
+            <summary>
+              {pendingYears
+                ? '과거 공시 · ' + pendingYears + '개 연도 미반영'
+                : '과거 공시 · 모두 반영됨'}
+            </summary>
+            <ArchivePicker archives={archives} />
+          </details>
+        )}
+        <span className="ind-tools">
+          <Button
+            icon="sliders"
+            aria-label="지표 설정"
+            aria-description={summary}
+            title={'지표 설정 · ' + summary}
+            aria-expanded={settings}
+            onClick={() => setSettings(!settings)}
+          >
+            {summary}
+          </Button>
+          {maximize && <IconButton label="지표 추이 확대" icon="maximize" onClick={maximize} />}
+        </span>
+      </div>
+      <div className="ind-toolbar ind-options">
         <Select
           variant="compact"
           aria-label="손익 기준"
@@ -114,131 +150,97 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
           지표 편집
         </Button>
       </div>
-      {editing && (
-        <div className="ind-editor">
-          {keys.map((k, j) => (
-            <div className="ind-edit" key={k}>
-              {metrics[k][0]}
-              <Button
-                aria-label={metrics[k][0] + ' 위로'}
-                disabled={!j}
-                onClick={() => move(k, -1)}
-              >
-                ↑
-              </Button>
-              <Button
-                disabled={j === keys.length - 1}
-                aria-label={metrics[k][0] + ' 아래로'}
-                onClick={() => move(k, 1)}
-              >
-                ↓
-              </Button>
-              <Button
-                disabled={keys.length === 1}
-                onClick={() => edit(keys.filter((x) => x !== k))}
-              >
-                제거
-              </Button>
-            </div>
-          ))}
-          <Select
-            variant="compact"
-            aria-label="지표 추가"
-            value=""
-            onChange={(e) => edit([...keys, e.target.value as Key])}
-          >
-            <option value="" disabled>
-              ＋ 지표 추가
-            </option>
-            {all
-              .filter((k) => !keys.includes(k))
-              .map((k) => (
-                <option key={k} value={k}>
-                  {metrics[k][0]}
-                </option>
-              ))}
-          </Select>
-          <Button onClick={() => edit(initial)}>기본값 복원</Button>
-        </div>
-      )}
+      {editing && <IndicatorEditor {...preferences} />}
       {stock.quote && <IndicatorNotices data={data} basis={basis} values={values} />}
       {first && end ? (
         <>
-          <div className="ind-date">
-            <Button
-              aria-label="이전 거래일"
-              disabled={i <= 0}
-              onClick={() => setPinned(date(i - 1))}
-            >
-              ‹
-            </Button>
-            <b>{current ? day(current.time) : '기간 밖'}</b>
-            <Button
-              aria-label="다음 거래일"
-              disabled={i >= last}
-              onClick={() => setPinned(date(i + 1))}
-            >
-              ›
-            </Button>
-            <Slider
-              aria-label="조회 거래일"
-              value={Math.max(i, 0)}
-              max={last}
-              min={0}
-              onChange={(e) => setPinned(date(+e.target.value))}
-            />
-            <Button
-              onClick={() => {
-                setPinned(null)
-                setHover(null)
-              }}
-            >
-              {pinned != null ? '고정 해제' : '현재'}
-            </Button>
+          <div className="ind-header">
+            <div className="ind-date">
+              <Button
+                aria-label="이전 거래일"
+                disabled={i <= 0}
+                onClick={() => setPinned(date(i - 1))}
+              >
+                ‹
+              </Button>
+              <b>{current ? day(current.time) : '기간 밖'}</b>
+              <Button
+                aria-label="다음 거래일"
+                disabled={i >= last}
+                onClick={() => setPinned(date(i + 1))}
+              >
+                ›
+              </Button>
+              <Slider
+                aria-label="조회 거래일"
+                aria-valuetext={current ? day(current.time) : '기간 밖'}
+                title={day(first.time) + ' – ' + day(end.time)}
+                value={Math.max(i, 0)}
+                max={last}
+                min={0}
+                onChange={(e) => setPinned(date(+e.target.value))}
+              />
+              <Button
+                onClick={() => {
+                  setPinned(null)
+                  setHover(null)
+                }}
+              >
+                {pinned != null ? '고정 해제' : '현재'}
+              </Button>
+            </div>
+            <div className="ind-caption ind-options">
+              <span>{day(first.time)}</span>
+              <span>{day(end.time)}</span>
+            </div>
+            <small className="ind-options">
+              손익{' '}
+              {report
+                ? report.year +
+                  '년 ' +
+                  (basis === '연간' ? '' : report.quarter + 'Q · ') +
+                  (report.consolidated ? '연결' : '별도') +
+                  ' · ' +
+                  day(report.time) +
+                  ' 발표'
+                : '—'}{' '}
+              · 연간 {current?.annual?.year ?? '—'}
+            </small>
+            <div className="ind-caption ind-columns">
+              {view === '추이' && <span>지표 · 기준일 값</span>}
+              {events.length > 0 ? (
+                <div className="ind-events">
+                  {events.toReversed().map((e, j) => (
+                    <Button
+                      key={j}
+                      title={day(e.time) + ' ' + e.title}
+                      aria-label={day(e.time) + ' ' + e.title}
+                      style={{
+                        left: position(e.index, last) + '%',
+                        background: styles[e.kind].color,
+                      }}
+                      onClick={() => setPinned(date(e.index))}
+                    />
+                  ))}
+                  {[...milestones].map(([n, title]) => (
+                    <Button
+                      className="ind-milestone"
+                      key={'mark' + n}
+                      title={day(rows[n]!.time) + ' ' + title}
+                      aria-label={day(rows[n]!.time) + ' ' + title}
+                      style={{ left: position(n, last) + '%' }}
+                      onClick={() => setPinned(date(n))}
+                    />
+                  ))}
+                </div>
+              ) : (
+                view === '추이' && <span>기간 추이</span>
+              )}
+              {view === '추이' && <span>전년 대비</span>}
+            </div>
           </div>
-          <div className="ind-caption">
-            <span>{day(first.time)}</span>
-            <span>{day(end.time)}</span>
-          </div>
-          <small>
-            손익{' '}
-            {report
-              ? report.year +
-                '년 ' +
-                (basis === '연간' ? '' : report.quarter + 'Q · ') +
-                (report.consolidated ? '연결' : '별도') +
-                ' · ' +
-                day(report.time) +
-                ' 발표'
-              : '—'}{' '}
-            · 연간 {current?.annual?.year ?? '—'}
-          </small>
           {events.length > 0 && (
             <>
-              <div className="ind-events">
-                {events.toReversed().map((e, j) => (
-                  <Button
-                    key={j}
-                    title={day(e.time) + ' ' + e.title}
-                    aria-label={day(e.time) + ' ' + e.title}
-                    style={{
-                      left: position(e.index, last) + '%',
-                      background: styles[e.kind].color,
-                    }}
-                    onClick={() => setPinned(date(e.index))}
-                  />
-                ))}
-                {[...milestones].map(([n, title]) => (
-                  <Button
-                    className="ind-milestone"
-                    key={'mark' + n}
-                    title={day(rows[n]!.time) + ' ' + title}
-                    aria-label={day(rows[n]!.time) + ' ' + title}
-                    style={{ left: position(n, last) + '%' }}
-                    onClick={() => setPinned(date(n))}
-                  />
-                ))}
-              </div>
               {pinned != null && milestones.get(i)}
               {pinned != null &&
                 events
@@ -272,11 +274,13 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
               {normalized && (
                 <Combined indexed={indexed} rows={normalized} fields={keys} cursor={cursor} />
               )}
-              <div className="ind-caption">
-                <span>지표 · 기준일 값</span>
-                <span>기간 추이</span>
-                <span>전년 대비</span>
-              </div>
+              {compareMode && (
+                <div className="ind-caption">
+                  <span>지표 · 기준일 값</span>
+                  <span>기간 추이</span>
+                  <span>전년 대비</span>
+                </div>
+              )}
               {visibleKeys.map((k) => (
                 <Metric
                   key={k}
@@ -310,6 +314,55 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
   )
 }
 
+function IndicatorEditor({
+  keys,
+  edit,
+  move,
+  all,
+  initial,
+}: ReturnType<typeof useIndicatorPreferences>) {
+  return (
+    <div className="ind-editor ind-options">
+      {keys.map((k, j) => (
+        <div className="ind-edit" key={k}>
+          {metrics[k][0]}
+          <Button aria-label={metrics[k][0] + ' 위로'} disabled={!j} onClick={() => move(k, -1)}>
+            ↑
+          </Button>
+          <Button
+            disabled={j === keys.length - 1}
+            aria-label={metrics[k][0] + ' 아래로'}
+            onClick={() => move(k, 1)}
+          >
+            ↓
+          </Button>
+          <Button disabled={keys.length === 1} onClick={() => edit(keys.filter((x) => x !== k))}>
+            제거
+          </Button>
+        </div>
+      ))}
+      <Select
+        variant="compact"
+        aria-label="지표 추가"
+        value=""
+        onChange={(e) => edit([...keys, e.target.value as Key])}
+      >
+        <option value="" disabled>
+          ＋ 지표 추가
+        </option>
+        {all
+          .filter((k) => !keys.includes(k))
+          .map((k) => (
+            <option key={k} value={k}>
+              {metrics[k][0]}
+            </option>
+          ))}
+      </Select>
+      <Button onClick={() => edit(initial)}>기본값 복원</Button>
+    </div>
+  )
+}
+
 function FlowHelp({ reason, fields }: { reason: string; fields: Key[] }) {
   const locked = fields.filter((k) => flowKinds[k])
   return (
@@ -338,8 +391,8 @@ function IndicatorNotices({
   basis: Basis
   values: ReturnType<typeof useIndicatorData>
 }) {
-  const { archives, full, showFlows, flow, showRank, ranks } = values
-  const pendingYears = archives.filter(({ source }) => !source.read().data).length
+  const { full, showFlows, flow, showRank, ranks } = values
+
   return (
     <>
       <Notice state={data.candles} source="KRX" />
@@ -352,16 +405,6 @@ function IndicatorNotices({
           )}
           <Notice state={data.filings} source="OpenDART 최근 1년 전체 공시" />
         </>
-      )}
-      {archives.length > 0 && (
-        <details className="ind-archives">
-          <summary>
-            {pendingYears
-              ? '과거 공시 · ' + pendingYears + '개 연도 미반영'
-              : '과거 공시 · 모두 반영됨'}
-          </summary>
-          <ArchivePicker archives={archives} />
-        </details>
       )}
       {showRank && <Notice state={ranks} source="KRX 시총 순위" />}
       {basis !== '연간' && <Notice state={data.quarters} />}
