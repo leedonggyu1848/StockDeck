@@ -1,3 +1,4 @@
+import { isChatStudy } from '../chart/studies/availability.ts'
 import { definitions, type ChartState } from '../chart/model.ts'
 import { history, sampleHistory } from '../company/indicators.ts'
 import { sections } from '../company/model.ts'
@@ -345,7 +346,7 @@ export function project(workspace: Workspace, stock: Listing, preferred?: TabId)
         return definitions
           .filter(
             (d) =>
-              d.key !== 'custom' &&
+              isChatStudy(d, { live: !!stock.quote, hasToss }) &&
               [d.name, d.key, d.category, d.symbol].some((v) =>
                 v.toLowerCase().includes(subject.toLowerCase()),
               ),

@@ -1,3 +1,4 @@
+import { isChatStudy, type StudyContext } from '../chart/studies/availability.ts'
 import { anchorPoint } from '../chart/drawings/avwap.ts'
 import { newDrawing, withAnchors, type Drawing } from '../chart/drawings/model.ts'
 import { autoPrice } from '../chart/options.ts'
@@ -30,11 +31,15 @@ export function listed(code: string) {
   return stock
 }
 
-function addStudies(existing: readonly Study[], requests: ChartStep['studies']) {
+function addStudies(
+  existing: readonly Study[],
+  requests: ChartStep['studies'],
+  context: StudyContext,
+) {
   if (!requests.length) return existing
   const studies = [...existing]
   for (const { key, periods } of requests) {
-    const def = definitions.find((d) => d.key === key && d.key !== 'custom')
+    const def = definitions.find((d) => d.key === key && isChatStudy(d, context))
     if (!def) throw Error('지원하지 않는 지표예요. ' + key)
     const values = periods.length ? periods : def.defaults
     // A request for two MAs must not replace the user's existing three-line study.
@@ -136,7 +141,7 @@ export async function configureChart(
     ...(reset
       ? { offset: 0, count: step.bars ?? chart.count, display: { ...chart.display, ...autoPrice } }
       : {}),
-    studies: addStudies(chart.studies, step.studies),
+    studies: addStudies(chart.studies, step.studies, { live: !!stock.quote, hasToss }),
   }
   if (step.compare.length) {
     const codes = [...new Set([...chart.compare.codes, ...step.compare])]

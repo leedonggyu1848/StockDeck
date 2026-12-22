@@ -1,3 +1,4 @@
+import { isStudyAvailable } from './studies/availability.ts'
 import { hasToss } from '../market/data.ts'
 import { live } from '../market/mode.ts'
 import { useState } from 'react'
@@ -128,9 +129,7 @@ function StudyPicker({ studies, change, selectVwap }: PickerProps) {
   const clean = (s: string) => s.toLowerCase().replaceAll(/\s/g, '')
   const matches = definitions.filter(
     (d) =>
-      (!live ||
-        ((d.category !== '수급' || d.key === 'amount' || (hasToss && d.key !== 'shortBalance')) &&
-          d.key !== 'consensus')) &&
+      isStudyAvailable(d, { live, hasToss }) &&
       (category === '전체' ||
         category === d.category ||
         (category === '즐겨찾기' && stars.includes(d.key))) &&
@@ -259,7 +258,7 @@ function StudyPicker({ studies, change, selectVwap }: PickerProps) {
             storageKey="orbit.studies.templates"
             current={studies}
             decode={readStudies}
-            defaults={studyTemplates()}
+            defaults={studyTemplates({ live, hasToss })}
             apply={(list) => {
               change(list)
               setTab('사용 중')
