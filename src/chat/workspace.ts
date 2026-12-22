@@ -108,18 +108,19 @@ export async function plan(
     next = { ...next, panels: { ...next.panels, [id]: panel } }
     targets.add(id)
   }
+  function placeTargets() {
+    next = present(next, source, [...targets])
+    targets.clear()
+  }
+  const candidates = () => chartTabs(next, preferred, [...targets].reverse())
   for (const step of steps) {
     signal.throwIfAborted()
     switch (step.type) {
       case 'chart': {
-        const candidates = chartTabs(next, preferred).filter(
-          (c) => c.chart.stock.code === step.code,
-        )
-        const existing =
-          step.target === 'existing'
-            ? (candidates.find((c) => c.chart.interval === step.interval) ?? candidates[0])
-            : undefined
-        const chart = await configureChart(step, existing?.chart, signal)
+        const matches = candidates().filter((c) => c.chart.stock.code === step.code)
+        const basis = matches.find((c) => c.chart.interval === step.interval) ?? matches[0]
+        const existing = step.target === 'existing' ? basis : undefined
+        const chart = await configureChart(step, existing?.chart, signal, basis?.chart)
         if (existing) {
           next = linkedEdit(next, existing.id, chart)
           targets.add(existing.id)
@@ -134,7 +135,9 @@ export async function plan(
         break
       case 'clearDrawings': {
         listed(step.code)
-        for (const { id, chart } of chartTabs(next)) {
+        for (const { id } of candidates()) {
+          const chart = next.panels[id]
+          if (chart?.kind !== 'chart') continue
           const cleared = clearDrawings(chart, step.code)
           if (cleared !== chart) next = linkedEdit(next, id, cleared)
         }
@@ -142,10 +145,14 @@ export async function plan(
       }
       case 'layout':
         if (step.mode === 'dark' || step.mode === 'light') next = { ...next, theme: step.mode }
-        else next = reduceWorkspace(next, { type: step.mode })
+        else {
+          placeTargets()
+          next = reduceWorkspace(next, { type: step.mode })
+        }
         break
     }
   }
   signal.throwIfAborted()
-  return present(next, source, [...targets])
+  placeTargets()
+  return next
 }

@@ -30,10 +30,11 @@ export const queryNames: Record<Query['kind'], string> = {
   backtest: '전략 비교',
 }
 
-export function chartTabs(workspace: Workspace, preferred?: TabId) {
-  const active = groups(workspace.layout).map((g) => g.active)
-  const tabs = groups(workspace.layout).flatMap((g) => g.tabs)
-  const ids = new Set([preferred, workspace.current, ...active, ...tabs])
+export function chartTabs(workspace: Workspace, preferred?: TabId, staged: readonly TabId[] = []) {
+  const panes = groups(workspace.layout)
+  const active = panes.map((g) => g.active)
+  const tabs = panes.flatMap((g) => g.tabs)
+  const ids = new Set([...staged, preferred, workspace.current, ...active, ...tabs])
   return [...ids].flatMap((id) => {
     const panel = id && workspace.panels[id]
     return panel?.kind === 'chart' && id ? [{ id, chart: panel }] : []

@@ -146,3 +146,38 @@ test('잘못된 복합 동작은 일부만 적용하지 않고 기존 연결·�
   assert.equal(company.panels[company.current].section, '재무')
   assert.ok(deserialize(serialize(company)))
 })
+test('같은 요청에서 방금 연 차트에 이어서 적용하고 마지막 탭 배치를 지킨다', async () => {
+  const state = initialWorkspace()
+  const original = state.panels['tab-chart']
+  original.interval = '주'
+  original.display = { ...original.display, adjusted: false, type: '하이킨 아시' }
+  const edit = {
+    ...openChart('005930'),
+    target: 'existing',
+    studies: [{ key: 'macd', periods: [] }],
+  }
+  const result = await plan(
+    state,
+    'tab-chat',
+    [
+      { ...openChart('005930'), drawings: [level] },
+      edit,
+      { type: 'clearDrawings', code: '005930' },
+      { type: 'layout', mode: 'merge' },
+    ],
+    report,
+    signal,
+  )
+  assert.equal(groups(result.layout).length, 1)
+  assert.equal(tabIds(result.layout).length, 4)
+  assert.equal(result.panels['tab-chart'], original)
+  const chart = result.panels[result.current]
+  assert.notEqual(chart, original)
+  assert.equal(chart.interval, '주')
+  assert.equal(chart.display.adjusted, false)
+  assert.equal(chart.display.type, '하이킨 아시')
+  assert.equal(chart.studies.at(-1).key, 'macd')
+  assert.equal(chart.drawings.length, 0)
+  assert.ok(deserialize(serialize(result)))
+  await assert.rejects(configureChart({ ...edit, bars: 20, months: 1 }, original, signal), /기간/)
+})

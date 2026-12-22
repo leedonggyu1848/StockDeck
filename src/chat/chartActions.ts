@@ -113,9 +113,18 @@ export async function configureChart(
   step: ChartStep,
   existing: ChartState | undefined,
   signal: AbortSignal,
+  basis?: ChartState,
 ) {
   const stock = listed(step.code)
   const chart = existing ?? chartState(stock)
+  // New panes use the price basis of the candles the assistant queried without copying user edits.
+  if (!existing && basis?.stock.code === stock.code) {
+    const { adjusted, unified, type } = basis.display
+    chart.display = { ...chart.display, adjusted, unified, type }
+    chart.interval = basis.interval
+    chart.minutePeriod = basis.minutePeriod
+  }
+  if (step.months && step.bars) throw Error('기간은 개월 수 또는 봉 수 중 하나만 지정하세요.')
   const interval = step.interval ?? chart.interval
   if (chart.stock.code !== stock.code) throw Error('차트의 종목이 변경됐어요.')
   if (stock.quote && !hasToss && isIntraday(interval))
