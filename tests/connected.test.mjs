@@ -495,6 +495,7 @@ test('수급 조회는 필요한 항목만 선택하고 양 끝 포함 3660일�
       records: [...records, records.at(-1), { time: (b + 1) * dayMs }],
       investors: { unit: 'SHARES', records: [{ time: b * dayMs }] },
       warnings: ['경고'],
+      failedKinds: ['credit'],
     })
   })
   for (const days of [3659, 3660, 3661, 3666, 8000]) {
@@ -504,6 +505,7 @@ test('수급 조회는 필요한 항목만 선택하고 양 끝 포함 3660일�
     assert.ok(calls.every(([a, b, k]) => b - a < 3660 && a >= 0 && b < days && k === kinds))
     assert.deepEqual(result.records, candles.slice(0, days))
     assert.deepEqual(result.warnings, ['경고'])
+    assert.deepEqual(result.failedKinds, ['credit'])
     assert.equal(result.investors.records[0].time, (days - 1) * dayMs)
   }
 })

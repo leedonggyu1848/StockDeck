@@ -108,7 +108,12 @@ export type InvestorRankings = Record<
   'foreigner' | 'institution' | 'individual',
   { rankedAt: string | null; netBuyRankings: RankedStock[]; netSellRankings: RankedStock[] }
 >
-export type FlowHistory = { records: StockFlow[]; warnings: string[]; investors: Trading }
+export type FlowHistory = {
+  records: StockFlow[]
+  warnings: string[]
+  failedKinds?: FlowKind[]
+  investors: Trading
+}
 
 export type Earnings = {
   year: number

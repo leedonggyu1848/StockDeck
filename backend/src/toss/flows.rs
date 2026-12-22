@@ -108,10 +108,12 @@ struct Flow {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(super) struct History {
     records: Vec<Flow>,
     investors: Trading,
     warnings: Vec<String>,
+    failed_kinds: Vec<&'static str>,
 }
 
 pub(super) fn quantity(v: &Value) -> Result<Option<i64>> {
@@ -283,6 +285,7 @@ pub(super) async fn history(
     let mut rows = BTreeMap::new();
     let mut investors = Trading::stock();
     let mut warnings = vec![];
+    let mut failed_kinds = vec![];
     let mut failure = None;
     for (kind, data) in selected.into_iter().zip(results) {
         match data {
@@ -301,6 +304,7 @@ pub(super) async fn history(
             Err(error) => {
                 warn!(?kind, ?error, "Toss trading trend unavailable");
                 warnings.push(format!("{} · {}", kind.label(), error.message()));
+                failed_kinds.push(kind.key());
                 failure = Some(error);
             }
         }
@@ -315,6 +319,7 @@ pub(super) async fn history(
         investors,
         records: rows.into_values().collect(),
         warnings,
+        failed_kinds,
     }))
 }
 

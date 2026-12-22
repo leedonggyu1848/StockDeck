@@ -345,6 +345,12 @@ test('React에서 Rust 시세·공시·재무·비교·백테스트·패턴·채
   await page.getByRole('tab', { name: '지표 추이', exact: true }).click()
   const trends = page.locator('.indicators')
   await trends.getByText('410억', { exact: true }).waitFor()
+  assert.equal(await trends.locator('.ind-metric').count(), 9)
+  await trends.getByText('수급 지표 3개 · 토스증권 연결 필요').click()
+  await trends.getByText('TOSS_CLIENT_ID').waitFor()
+  await trends.getByLabel('지표 묶음').selectOption('수급')
+  assert.equal(await trends.locator('.ind-metric').getByText('토스증권 연결 필요').count(), 8)
+  assert.ok(!requests.some((r) => r.url().includes('/flows?')))
   await trends.getByLabel('지표 묶음').selectOption('시장')
   await trends.getByText('1위', { exact: true }).waitFor()
   await trends.getByLabel('지표 묶음').selectOption('핵심 지표')
@@ -1071,7 +1077,24 @@ test('10만 봉 백테스트의 두 곡선과 대량 체결 내역을 표시한�
   assert.deepEqual(errors, [])
 })
 
-test('저장한 지표에 수급이 없으면 조회하지 않고 묶음을 바꾸면 이전 경고도 지운다', async (t) => {
+test('토스 미연결 상태에서도 저장한 개인 지표와 표의 연결 안내를 유지한다', async (t) => {
+  const page = await browser.newPage()
+  t.after(() => page.close())
+  page.setDefaultTimeout(4500)
+  await page.addInitScript(() =>
+    localStorage.setItem('stockdeck.krx.company.indicators', '["price","creditRate"]'),
+  )
+  await page.goto(root)
+  await page.getByRole('tab', { name: '지표 추이', exact: true }).click()
+  const trends = page.locator('.indicators')
+  await trends.locator('.ind-grid').getByText('토스증권 연결 필요').waitFor()
+  assert.equal(await trends.locator('.ind-metric').count(), 2)
+  assert.equal(await trends.getByLabel('지표 묶음').inputValue(), '직접 선택')
+  await trends.getByRole('button', { name: '표', exact: true }).click()
+  await trends.locator('th').getByText('토스증권 연결 필요').waitFor()
+})
+
+test('저장한 지표에 수급이 없으면 조회하지 않고 수급 실패·재시도·기간 미제공·0을 구분한다', async (t) => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   t.after(() => page.close())
   page.setDefaultTimeout(6000)
@@ -1093,9 +1116,22 @@ test('저장한 지표에 수급이 없으면 조회하지 않고 묶음을 바�
     }
   })
   const calls = []
-  await page.route('**/api/v1/stocks/005930/flows?*', (route) => {
+  const pending = Promise.withResolvers()
+  t.after(() => pending.resolve())
+  await page.route('**/api/v1/stocks/005930/flows?*', async (route) => {
     calls.push(new URL(route.request().url()).searchParams)
-    return route.fulfill({ status: 503, json: { message: '모의 수급 오류' } })
+    if (calls.length === 1)
+      return route.fulfill({ status: 503, json: { message: '모의 수급 오류' } })
+    const partial = calls.length === 2
+    if (partial) await pending.promise
+    return route.fulfill({
+      json: {
+        records: [{ time: latest, foreignRate: 0, institute: 0 }],
+        warnings: partial ? ['신용 · 일부 조회 실패'] : [],
+        failedKinds: partial ? ['credit'] : [],
+        investors: { unit: 'SHARES', records: [] },
+      },
+    })
   })
   await page.goto(root)
   const trends = page.locator('.indicators')
@@ -1110,9 +1146,19 @@ test('저장한 지표에 수급이 없으면 조회하지 않고 묶음을 바�
     calls.map((q) => [q.get('kinds'), Number(q.get('oldest')), Number(q.get('latest'))]),
     [['credit,investor', start, latest]],
   )
+  const metric = trends.locator('.ind-grid').filter({ hasText: '신용잔고율' })
+  await metric.getByText('조회 실패').waitFor()
+  await trends.getByRole('alert').filter({ hasText: '모의 수급 오류' }).getByRole('button').click()
+  await metric.getByText('조회 중…').waitFor()
+  pending.resolve()
+  await trends.locator('.ind-grid').filter({ hasText: '기관 누적' }).getByText('0주').waitFor()
+  await metric.getByText('조회 실패').waitFor()
+  await trends.getByRole('button', { name: '수급 다시 시도' }).click()
+  await metric.getByText('선택 기간 미제공').waitFor()
+  assert.equal(await trends.getByText(/신용 · 일부 조회 실패/).count(), 0)
   await group.selectOption('성장성')
   assert.equal(await trends.getByText(/모의 수급 오류/).count(), 0)
-  assert.equal(calls.length, 1)
+  assert.equal(calls.length, 3)
 })
 
 test('과거 이력을 기다리는 동안 최근 봉을 먼저 보여주고 저장한 구간을 유지한다', async (t) => {

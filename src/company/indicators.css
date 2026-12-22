@@ -258,3 +258,18 @@
 .ind-archives[open] {
   padding-bottom: var(--space-6);
 }
+.ind-flow-help {
+  padding: var(--space-8);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  overflow-wrap: anywhere;
+}
+.ind-flow-help summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+.ind-flow-help b,
+.ind-table th small {
+  display: block;
+  margin-top: var(--space-4);
+}

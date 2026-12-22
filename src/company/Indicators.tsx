@@ -8,7 +8,7 @@ import { useChartDate } from '../market/chartDate.ts'
 import { ArchivePicker } from '../market/ArchivePicker.tsx'
 import { Notice } from '../market/Notice.tsx'
 import { styles } from '../chart/events/events.ts'
-import { groups, presets, metrics, totals, type Key, type Basis } from './indicators.ts'
+import { flowKinds, groups, presets, metrics, totals, type Key, type Basis } from './indicators.ts'
 import { useIndicatorData } from './useIndicatorData.ts'
 import { useIndicatorPreferences } from './useIndicatorPreferences.ts'
 import { profitMilestones, comparisonRows, indicatorIndex } from './indicatorAnalysis.ts'
@@ -30,7 +30,9 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
   const { keys, all, initial, edit, move, selection, setSelection } =
     useIndicatorPreferences(compareMode)
   const values = useIndicatorData(stock, data, basis, years, keys)
-  const { rows, events } = values
+  const { rows, events, flowBlocked, emptyReason } = values
+  const visibleKeys =
+    flowBlocked && selection === '핵심 지표' ? keys.filter((k) => !flowKinds[k]) : keys
   const normalized = useMemo(
     () => (compareMode ? comparisonRows(rows, keys, scale) : null),
     [compareMode, rows, keys, scale],
@@ -254,7 +256,13 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
             </>
           )}
           {view === '표' ? (
-            <Heat rows={rows} fields={keys} unit={unit} cursor={cursor} />
+            <Heat
+              rows={rows}
+              fields={visibleKeys}
+              unit={unit}
+              cursor={cursor}
+              emptyReason={emptyReason}
+            />
           ) : (
             <>
               {compareMode && indexed && !normalized && (
@@ -268,11 +276,19 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
                 <span>기간 추이</span>
                 <span>전년 대비</span>
               </div>
-              {keys.map((k) => (
-                <Metric key={k} field={k} rows={rows} unit={unit(k)} cursor={cursor} />
+              {visibleKeys.map((k) => (
+                <Metric
+                  key={k}
+                  field={k}
+                  rows={rows}
+                  unit={unit(k)}
+                  cursor={cursor}
+                  empty={emptyReason(k)}
+                />
               ))}
             </>
           )}
+          {flowBlocked && <FlowHelp reason={flowBlocked} fields={keys} />}
           <p>
             {!stock.quote ? '예시 자료 · ' : ''}그래프를 클릭하면 날짜가 고정됩니다. 고정을 풀면
             같은 종목의 차트 커서를 따라갑니다. 지표명을 누르면 선택 기간의 분포를 볼 수 있습니다.
@@ -290,6 +306,25 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
         !data.candles.loading && <p>조회 가능한 거래일이 없습니다.</p>
       )}
     </section>
+  )
+}
+
+function FlowHelp({ reason, fields }: { reason: string; fields: Key[] }) {
+  const locked = fields.filter((k) => flowKinds[k])
+  return (
+    <details className="ind-flow-help">
+      <summary>
+        수급 지표 {locked.length}개 · {reason}
+      </summary>
+      <b>{locked.map((k) => metrics[k][0]).join(' · ')}</b>
+      {reason === '토스증권 연결 필요' && (
+        <p>
+          서버에 토스증권 Open API의 <code>TOSS_CLIENT_ID</code>와 <code>TOSS_CLIENT_SECRET</code>을
+          함께 설정하세요. 서버를 다시 시작한 뒤 새로고침하고 하단 데이터 관리에서 연결 설정을
+          확인하세요.
+        </p>
+      )}
+    </details>
   )
 }
 
@@ -335,6 +370,11 @@ function IndicatorNotices({
           {flow.data?.warnings.map((w) => (
             <p key={w}>{w}</p>
           ))}
+          {!!flow.data?.warnings.length && !flow.error && (
+            <Button disabled={flow.loading} onClick={flow.retry}>
+              {flow.loading ? '수급 조회 중…' : '수급 다시 시도'}
+            </Button>
+          )}
         </>
       )}
     </>

@@ -5,7 +5,21 @@ import { getBars, hasMoreFilings, hasToss, recentFilingStart, resources } from '
 import { useFilingArchives, useResource, type StockData } from '../market/useData.ts'
 import { eventsFor } from '../chart/events/events.ts'
 import { defaultEvents } from '../chart/events/model.ts'
-import { history, indicatorFlowKinds, sampleHistory, type Basis, type Key } from './indicators.ts'
+import {
+  flowKinds,
+  groups,
+  history,
+  indicatorFlowKinds,
+  sampleHistory,
+  type Basis,
+  type Key,
+} from './indicators.ts'
+
+function unavailable(state: { error?: string; loading: boolean; data?: unknown }) {
+  if (state.error) return '조회 실패'
+  if (state.loading || !state.data) return '조회 중…'
+  return '선택 기간 미제공'
+}
 
 export function indicatorPeriod(daily: readonly Bar[], years: number) {
   const latest = daily.at(-1)?.time ?? 0
@@ -77,5 +91,45 @@ export function useIndicatorData(
     [rows, stock, daily, data.profile.data, data.filings.data, archived],
   )
 
-  return { rows, events, archives, full, showFlows, flow, showRank, ranks }
+  const flowBlocked =
+    stock.quote && kinds
+      ? stock.archived
+        ? '보관 종목 수급 미지원'
+        : !hasToss
+          ? '토스증권 연결 필요'
+          : null
+      : null
+  function emptyReason(key: Key) {
+    if (!stock.quote) return '선택 기간 미제공'
+    const kind = flowKinds[key]
+    if (kind) {
+      if (flowBlocked) return flowBlocked
+      if (!flow.loading && flow.data?.failedKinds?.includes(kind)) return '조회 실패'
+      return unavailable(flow)
+    }
+    if (key === 'rank') return unavailable(ranks)
+    if (groups['시장']!.includes(key)) return unavailable(data.candles)
+    const income = [
+      'sales',
+      'profit',
+      'net',
+      'margin',
+      'netMargin',
+      'salesGrowth',
+      'profitGrowth',
+    ].includes(key)
+    return unavailable(income && basis !== '연간' ? data.quarters : data.financials)
+  }
+  return {
+    rows,
+    events,
+    archives,
+    full,
+    showFlows,
+    flow,
+    showRank,
+    ranks,
+    flowBlocked,
+    emptyReason,
+  }
 }

@@ -64,7 +64,7 @@ export const metrics = {
   loan: ['대차잔고', '억'],
 } as const
 export type Key = keyof typeof metrics
-const flowKinds: Partial<Record<Key, FlowKind>> = {
+export const flowKinds: Readonly<Partial<Record<Key, FlowKind>>> = {
   foreignRate: 'investor',
   foreign: 'investor',
   institute: 'investor',

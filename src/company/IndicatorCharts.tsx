@@ -157,11 +157,13 @@ export function Metric({
   rows,
   cursor,
   unit,
+  empty,
 }: {
   field: Key
   rows: Point[]
   cursor: Cursor
   unit: string
+  empty: string
 }) {
   const [expanded, setExpanded] = useState(false)
   const fields = useMemo(() => [field], [field])
@@ -184,7 +186,7 @@ export function Metric({
         {stats.sorted.length ? (
           <Plot rows={rows} fields={fields} cursor={cursor} {...stats} />
         ) : (
-          <small>자료 없음</small>
+          <small>{empty}</small>
         )}
         <span className={tone(change ?? 0)}>
           {change != null && change > 0 ? '+' : ''}
@@ -200,8 +202,10 @@ export function Metric({
               <span>최고 {format(stats.max, unit)}</span>
               {rank != null && <span>현재 값 이하 {rank}%</span>}
             </>
+          ) : empty === '선택 기간 미제공' ? (
+            '선택 기간에 제공된 자료가 없습니다. 다른 기간을 선택해 보세요.'
           ) : (
-            '선택 기간에 제공된 자료가 없습니다.'
+            empty
           )}
         </div>
       )}
@@ -240,7 +244,13 @@ export function Combined({ rows, fields, cursor, indexed }: ChartProps & { index
     </div>
   )
 }
-export function Heat({ rows, fields, cursor, unit }: ChartProps & { unit: (k: Key) => string }) {
+export function Heat({
+  rows,
+  fields,
+  cursor,
+  unit,
+  emptyReason,
+}: ChartProps & { unit: (k: Key) => string; emptyReason: (k: Key) => string }) {
   const ends = useMemo(() => {
     const columns = new Map<number, number>()
     rows.forEach((r, i) => {
@@ -274,6 +284,9 @@ export function Heat({ rows, fields, cursor, unit }: ChartProps & { unit: (k: Ke
               <tr key={k}>
                 <th>
                   {metrics[k][0]} ({unit(k)})
+                  {values.every((v) => v == null) && !rows.some((r) => r.values[k] != null) && (
+                    <small>{emptyReason(k)}</small>
+                  )}
                 </th>
                 {values.map((v, j) => (
                   <td
