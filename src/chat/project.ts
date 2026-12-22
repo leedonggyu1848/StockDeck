@@ -14,7 +14,7 @@ import { reports } from '../market/company.ts'
 import { currentPeriod, getBars, hasToss, recentFilingStart, resources } from '../market/data.ts'
 import { change } from '../market/format.ts'
 import { dailyHistory, quarterReports } from '../market/history.ts'
-import { isRecord } from '../validation.ts'
+import { isRecord, oneOf } from '../validation.ts'
 import { sampleEnd } from '../market/mock.ts'
 import { groups, type TabId } from '../workspace/layout.ts'
 import type { Workspace } from '../workspace/state.ts'
@@ -42,10 +42,20 @@ export const queryNames: Record<Query['kind'], string> = {
   backtest: '전략 비교',
 }
 
+const globalQueries = [
+  'help',
+  'status',
+  'studies',
+  'workspace',
+  'ranking',
+  'search',
+] as const satisfies readonly Query['kind'][]
+type StockQuery = Query & { kind: Exclude<Query['kind'], (typeof globalQueries)[number]> }
+
 export function sourceLabel(q: Query, data: unknown, selected: Listing) {
   const result = isRecord(data) ? (isRecord(data.result) ? data.result : data) : null
   const title = isRecord(data) && typeof data.name === 'string' ? data.name : q.subject.trim()
-  const global = ['help', 'status', 'studies', 'workspace', 'ranking', 'search'].includes(q.kind)
+  const global = oneOf(q.kind, globalQueries)
   const label = [title || (global ? '' : selected.name), queryNames[q.kind]]
   if (isRecord(data) && typeof data.error === 'string') label.push('조회 실패')
   else if (result) {
@@ -209,7 +219,12 @@ function dated<T extends { time: number }>(cached: Cached<T[]>, q: Query) {
   return { updated: cached.updated, warning: cached.warning, rows: rows(cached.data, q) }
 }
 
-async function lookup(s: Listing, chart: ChartState | undefined, q: Query, signal: AbortSignal) {
+async function lookup(
+  s: Listing,
+  chart: ChartState | undefined,
+  q: StockQuery,
+  signal: AbortSignal,
+) {
   const source = resources(s.code)
   const sample = !s.quote
   switch (q.kind) {
@@ -301,6 +316,13 @@ export function project(workspace: Workspace, stock: Listing, preferred?: TabId)
   async function query(q: Query, signal: AbortSignal) {
     signal.throwIfAborted()
     const subject = q.subject.trim()
+    if (!oneOf(q.kind, globalQueries)) {
+      const s = resolveStock(subject, stock)
+      const candidates = charts.filter((c) => c.stock.code === s.code)
+      const chart = candidates.find((c) => c.interval === q.interval) ?? candidates[0]
+      const result = await lookup(s, chart, { ...q, kind: q.kind }, signal)
+      return { mode, code: s.code, name: s.name, kind: q.kind, result }
+    }
     switch (q.kind) {
       case 'status':
         return freshness(stock, signal)
@@ -359,11 +381,6 @@ export function project(workspace: Workspace, stock: Listing, preferred?: TabId)
           .slice(0, Math.min(q.count ?? 6, 12))
           .map(({ code, name, market }) => ({ code, name, market }))
     }
-    const s = resolveStock(subject, stock)
-    const candidates = charts.filter((c) => c.stock.code === s.code)
-    const chart = candidates.find((c) => c.interval === q.interval) ?? candidates[0]
-    const result = await lookup(s, chart, q, signal)
-    return { mode, code: s.code, name: s.name, kind: q.kind, result }
   }
   return { context, query }
 }
