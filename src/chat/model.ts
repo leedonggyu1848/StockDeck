@@ -5,6 +5,8 @@ import {
   answerSchema,
   modelChoice,
   modelId,
+  reasoningEffort,
+  type Effort,
   sessionSchema,
   type Answer,
   type ModelChoice,
@@ -14,6 +16,7 @@ export type Question = {
   stock: Listing
   text: string
   model?: string
+  effort?: Effort
   answer?: Answer
   error?: string
   sources?: readonly string[]
@@ -96,6 +99,8 @@ export function restoreChat(value: Record<string, unknown>, stock: Listing): Cha
     const question: Question = { stock: source, text: item.text }
     const model = modelId.safeParse(item.model)
     if (model.success) question.model = model.data
+    const effort = reasoningEffort.safeParse(item.effort)
+    if (question.model && effort.success) question.effort = effort.data
     const reply = answerSchema.safeParse(item.answer)
     if (reply.success) question.answer = reply.data
     else if (typeof item.error === 'string') question.error = item.error

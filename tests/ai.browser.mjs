@@ -96,8 +96,8 @@ async function open(t) {
   await p.route('**/api/v1/chat/models', (route) =>
     route.fulfill({
       json: [
-        { id: 'test-light', name: 'Test Light' },
-        { id: 'test-pro', name: 'Test Pro' },
+        { id: 'test-light', name: 'Test Light', efforts: ['low'], isDefault: true },
+        { id: 'test-pro', name: 'Test Pro', efforts: ['medium', 'high'] },
       ],
     }),
   )
@@ -407,7 +407,12 @@ test('질문별로 고른 모델을 표시하고 같은 대화에서 모델을 �
   await picker.click()
   assert.equal(await button(p, 'Test Light').getAttribute('aria-pressed'), 'true')
   await button(p, 'Test Pro').click()
+  const effort = button(chat(p), '추론 강도 선택')
+  await effort.click()
+  assert.equal(await button(p, '낮음 low').count(), 0)
+  await button(p, '높음 high').click()
   await p.reload()
+  await effort.getByText('추론 높음').waitFor()
   await picker.getByText('test-pro').waitFor()
   const [second] = await Promise.all([
     p.waitForRequest((r) => r.url().endsWith('/chat')),
@@ -415,6 +420,8 @@ test('질문별로 고른 모델을 표시하고 같은 대화에서 모델을 �
   ])
   assert.equal(second.postDataJSON().session, 'a'.repeat(64))
   assert.equal(second.postDataJSON().model, 'test-pro')
+  assert.equal(second.postDataJSON().effort, 'high')
+  await chat(p).locator('.bot-label').getByText('추론 높음').waitFor()
   await chat(p).locator('.ai-answer').nth(1).waitFor()
   assert.deepEqual(await chat(p).locator('.bot-label small[title]').allTextContents(), [
     'test-light',
@@ -423,12 +430,23 @@ test('질문별로 고른 모델을 표시하고 같은 대화에서 모델을 �
   await button(chat(p), '새 대화').click()
   await picker.getByText('test-pro').waitFor()
   assert.equal(await chat(p).locator('.exchange').count(), 0)
+  await effort.getByText('추론 높음').waitFor()
   await p.setViewportSize({ width: 375, height: 750 })
   await p.getByRole('tab', { name: '삼성전자 · AI 채팅 2', exact: true }).click()
   assert.ok(
     await chat(p)
       .locator('.chat-tools')
       .evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
+  )
+  assert.ok(
+    await chat(p)
+      .locator('.composer-actions')
+      .evaluate(
+        (e) =>
+          e.scrollWidth <= e.clientWidth + 1 &&
+          !!e.querySelector('.model-picker') &&
+          !!e.querySelector('.effort-picker'),
+      ),
   )
 })
 
@@ -443,11 +461,34 @@ test('목록 오류 후 모델을 다시 조회하고 제공자를 바꾸면 이
   await p.getByText('모델 목록 오류').waitFor()
   await button(p, '모델 목록 새로고침').click()
   await button(p, 'Test Pro').click()
+  await button(chat(p), '추론 강도 선택').click()
+  await button(p, '높음 high').click()
   await p.route('**/api/v1/chat/status', (route) => route.fulfill({ json: { provider: 'openai' } }))
   await button(chat(p), 'Codex').click()
   await button(chat(p), 'OpenAI API · 유료').waitFor()
   const [request] = await Promise.all([p.waitForRequest((r) => r.url().endsWith('/chat')), ask(p)])
   assert.equal(request.postDataJSON().provider, 'openai')
   assert.equal(request.postDataJSON().model, undefined)
+  assert.equal(request.postDataJSON().effort, undefined)
+  await chat(p).locator('.ai-answer').waitFor()
+})
+
+test('기본 모델의 추론 강도를 선택하고 호환되지 않는 모델로 바꾸면 초기화한다', async (t) => {
+  const p = await open(t)
+  const picker = button(chat(p), 'AI 모델 선택')
+  const effort = button(chat(p), '추론 강도 선택')
+  await effort.click()
+  await button(p, '낮음 low').click()
+  await picker.getByText('test-light').waitFor()
+  await effort.getByText('추론 낮음').waitFor()
+  await picker.click()
+  await button(p, 'Test Pro').click()
+  await effort.getByText('추론 기본').waitFor()
+  await effort.click()
+  await button(p, '보통 medium').click()
+  await effort.click()
+  await button(p, '기본').click()
+  const [req] = await Promise.all([p.waitForRequest((r) => r.url().endsWith('/chat')), ask(p)])
+  assert.equal(req.postDataJSON().effort, undefined)
   await chat(p).locator('.ai-answer').waitFor()
 })

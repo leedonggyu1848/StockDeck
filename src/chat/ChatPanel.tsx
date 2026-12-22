@@ -1,5 +1,5 @@
 import { History } from './History.tsx'
-import { ModelPicker } from './ModelPicker.tsx'
+import { effortLabels, ModelPicker } from './ModelPicker.tsx'
 import { ChartScope } from './ChartScope.tsx'
 import { removeChat } from './history.ts'
 import { Result } from './Results.tsx'
@@ -137,13 +137,6 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
                     ? 'AI 미연결'
                     : '연결 확인 실패'))}
         </Button>
-        <ModelPicker
-          key={provider}
-          provider={provider}
-          disabled={!!pending}
-          selected={state.model && state.model.provider === provider ? state.model.id : undefined}
-          choose={(model) => update({ ...state, model })}
-        />
         {!stock.quote && (
           <small>
             예시<span> 데이터</span>
@@ -227,6 +220,7 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
                 <strong>StockDeck AI</strong>
                 <small>{question.stock.name}</small>
                 {question.model && <small title={question.model}>{question.model}</small>}
+                {question.effort && <small>추론 {effortLabels[question.effort]}</small>}
               </div>
               {!!question.sources?.length && (
                 <details className="chat-sources">
@@ -286,7 +280,7 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
             }
           }}
         />
-        <div className="row">
+        <div className="row composer-actions">
           <label
             className="auto-apply"
             title="이번 답변에 실행안이 하나면 바로 적용해요. 도형 삭제는 버튼으로만 실행해요."
@@ -294,16 +288,20 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
             <Checkbox checked={auto} onChange={(e) => setAuto(e.target.checked)} />
             바로 적용
           </label>
+          <ModelPicker
+            key={provider}
+            provider={provider}
+            disabled={!!pending}
+            selected={state.model && state.model.provider === provider ? state.model : undefined}
+            choose={(model) => update({ ...state, model })}
+          />
           {pending ? (
-            <Button className="push" onClick={() => runtime.stop(id)}>
-              중지
-            </Button>
+            <Button onClick={() => runtime.stop(id)}>중지</Button>
           ) : (
             <IconButton
               variant="primary"
               label="보내기"
               icon="send"
-              className="push"
               disabled={!provider || !draft.trim()}
               onClick={() => void send()}
             />

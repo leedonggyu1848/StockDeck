@@ -48,7 +48,11 @@ for await (const line of createInterface({ input: process.stdin })) {
                 {
                   model: 'test-pro',
                   displayName: 'Test Pro',
-                  supportedReasoningEfforts: [{ reasoningEffort: 'medium' }],
+                  supportedReasoningEfforts: [
+                    { reasoningEffort: 'medium' },
+                    { reasoningEffort: 'high' },
+                    { reasoningEffort: 'unknown' },
+                  ],
                   defaultReasoningEffort: 'medium',
                 },
               ],
@@ -59,6 +63,7 @@ for await (const line of createInterface({ input: process.stdin })) {
                 {
                   model: 'test-light',
                   displayName: 'Test Light',
+                  isDefault: true,
                   supportedReasoningEfforts: [{ reasoningEffort: 'low' }],
                   description: 'private metadata',
                 },
@@ -98,12 +103,16 @@ for await (const line of createInterface({ input: process.stdin })) {
       assert.deepEqual(params.environments, [])
       assert.equal(params.threadId, threadId)
       assert.equal(params.model, model)
-      assert.equal(params.effort, model === 'test-pro' ? 'medium' : 'low')
       assert.ok(params.outputSchema.properties.blocks)
       response(id, { turn: { id: turnId } })
       const data = JSON.parse(params.input[0].text)
       assert.equal(data.model, undefined)
+      assert.equal(data.effort, undefined)
       question = data.question
+      assert.equal(
+        params.effort,
+        question === '강도 확인' ? 'high' : model === 'test-pro' ? 'medium' : 'low',
+      )
       context = data.stockdeck
       if (question === '중지') break
       if (question === '오류') send({ id, error: { message: 'hidden upstream error' } })

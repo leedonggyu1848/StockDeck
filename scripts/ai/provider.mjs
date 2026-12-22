@@ -9,7 +9,7 @@ import { answerSchema, querySchema } from '../../src/chat/protocol.ts'
  *   name: string,
  *   models: (signal: AbortSignal) => Promise<import('../../src/chat/protocol.ts').ModelList>,
  *   run: (turn: {
- *     thread: T | null, model?: string, input: Pick<ChatRequest, 'question' | 'context'>, signal: AbortSignal,
+ *     thread: T | null, model?: string, effort?: ChatRequest['effort'], input: Pick<ChatRequest, 'question' | 'context'>, signal: AbortSignal,
  *     query: (args: unknown) => Promise<string>, delta: (text: string) => void
  *   }) => Promise<{ thread: T, answer: Answer }>,
  *   forget: (thread: T, signal: AbortSignal) => Promise<void>

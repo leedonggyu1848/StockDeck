@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
-import { modelId } from '../../src/chat/protocol.ts'
+import { modelId, reasoningEffort } from '../../src/chat/protocol.ts'
 import {
   ChatError,
   modelUnavailable,
@@ -10,6 +10,12 @@ import {
   prompt,
   markdownStream,
 } from './provider.mjs'
+
+function effortsFor(item) {
+  return reasoningEffort.options.filter((level) =>
+    item.supportedReasoningEfforts?.some((option) => option.reasoningEffort === level),
+  )
+}
 
 const disabled = [
   'apps',
@@ -59,7 +65,16 @@ function start(cwd) {
 
 /** @returns {import('./provider.mjs').Provider<string>} */
 export function codexProvider(cwd, launch = start) {
-  async function exchange({ thread, input, model, signal, query, delta, listOnly = false }) {
+  async function exchange({
+    thread,
+    input,
+    model,
+    effort: requested,
+    signal,
+    query,
+    delta,
+    listOnly = false,
+  }) {
     signal.throwIfAborted()
     const child = launch(cwd)
     const kill = () => child.kill('SIGKILL')
@@ -159,11 +174,20 @@ export function codexProvider(cwd, launch = start) {
             continue
           }
           if (listOnly)
-            return Array.from(models, ([id, item]) => ({ id, name: item.displayName || id }))
+            return Array.from(models, ([id, item]) => ({
+              id,
+              name: item.displayName || id,
+              efforts: effortsFor(item),
+              ...(item.isDefault && { isDefault: true }),
+            }))
           const choice = models.get(model)
           if (!choice) throw new ChatError(modelUnavailable)
-          if (!choice.supportedReasoningEfforts?.some((option) => option.reasoningEffort === 'low'))
-            effort = choice.defaultReasoningEffort
+          const supported = effortsFor(choice)
+          if (requested && !supported.includes(requested))
+            throw new ChatError(
+              '선택한 모델에서 지원하지 않는 추론 강도예요. 강도를 다시 선택하세요.',
+            )
+          effort = requested ?? (supported.includes('low') ? 'low' : choice.defaultReasoningEffort)
           openThread()
         } else if (event.id === 3) {
           id = result.thread.id

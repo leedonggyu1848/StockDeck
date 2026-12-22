@@ -134,8 +134,8 @@ test('Codex에서 보이는 텍스트 모델만 선택하고 같은 세션의 �
   assert.equal((await post({ provider: 'openai' }, '/models')).status, 409)
   assert.equal((await post({ ...request, cwd: '/tmp' }, '/models')).status, 400)
   assert.deepEqual((await post(request, '/models')).last, [
-    { id: 'test-light', name: 'Test Light' },
-    { id: 'test-pro', name: 'Test Pro' },
+    { id: 'test-light', name: 'Test Light', efforts: ['low'], isDefault: true },
+    { id: 'test-pro', name: 'Test Pro', efforts: ['medium', 'high'] },
   ])
   const turn = { ...input, ...request, question: '모델 확인' }
   for (const model of ['test-hidden', 'test-image', 'other']) {
@@ -148,6 +148,19 @@ test('Codex에서 보이는 텍스트 모델만 선택하고 같은 세션의 �
   const next = await post({ ...turn, session: first.token, model: 'test-pro' })
   assert.equal(next.token, first.token)
   assert.equal(next.last.answer.markdown, 'test-pro')
+  const strong = await post({
+    ...turn,
+    session: first.token,
+    model: 'test-pro',
+    effort: 'high',
+    question: '강도 확인',
+  })
+  assert.equal(strong.token, first.token)
+  assert.ok(strong.last.answer)
+  const unsupported = await post({ ...turn, model: 'test-light', effort: 'high' })
+  assert.match(unsupported.last.message, /추론 강도/)
+  assert.equal((await post({ ...turn, model: 'test-pro', effort: 'invalid' })).status, 400)
+  assert.equal((await post({ ...turn, effort: 'high' })).status, 400)
 })
 
 test('Codex로 보내는 JSON 규격은 64비트 정수 범위를 넘지 않는다', async () => {

@@ -158,6 +158,7 @@ export async function bridge(provider, directory, timeoutMs = 180000) {
       const response = await provider.run({
         thread,
         model: input.data.model,
+        effort: input.data.effort,
         input: { question: input.data.question, context: input.data.context },
         signal,
         query,

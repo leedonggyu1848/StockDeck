@@ -187,13 +187,31 @@
 .provider span.online {
   background: var(--mint);
 }
-.model-picker {
+.row.composer-actions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.model-controls {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  font-size: var(--font-sm);
+  color: var(--dim);
+  max-width: 100%;
+}
+.model-controls button {
+  white-space: nowrap;
+  padding: var(--space-5) var(--space-6);
+  gap: var(--space-4);
+}
+.model-controls .model-picker {
   min-width: 0;
   max-width: 175px;
-  gap: var(--space-4);
-  background: var(--field);
 }
-.model-picker:disabled {
+.model-controls .effort-picker {
+  flex-shrink: 0;
+}
+.model-controls button:disabled {
   opacity: 1;
   color: var(--muted);
   cursor: not-allowed;
@@ -203,7 +221,7 @@
   text-overflow: ellipsis;
 }
 .model-options {
-  width: 225px;
+  width: min(245px, 95vw);
   font-size: var(--font-md);
 }
 .model-options .menu-label {
@@ -213,6 +231,10 @@
   padding: var(--space-8) var(--space-10);
   color: var(--muted);
   font-size: var(--font-sm);
+}
+.model-options small {
+  color: var(--muted);
+  margin-left: var(--space-4);
 }
 .model-options .menu-item {
   white-space: normal;
@@ -229,7 +251,7 @@
   .chat-tools small span {
     display: none;
   }
-  .chat-tools .model-picker {
+  .model-controls button {
     padding-inline: var(--space-4);
     gap: var(--space-2);
   }
@@ -328,5 +350,15 @@
   }
   .chat-tools small {
     font-size: var(--font-2xs);
+  }
+}
+
+@container (max-width:320px) {
+  .row.composer-actions {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .composer-actions .auto-apply {
+    grid-column: 1 / -1;
+    justify-self: start;
   }
 }

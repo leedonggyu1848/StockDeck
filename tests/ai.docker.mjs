@@ -107,8 +107,8 @@ test(
     t.after(stop)
     await start()
     assert.deepEqual(JSON.parse(await api('/models', { provider: 'codex' })), [
-      { id: 'test-light', name: 'Test Light' },
-      { id: 'test-pro', name: 'Test Pro' },
+      { id: 'test-light', name: 'Test Light', efforts: ['low'], isDefault: true },
+      { id: 'test-pro', name: 'Test Pro', efforts: ['medium', 'high'] },
     ])
     const data = {
       question: '테스트',
@@ -126,6 +126,14 @@ test(
     const second = await turn({ ...data, session, model: 'test-pro', question: '다음' })
     assert.match(second.at(-1).answer.markdown, /이어서/)
     assert.equal(second.find((e) => e.type === 'session').session, session)
+    const third = await turn({
+      ...data,
+      session,
+      model: 'test-pro',
+      effort: 'high',
+      question: '강도 확인',
+    })
+    assert.equal(third.at(-1).type, 'answer', JSON.stringify(third))
     assert.equal(JSON.parse(await api('/forget', { session })).ok, true)
   },
 )

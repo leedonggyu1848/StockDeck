@@ -38,7 +38,13 @@ export function openaiProvider({ apiKey, model, models = '', fetch }) {
       .map((s) => s.trim())
       .filter(Boolean),
   ])
-  const choices = modelList.safeParse(Array.from(allowed, (id) => ({ id, name: id })))
+  const choices = modelList.safeParse(
+    Array.from(allowed, (id) => ({
+      id,
+      name: id,
+      ...(id === model.trim() && { isDefault: true }),
+    })),
+  )
   if (!choices.success) throw Error('STOCKDECK_AI_MODEL과 STOCKDECK_AI_MODELS를 확인하세요.')
   const client = new OpenAI({
     apiKey: apiKey.trim(),
@@ -49,7 +55,15 @@ export function openaiProvider({ apiKey, model, models = '', fetch }) {
     fetchOptions: { redirect: 'error' },
     fetch,
   })
-  async function run({ thread, input, signal, query, delta, model: selected = model.trim() }) {
+  async function run({
+    thread,
+    input,
+    signal,
+    query,
+    delta,
+    effort,
+    model: selected = model.trim(),
+  }) {
     if (!allowed.has(selected)) throw new ChatError(modelUnavailable)
     const previous = thread ?? []
     const user = { role: 'user', content: prompt(input) }
@@ -59,6 +73,7 @@ export function openaiProvider({ apiKey, model, models = '', fetch }) {
       const events = await client.responses.create(
         {
           model: selected,
+          ...(effort && { reasoning: { effort } }),
           store: false,
           instructions,
           tools: [tool],
@@ -114,6 +129,8 @@ export function openaiProvider({ apiKey, model, models = '', fetch }) {
         return await run(turn)
       } catch (error) {
         if (error instanceof ChatError || turn.signal.aborted) throw error
+        if (turn.effort && error.status === 400 && error.param?.startsWith('reasoning'))
+          throw new ChatError('이 모델의 추론 강도를 기본으로 바꾸거나 다른 강도를 선택하세요.')
         if (error.status === 401) throw new ChatError('호스트의 OpenAI API 키를 확인하세요.')
         if (error.status === 429) throw new ChatError('OpenAI API의 요청 한도와 잔액을 확인하세요.')
         throw new ChatError('OpenAI API 연결과 설정한 모델의 지원 기능을 확인하세요.')
