@@ -72,6 +72,7 @@ export type StockInfo = {
     liquidationTrading: boolean | null
   } | null
 }
+export type FlowKind = 'investor' | 'program' | 'short' | 'credit' | 'lending'
 export type StockFlow = {
   time: number
   foreign: number | null

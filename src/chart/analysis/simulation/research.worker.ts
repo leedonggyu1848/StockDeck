@@ -6,7 +6,6 @@ import {
   type Quarter,
   type StockFlow,
   type Cached,
-  type FlowHistory,
 } from '../../../market/api.ts'
 import { findListing } from '../../../market/catalog.ts'
 import {
@@ -20,7 +19,8 @@ import {
 } from '../../../market/series.ts'
 import { quarterReports, dailyHistory, marketBars } from '../../../market/history.ts'
 import { getBars } from '../../../market/mock.ts'
-import { history } from '../../../company/indicators.ts'
+import { history, indicatorFlowKinds } from '../../../company/indicators.ts'
+import { fetchFlows } from '../../../market/flowHistory.ts'
 import {
   tokens,
   market,
@@ -163,10 +163,9 @@ async function run(job: Job): Promise<Output> {
             quarters = await report<Quarter>('quarters')
         }
         if (used.has('rank')) ranks = new Map(await api<[number, number][]>(path + 'capital-ranks'))
-        if ([...used].some((k) => flows.has(k))) {
-          const flow = await api<FlowHistory>(
-            path + 'flows?oldest=' + job.bounds!.oldest + '&latest=' + job.bounds!.latest,
-          )
+        const kinds = indicatorFlowKinds(used)
+        if (kinds) {
+          const flow = await fetchFlows(symbol, job.bounds!, kinds)
           records = flow.records
           warnings.push(...flow.warnings.map((w) => symbol + ' ' + w))
         }

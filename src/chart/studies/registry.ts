@@ -1,5 +1,5 @@
 import { studyColors } from '../../ui/tokens/chart.ts'
-import type { StockFlow } from '../../market/api.ts'
+import type { FlowKind, StockFlow } from '../../market/api.ts'
 import { resources } from '../../market/data.ts'
 import { benchmark, rollingComparison, type Benchmark } from '../analysis/compare.ts'
 import type { Listing } from '../../market/catalog.ts'
@@ -57,7 +57,6 @@ type Calculation = (
   third: number,
   expression: string,
 ) => readonly Series[]
-export type FlowKind = 'investor' | 'program' | 'short' | 'credit' | 'lending'
 type Spec = {
   flowKind?: FlowKind
   lines?: readonly string[]

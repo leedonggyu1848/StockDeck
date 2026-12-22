@@ -1,11 +1,21 @@
 import { useEffect, useMemo } from 'react'
 import type { Listing } from '../market/catalog.ts'
-import { dayMs } from '../market/series.ts'
+import { dayMs, type Bar } from '../market/series.ts'
 import { getBars, hasToss, resources } from '../market/data.ts'
 import { useResource, type StockData } from '../market/useData.ts'
 import { eventsFor } from '../chart/events/events.ts'
 import { defaultEvents } from '../chart/events/model.ts'
-import { history, sampleHistory, type Basis, type Key } from './indicators.ts'
+import { history, indicatorFlowKinds, sampleHistory, type Basis, type Key } from './indicators.ts'
+
+export function indicatorPeriod(daily: readonly Bar[], years: number) {
+  const latest = daily.at(-1)?.time ?? 0
+  const end = new Date(latest)
+  end.setUTCFullYear(end.getUTCFullYear() - years)
+  const start = years ? end.getTime() : -Infinity
+  // 전년 비교는 1년 전 기준일에서 휴장일을 고려해 7일 전까지 찾는다.
+  const oldest = Math.max(daily[0]?.time ?? 0, start - 374 * dayMs)
+  return { start, oldest, latest, bars: daily.filter((b) => b.time >= oldest) }
+}
 
 export function useIndicatorData(
   stock: Listing,
@@ -14,34 +24,40 @@ export function useIndicatorData(
   years: number,
   keys: Key[],
 ) {
-  const showFlows = !!stock.quote && hasToss && !stock.archived
+  const daily = getBars(stock)
+  const { bars, start, oldest, latest } = useMemo(
+    () => indicatorPeriod(daily, years),
+    [daily, years],
+  )
+  const kinds = indicatorFlowKinds(keys)
+  const showFlows = !!stock.quote && hasToss && !stock.archived && !!kinds && bars.length > 0
+  const sources = resources(stock.code)
   const showRank = !!stock.quote && keys.includes('rank')
   const ranks = useResource(resources(stock.code).capitalRanks, showRank)
-  const flow = useResource(resources(stock.code).flows, showFlows)
+  const flow = useResource(
+    showFlows ? sources.flowSource(oldest, kinds, latest) : sources.flows,
+    showFlows,
+  )
+  const records = showFlows ? flow.data?.records : undefined
   const load = data.quarters.load
   useEffect(() => {
     if (stock.quote) load()
   }, [stock.quote, load])
-  const daily = getBars(stock)
   const annual = data.financials.data?.data
   const quarters = data.quarters.data?.data
   const rows = useMemo(() => {
-    const end = new Date(daily.at(-1)?.time ?? 0)
-    end.setUTCFullYear(end.getUTCFullYear() - years)
-    const start = years ? end.getTime() : -Infinity
-    const bars = daily.filter((b) => b.time >= start - 374 * dayMs)
     if (stock.quote)
       return history({
         bars,
         annual: annual ?? [],
         quarters: quarters ?? [],
-        flows: flow.data?.records,
+        flows: records,
         basis,
         start,
         ranks: new Map(ranks.data),
       })
     return sampleHistory(stock, bars, basis, start)
-  }, [daily, stock, annual, quarters, basis, years, flow.data, ranks.data])
+  }, [bars, stock, annual, quarters, basis, start, records, ranks.data])
   const events = useMemo(
     () =>
       !rows.length

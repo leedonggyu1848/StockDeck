@@ -1,7 +1,7 @@
 import { Button, useSize } from '@/ui'
 import { usePublishDate } from '../market/chartDate.ts'
 import { useResource } from '../market/useData.ts'
-import { isIntraday, type Bar } from '../market/series.ts'
+import type { Bar } from '../market/series.ts'
 import { requiredFlowKinds } from './studies/availability.ts'
 import { resources, hasToss } from '../market/data.ts'
 import type { Color } from '../workspace/links.ts'
@@ -78,11 +78,8 @@ export function ChartPlot({
   const stockData = resources(state.stock.code)
   const financials = stockData.financials.read().data
   const kinds = requiredFlowKinds(studies, { live: !!state.stock.quote, hasToss })
-  const requiresFlows = !!kinds
-  const trends = useResource(
-    stockData.flowSource(isIntraday(interval) ? state.minutePeriod?.oldest : undefined, kinds),
-    requiresFlows,
-  )
+  const requiresFlows = !!kinds && bars.length > 0
+  const trends = useResource(stockData.chartFlows(bars, interval, kinds), requiresFlows)
   const trendError = trends.error || trends.data?.warnings.join(' · ')
   const calculated = useMemo(
     () => calculate(bars, studies, state.stock, interval, reference, trends.data?.records),

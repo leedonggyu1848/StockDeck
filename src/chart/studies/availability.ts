@@ -1,5 +1,6 @@
 import type { Study } from './config.ts'
-import { definition, type Definition, type FlowKind } from './registry.ts'
+import type { FlowKind } from '../../market/api.ts'
+import { definition, type Definition } from './registry.ts'
 
 export type StudyContext = { live: boolean; hasToss: boolean }
 

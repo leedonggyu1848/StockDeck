@@ -1,6 +1,7 @@
 import { viewport } from '../chart/geometry.ts'
 import { calculate } from '../chart/indicators.ts'
 import { chartState, defaultStudy, type ChartState } from '../chart/model.ts'
+import { requiredFlowKinds } from '../chart/studies/availability.ts'
 import { definition } from '../chart/studies/registry.ts'
 import { backtest, strategies } from '../chart/analysis/backtest.ts'
 import { statistics } from '../chart/analysis/stats.ts'
@@ -144,13 +145,14 @@ export async function candleData(
   const studies = chart.studies.filter((s) => !s.hidden && s.key !== 'custom').slice(0, 10)
   for (const key of ['ma', 'rsi', 'macd'] as const)
     if (!studies.some((s) => s.key === key)) studies.push(defaultStudy(definition(key)))
+  const kinds = requiredFlowKinds(chart.studies, { live: !!stock.quote, hasToss })
   const indicators = calculate(
     all.slice(0, end),
     studies,
     stock,
     interval,
     undefined,
-    stock.quote ? resources(stock.code).flows.read().data?.records : undefined,
+    kinds ? resources(stock.code).chartFlows(all, interval, kinds).read().data?.records : undefined,
   ).map(({ key, periods, lines, def }) => ({
     key,
     periods,

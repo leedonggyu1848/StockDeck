@@ -447,3 +447,40 @@ test('초기화한 시장 범위와 토스 연결에 따라 종목별 수급 캐
   assert.notEqual(stock.flowSource(0, 'credit'), stock.flowSource(undefined, 'credit'))
   assert.notEqual(stock.flowSource(0, 'credit'), resources('000992').flowSource(0, 'credit'))
 })
+
+test('수급 조회는 필요한 항목만 선택하고 양 끝 포함 3660일씩 누락과 중복 없이 합친다', async (t) => {
+  const { fetchFlows } = await import('../src/market/flowHistory.ts')
+  const { indicatorFlowKinds, groups } = await import('../src/company/indicators.ts')
+  const { indicatorPeriod } = await import('../src/company/useIndicatorData.ts')
+  const kinds = indicatorFlowKinds(groups['핵심 지표'])
+  assert.equal(kinds, 'credit,investor')
+  assert.equal(indicatorFlowKinds(groups['성장성']), '')
+  assert.equal(indicatorFlowKinds(groups['수급']), 'credit,investor,lending,short')
+  const candles = Array.from({ length: 8000 }, (_, n) => ({ time: n * dayMs }))
+  const period = indicatorPeriod(candles, 1)
+  assert.equal(period.oldest, period.start - 374 * dayMs)
+  assert.equal(period.latest, 7999 * dayMs)
+  assert.equal(indicatorPeriod(candles, 0).oldest, 0)
+  let calls = []
+  t.mock.method(globalThis, 'fetch', async (path) => {
+    const query = new URL(path, 'http://local').searchParams
+    const a = Number(query.get('oldest')) / dayMs,
+      b = Number(query.get('latest')) / dayMs
+    calls.push([a, b, query.get('kinds')])
+    const records = Array.from({ length: b - a + 1 }, (_, i) => ({ time: (a + i) * dayMs }))
+    return Response.json({
+      records: [...records, records.at(-1), { time: (b + 1) * dayMs }],
+      investors: { unit: 'SHARES', records: [{ time: b * dayMs }] },
+      warnings: ['경고'],
+    })
+  })
+  for (const days of [3659, 3660, 3661, 3666, 8000]) {
+    calls = []
+    const result = await fetchFlows('005930', { oldest: 0, latest: (days - 1) * dayMs }, kinds)
+    assert.equal(calls.length, Math.ceil(days / 3660))
+    assert.ok(calls.every(([a, b, k]) => b - a < 3660 && a >= 0 && b < days && k === kinds))
+    assert.deepEqual(result.records, candles.slice(0, days))
+    assert.deepEqual(result.warnings, ['경고'])
+    assert.equal(result.investors.records[0].time, (days - 1) * dayMs)
+  }
+})

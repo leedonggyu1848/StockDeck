@@ -1006,3 +1006,47 @@ test('10만 봉 백테스트의 두 곡선과 대량 체결 내역을 표시한�
   assert.equal(await rows.count(), 200)
   assert.deepEqual(errors, [])
 })
+
+test('저장한 지표에 수급이 없으면 조회하지 않고 묶음을 바꾸면 이전 경고도 지운다', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  t.after(() => page.close())
+  page.setDefaultTimeout(6000)
+  await connectToss(page)
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'stockdeck.krx.workspace.v1',
+      JSON.stringify({
+        current: 'tab-company',
+        layout: { kind: 'group', tabs: ['tab-company'], active: 'tab-company' },
+        panels: { 'tab-company': { kind: 'company', stock: '005930', section: '지표 추이' } },
+        theme: 'light',
+        maximized: false,
+      }),
+    )
+    localStorage.setItem('stockdeck.krx.company.indicators', '["price"]')
+    window.EventSource = class {
+      close() {}
+    }
+  })
+  const calls = []
+  await page.route('**/api/v1/stocks/005930/flows?*', (route) => {
+    calls.push(new URL(route.request().url()).searchParams)
+    return route.fulfill({ status: 503, json: { message: '모의 수급 오류' } })
+  })
+  await page.goto(root)
+  const trends = page.locator('.indicators')
+  await trends.locator('.ind-date').waitFor()
+  const group = trends.getByLabel('지표 묶음')
+  assert.equal(await group.inputValue(), '직접 선택')
+  await group.selectOption('성장성')
+  assert.equal(calls.length, 0)
+  await group.selectOption('핵심 지표')
+  await trends.getByText(/모의 수급 오류/).waitFor()
+  assert.deepEqual(
+    calls.map((q) => [q.get('kinds'), Number(q.get('oldest')), Number(q.get('latest'))]),
+    [['credit,investor', start, latest]],
+  )
+  await group.selectOption('성장성')
+  assert.equal(await trends.getByText(/모의 수급 오류/).count(), 0)
+  assert.equal(calls.length, 1)
+})

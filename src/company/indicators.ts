@@ -1,6 +1,6 @@
 import type { Listing } from '../market/catalog.ts'
 import { dailyHistory, quarterReports } from '../market/history.ts'
-import type { Annual, Earnings, Quarter, StockFlow } from '../market/api.ts'
+import type { Annual, Earnings, FlowKind, Quarter, StockFlow } from '../market/api.ts'
 import type { Bar } from '../market/series.ts'
 import { trailingEarnings } from '../market/earnings.ts'
 
@@ -64,6 +64,24 @@ export const metrics = {
   loan: ['대차잔고', '억'],
 } as const
 export type Key = keyof typeof metrics
+const flowKinds: Partial<Record<Key, FlowKind>> = {
+  foreignRate: 'investor',
+  foreign: 'investor',
+  institute: 'investor',
+  retail: 'investor',
+  pension: 'investor',
+  creditRate: 'credit',
+  shortRatio: 'short',
+  loan: 'lending',
+}
+export function indicatorFlowKinds(keys: Iterable<Key>) {
+  const kinds = new Set<FlowKind>()
+  for (const key of keys) {
+    const kind = flowKinds[key]
+    if (kind) kinds.add(kind)
+  }
+  return [...kinds].sort().join(',')
+}
 export const groups: Record<string, Key[]> = {
   '핵심 지표': [
     'price',
