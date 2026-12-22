@@ -1,7 +1,7 @@
 import { changeSeries, displayChange } from './transitions.ts'
 import { definition } from './studies/registry.ts'
 import { priceSource, resources, sourceLabel } from '../market/data.ts'
-import { isIntraday, usesToss, resolvePriceBasis, toPricingParams } from '../market/series.ts'
+import { isIntraday, usesToss, resolvePriceBasis } from '../market/series.ts'
 import { MinutePeriod } from './MinutePeriod.tsx'
 import { useResource, useStock, type StockData } from '../market/useData.ts'
 import { StockSearch } from '../ui/StockSearch.tsx'
@@ -100,12 +100,7 @@ export function ChartPanel(props: Props) {
             {tossSeries && (
               <button
                 onClick={() =>
-                  props.update({
-                    ...props.state,
-                    interval: '일',
-                    offset: 0,
-                    display: { ...display, ...toPricingParams('krx-raw'), ...autoPrice },
-                  })
+                  props.update(changeSeries(props.state, { interval: '일', basis: 'krx-raw' }))
                 }
               >
                 KRX 일봉으로

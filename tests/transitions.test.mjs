@@ -37,6 +37,20 @@ test('종목과 조회 구간을 변경하면 가격축과 위치만 초기화�
   }
 })
 
+test('분봉에서 KRX 일봉으로 돌아가면 원주가를 명시하고 이전 분봉 범위와 여백은 유지한다', () => {
+  const state = chartState(samsung)
+  state.interval = '5분'
+  state.minutePeriod = { oldest: 0, latest: 86400000 }
+  state.offset = 20
+  state.display = { ...state.display, adjusted: true, yZoom: 2, yShift: -1, padding: 0.2 }
+  assert.deepEqual(changeSeries(state, { interval: '일', basis: 'krx-raw' }), {
+    ...state,
+    interval: '일',
+    offset: 0,
+    display: { ...state.display, adjusted: false, unified: false, yZoom: 1, yShift: 0 },
+  })
+})
+
 test('시세 기준은 주기에 맞게 변환하고 명시적 KRX 선택을 보존한다', () => {
   for (const interval of intervals) {
     const options = priceOptionsFor(interval).map((option) => option.basis)
