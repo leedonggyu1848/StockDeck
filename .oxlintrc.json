@@ -4,15 +4,10 @@
   "settings": {
     "jsx-a11y": {
       "components": {
-        "Button": "button",
-        "IconButton": "button",
-        "MenuItem": "button",
-        "CheckItem": "button",
         "Input": "input",
         "Checkbox": "input",
         "Select": "select",
         "Textarea": "textarea",
-        "Table": "table",
         "Form": "form"
       }
     }
@@ -88,7 +83,13 @@
     "import/no-duplicates": "error",
     "import/no-mutable-exports": "error",
     "import/no-self-import": "error",
-    "jsx-a11y/control-has-associated-label": ["error", { "labelAttributes": ["label"] }],
+    "jsx-a11y/control-has-associated-label": [
+      "error",
+      {
+        "labelAttributes": ["label"],
+        "controlComponents": ["Button", "IconButton", "CheckItem", "MenuItem"]
+      }
+    ],
     "jsx-a11y/no-noninteractive-tabindex": [
       "error",
       {
@@ -147,6 +148,36 @@
     "unicorn/prefer-type-error": "error"
   },
   "overrides": [
+    {
+      "files": ["src/**/*.tsx"],
+      "rules": {
+        "react/forbid-elements": [
+          "error",
+          {
+            "forbid": [
+              {
+                "element": "button",
+                "message": "@/ui의 Button, IconButton, MenuItem을 사용하세요."
+              },
+              {
+                "element": "table",
+                "message": "@/ui의 Table을 사용하세요."
+              },
+              {
+                "element": "dialog",
+                "message": "@/ui의 Dialog를 사용하세요."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/ui/components/Button.tsx", "src/ui/components/Table.tsx", "src/ui/Dialog.tsx"],
+      "rules": {
+        "react/forbid-elements": "off"
+      }
+    },
     {
       "files": ["src/market/catalog.ts", "src/market/connectionState.ts"],
       "rules": {
