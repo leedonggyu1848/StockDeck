@@ -66,6 +66,7 @@ export function initialWorkspace(): Workspace {
 export type Action =
   | LinkAction
   | ReplyUpdate
+  | { type: 'patch'; from: Workspace; to: Workspace }
   | { type: 'restore'; state: Workspace }
   | { type: 'select' | 'close' | 'maximize'; id: TabId }
   | { type: 'edit'; id: TabId; panel: Panel }
@@ -109,6 +110,8 @@ function arrange(state: Workspace): Workspace {
 export function reduceWorkspace(state: Workspace, action: Action): Workspace {
   const { layout, current } = state
   switch (action.type) {
+    case 'patch':
+      return patchWorkspace(state, action.from, action.to) ?? state
     case 'restore':
       return action.state
     case 'join':
@@ -191,4 +194,26 @@ export function reduceWorkspace(state: Workspace, action: Action): Workspace {
     case 'arrange':
       return arrange(state)
   }
+}
+
+// Rebase unrelated edits (e.g. a new chat delta) without reverting them when undoing the layout.
+export function patchWorkspace(
+  current: Workspace,
+  from: Workspace,
+  to: Workspace,
+): Workspace | null {
+  if (
+    current.layout !== from.layout ||
+    current.links !== from.links ||
+    current.theme !== from.theme
+  )
+    return null
+  const panels = { ...current.panels }
+  for (const id of new Set([...tabIds(from.layout), ...tabIds(to.layout)])) {
+    if (from.panels[id] === to.panels[id]) continue
+    if (current.panels[id] !== from.panels[id]) return null
+    if (to.panels[id]) panels[id] = to.panels[id]
+    else delete panels[id]
+  }
+  return { ...to, panels }
 }

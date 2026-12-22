@@ -1,3 +1,4 @@
+import { Result } from '../chat/Results.tsx'
 import type { Color } from './links.ts'
 import { CompanyPanel } from '../company/CompanyPanel.tsx'
 import { memo } from 'react'
@@ -17,12 +18,6 @@ export const PanelView = memo(function PanelView({ id, panel, theme, crosshair }
     return (
       <ChartPanel crosshair={crosshair} state={panel} update={update} open={open} theme={theme} />
     )
-  if (panel.kind === 'report')
-    return (
-      <article className="messages">
-        <h2>{panel.title}</h2>
-        <p className="stream">{panel.answer.markdown}</p>
-      </article>
-    )
+  if (panel.kind === 'report') return <Result id={id} item={panel} />
   return <ChatPanel id={id} state={panel} update={update} open={open} />
 })

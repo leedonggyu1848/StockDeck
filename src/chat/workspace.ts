@@ -149,21 +149,3 @@ export async function plan(
   signal.throwIfAborted()
   return present(next, source, [...targets])
 }
-
-// Rebase unrelated edits (e.g. a new chat delta) without reverting them when undoing the layout.
-export function patch(current: Workspace, from: Workspace, to: Workspace): Workspace | null {
-  if (
-    current.layout !== from.layout ||
-    current.links !== from.links ||
-    current.theme !== from.theme
-  )
-    return null
-  const panels = { ...current.panels }
-  for (const id of new Set([...tabIds(from.layout), ...tabIds(to.layout)])) {
-    if (from.panels[id] === to.panels[id]) continue
-    if (current.panels[id] !== from.panels[id]) return null
-    if (to.panels[id]) panels[id] = to.panels[id]
-    else delete panels[id]
-  }
-  return { ...to, panels }
-}

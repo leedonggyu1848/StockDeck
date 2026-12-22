@@ -201,3 +201,38 @@
     margin-block: 0;
   }
 }
+.auto-apply {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.auto-apply input {
+  accent-color: var(--solid);
+  margin: 0;
+}
+.auto-apply:has(:checked) {
+  color: var(--accent);
+}
+.ai-notice {
+  position: fixed;
+  bottom: 36px;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  background: var(--raised);
+  z-index: 40;
+  padding: 6px 8px 6px 14px;
+  font-size: 13px;
+  max-width: 95vw;
+  width: max-content;
+}
+.ai-notice button:not(.icon-btn) {
+  color: var(--accent);
+  font-weight: 600;
+}

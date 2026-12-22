@@ -4,19 +4,24 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
   type ReactNode,
 } from 'react'
 import { useCommands } from '../workspace/commands.tsx'
 import type { TabId } from '../workspace/layout.ts'
-import type { Workspace } from '../workspace/state.ts'
+import { patchWorkspace, type Workspace } from '../workspace/state.ts'
 import { project, queryNames } from './project.ts'
 import { reply } from './reply.ts'
-import type { ReplyUpdate } from './model.ts'
+import type { ReplyUpdate, ReportState } from './model.ts'
+import type { Step } from './protocol.ts'
+import { plan } from './workspace.ts'
+import { IconButton } from '../ui/Icon.tsx'
 
 type Pending = { request: string; controller: AbortController }
 type Runtime = {
-  snapshot: () => Workspace
-  send: (id: TabId, text: string) => void
+  apply: (id: TabId, steps: Step[], report: ReportState) => void
+  compose: (id: TabId, text: string) => void
+  send: (id: TabId, text: string, auto: boolean) => void
   stop: (id: TabId) => void
 }
 const RuntimeContext = createContext<Runtime | null>(null)
@@ -29,6 +34,13 @@ export function useChat() {
 // The workspace owns streams so switching, moving or temporarily hiding a tab never cancels a turn.
 export function ChatRuntime({ state, children }: { state: Workspace; children: ReactNode }) {
   const dispatch = useCommands()
+  const [notice, show] = useState<{ text: string; undo?: () => void } | null>(null)
+  const operation = useRef<AbortController | null>(null)
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => show(null), notice.undo ? 20000 : 8000)
+    return () => clearTimeout(timer)
+  }, [notice])
   const snapshot = useRef(state)
   const turns = useRef(new Map<TabId, Pending>()).current
   useLayoutEffect(() => {
@@ -41,14 +53,55 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
   }, [state, turns])
   useEffect(
     () => () => {
+      operation.current?.abort()
       for (const turn of turns.values()) turn.controller.abort()
     },
     [turns],
   )
   const runtime = useRef<Runtime>({
-    snapshot: () => snapshot.current,
+    compose(id, text) {
+      const panel = snapshot.current.panels[id]
+      if (panel?.kind === 'chat') dispatch({ type: 'edit', id, panel: { ...panel, draft: text } })
+    },
+    async apply(id, steps, report) {
+      operation.current?.abort()
+      const controller = new AbortController()
+      operation.current = controller
+      const before = snapshot.current
+      show({ text: '화면 변경 준비 중…' })
+      try {
+        const after = await plan(
+          before,
+          id,
+          steps,
+          report,
+          AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]),
+        )
+        if (controller.signal.aborted) return
+        const current = snapshot.current
+        if (!patchWorkspace(current, before, after))
+          throw Error('작업공간이 변경됐어요. 다시 적용하세요.')
+        dispatch({ type: 'patch', from: before, to: after })
+        show({
+          text: '화면에 적용했어요.',
+          undo: () => {
+            if (!patchWorkspace(snapshot.current, after, before)) {
+              show({ text: '추가로 편집한 내용이 있어 되돌릴 수 없어요.' })
+              return
+            }
+            dispatch({ type: 'patch', from: after, to: before })
+            show(null)
+          },
+        })
+      } catch (error) {
+        if (!controller.signal.aborted)
+          show({ text: error instanceof Error ? error.message : '변경을 적용하지 못했어요.' })
+      } finally {
+        if (operation.current === controller) operation.current = null
+      }
+    },
     stop: (id) => turns.get(id)?.controller.abort(),
-    send(id, raw) {
+    send(id, raw, auto) {
       const workspace = snapshot.current
       const panel = workspace.panels[id]
       const text = raw.trim()
@@ -84,7 +137,29 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
         controller.signal,
       )
         .then(
-          (response) => update({ type: 'done', ...response }),
+          (response) => {
+            update({ type: 'done', ...response })
+            if (!auto || controller.signal.aborted) return
+            const actions = response.answer.blocks.filter((b) => b.type === 'action')
+            if (!actions.length) return
+            const action = actions[0]!
+            if (
+              actions.length !== 1 ||
+              action.steps.some((step) => step.type === 'clearDrawings')
+            ) {
+              show({ text: '답변에서 적용할 동작을 직접 선택하세요.' })
+              return
+            }
+            const current = snapshot.current.panels[id]
+            if (current?.kind === 'chat' && current.stock.code === stock.code)
+              runtime.current.apply(id, action.steps, {
+                kind: 'report',
+                stock,
+                title: text,
+                answer: response.answer,
+                sources: current.questions.at(-1)?.sources ?? [],
+              })
+          },
           (error) =>
             update({
               type: 'failed',
@@ -100,5 +175,23 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
         .finally(() => turns.delete(id))
     },
   })
-  return <RuntimeContext.Provider value={runtime.current}>{children}</RuntimeContext.Provider>
+  return (
+    <RuntimeContext.Provider value={runtime.current}>
+      {children}
+      {notice && (
+        <div className="ai-notice row" role="status">
+          <span>{notice.text}</span>
+          {notice.undo && <button onClick={notice.undo}>실행 취소</button>}
+          <IconButton
+            label="AI 작업 안내 닫기"
+            icon="close"
+            onClick={() => {
+              operation.current?.abort()
+              show(null)
+            }}
+          />
+        </div>
+      )}
+    </RuntimeContext.Provider>
+  )
 }

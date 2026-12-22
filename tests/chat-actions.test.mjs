@@ -66,8 +66,12 @@ test('알 수 없는 종목·지표, 유효하지 않은 비교와 날짜에는 
   }
 })
 
-import { plan, patch } from '../src/chat/workspace.ts'
-import { initialWorkspace, reduceWorkspace } from '../src/workspace/state.ts'
+import { plan } from '../src/chat/workspace.ts'
+import {
+  initialWorkspace,
+  reduceWorkspace,
+  patchWorkspace as patch,
+} from '../src/workspace/state.ts'
 import { deserialize, serialize } from '../src/workspace/storage.ts'
 import { groups, tabIds } from '../src/workspace/layout.ts'
 const report = {

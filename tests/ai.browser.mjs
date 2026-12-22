@@ -1,0 +1,212 @@
+import { test, before, after } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { chromium } from 'playwright-core'
+import { preview } from 'vite'
+import { openChart } from '../src/chat/chartActions.ts'
+import { storageKey } from '../src/workspace/storage.ts'
+
+const table = {
+  type: 'table',
+  title: '반도체 종목 비교',
+  columns: ['종목', '코드', '종가(원)', '등락률'],
+  rows: [
+    ['삼성전자', '005930', 75300, '+1.62%'],
+    ['SK하이닉스', '000660', 184200, '+2.33%'],
+  ],
+}
+const figure = {
+  type: 'plot',
+  kind: 'bar',
+  title: '영업이익 추이',
+  unit: '억 원',
+  labels: ['1분기', '2분기', '3분기', '4분기'],
+  series: [
+    { name: '삼성전자', values: [325, 412, null, 636] },
+    { name: 'SK하이닉스', values: [-130, 190, 220, 395] },
+  ],
+}
+const action = {
+  type: 'action',
+  label: '두 차트와 보고서 배치',
+  steps: [
+    {
+      ...openChart('005930'),
+      target: 'existing',
+      months: 6,
+      drawings: [
+        { kind: 'horizontal', start: { date: null, price: 74000 }, end: null, text: '지지선' },
+      ],
+    },
+    { ...openChart('000660'), months: 6, studies: [{ key: 'macd', periods: [] }] },
+    { type: 'report' },
+  ],
+}
+const answer = {
+  markdown:
+    '### 반도체 비교\n**예시 데이터**입니다. [삼성전자 차트](/chart/005930)와 [SK하이닉스 정보](/company/000660)를 열어 보세요.\n\n![추적 이미지](https://example.com/leak) [외부](javascript:alert(1)) <script>window.bad=1</script>',
+  blocks: [
+    table,
+    figure,
+    { ...figure, kind: 'line', title: '분기별 비교' },
+    {
+      ...figure,
+      title: '관심 비중',
+      kind: 'pie',
+      unit: '%',
+      labels: ['삼성전자', 'SK하이닉스'],
+      series: [{ name: '비중', values: [60, 40] }],
+    },
+    { type: 'stock', code: '005930' },
+    action,
+    { type: 'followUp', label: '3개월 비교', question: '최근 3개월도 비교해 줘.' },
+  ],
+}
+let server, browser
+before(async () => {
+  server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
+  browser = await chromium.launch(
+    process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' },
+  )
+})
+after(async () => {
+  await browser?.close()
+  await server?.close()
+})
+
+const button = (area, name) => area.getByRole('button', { name, exact: true })
+const chat = (p) => p.locator('.chat-panel')
+const input = (p) => p.getByLabel('AI 메시지')
+const pause = () => new Promise((resolve) => setTimeout(resolve, 350))
+async function open(t) {
+  const p = await browser.newPage({ viewport: { width: 1500, height: 990 } })
+  const url = server.resolvedUrls.local[0]
+  const errors = []
+  p.setDefaultTimeout(5000)
+  p.on('pageerror', (e) => errors.push(e.message))
+  p.on('request', (r) => {
+    if (!r.url().startsWith(url) && !r.url().startsWith('blob:')) errors.push(r.url())
+  })
+  t.after(async () => {
+    await p.close()
+    assert.deepEqual(errors, [])
+  })
+  await p.route('**/api/v1/chat/status', (route) => route.fulfill({ json: { provider: 'codex' } }))
+  await p.route('**/api/v1/chat', async (route) => {
+    const data = route.request().postDataJSON()
+    const result =
+      data.question === '위험' ? { markdown: '본문', blocks: [{ type: 'shell' }] } : answer
+    const events = [
+      { type: 'session', session: 'a'.repeat(64) },
+      { type: 'answer', answer: result },
+    ]
+    if (data.question === '대기') await pause()
+    await route.fulfill({
+      contentType: 'application/x-ndjson',
+      body: events.map((e) => JSON.stringify(e) + '\n').join(''),
+    })
+  })
+  await p.goto(url + '?demo=1')
+  await chat(p).getByText('Codex').waitFor()
+  return p
+}
+async function ask(p, text = '삼성전자와 SK하이닉스의 실적과 차트를 비교해 줘.') {
+  await input(p).fill(text)
+  await input(p).press('Enter')
+}
+async function undo(p) {
+  await button(p.locator('.ai-notice'), '실행 취소').click()
+  await p.locator('.ai-notice').waitFor({ state: 'hidden' })
+}
+test('AI 표, 그래프, 종목 카드, 안전한 링크, 후속 질문과 다운로드', async (t) => {
+  const p = await open(t)
+  await ask(p)
+  await chat(p).locator('.ai-answer').waitFor()
+  assert.equal(await chat(p).locator('img:not(.bot-label img),a[href],script').count(), 0)
+  assert.equal(await chat(p).locator('h3').innerText(), '반도체 비교')
+  const table = chat(p).getByRole('table', { name: '반도체 종목 비교' })
+  await button(table, '종가(원)').click()
+  await button(table, '종가(원)').click()
+  assert.match(await table.locator('tbody tr').first().innerText(), /SK하이닉스/)
+  const [file] = await Promise.all([
+    p.waitForEvent('download'),
+    button(chat(p), 'CSV 저장').click(),
+  ])
+  const csv = await readFile(await file.path(), 'utf8')
+  assert.match(csv.split('\r\n')[1], /000660/)
+  const plots = chat(p).locator('.ai-plot')
+  assert.equal(await plots.count(), 3)
+  const [image] = await Promise.all([
+    p.waitForEvent('download'),
+    button(plots.first(), '그래프 PNG 저장').click(),
+  ])
+  assert.equal((await readFile(await image.path())).subarray(1, 4).toString(), 'PNG')
+  await button(plots.first(), '표').click()
+  await chat(p).getByRole('table', { name: '영업이익 추이' }).waitFor()
+  await button(chat(p), '그래프').click()
+  await plots.first().getByRole('slider').press('Home')
+  assert.equal(await plots.first().getByRole('slider').inputValue(), '0')
+  await button(chat(p), 'SK하이닉스 정보').click()
+  await p
+    .locator('.pane[data-kind=company]')
+    .getByRole('combobox', { name: '회사정보 종목 검색' })
+    .waitFor()
+  assert.equal(await p.getByLabel('회사정보 종목 검색').inputValue(), 'SK하이닉스')
+  await undo(p)
+  await button(chat(p), '3개월 비교').click()
+  assert.equal(await input(p).inputValue(), '최근 3개월도 비교해 줘.')
+  await button(chat(p), '보고서로 열기').click()
+  await p.locator('.ai-report .ai-answer').waitFor()
+  await p.reload()
+  await p.locator('.ai-report .ai-answer').waitFor()
+  assert.equal(await p.locator('.ai-report .ai-plot').count(), 3)
+})
+test('복합 동작을 선택하거나 질문 한 건에 바로 적용하고 기존 창으로 복원한다', async (t) => {
+  const p = await open(t)
+  await ask(p)
+  await button(chat(p), action.label).waitFor()
+  assert.equal(await p.locator('.pane[data-kind=chart]').count(), 1)
+  await button(chat(p), action.label).click()
+  await p.locator('.ai-report .ai-answer').waitFor()
+  await p.locator('.pane[data-kind=chart]').nth(1).waitFor()
+  await pause()
+  const state = await p.evaluate((key) => JSON.parse(localStorage.getItem(key)), storageKey)
+  assert.equal(state.panels['tab-chart'].drawings[0].origin, 'ai')
+  assert.equal(
+    Object.values(state.panels)
+      .find((panel) => panel.kind === 'chart' && panel.stock === '000660')
+      .studies.at(-1).key,
+    'macd',
+  )
+  assert.equal(await chat(p).locator('.exchange').count(), 1)
+  await undo(p)
+  assert.equal(await p.locator('.pane[data-kind=chart]').count(), 1)
+  await chat(p).getByLabel('바로 적용').check()
+  await ask(p, '바로 배치해 줘')
+  await p.locator('.ai-report').waitFor()
+  assert.equal(await chat(p).locator('.exchange').count(), 2)
+  assert.ok(!(await chat(p).getByLabel('바로 적용').isChecked()))
+  await p.reload()
+  await p.locator('.ai-report').waitFor()
+  await chat(p).locator('.ai-answer').nth(1).waitFor()
+  assert.equal(await chat(p).locator('.ai-answer').count(), 2)
+  await p.setViewportSize({ width: 375, height: 750 })
+  await p.getByRole('tab', { name: 'AI 채팅', exact: true }).click()
+  await chat(p).locator('.messages').waitFor()
+  assert.ok(
+    await chat(p)
+      .locator('.messages')
+      .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  )
+})
+test('다른 채팅으로 전환한 뒤에도 원래 탭에만 답하고 미허용 동작은 거부한다', async (t) => {
+  const p = await open(t)
+  await ask(p, '대기')
+  await button(chat(p), '새 대화').click()
+  await ask(p, '위험')
+  await chat(p).getByRole('alert').waitFor()
+  assert.equal(await chat(p).locator('.ai-answer').count(), 0)
+  await p.locator('.pane[data-kind=chat] .tab-main').first().click()
+  await chat(p).locator('.ai-answer').waitFor()
+  assert.equal(await chat(p).getByText('대기', { exact: true }).count(), 1)
+})

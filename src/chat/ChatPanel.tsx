@@ -1,3 +1,4 @@
+import { Result } from './Results.tsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Dialog } from '../ui/Dialog.tsx'
 import { Icon, IconButton } from '../ui/Icon.tsx'
@@ -71,6 +72,7 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
   const runtime = useChat()
   const [deleting, setDeleting] = useState(false)
   const [provider, setProvider] = useState<string | null>()
+  const [auto, setAuto] = useState(false)
   const pending = questions.at(-1)?.pending
   useEffect(() => {
     void providerName().then(setProvider)
@@ -78,7 +80,8 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
   function send() {
     if (pending || !draft.trim()) return
     stick.current = true
-    runtime.send(id, draft)
+    runtime.send(id, draft, auto)
+    setAuto(false)
     input.current?.focus()
   }
   function compose(text: string) {
@@ -193,7 +196,7 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
                   {question.error} <button onClick={() => compose(question.text)}>다시 작성</button>
                 </div>
               ) : question.answer ? (
-                <p className="stream">{question.answer.markdown}</p>
+                <Result id={id} item={question} />
               ) : (
                 <small>이전 버전에서 저장한 질문</small>
               )}
@@ -223,6 +226,13 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
             stock={stock}
             onSelect={(stock) => update({ ...state, stock })}
           />
+          <label
+            className="auto-apply"
+            title="이번 답변에 실행안이 하나면 바로 적용해요. 도형 삭제는 버튼으로만 실행해요."
+          >
+            <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
+            바로 적용
+          </label>
           {pending ? (
             <button className="push" onClick={() => runtime.stop(id)}>
               중지
