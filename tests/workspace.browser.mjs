@@ -218,7 +218,7 @@ test('AI 연결이 꺼져 있을 때도 전송 오류와 초안을 탭별로 보
     await chat
       .locator('.exchange')
       .last()
-      .getByText(/호스트에서 npm run ai/)
+      .getByText(/연결 없음/)
       .waitFor()
   }
   await input.fill('작성 중인 질문')
