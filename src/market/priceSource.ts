@@ -66,6 +66,58 @@ function trimSeries() {
   }
 }
 
+function dailySeries(raw: Bar[]): Series {
+  return new Map<Interval, readonly Bar[]>([
+    ['일', raw],
+    ['주', aggregate(raw, '주')],
+    ['월', aggregate(raw, '월')],
+  ])
+}
+
+function previewStart(interval: Interval, latest: number) {
+  if (interval === '월') {
+    const d = new Date(latest)
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 119, 1)
+  }
+  return latest - (interval === '주' ? 1000 : 364) * dayMs
+}
+
+// 미리보기는 분석·비교용 data와 분리한다. 앞 이력과 합친 뒤 주·월 경계도 다시 집계한다.
+async function dailyHistory(
+  code: string,
+  adjusted: boolean,
+  interval: Interval,
+  latest: number,
+  progress: (label: string, preview?: Series) => void,
+  prior?: readonly Bar[],
+) {
+  async function page(oldest: number, through: number, history = false) {
+    const query = new URLSearchParams({
+      minute: 'false',
+      adjusted: String(adjusted),
+      oldest: String(oldest),
+      latest: String(through),
+    })
+    if (history) query.set('history', 'true')
+    const rows = await api<Bar[]>(
+      'series/' + code + '?' + query,
+      history ? { signal: AbortSignal.timeout(180_000) } : undefined,
+    )
+    return rows.map((bar) => ({ ...bar, endTime: bar.time }))
+  }
+  if (prior) {
+    const todayBars = await page(latest, latest)
+    return dailySeries(prior.filter((b) => tradingDay(b.time) < latest).concat(todayBars))
+  }
+  const first = Math.max(0, previewStart(interval, latest))
+  const recent = await page(first, latest)
+  const preview = dailySeries(recent)
+  if (first === 0) return preview
+  progress('과거 이력 불러오는 중…', preview)
+  const older = await page(0, first - dayMs, true)
+  return older.length ? dailySeries(older.concat(recent)) : preview
+}
+
 // 같은 종목·같은 기준의 네 주기는 한 번 받은 1분봉을 공유한다.
 export function priceSource(
   code: string,
@@ -87,9 +139,10 @@ export function priceSource(
   }
   const source = resource<Series>(async (progress, previous) => {
     const prior = latest === today ? previous?.get(minute ? '1분' : '일') : undefined
+    if (!minute) return dailyHistory(code, adjusted && !index, interval, latest, progress, prior)
     const begin = prior ? latest : oldest
-    const raw: Bar[] = minute ? [] : (prior?.filter((b) => tradingDay(b.time) < latest) ?? [])
-    const days = minute ? 7 : 3660
+    const raw: Bar[] = []
+    const days = 7
     const count = Math.ceil(((latest - begin) / dayMs + 1) / days)
     for (let i = 0; i < count; i++) {
       const first = begin + i * days * dayMs
@@ -102,7 +155,7 @@ export function priceSource(
         latest: String(last),
       })
       const path = 'series/' + code + '?'
-      if (minute && i % 4 === 0 && i + 3 < count) {
+      if (i % 4 === 0 && i + 3 < count) {
         const batch = new URLSearchParams(params)
         batch.set('latest', String(Math.min(latest, first + 27 * dayMs)))
         batch.set('cached', 'true')
@@ -116,12 +169,7 @@ export function priceSource(
       const page = await api<Bar[]>(path + params)
       for (const bar of page) raw.push({ ...bar, endTime: bar.time })
     }
-    if (minute) return mergeMinutes(raw, prior ? previous : undefined, latest)
-    return new Map<Interval, readonly Bar[]>([
-      ['일', raw],
-      ['주', aggregate(raw, '주')],
-      ['월', aggregate(raw, '월')],
-    ])
+    return mergeMinutes(raw, prior ? previous : undefined, latest)
   })
   const result = latest === today ? refreshSession(source) : source
   const managed = {

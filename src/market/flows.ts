@@ -18,7 +18,7 @@ function flowStart() {
 const earlierFlows = new Map<string, Resource<FlowHistory>>()
 
 export function stockFlows(code: string) {
-  const flows = resource((progress) =>
+  const flows = resource<FlowHistory>((progress) =>
     fetchFlows(code, { oldest: flowStart(), latest: today }, '', progress),
   )
   const recentFlows = resource(() =>
@@ -35,7 +35,9 @@ export function stockFlows(code: string) {
       if (earlierFlows.size < 32) break
       if (!item.active() && !item.read().loading) earlierFlows.delete(id)
     }
-    const source = resource((progress) => fetchFlows(code, { oldest, latest }, kinds, progress))
+    const source = resource<FlowHistory>((progress) =>
+      fetchFlows(code, { oldest, latest }, kinds, progress),
+    )
     earlierFlows.set(key, source)
     return source
   }

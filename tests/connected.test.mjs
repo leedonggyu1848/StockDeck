@@ -414,17 +414,15 @@ test('통합 일·주·월봉은 KRX 기간과 관계없이 전체 이력을 공
     const oldest = Number(params.get('oldest'))
     const latest = Number(params.get('latest'))
     calls.push({ oldest, latest })
+    assert.equal(params.has('history'), oldest === 0)
     return Response.json([{ time: latest, open: 1, close: 1, high: 1, low: 1, volume: 1 }])
   })
   source.load()
   await nextTurn()
-  let next = 0
-  for (const { oldest, latest } of calls) {
-    assert.equal(oldest, next)
-    assert.ok(latest - oldest < 3660 * dayMs)
-    next = latest + dayMs
-  }
-  assert.equal(next, today + dayMs)
+  assert.deepEqual(calls, [
+    { oldest: today - 364 * dayMs, latest: today },
+    { oldest: 0, latest: today - 365 * dayMs },
+  ])
   const count = calls.length
   source.refresh()
   await nextTurn()
@@ -528,4 +526,44 @@ test('시총 순위는 조회 구간과 전년 비교분만 받고 넓은 캐시
     changes,
     rows(full, all).map((r) => changeAt(r, 'rank')),
   )
+})
+
+test('통합 일봉 미리보기와 분석 데이터를 분리하고 앞 이력을 합쳐 주·월·체크섬을 복원한다', async (t) => {
+  const { priceSource, today } = await import('../src/market/data.ts')
+  const { aggregate } = await import('../src/market/series.ts')
+  const { seriesChecksum } = await import('../src/chart/analysis/selection.ts')
+  const all = Array.from({ length: 1240 }, (_, i) => ({
+    time: today - (1239 - i) * dayMs,
+    open: 100,
+    close: 100 + i,
+    low: 90,
+    high: 110 + i,
+    volume: 10 + i,
+  }))
+  const pending = Promise.withResolvers()
+  t.mock.method(globalThis, 'fetch', async (path) => {
+    const params = new URL(path, 'http://localhost').searchParams
+    const first = Number(params.get('oldest')),
+      last = Number(params.get('latest'))
+    if (first === 0) await pending.promise
+    return Response.json(all.filter((b) => first <= b.time && b.time <= last))
+  })
+  const source = priceSource('848484', '일', true)
+  source.load()
+  await nextTurn()
+  const { preview, data } = source.read()
+  assert.equal(data, undefined)
+  assert.equal(preview.get('일').length, 365)
+  pending.resolve()
+  await nextTurn()
+  assert.equal(source.read().preview, undefined)
+  const series = source.read().data
+  const full = all.map((b) => ({ ...b, endTime: b.time }))
+  for (const unit of ['일', '주', '월']) {
+    const before = series.get(unit)
+    const expected = unit === '일' ? full : aggregate(full, unit)
+    assert.deepEqual(before, expected)
+    assert.equal(seriesChecksum(before), seriesChecksum(expected))
+  }
+  assert.deepEqual(preview.get('일').slice(-145, -25), series.get('일').slice(-145, -25))
 })

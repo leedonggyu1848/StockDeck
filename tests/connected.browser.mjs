@@ -583,7 +583,7 @@ test('토스증권 체결·호가를 창끼리 공유하고 수급 단위 및 �
       json: {
         records: [
           {
-            time: latest,
+            time: tradingDay(Date.now()) - dayMs,
             retail: 13,
             foreign: 21,
             institute: -34,
@@ -597,7 +597,7 @@ test('토스증권 체결·호가를 창끼리 공유하고 수급 단위 및 �
           unit: 'SHARES',
           records: [
             {
-              time: latest,
+              time: tradingDay(Date.now()) - dayMs,
               groups: {
                 foreigner: { net: 21 },
                 individual: { net: 13 },
@@ -952,7 +952,11 @@ test('거래 중 숨겼던 차트를 장 마감 뒤 다시 열면 오늘 분봉�
     const query = new URL(route.request().url()).searchParams
     assert.equal(query.get('adjusted'), 'true')
     if (query.get('minute') === 'false')
-      return route.fulfill({ json: Number(query.get('latest')) === today ? daily : [] })
+      return route.fulfill({
+        json: daily.filter(
+          (b) => b.time >= Number(query.get('oldest')) && b.time <= Number(query.get('latest')),
+        ),
+      })
     queries.push([Number(query.get('oldest')), Number(query.get('latest'))])
     const price = queries.length === 1 ? 12345 : 12567
     return route.fulfill({
@@ -1058,4 +1062,59 @@ test('저장한 지표에 수급이 없으면 조회하지 않고 묶음을 바�
   await group.selectOption('성장성')
   assert.equal(await trends.getByText(/모의 수급 오류/).count(), 0)
   assert.equal(calls.length, 1)
+})
+
+test('과거 이력을 기다리는 동안 최근 봉을 먼저 보여주고 저장한 구간을 유지한다', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  page.setDefaultTimeout(6000)
+  const pending = Promise.withResolvers()
+  t.after(async () => {
+    pending.resolve()
+    await page.close()
+  })
+  await connectToss(page)
+  const { initialWorkspace } = await import('../src/workspace/state.ts')
+  const { serialize } = await import('../src/workspace/storage.ts')
+  const state = initialWorkspace()
+  state.panels['tab-chart'].offset = 25
+  state.panels['tab-chart'].display = { ...state.panels['tab-chart'].display, adjusted: true }
+  state.panels['tab-chart'].compare = { codes: [], anchor: start }
+  await page.addInitScript((raw) => {
+    localStorage.setItem('stockdeck.krx.workspace.v1', raw)
+    window.EventSource = class {
+      close() {}
+    }
+  }, serialize(state))
+  const today = tradingDay(Date.now())
+  const bars = Array.from({ length: 1000 }, (_, i) => ({
+    ...daily[i % 240],
+    time: today - (999 - i) * dayMs,
+  }))
+  const requests = []
+  await page.route('**/api/v1/series/005930?*', async (route) => {
+    const query = new URL(route.request().url()).searchParams
+    const first = Number(query.get('oldest')),
+      last = Number(query.get('latest'))
+    requests.push([first, last])
+    if (!first) await pending.promise
+    return route.fulfill({ json: bars.filter((b) => first <= b.time && b.time <= last) })
+  })
+  await page.goto(root)
+  const preview = page.locator('.price-preview')
+  await preview.getByText(/전체 이력/).waitFor()
+  const period = await preview.locator('.chart-legend div').last().textContent()
+  assert.equal(await page.getByRole('button', { name: '현재 구간 백테스트' }).count(), 0)
+  pending.resolve()
+  await page.getByRole('button', { name: '현재 구간 백테스트' }).waitFor()
+  assert.equal(await page.locator('.chart-range').textContent(), period)
+  assert.deepEqual(requests, [
+    [today - 364 * dayMs, today],
+    [0, today - 365 * dayMs],
+  ])
+  const chart = await page.evaluate(() => {
+    window.dispatchEvent(new Event('pagehide'))
+    return JSON.parse(localStorage.getItem('stockdeck.krx.workspace.v1')).panels['tab-chart']
+  })
+  assert.equal(chart.offset, 25)
+  assert.equal(chart.compare.anchor, start)
 })

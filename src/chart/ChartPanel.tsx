@@ -30,6 +30,7 @@ import { DrawingToolbar } from './drawings/DrawingToolbar.tsx'
 import { toolHelp } from './drawings/model.ts'
 import type { ViewProps } from '../workspace/commands.tsx'
 import type { Theme } from '../workspace/state.ts'
+import { PricePreview } from './PricePreview.tsx'
 import { ChartPlot } from './ChartPlot.tsx'
 import { viewport, atDate, indexForTime } from './geometry.ts'
 
@@ -52,6 +53,7 @@ export function ChartPanel(props: Props) {
     ? priceSource(stock.code, interval, display, minutePeriod)
     : resources(stock.code).candles
   const candles = useResource(source, !!stock.quote)
+  const preview = candles.preview?.get(interval)
   const tossSeries = !!stock.quote && usesToss(interval, display)
   function changePeriod(selected?: typeof minutePeriod) {
     props.update(changeSeries(props.state, { minutePeriod: selected }))
@@ -104,20 +106,26 @@ export function ChartPanel(props: Props) {
               </Button>
             )}
           </StockToolbar>
-          <p className="empty-message" role="status">
-            {candles.error ? (
-              <>
-                {candles.error} <Button onClick={candles.retry}>다시 시도</Button>
-              </>
-            ) : candles.data && !candles.loading ? (
-              <>
-                저장된 기간에 거래가 있는 봉이 없어요.{' '}
-                <Button onClick={candles.retry}>다시 시도</Button>
-              </>
-            ) : (
-              sourceLabel(interval, display) + ' 불러오는 중… ' + (candles.progress ?? '')
-            )}
-          </p>
+          {preview?.length &&
+          preview.length > props.state.offset &&
+          (!props.state.offset || props.state.offset + props.state.count <= preview.length) ? (
+            <PricePreview bars={preview} state={props.state} theme={props.theme} />
+          ) : (
+            <p className="empty-message" role="status">
+              {candles.error ? (
+                <>
+                  {candles.error} <Button onClick={candles.retry}>다시 시도</Button>
+                </>
+              ) : candles.data && !candles.loading ? (
+                <>
+                  저장된 기간에 거래가 있는 봉이 없어요.{' '}
+                  <Button onClick={candles.retry}>다시 시도</Button>
+                </>
+              ) : (
+                sourceLabel(interval, display) + ' 불러오는 중… ' + (candles.progress ?? '')
+              )}
+            </p>
+          )}
         </div>
       ) : (
         <ChartContent

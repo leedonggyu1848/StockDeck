@@ -1,10 +1,17 @@
 import { message } from './api.ts'
 
-type Load<T> = { data?: T; error?: string; loading: boolean; progress?: string; version: number }
+type Load<T> = {
+  data?: T
+  preview?: T
+  error?: string
+  loading: boolean
+  progress?: string
+  version: number
+}
 
 // 같은 종목을 바라보는 여러 창의 요청과 결과를 공유한다.
 export function resource<T>(
-  request: (progress: (label: string) => void, previous?: T) => Promise<T>,
+  request: (progress: (label: string, preview?: T) => void, previous?: T) => Promise<T>,
 ) {
   let state: Load<T> = { loading: false, version: 0 }
   const listeners = new Set<() => void>()
@@ -17,9 +24,9 @@ export function resource<T>(
     const watched = listeners.size > 0
     const version = state.version + 1
     change({ data: state.data, loading: true, version })
-    request((progress) => {
+    request((progress, preview) => {
       if (watched && !listeners.size) throw Error('조회가 중단됐어요.')
-      change({ ...state, progress })
+      change({ ...state, progress, preview })
     }, state.data).then(
       (data) => change({ data, loading: false, version }),
       (error) => change({ data: state.data, error: message(error), loading: false, version }),

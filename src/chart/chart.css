@@ -354,3 +354,15 @@
 .study-load button {
   color: var(--accent);
 }
+.price-preview {
+  margin-left: var(--rail);
+}
+.price-preview .chart-legend {
+  color: var(--text);
+  display: grid;
+  gap: var(--space-5);
+  right: 12px;
+}
+.price-preview .chart-legend span {
+  color: var(--muted);
+}
