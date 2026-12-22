@@ -1,7 +1,7 @@
 import { usePublishDate } from '../market/chartDate.ts'
 import { useResource } from '../market/useData.ts'
 import { isIntraday } from '../market/series.ts'
-import { definition } from './studies/registry.ts'
+import { requiredFlowKinds } from './studies/availability.ts'
 import { resources, flowSource, hasToss } from '../market/data.ts'
 import type { Color } from '../workspace/links.ts'
 import { useLinkedCursor } from './useLinkedCursor.ts'
@@ -75,27 +75,7 @@ export function ChartPlot({
   const { offset, count, interval, studies } = state
   const { basePrice, lines: comparisons, reference } = comparison
   const financials = resources(state.stock.code).financials.read().data
-  const kinds = hasToss
-    ? [
-        ...new Set(
-          studies
-            .filter((s) => !s.hidden && s.key !== 'amount' && definition(s.key).category === '수급')
-            .map(({ key }) =>
-              key.startsWith('short')
-                ? 'short'
-                : key.startsWith('credit')
-                  ? 'credit'
-                  : key === 'program'
-                    ? 'program'
-                    : key === 'loan'
-                      ? 'lending'
-                      : 'investor',
-            ),
-        ),
-      ]
-        .sort()
-        .join(',')
-    : ''
+  const kinds = requiredFlowKinds(studies, { live: !!state.stock.quote, hasToss })
   const requiresFlows = !!kinds
   const trends = useResource(
     flowSource(

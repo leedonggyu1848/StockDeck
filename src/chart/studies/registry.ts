@@ -56,7 +56,9 @@ type Calculation = (
   third: number,
   expression: string,
 ) => readonly Series[]
+export type FlowKind = 'investor' | 'program' | 'short' | 'credit' | 'lending'
 type Spec = {
+  flowKind?: FlowKind
   lines?: readonly string[]
   color?: string
   domain?: [number, number]
@@ -89,6 +91,7 @@ function study<K extends string>(
     levels: spec.levels ?? [],
     domain: spec.domain,
     display: spec.display,
+    flowKind: spec.flowKind,
     unit: spec.unit ?? '',
   }
 }
@@ -109,7 +112,13 @@ type Flow = StockFlow & {
   instituteTotal: number | null
   retailTotal: number | null
 }
-function flow<K extends string>(key: K, name: string, field: keyof Flow, unit: string) {
+function flow<K extends string>(
+  key: K,
+  name: string,
+  field: keyof Flow,
+  unit: string,
+  flowKind: FlowKind,
+) {
   return study(
     key,
     name,
@@ -120,7 +129,7 @@ function flow<K extends string>(key: K, name: string, field: keyof Flow, unit: s
     (ctx) => {
       return [ctx.flows.map((f) => f?.[field] ?? null)]
     },
-    { unit },
+    { unit, flowKind },
   )
 }
 type Report = {
@@ -422,10 +431,10 @@ export const definitions = [
     (ctx, n) => [rollingStrength(ctx, n)],
     bounded,
   ),
-  flow('foreigner', '외국인 누적 순매수', 'foreignTotal', '억'),
-  flow('institution', '기관 누적 순매수', 'instituteTotal', '억'),
-  flow('individual', '개인 누적 순매수', 'retailTotal', '억'),
-  flow('foreignRate', '외국인 보유율', 'foreignRate', '%'),
+  flow('foreigner', '외국인 누적 순매수', 'foreignTotal', '억', 'investor'),
+  flow('institution', '기관 누적 순매수', 'instituteTotal', '억', 'investor'),
+  flow('individual', '개인 누적 순매수', 'retailTotal', '억', 'investor'),
+  flow('foreignRate', '외국인 보유율', 'foreignRate', '%', 'investor'),
   study(
     'institutes',
     '기관별 순매수',
@@ -438,15 +447,15 @@ export const definitions = [
       ctx.flows.map((f) => f?.fund ?? null),
       ctx.flows.map((f) => f?.other ?? null),
     ],
-    { lines: ['연기금', '투신', '기타 기관'], unit: '억' },
+    { lines: ['연기금', '투신', '기타 기관'], unit: '억', flowKind: 'investor' },
   ),
-  flow('program', '프로그램 순매수', 'program', '억'),
-  flow('shortRatio', '공매도 비중', 'shortRatio', '%'),
-  flow('shortVolume', '공매도 거래량', 'shortVolume', '주'),
-  flow('shortBalance', '공매도 잔고', 'shortBalance', '억'),
-  flow('credit', '신용융자 잔고', 'credit', '억'),
-  flow('creditRate', '신용잔고율', 'creditRate', '%'),
-  flow('loan', '대차잔고', 'loan', '억'),
+  flow('program', '프로그램 순매수', 'program', '억', 'program'),
+  flow('shortRatio', '공매도 비중', 'shortRatio', '%', 'short'),
+  flow('shortVolume', '공매도 거래량', 'shortVolume', '주', 'short'),
+  flow('shortBalance', '공매도 잔고', 'shortBalance', '억', 'short'),
+  flow('credit', '신용융자 잔고', 'credit', '억', 'credit'),
+  flow('creditRate', '신용잔고율', 'creditRate', '%', 'credit'),
+  flow('loan', '대차잔고', 'loan', '억', 'lending'),
   study(
     'amount',
     '거래대금',

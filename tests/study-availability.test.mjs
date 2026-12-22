@@ -1,4 +1,8 @@
-import { isStudyAvailable, isChatStudy } from '../src/chart/studies/availability.ts'
+import {
+  isStudyAvailable,
+  isChatStudy,
+  requiredFlowKinds,
+} from '../src/chart/studies/availability.ts'
 import { definition } from '../src/chart/studies/registry.ts'
 import { studyTemplates } from '../src/chart/studies/templates.ts'
 import test from 'node:test'
@@ -64,4 +68,21 @@ test('기본 템플릿은 연결 가능한 지표만 포함하고 예시 및 사
     assert.ok(!isChatStudy(definition('custom'), context))
     assert.equal(isChatStudy(definition('consensus'), context), !context.live)
   }
+})
+
+test('수급 출처를 중복 없이 조회하고 숨김, 거래대금, 예시 전용 지표는 제외한다', () => {
+  const context = { live: true, hasToss: true }
+  const studies = ['foreigner', 'institutes', 'loan', 'creditRate', 'program', 'shortVolume'].map(
+    (key) => ({ key }),
+  )
+  assert.equal(requiredFlowKinds(studies, context), 'credit,investor,lending,program,short')
+  assert.equal(
+    requiredFlowKinds(
+      [{ key: 'shortBalance' }, { key: 'amount' }, { key: 'credit', hidden: true }],
+      context,
+    ),
+    '',
+  )
+  assert.equal(requiredFlowKinds(studies, { live: true, hasToss: false }), '')
+  assert.equal(requiredFlowKinds(studies, { live: false, hasToss: true }), '')
 })
