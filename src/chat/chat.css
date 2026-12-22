@@ -56,6 +56,16 @@
 .composer:focus-within {
   border-color: var(--edge);
 }
+.chat-connection {
+  margin-bottom: var(--space-6);
+  font-size: var(--font-data);
+  line-height: 1.45;
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+.chat-connection button {
+  color: var(--accent);
+}
 .composer textarea {
   display: block;
   outline: none;

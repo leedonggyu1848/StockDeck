@@ -37,6 +37,9 @@ test('늦게 도착한 이전 답변은 무시하고 초안과 진행 중인 대
   assert.equal(next.questions[0].pending, undefined)
   assert.equal(next.questions[0].answer.markdown, '답변')
   assert.equal(next.draft, '작성 중')
+  const failed = { request: 'one', result: { type: 'failed', message: '중단' } }
+  assert.equal(applyReply(state, failed).draft, '작성 중')
+  assert.equal(applyReply({ ...state, draft: '' }, failed).draft, '처음')
 })
 
 test('저장된 채팅의 질문과 종목을 복원한다', async () => {

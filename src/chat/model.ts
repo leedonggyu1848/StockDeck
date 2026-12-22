@@ -81,7 +81,8 @@ export function applyReply(state: ChatState, { request, result }: ReplyUpdate): 
     delete question.pending
     delete question.partial
   }
-  return { ...state, session, questions: [...state.questions.slice(0, -1), question] }
+  const draft = result.type === 'failed' && !state.draft ? last.text : state.draft
+  return { ...state, draft, session, questions: [...state.questions.slice(0, -1), question] }
 }
 
 export function restoreChat(value: Record<string, unknown>, stock: Listing): ChatState | null {

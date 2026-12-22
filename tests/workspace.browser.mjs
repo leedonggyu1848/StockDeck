@@ -265,9 +265,12 @@ test('회사정보에서 재무·수급과 모의 공시를 살펴보고 같은 
   assert.equal(await search(p, '차트').last().inputValue(), '셀트리온')
 })
 
-test('AI 연결이 꺼져 있을 때도 전송 오류와 초안을 탭별로 보존한다', async (t) => {
+test('AI 연결을 확인했어도 전송이 실패하면 오류와 초안을 탭별로 보존한다', async (t) => {
   const p = await openPage(t)
+  await p.route('**/api/v1/chat/status', (route) => route.fulfill({ json: { provider: 'codex' } }))
   await p.route('**/api/v1/chat', (route) => route.fulfill({ json: { message: '연결 없음' } }))
+  await p.reload()
+  await p.getByText('Codex', { exact: true }).waitFor()
   const chat = p.locator('.pane[data-kind=chat]')
   const input = p.getByRole('textbox', { name: 'AI 메시지' })
   await typeStock(search(chat, '대화'), '000660')
@@ -280,6 +283,7 @@ test('AI 연결이 꺼져 있을 때도 전송 오류와 초안을 탭별로 보
       .last()
       .getByText(/연결 없음/)
       .waitFor()
+    assert.equal(await input.inputValue(), question)
   }
   await input.fill('작성 중인 질문')
   await button(chat, '탭 추가').click()

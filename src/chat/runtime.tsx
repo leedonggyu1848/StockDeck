@@ -23,7 +23,7 @@ type Runtime = {
   apply: (id: TabId, steps: Step[], report: ReportState) => Promise<void>
   compose: (id: TabId, text: string) => void
   resume: (id: TabId, state: ChatState) => void
-  send: (id: TabId, text: string, auto: boolean, provider: string) => void
+  send: (id: TabId, expected: ChatState, auto: boolean, provider: string) => void
   stop: (id: TabId) => void
 }
 const RuntimeContext = createContext<Runtime | null>(null)
@@ -117,11 +117,18 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
     },
     apply,
     stop: (id) => turns.get(id)?.controller.abort(),
-    send(id, raw, auto, provider) {
+    send(id, expected, auto, provider) {
       const workspace = snapshot.current
       const panel = workspace.panels[id]
-      const text = raw.trim()
-      if (!text || turns.has(id) || panel?.kind !== 'chat' || panel.questions.at(-1)?.pending)
+      // 연결을 확인하는 동안 초안·종목·모델을 바꿨다면 이전 질문을 보내지 않는다.
+      const text = expected.draft.trim()
+      if (
+        !text ||
+        !provider ||
+        panel !== expected ||
+        turns.has(id) ||
+        panel.questions.at(-1)?.pending
+      )
         return
       const request = crypto.randomUUID()
       const controller = new AbortController()

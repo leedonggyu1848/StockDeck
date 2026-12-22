@@ -127,6 +127,49 @@ async function undo(p) {
   await button(p.locator('.ai-notice'), '실행 취소').click()
   await p.locator('.ai-notice').waitFor({ state: 'hidden' })
 }
+test('연결 확인·미설정·오류·제공자 변경 중 Enter와 버튼 모두 미전송 초안을 보호한다', async (t) => {
+  const p = await open(t)
+  const calls = []
+  p.on('request', (r) => {
+    if (r.url().endsWith('/chat')) calls.push(r.postDataJSON())
+  })
+  const pending = Promise.withResolvers()
+  t.after(() => pending.resolve())
+  let attempt = 0
+  await p.route('**/api/v1/chat/status', async (r) => {
+    attempt++
+    if (attempt === 1) await pending.promise
+    if (attempt === 2) return r.fulfill({ status: 503, json: { message: '오프라인' } })
+    return r.fulfill({
+      json: { provider: attempt === 1 ? null : attempt === 3 ? 'codex' : 'openai' },
+    })
+  })
+  await button(chat(p), 'Codex').click()
+  const send = button(chat(p), '보내기')
+  await button(chat(p), '연결 확인 중').waitFor()
+  await ask(p, '초안을 지켜 줘')
+  assert.ok(await send.isDisabled())
+  pending.resolve()
+  await button(chat(p), 'AI 미연결').waitFor()
+  assert.ok(await send.isDisabled())
+  await input(p).press('Enter')
+  await button(chat(p), '다시 확인').click()
+  await button(chat(p), '연결 확인 실패').waitFor()
+  assert.ok(await send.isDisabled())
+  await button(chat(p), '다시 확인').click()
+  await button(chat(p), 'Codex').waitFor()
+  await send.click()
+  await chat(p)
+    .getByText(/제공자가 바뀌었어요/)
+    .waitFor()
+  assert.equal(await input(p).inputValue(), '초안을 지켜 줘')
+  assert.equal(calls.length, 0)
+  await input(p).press('Enter')
+  await chat(p).locator('.ai-answer').waitFor()
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].provider, 'openai')
+})
+
 test('AI 표, 그래프, 종목 카드, 안전한 링크, 후속 질문과 다운로드', async (t) => {
   const p = await open(t)
   await ask(p)

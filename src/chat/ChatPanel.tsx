@@ -2,11 +2,12 @@ import { History } from './History.tsx'
 import { ModelPicker } from './ModelPicker.tsx'
 import { removeChat } from './history.ts'
 import { Result } from './Results.tsx'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Textarea, Button, IconButton, Checkbox, FormStack, Dialog, Icon, StockSearch } from '@/ui'
 import type { ViewProps } from '../workspace/commands.tsx'
 import type { TabId } from '../workspace/layout.ts'
-import { forget, providerName } from './reply.ts'
+import { forget } from './reply.ts'
+import { useProvider } from './useProvider.ts'
 import type { ChatState } from './model.ts'
 import { useChat } from './runtime.tsx'
 import './chat.css'
@@ -94,16 +95,13 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
   const runtime = useChat()
   const [history, setHistory] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [provider, setProvider] = useState<string | null>()
+  const { provider, state: connection, check } = useProvider()
   const [auto, setAuto] = useState(false)
   const pending = questions.at(-1)?.pending
-  useEffect(() => {
-    void providerName().then(setProvider)
-  }, [pending])
-  function send() {
-    if (pending || !draft.trim()) return
+  async function send() {
+    if (!provider || pending || !draft.trim() || !(await check(provider))) return
     stick.current = true
-    runtime.send(id, draft, auto, provider ?? 'codex')
+    runtime.send(id, state, auto, provider)
     setAuto(false)
     input.current?.focus()
   }
@@ -123,14 +121,20 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
         <Button
           className="provider"
           title="AI 연결 상태 다시 확인"
-          onClick={() => void providerName().then(setProvider)}
+          disabled={connection === 'checking'}
+          onClick={() => void check()}
         >
           <span className={provider ? 'online' : ''} />
           {provider === 'codex'
             ? 'Codex'
             : provider === 'openai'
               ? 'OpenAI API · 유료'
-              : (provider ?? (provider === null ? '연결 확인' : '연결 중'))}
+              : (provider ??
+                (connection === 'checking'
+                  ? '연결 확인 중'
+                  : connection === 'missing'
+                    ? 'AI 미연결'
+                    : '연결 확인 실패'))}
         </Button>
         {provider && (
           <ModelPicker
@@ -189,11 +193,7 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
               <Icon name="chat" size={21} />
               StockDeck AI
             </h2>
-            <small>
-              {provider === null
-                ? '호스트에서 npm run ai를 실행하세요.'
-                : '질문과 분석에 필요한 화면·시세 자료를 AI에 전송해요.'}
-            </small>
+            <small>질문과 분석에 필요한 화면·시세 자료를 AI에 전송해요.</small>
             <div className="chat-starters">
               <Button
                 onClick={() =>
@@ -256,6 +256,20 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
         )}
       </div>
       <div className="composer">
+        {(connection === 'missing' || connection === 'failed' || connection === 'changed') && (
+          <div className="chat-connection" role="status">
+            {connection === 'changed'
+              ? 'AI 제공자가 바뀌었어요. 제공자와 모델을 확인한 뒤 다시 보내세요.'
+              : connection === 'missing'
+                ? 'AI가 미설정이거나 중지됐어요. 호스트에서 npm run ai를 실행하세요.'
+                : 'AI 연결 상태를 확인하지 못했어요.'}
+            {!provider && (
+              <Button size="sm" onClick={() => void check()}>
+                다시 확인
+              </Button>
+            )}
+          </div>
+        )}
         <Textarea
           variant="embedded"
           rows={1}
@@ -268,7 +282,7 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.nativeEvent.isComposing && !e.shiftKey) {
               e.preventDefault()
-              send()
+              void send()
             }
           }}
         />
@@ -295,8 +309,8 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
               label="보내기"
               icon="send"
               className="push"
-              disabled={!draft.trim()}
-              onClick={send}
+              disabled={!provider || !draft.trim()}
+              onClick={() => void send()}
             />
           )}
         </div>

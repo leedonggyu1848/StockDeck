@@ -2,6 +2,7 @@ import { isRecord } from '../validation.ts'
 import { api } from '../market/api.ts'
 import {
   modelList,
+  modelsRequest,
   requestSchema,
   streamSchema,
   type ChatRequest,
@@ -11,14 +12,12 @@ import {
 
 const headers = { 'Content-Type': 'application/json', 'X-StockDeck-AI': '1' }
 
-export async function providerName() {
-  try {
-    return (
-      await api<{ provider: string | null }>('chat/status', { signal: AbortSignal.timeout(3000) })
-    ).provider
-  } catch {
-    return null
-  }
+export async function providerName(signal: AbortSignal) {
+  const result = await api<unknown>('chat/status', {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(3000)]),
+  })
+  if (isRecord(result) && result.provider === null) return null
+  return modelsRequest.parse(result).provider
 }
 
 export function forget(session: string) {
