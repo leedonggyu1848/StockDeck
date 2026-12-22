@@ -1,9 +1,16 @@
 import { definitions, type ChartState } from '../chart/model.ts'
+import { history, sampleHistory } from '../company/indicators.ts'
 import { sections } from '../company/model.ts'
 import { api, type Cached } from '../market/api.ts'
-import { findListing, searchStocks, sampleDetails, type Listing } from '../market/catalog.ts'
+import {
+  findListing,
+  listings,
+  searchStocks,
+  sampleDetails,
+  type Listing,
+} from '../market/catalog.ts'
 import { flows, reports } from '../market/company.ts'
-import { hasToss, resources } from '../market/data.ts'
+import { getBars, hasToss, resources } from '../market/data.ts'
 import { change } from '../market/format.ts'
 import { quarterReports } from '../market/history.ts'
 import { sampleEnd } from '../market/mock.ts'
@@ -18,6 +25,8 @@ export const queryNames: Record<Query['kind'], string> = {
   studies: '지표 목록',
   search: '종목 검색',
   quote: '일봉 시세',
+  ranking: '시장 순위',
+  valuation: '가치평가 지표',
   price: '최근 체결',
   orderbook: '호가',
   chart: '차트 구간',
@@ -62,9 +71,73 @@ function quote(s: Listing) {
     previous: s.previous,
     changePct: change(s),
     capEok: s.capitalization,
-    volume: s.quote?.volume,
+    volume: s.quote?.volume ?? getBars(s).at(-1)?.volume,
+    amountEok: s.quote && s.quote.amount / 1e8,
     archived: !!s.archived,
     source: s.quote ? 'KRX 일봉' : '예시 데이터',
+  }
+}
+
+function ranking(subject: string, q: Query) {
+  const fields = {
+    시가총액: 'capEok',
+    거래대금: 'amountEok',
+    거래량: 'volume',
+    상승률: 'changePct',
+    하락률: 'changePct',
+  } as const
+  const input = subject.toUpperCase().replace('코스피', 'KOSPI').replace('코스닥', 'KOSDAQ')
+  const market = input.match(/^(KOSPI|KOSDAQ)/)?.[0]
+  const key = input.slice(market?.length ?? 0).trim() || '시가총액'
+  if (!Object.hasOwn(fields, key) || q.until)
+    throw Error('최신 순위만 조회해요. 예시 KOSPI 거래대금')
+  const field = fields[key as keyof typeof fields]
+  const sign = key === '하락률' ? 1 : -1
+  const ranked = listings
+    .filter((s) => !market || s.market === market)
+    .map(quote)
+    .filter((row) => Number.isFinite(row[field]))
+    .sort((a, b) => sign * (a[field]! - b[field]!))
+    .slice(0, Math.min(q.count ?? 5, 20))
+  if (!ranked.length) throw Error('해당 시장 순위 자료가 없어요.')
+  return { market: market ?? '전체', by: key, rows: ranked }
+}
+
+async function valuation(s: Listing, q: Query, signal: AbortSignal) {
+  const source = resources(s.code)
+  const annual = s.quote ? await readResource(source.financials, signal) : null
+  if (s.quote) await readResource(source.candles, signal)
+  const through = q.until ? parseStamp(q.until) : Infinity
+  const bars = getBars(s)
+    .filter((b) => b.time <= through)
+    .slice(-Math.min(q.count ?? 1, 20))
+  if (!bars.length) throw Error('해당 날짜의 일봉이 없어요.')
+  const points = annual
+    ? history(bars, annual.data, [], [], '연간')
+    : sampleHistory(s, bars, '연간')
+  return {
+    source: annual ? 'KRX 일봉과 OpenDART 연간 재무' : '예시 데이터',
+    basis:
+      '각 거래일에 공개된 연간 실적. 주가·주당 원, 시총 억 원, ROE·배당수익률 %, PER·PBR·PSR 배',
+    warning: annual?.warning,
+    rows: points.map(({ time, annual, values }) => {
+      const { price, cap, per, pbr, psr, roe, eps, bps, dividend, yieldD } = values
+      return {
+        date: stamp(time),
+        year: annual?.year,
+        disclosed: annual && stamp(annual.time),
+        price,
+        cap,
+        per,
+        pbr,
+        psr,
+        roe,
+        eps,
+        bps,
+        dividend,
+        yieldD,
+      }
+    }),
   }
 }
 
@@ -87,6 +160,8 @@ async function lookup(s: Listing, chart: ChartState | undefined, q: Query, signa
   switch (q.kind) {
     case 'quote':
       return quote(s)
+    case 'valuation':
+      return valuation(s, q, signal)
     case 'chart':
     case 'backtest':
     case 'candles':
@@ -157,11 +232,11 @@ export function project(workspace: Workspace, stock: Listing, preferred?: TabId)
               : ['KRX', 'OpenDART (키 또는 캐시 필요)', ...(hasToss ? ['토스증권'] : [])],
           queries: queryNames,
           features: [
-            '창 분할·연결',
-            '차트 비교·도형·보조지표',
-            '구간 통계·유사 패턴·백테스트',
-            '회사정보·재무·공시·수급',
-            'AI 보고서·CSV·PNG',
+            '+ 창 추가에서 탭을 열고 다른 창의 가장자리로 끌면 분할. 같은 색으로 연결해 종목·날짜 동기화. 레이아웃에서 작업공간 저장·불러오기.',
+            '차트 유형에서 시세 출처·수정 여부를 선택. 상단 종목 비교·보조지표와 왼쪽 도형 도구 사용. 차트 메뉴에서 조건 강조와 저장·불러오기.',
+            '구간 분석 도구로 드래그하거나 차트 우클릭 후 통계·유사 패턴·CSV 사용. 상단 백테스트에서 빠른 계산 또는 전략 실험실. AI backtest는 RSI·이동평균 예시만 계산.',
+            '회사정보의 지표 추이에서 날짜를 고정하고 비교·표·지표 편집 가능. 재무에서 연간·분기·최근 4분기 전환.',
+            '채팅 답변의 동작을 눌러 실행하고 20초 안에 실행 취소. 바로 적용은 다음 요청 한 번만. 보고서로 열기·표 CSV·그래프 PNG와 대화 기록 검색 지원.',
           ],
           units: '종가·호가 원, 시가총액 억 원, 거래량 주, 한국 시간. 누락값 null',
         }
@@ -190,6 +265,8 @@ export function project(workspace: Workspace, stock: Listing, preferred?: TabId)
               ),
           )
           .map((d) => [d.key, d.name, d.fields, d.defaults])
+      case 'ranking':
+        return { mode, ...ranking(subject, q) }
       case 'search':
         return searchStocks(subject)
           .slice(0, Math.min(q.count ?? 6, 12))

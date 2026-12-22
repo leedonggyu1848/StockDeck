@@ -3,7 +3,6 @@ import type { Listing } from '../market/catalog.ts'
 import { dayMs } from '../market/series.ts'
 import { getBars, hasToss, resources } from '../market/data.ts'
 import { day, eok, number, tone } from '../market/format.ts'
-import { dailyHistory, quarterReports } from '../market/history.ts'
 import { useResource, type StockData } from '../market/useData.ts'
 import { receiptUrl, type StockFlow } from '../market/api.ts'
 import { useChartDate } from '../market/chartDate.ts'
@@ -16,6 +15,7 @@ import {
   presets,
   metrics,
   history,
+  sampleHistory,
   normalize,
   totals,
   changeAt,
@@ -62,22 +62,7 @@ function source(
       start,
       new Map(ranks),
     )
-  const shares = (stock.capitalization * 1e8) / stock.price
-  const reports = quarterReports(stock).map((r) => ({
-    ...r,
-    receipt: '',
-    consolidated: true,
-    net: (r.eps * shares) / 1e8,
-  }))
-  return history(
-    bars.map((b) => ({ ...b, cap: b.close * shares, amount: b.volume * b.close, shares })),
-    reports.filter((r) => r.quarter === 4),
-    [],
-    dailyHistory(stock),
-    basis,
-    reports,
-    start,
-  )
+  return sampleHistory(stock, bars, basis, start)
 }
 
 export function Indicators({ stock, data }: { stock: Listing; data: StockData }) {

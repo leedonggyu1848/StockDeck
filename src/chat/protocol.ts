@@ -114,6 +114,8 @@ export const querySchema = z.strictObject({
     'studies',
     'search',
     'quote',
+    'ranking',
+    'valuation',
     'price',
     'orderbook',
     'chart',

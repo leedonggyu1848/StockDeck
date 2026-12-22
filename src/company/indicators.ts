@@ -1,3 +1,5 @@
+import type { Listing } from '../market/catalog.ts'
+import { dailyHistory, quarterReports } from '../market/history.ts'
 import type { Annual, Earnings, Quarter, StockFlow } from '../market/api.ts'
 import type { Bar } from '../market/series.ts'
 import { trailingEarnings } from '../market/earnings.ts'
@@ -149,6 +151,30 @@ function latest<T extends Report>(rows: readonly T[], time: number) {
   return rows.reduce<T | undefined>(
     (best, r) => (r.time <= time && (!best || period(r) >= period(best)) ? r : best),
     undefined,
+  )
+}
+
+export function sampleHistory(
+  stock: Listing,
+  bars: readonly Bar[],
+  basis: Basis,
+  start = -Infinity,
+) {
+  const shares = (stock.capitalization * 1e8) / stock.price
+  const reports = quarterReports(stock).map((r) => ({
+    ...r,
+    receipt: '',
+    consolidated: true,
+    net: (r.eps * shares) / 1e8,
+  }))
+  return history(
+    bars.map((b) => ({ ...b, cap: b.close * shares, amount: b.volume * b.close, shares })),
+    reports.filter((r) => r.quarter === 4),
+    [],
+    dailyHistory(stock),
+    basis,
+    reports,
+    start,
   )
 }
 
