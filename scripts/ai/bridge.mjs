@@ -58,6 +58,13 @@ export async function bridge(provider, directory, timeoutMs = 180000) {
       return json(res, 200, { provider: provider.name })
     const invalid = () => json(res, 400, { message: '잘못된 AI 요청이에요.' })
     if (req.method !== 'POST') return invalid()
+    if (req.url === '/stop') {
+      res.once('finish', () => {
+        server.close()
+        server.closeAllConnections()
+      })
+      return json(res, 200, { ok: true })
+    }
     const body = await read(req)
     if (req.url === '/query') {
       const waiting = pending.get(body?.id)
@@ -163,7 +170,8 @@ export async function bridge(provider, directory, timeoutMs = 180000) {
       active.delete(session)
     }
   }
-  return createServer({ requestTimeout: 10000 }, (req, res) => {
+  const server = createServer({ requestTimeout: 10000 }, (req, res) => {
     handle(req, res).catch(() => res.destroy())
   })
+  return server
 }

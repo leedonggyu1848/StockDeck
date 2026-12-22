@@ -12,6 +12,10 @@ const socket = join(directory, 'chat.sock')
 const state = join(process.env.XDG_STATE_HOME || join(homedir(), '.local/state'), 'stockdeck')
 const cwd = join(state, 'empty')
 await mkdir(directory, { recursive: true, mode: 0o700 })
+const folder = await lstat(directory)
+if (!folder.isDirectory() || folder.uid !== process.getuid())
+  throw Error('AI 소켓 폴더의 소유자와 경로를 확인하세요.')
+await chmod(directory, 0o700)
 await mkdir(cwd, { recursive: true, mode: 0o700 })
 const current = await lstat(socket).catch((error) => {
   if (error.code !== 'ENOENT') throw error

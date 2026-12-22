@@ -92,6 +92,7 @@ test(
           throw Error('연결 프로그램 실행 실패')
         }),
       ])
+      assert.equal((await stat(sockets)).mode & 0o777, 0o700)
       const socket = await stat(join(sockets, 'chat.sock'))
       assert.equal(socket.mode & 0o777, 0o600)
       assert.equal(JSON.parse(await api('/status')).provider, 'codex')

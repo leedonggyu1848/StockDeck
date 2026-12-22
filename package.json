@@ -15,6 +15,7 @@
     "test:ui": "npm run build && node --test tests/*.browser.mjs",
     "test:rust": "node scripts/test-rust.mjs",
     "ai": "node scripts/ai/start.mjs",
+    "ai:stop": "node scripts/ai/stop.mjs",
     "test:ai:docker": "docker build -t stockdeck-app:ai-verify . && node --test tests/ai.docker.mjs"
   },
   "dependencies": {
