@@ -1,3 +1,4 @@
+import { chartTint } from '../ui/tokens/chart.ts'
 import { clock, day } from '../market/format.ts'
 import { isIntraday, type Interval } from '../market/series.ts'
 import type { Geometry, Location } from './geometry.ts'
@@ -23,7 +24,7 @@ export function paintOverlay(canvas: HTMLCanvasElement, g: Geometry, p: Palette,
   for (const d of preview) drawShape(c, g, d, true, p)
   if (overlay.range) {
     const [from, to] = overlay.range
-    c.fillStyle = p.range + '35'
+    c.fillStyle = chartTint(p.range, 'range')
     c.fillRect(from, 0, to - from, g.plotHeight)
     line(c, p.range, from, 0, from, g.plotHeight)
     line(c, p.range, to, 0, to, g.plotHeight)

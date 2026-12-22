@@ -1,3 +1,4 @@
+import { download } from '../ui/download.ts'
 import { sourceLabel } from '../market/data.ts'
 import { live } from '../market/mode.ts'
 import { eventGroups, styles } from './events/events.ts'
@@ -11,15 +12,6 @@ import { paintChart } from './paint.ts'
 import { studyCaption } from './studies/config.ts'
 import { label } from './studies/paintStudies.ts'
 
-export function download(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  window.setTimeout(() => URL.revokeObjectURL(url), 30000)
-}
-
 export function exportChart(g: Geometry, state: ChartState, lines: readonly Drawing[]) {
   const surface = document.createElement('canvas')
   const p = palette(g.display)
@@ -30,7 +22,7 @@ export function exportChart(g: Geometry, state: ChartState, lines: readonly Draw
   for (const d of lines) drawShape(c, g, d, false, p)
   const name = state.stock.name + ' · ' + state.interval + '봉 · ' + day(last.time)
   c.fillStyle = p.text
-  c.font = 'bold 14px sans-serif'
+  c.font = p.titleFont
   c.fillText(
     name +
       '   ' +
@@ -40,7 +32,7 @@ export function exportChart(g: Geometry, state: ChartState, lines: readonly Draw
     17,
     g.plotWidth - 20,
   )
-  c.font = '12px sans-serif'
+  c.font = p.detailFont
   c.fillStyle = p.dim
   const i = g.start + g.count - 1
   if (g.priceTop > 40)

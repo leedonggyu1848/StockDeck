@@ -178,6 +178,8 @@ test('시세 예시, 검색, 키보드 탭, 팝업과 대화상자가 독립적�
   await search.fill('네이버')
   await search.press('Enter')
   await button(p, '주').click()
+  // 토큰 파일에 축약된 색상을 입력해도 영역 차트의 그라데이션이 유효해야 한다.
+  await p.locator('html').evaluate((root) => root.style.setProperty('--blue', '#38f'))
   await button(p, '차트 유형').click()
   await button(p, '영역').click()
   await p.getByRole('img', { name: 'NAVER 주봉 영역 차트' }).waitFor()

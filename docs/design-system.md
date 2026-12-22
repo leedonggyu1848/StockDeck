@@ -30,10 +30,10 @@ npm run design
 | --- | --- | --- |
 | 배경, 글자, 강조색, 상승·하락, 그림자 | [themes.css](../src/ui/tokens/themes.css) | `:root`가 기본 다크 테마다. `:root[data-theme='light']`에 같은 이름으로 라이트 값을 둔다. |
 | 공통 색상, 모서리, 포커스와 팝업 효과 | [surfaces.css](../src/ui/tokens/surfaces.css) | 두 테마에 함께 반영된다. 버튼은 `--radius-md`, 입력창은 `--radius-field`를 쓴다. |
-| 글꼴, 크기, 굵기, 자간 | [typography.css](../src/ui/tokens/typography.css) | `--font-md`가 기준이며 `--font-sm`, `--font-price` 등이 따라간다. |
+| 글꼴, 크기, 굵기, 자간 | [typography.css](../src/ui/tokens/typography.css) | `--font-md`가 기준이며 `--font-sm`, `--font-price`, 차트 축과 PNG 제목 등의 크기가 따라간다. |
 | 간격, 컨트롤 높이, 화면 밀도 | [spacing.css](../src/ui/tokens/spacing.css) | `--space-1`이 간격 단위다. 기본 밀도에서 `--space-8`은 8px이다. `data-density`의 `compact`와 `comfortable`이 단위와 높이를 바꾼다. |
-| 지표·비교선·도형·이벤트 | [chart.ts](../src/ui/tokens/chart.ts) | 새 지표와 도형의 초기 색상이다. 사용자가 저장한 선 색상은 유지된다. |
-| 보고서와 기업 지표 | [series.ts](../src/ui/tokens/series.ts) | 그래프 계열과 보고서 내보내기가 공유한다. |
+| 지표·비교선·도형·이벤트 | [chart.ts](../src/ui/tokens/chart.ts) | 기본 색상과 영역별 투명도를 관리한다. 사용자가 저장한 선 색상은 유지된다. |
+| 보고서와 기업 지표 | [series.ts](../src/ui/tokens/series.ts) | 그래프 계열 색상과 SVG 좌표계의 글자 크기를 화면과 내보내기가 공유한다. |
 | 종목 마크와 창 연결 | [marks.ts](../src/ui/tokens/marks.ts) | 종목별 표시와 기본 색상 목록을 관리한다. |
 
 TypeScript 색상은 **색상** 아래에서 견본으로 확인하고 원본 파일에서 변경한다. CSS 내보내기에는 CSS 변수만 포함된다. [캔버스](../src/chart/canvas.ts)는 문서의 테마를 읽고 사용자가 개별 차트에 지정한 배경과 상승·하락 색상을 우선 적용한다. 화면 밀도를 바꿔도 차트 좌표나 반응형 분기점은 고정된다.

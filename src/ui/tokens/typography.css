@@ -27,4 +27,11 @@
   --tracking-title: -0.3px;
   --tracking-price: -0.6px;
   --tracking-brand: -0.7px;
+
+  --chart-axis-font: var(--font-xs) var(--font-numeric);
+  --chart-mark-font: var(--weight-bold) var(--font-xs) sans-serif;
+  --chart-title-font: var(--weight-bold) var(--font-lg) sans-serif;
+  --chart-detail-font: var(--font-sm) sans-serif;
+  --report-title-font: var(--weight-bold) var(--font-title) sans-serif;
+  --report-legend-font: var(--font-md) sans-serif;
 }

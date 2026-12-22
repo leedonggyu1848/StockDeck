@@ -1,7 +1,6 @@
-import { reportColor as color } from '../ui/tokens/series.ts'
+import { reportColor as color, reportTypography } from '../ui/tokens/series.ts'
 import { useRef, useState } from 'react'
-import { download } from '../chart/export.ts'
-import { Slider, Button, IconButton } from '@/ui'
+import { Slider, Button, IconButton, download } from '@/ui'
 import type { Plot } from './protocol.ts'
 import { png } from './export.ts'
 
@@ -45,7 +44,13 @@ function Pie({ plot, index, select }: { plot: Plot; index: number; select: (i: n
           )
         )
       })}
-      <text x={250} y={103} textAnchor="middle" fontSize={25} fontWeight="bold">
+      <text
+        x={250}
+        y={103}
+        textAnchor="middle"
+        fontSize={reportTypography.pieValue}
+        fontWeight={reportTypography.weight}
+      >
         {((100 * (data[index] ?? 0)) / sum).toFixed(1)}%
       </text>
       <text x={250} y={126} textAnchor="middle">
@@ -73,7 +78,8 @@ function Axis({ plot, index }: { plot: Plot; index: number }) {
     left + (bar || labels.length === 1 ? (i + 0.5) * slot : (i * width) / (labels.length - 1))
   const y = (n: number) => 14 + (height * (max - n)) / (max - min)
   const short = labels.map((label) => (label.length <= 9 ? label : label.slice(0, 8) + '…'))
-  const fits = labels.length <= 6 && short.every((label) => label.length * 14 + 8 <= slot)
+  const fits =
+    labels.length <= 6 && short.every((label) => label.length * reportTypography.axis + 8 <= slot)
   const ticks = fits
     ? labels.map((_, i) => i)
     : [...new Set([0, Math.floor((labels.length - 1) / 2), labels.length - 1])]
@@ -201,8 +207,8 @@ export function PlotView({ plot, showTable }: { plot: Plot; showTable: () => voi
         role="img"
         aria-label={plot.title}
         fill="currentColor"
-        fontFamily="sans-serif"
-        fontSize={14}
+        fontFamily={reportTypography.family}
+        fontSize={reportTypography.axis}
         onPointerMove={(e) => {
           if (pie) return
           const box = e.currentTarget.getBoundingClientRect()

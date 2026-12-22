@@ -1,3 +1,4 @@
+import { chartTint } from '../../ui/tokens/chart.ts'
 import { badge, clip, type Pen, type Palette } from '../canvas.ts'
 import type { Geometry } from '../geometry.ts'
 import type { Drawing } from './model.ts'
@@ -11,7 +12,7 @@ export function drawShape(c: Pen, g: Geometry, d: Drawing, selected: boolean, p:
   c.globalAlpha = d.opacity
   c.lineWidth = d.width + (selected ? 0.6 : 0)
   c.strokeStyle = d.color
-  c.fillStyle = d.color + '24'
+  c.fillStyle = chartTint(d.color, 'drawing')
   c.setLineDash(d.dash === 'dot' ? [1, 4] : d.dash === 'dash' ? [7, 4] : [])
   const toneColor = (tone?: string) =>
     tone === 'good' ? p.target : tone === 'bad' ? p.stop : d.color
@@ -21,7 +22,7 @@ export function drawShape(c: Pen, g: Geometry, d: Drawing, selected: boolean, p:
       case 'box': {
         const { a, b, tone } = shape
         const color = toneColor(tone)
-        c.fillStyle = color + (tone ? '46' : '1f')
+        c.fillStyle = chartTint(color, tone ? 'position' : 'box')
         c.fillRect(a.x, a.y, b.x - a.x, b.y - a.y)
         c.strokeStyle = color
         c.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y)

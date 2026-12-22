@@ -48,10 +48,10 @@ export async function png(svg: SVGSVGElement, plot: Plot, colors: string[]) {
     ctx.fillStyle = theme.getPropertyValue('--panel')
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     ctx.fillStyle = theme.color
-    ctx.font = 'bold 16px sans-serif'
+    ctx.font = theme.getPropertyValue('--report-title-font').trim()
     ctx.fillText(plot.title + (plot.unit ? ' · ' + plot.unit : ''), 20, 26, 500)
     ctx.drawImage(image, 20, 40, 500, 210)
-    ctx.font = '13px sans-serif'
+    ctx.font = theme.getPropertyValue('--report-legend-font').trim()
     labels.forEach((name, i) => {
       const x = 20 + (i % 2) * 250,
         y = 270 + Math.floor(i / 2) * 22

@@ -46,3 +46,24 @@ export const eventColors = {
   매도: '#437de5',
   노트: '#d49846',
 } as const
+
+// 기존 차트의 8비트 알파 값을 유지한다. 테마 색은 #RGB나 CSS 색상 함수일 수도 있다.
+const alpha = {
+  areaTop: '65',
+  areaBottom: '05',
+  lastPrice: 'ad',
+  range: '35',
+  studyBand: '12',
+  studyLevel: '88',
+  rule: '2c',
+  drawing: '24',
+  position: '46',
+  box: '1f',
+} as const
+
+export function chartTint(color: string, layer: keyof typeof alpha) {
+  const hex = alpha[layer]
+  if (/^#[a-f\d]{6}$/i.test(color)) return color + hex
+  const percent = (Number.parseInt(hex, 16) / 255) * 100
+  return 'color-mix(in srgb, ' + color + ' ' + percent + '%, transparent)'
+}

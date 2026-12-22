@@ -20,3 +20,11 @@ export const indicatorColors = [
   '#db6288',
   '#588de4',
 ] as const
+
+// 화면과 내보내기에서 같은 SVG 좌표계(500 × 210)를 사용한다.
+export const reportTypography = {
+  family: 'sans-serif',
+  axis: 14,
+  pieValue: 25,
+  weight: 'bold',
+} as const

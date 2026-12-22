@@ -34,8 +34,10 @@ export function palette(display: Display = standard) {
     target: get('target'),
     stop: get('stop'),
     onSolid: get('on-solid'),
-    axisFont: get('font-xs') + ' ' + get('font-numeric'),
-    markFont: 'bold ' + get('font-xs') + ' sans-serif',
+    axisFont: get('chart-axis-font'),
+    markFont: get('chart-mark-font'),
+    titleFont: get('chart-title-font'),
+    detailFont: get('chart-detail-font'),
   }
 }
 export type Palette = ReturnType<typeof palette>

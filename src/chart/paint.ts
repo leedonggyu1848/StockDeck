@@ -1,3 +1,4 @@
+import { chartTint } from '../ui/tokens/chart.ts'
 import { paintMarks } from './analysis/rules.ts'
 import { clock, day } from '../market/format.ts'
 import { dayMs, isIntraday, type Interval } from '../market/series.ts'
@@ -64,8 +65,8 @@ function prices(c: Pen, g: Geometry, p: Palette) {
   const type = g.display.type
   if (type === '선' || type === '영역') {
     const shade = c.createLinearGradient(0, g.priceTop, 0, g.priceBottom)
-    shade.addColorStop(0, p.blue + '65')
-    shade.addColorStop(1, p.blue + '05')
+    shade.addColorStop(0, chartTint(p.blue, 'areaTop'))
+    shade.addColorStop(1, chartTint(p.blue, 'areaBottom'))
     c.strokeStyle = p.blue
     c.lineWidth = 1.8
     c.beginPath()
@@ -117,7 +118,7 @@ function prices(c: Pen, g: Geometry, p: Palette) {
   const y = g.y(latest.close)
   if (g.display.lastPrice) {
     c.setLineDash([3, 4])
-    line(c, color + 'ad', 0, y, g.plotWidth, y)
+    line(c, chartTint(color, 'lastPrice'), 0, y, g.plotWidth, y)
   }
   c.restore()
   if (g.display.axis && g.display.lastPrice && y > 8 && y < g.priceBottom - 8)

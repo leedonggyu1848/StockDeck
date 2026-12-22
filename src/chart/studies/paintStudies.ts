@@ -1,3 +1,4 @@
+import { chartTint } from '../../ui/tokens/chart.ts'
 import { eok, volume } from '../../market/format.ts'
 import { line, path, trace, clip, type Pen, type Palette } from '../canvas.ts'
 import type { Geometry } from '../geometry.ts'
@@ -124,11 +125,12 @@ export function paintBands(c: Pen, g: Geometry, p: Palette) {
         const levels = study.def.levels.filter((n) => n >= low && n <= high)
         if (levels.length === 2) {
           const [a = 0, b = 1] = levels
-          c.fillStyle = study.color + '12'
+          c.fillStyle = chartTint(study.color, 'studyBand')
           c.fillRect(0, project(b), g.plotWidth, project(a) - project(b))
         }
         c.setLineDash([3, 4])
-        for (const n of levels) line(c, study.color + '88', 0, project(n), g.plotWidth, project(n))
+        for (const n of levels)
+          line(c, chartTint(study.color, 'studyLevel'), 0, project(n), g.plotWidth, project(n))
         c.setLineDash([])
         if (!levels.length && low < 0 && high > 0)
           line(c, p.border, 0, project(0), g.plotWidth, project(0))

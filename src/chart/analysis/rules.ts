@@ -1,4 +1,4 @@
-import { ruleColors } from '../../ui/tokens/chart.ts'
+import { chartTint, ruleColors } from '../../ui/tokens/chart.ts'
 import type { Bar } from '../../market/series.ts'
 import { isRecord, oneOf } from '../../validation.ts'
 import type { Pen } from '../canvas.ts'
@@ -81,7 +81,7 @@ export function paintMarks(c: Pen, g: Geometry, background: boolean, font: strin
     for (const rule of g.signals?.get(index) ?? []) {
       if (background) {
         if (rule.style === '배경') {
-          c.fillStyle = rule.color + '2c'
+          c.fillStyle = chartTint(rule.color, 'rule')
           c.fillRect(x - g.step / 2, 0, g.step, g.priceBottom)
         }
         continue
