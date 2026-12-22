@@ -292,3 +292,24 @@
 .link-menu .menu-item {
   padding-block: var(--space-7);
 }
+.workspace-recovery {
+  height: 100dvh;
+  overflow: auto;
+  padding: var(--space-16);
+  display: grid;
+  place-items: safe center;
+}
+.workspace-recovery > * {
+  width: min(100%, 550px);
+  padding: var(--space-16);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.recovery-panel {
+  display: grid;
+  gap: var(--space-8);
+  border-block: 1px solid var(--line);
+  padding-block: var(--space-12);
+}

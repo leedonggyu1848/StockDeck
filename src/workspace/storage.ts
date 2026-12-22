@@ -10,7 +10,7 @@ import { initialWorkspace, type Panel, type Workspace } from './state.ts'
 
 export const storageKey = localKey('workspace.v1')
 
-function restorePanel(value: unknown): Panel | null {
+export function restorePanel(value: unknown): Panel | null {
   if (!isRecord(value)) return null
   const stock = findListing(value.stock)
   if (!stock) return null
@@ -93,12 +93,18 @@ export function deserialize(source: string): Workspace | null {
   }
 }
 
-export function loadWorkspace() {
+export type Startup = { state: Workspace; blocked: boolean; damaged?: string }
+
+export function loadWorkspace(): Startup {
+  let raw: string | null
   try {
-    const raw = localStorage.getItem(storageKey)
-    if (raw) return deserialize(raw) ?? initialWorkspace()
+    raw = localStorage.getItem(storageKey)
   } catch {
-    // Storage access may be disabled. Continue in memory.
+    return { state: initialWorkspace(), blocked: true }
   }
-  return initialWorkspace()
+  if (raw === null) return { state: initialWorkspace(), blocked: false }
+  const state = deserialize(raw)
+  return state
+    ? { state, blocked: false }
+    : { state: initialWorkspace(), damaged: raw, blocked: true }
 }

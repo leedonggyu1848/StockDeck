@@ -10,12 +10,14 @@ import { Desk } from './workspace/Desk.tsx'
 import { AddButton, LayoutMenu } from './workspace/Menus.tsx'
 import { Commands } from './workspace/commands.tsx'
 import { reduceWorkspace, type Workspace } from './workspace/state.ts'
-import { loadWorkspace, serialize, storageKey } from './workspace/storage.ts'
+import { loadWorkspace, serialize, storageKey, type Startup } from './workspace/storage.ts'
+import { WorkspaceRecovery } from './workspace/WorkspaceRecovery.tsx'
 import './workspace/workspace.css'
 
-function useWorkspaceSave(state: Workspace) {
+function useWorkspaceSave(state: Workspace, blocked: boolean) {
   const [failed, setFailed] = useState(false)
   useEffect(() => {
+    if (blocked) return
     const save = () => {
       try {
         localStorage.setItem(storageKey, serialize(state))
@@ -35,13 +37,20 @@ function useWorkspaceSave(state: Workspace) {
       if (idle !== undefined) window.cancelIdleCallback(idle)
       window.removeEventListener('pagehide', save)
     }
-  }, [state])
-  return failed
+  }, [state, blocked])
+  return blocked || failed
 }
 
 export function App() {
-  const [state, dispatch] = useReducer(reduceWorkspace, undefined, loadWorkspace)
-  const failed = useWorkspaceSave(state)
+  const [startup, setStartup] = useState(loadWorkspace)
+  if (startup.damaged !== undefined)
+    return <WorkspaceRecovery source={startup.damaged} open={setStartup} />
+  return <WorkspaceView {...startup} />
+}
+
+function WorkspaceView({ state: initial, blocked }: Startup) {
+  const [state, dispatch] = useReducer(reduceWorkspace, initial)
+  const failed = useWorkspaceSave(state, blocked)
   const active = state.current ? state.panels[state.current] : undefined
   const dark = state.theme === 'dark'
   useInsertionEffect(() => {

@@ -154,3 +154,38 @@ test('작업공간 기본 프리셋 네 종류는 저장과 복원 후 그룹·�
     assert.equal(tabIds(state.layout).length, Object.keys(state.panels).length)
   }
 })
+
+test('부분 복구는 유효 탭과 초안, 테마, 배치를 보존하고 선택한 탭만 복원하거나 닫는다', async () => {
+  const { planRecovery } = await import('../src/workspace/recovery.ts')
+  const state = initialWorkspace()
+  state.theme = 'light'
+  state.panels['tab-chat'].draft = '비공개 초안'
+  state.current = 'tab-company'
+  state.links = {
+    members: { 'tab-chart': '빨강', 'tab-company': '빨강' },
+    groups: { 빨강: ['종목'] },
+  }
+  const raw = JSON.parse(serialize(state))
+  raw.panels['tab-company'].stock = '999999'
+  const text = JSON.stringify(raw)
+  assert.equal(deserialize(text), null)
+  const { invalid, recover } = planRecovery(text)
+  assert.equal(invalid.length, 1)
+  const [issue] = invalid
+  const replaced = recover({ [issue.id]: issue.replace(listings[1]) })
+  assert.equal(replaced.panels['tab-company'].stock, listings[1])
+  assert.deepEqual(replaced.layout, state.layout)
+  assert.deepEqual(replaced.links, state.links)
+  assert.equal(replaced.current, state.current)
+  for (const saved of [
+    replaced,
+    recover({}),
+    planRecovery(JSON.stringify({ ...raw, layout: {} })).recover({}),
+  ]) {
+    assert.equal(saved.theme, 'light')
+    assert.equal(saved.panels['tab-chat'].draft, '비공개 초안')
+    assert.deepEqual(deserialize(serialize(saved)), saved)
+  }
+  assert.deepEqual(tabIds(recover({}).layout), ['tab-chart', 'tab-chat'])
+  assert.deepEqual(planRecovery('broken').recover({}), initialWorkspace())
+})

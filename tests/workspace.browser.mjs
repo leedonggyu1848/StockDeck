@@ -304,6 +304,73 @@ test('영역 위아래와 좌우 가장자리에는 해당 방향의 창을 만�
   }
 })
 
+async function brokenWorkspace(t) {
+  const p = await openPage(t)
+  await p.waitForFunction((key) => !!localStorage.getItem(key), storageKey)
+  const state = await readState(p)
+  state.theme = 'light'
+  state.panels['tab-chat'].draft = '복구할 내용'
+  state.panels['tab-company'].stock = '999999'
+  const raw = JSON.stringify(state)
+  await p.addInitScript(
+    ([key, raw]) => {
+      if (!sessionStorage.getItem('seeded')) {
+        localStorage.setItem(key, raw)
+        sessionStorage.setItem('seeded', '1')
+      }
+    },
+    [storageKey, raw],
+  )
+  return { p, raw }
+}
+
+test('실패한 탭을 다시 지정해도 미전송 초안과 최초 원본을 계속 보관한다', async (t) => {
+  const { p, raw } = await brokenWorkspace(t)
+  const key = storageKey + '.recovery.1'
+  for (let i = 0; i < 2; i++) {
+    await p.reload()
+    await p.getByText(/별도로 보관/).waitFor()
+    assert.equal(await p.evaluate((key) => localStorage.getItem(key), key), raw)
+    assert.equal(
+      await p.evaluate((key) => localStorage.getItem(key), storageKey + '.recovery.2'),
+      null,
+    )
+    assert.equal(await p.evaluate((key) => localStorage.getItem(key), storageKey), raw)
+  }
+  const pending = p.waitForEvent('download')
+  await button(p, '원본 내보내기').click()
+  const { readFile } = await import('node:fs/promises')
+  assert.equal(await readFile(await (await pending).path(), 'utf8'), raw)
+  await typeStock(p.getByRole('combobox', { name: '회사정보 복구 종목 검색' }), 'NAVER')
+  await button(p, '작업공간 열기').click()
+  await p.locator('.desk').waitFor()
+  await p.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+  const saved = await readState(p)
+  assert.equal(saved.panels['tab-company'].stock, '035420')
+  assert.equal(saved.panels['tab-chat'].draft, '복구할 내용')
+  assert.equal(saved.theme, 'light')
+  await p.reload()
+  await p.locator('.desk').waitFor()
+  assert.equal(await p.evaluate((key) => localStorage.getItem(key), key), raw)
+})
+
+test('복구 사본 저장이 거부되면 pagehide에서도 초기 원본을 덮지 않는다', async (t) => {
+  const { p, raw } = await brokenWorkspace(t)
+  await p.addInitScript(() => {
+    const save = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key.includes('.recovery.')) throw new DOMException('Full', 'QuotaExceededError')
+      save.call(this, key, value)
+    }
+  })
+  await p.reload()
+  await button(p, '이 탭 닫기').click()
+  await button(p, '저장 없이 열기').click()
+  await p.getByText('저장 불가 · 현재 창에서만 유지').waitFor()
+  await p.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+  assert.equal(await p.evaluate((key) => localStorage.getItem(key), storageKey), raw)
+})
+
 test('브라우저가 저장소를 차단해도 탭과 종목 검색을 쓸 수 있다', async (t) => {
   const p = await openPage(t)
   await p.addInitScript(() => {

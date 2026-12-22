@@ -14,7 +14,7 @@ export function Mark({ stock }: { stock: Listing }) {
   )
 }
 
-type Props = { stock: Listing; onSelect: (stock: Listing) => void; label: string }
+type Props = { stock: Listing | null; onSelect: (stock: Listing) => void; label: string }
 export function StockSearch({ stock, onSelect, label }: Props) {
   const ref = useRef<HTMLInputElement>(null)
   const shell = useRef<HTMLLabelElement>(null)
@@ -52,7 +52,7 @@ export function StockSearch({ stock, onSelect, label }: Props) {
         aria-controls={open ? id : undefined}
         aria-autocomplete="list"
         aria-activedescendant={open && results[index] ? id + index : undefined}
-        value={open ? query : stock.name}
+        value={open ? query : (stock?.name ?? '')}
         placeholder="종목명 또는 코드"
         autoComplete="off"
         spellCheck={false}
@@ -75,7 +75,7 @@ export function StockSearch({ stock, onSelect, label }: Props) {
           } else if (e.key === 'Escape') ref.current?.blur()
         }}
       />
-      {!open && <span>{stock.code}</span>}
+      {!open && stock && <span>{stock.code}</span>}
       {open && (
         <Floating id={id + '-popup'} anchor={shell} close={close} className="search-results">
           <div className="menu-label">
