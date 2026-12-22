@@ -65,7 +65,8 @@ export async function postgres(test = false) {
     for (let i = 0; i < 120; i++) {
       try {
         docker('exec', name, 'pg_isready', '-h', '127.0.0.1', '-U', 'stockdeck')
-        if (socket) return { url: 'host=' + socket + ' user=stockdeck dbname=stockdeck', close }
+        if (socket)
+          return { socket, url: 'host=' + socket + ' user=stockdeck dbname=stockdeck', close }
         const port = docker('port', name, '5432/tcp').split(':').at(-1)
         const url = 'postgresql://stockdeck:' + password + '@127.0.0.1:' + port + '/stockdeck'
         if (!test) writeFileSync('data/postgres.url', url, { mode: 0o600 })

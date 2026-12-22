@@ -14,7 +14,8 @@
     "test": "node --test tests/*.test.mjs",
     "test:ui": "npm run build && node --test tests/*.browser.mjs",
     "test:rust": "node scripts/test-rust.mjs",
-    "ai": "node scripts/ai/start.mjs"
+    "ai": "node scripts/ai/start.mjs",
+    "test:ai:docker": "docker build -t stockdeck-app:ai-verify . && node --test tests/ai.docker.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",
