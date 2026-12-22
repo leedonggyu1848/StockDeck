@@ -11,11 +11,20 @@ import {
   type Listing,
 } from '../market/catalog.ts'
 import { reports } from '../market/company.ts'
-import { currentPeriod, getBars, hasToss, recentFilingStart, resources } from '../market/data.ts'
+import {
+  currentPeriod,
+  getBars,
+  hasToss,
+  recentFilingStart,
+  resources,
+  today,
+} from '../market/data.ts'
 import { listedChange, marketOverview, rankingKeys } from '../market/rankings.ts'
 import { dailyHistory, quarterReports } from '../market/history.ts'
 import { isRecord, oneOf } from '../validation.ts'
 import { sampleEnd } from '../market/mock.ts'
+import { dayMs, tradingDay } from '../market/series.ts'
+import { earningsComparison, flowTotals } from './businessMetrics.ts'
 import { groups, type TabId } from '../workspace/layout.ts'
 import type { Workspace } from '../workspace/state.ts'
 import { candleData, chartSummary, parseStamp, readResource, stamp } from './chartData.ts'
@@ -217,6 +226,26 @@ function dated<T extends { time: number }>(cached: Cached<T[]>, q: Query) {
   return { updated: cached.updated, warning: cached.warning, rows: rows(cached.data, q) }
 }
 
+// Use the most recent disclosure for each fiscal period, even when a
+// correction to an older report was filed more recently.
+function earningsData<
+  T extends {
+    time: number
+    year: number
+    quarter?: number
+    sales: number | null
+    profit: number | null
+    margin: number | null
+  },
+>(items: T[], q: Query) {
+  const ordered = rows(items, { ...q, count: null }, items.length)
+    .sort((a, b) => b.year - a.year || (b.quarter ?? 0) - (a.quarter ?? 0))
+    .filter(
+      (row, i, list) => row.year !== list[i - 1]?.year || row.quarter !== list[i - 1]?.quarter,
+    )
+  return { rows: ordered.slice(0, Math.min(q.count ?? 12, 12)), yoy: earningsComparison(ordered) }
+}
+
 async function lookup(
   s: Listing,
   chart: ChartState | undefined,
@@ -260,38 +289,52 @@ async function lookup(
       const data = await readResource(year === null ? source.filings : source.archive(year), signal)
       return { source: 'OpenDART', range: year ?? '최근 1년', ...dated(data, q) }
     }
-    case 'flows':
-      if (sample)
+    case 'flows': {
+      if (sample) {
+        const values = rows(dailyHistory(s), { ...q, count: q.count ?? 5 }, 20)
         return {
           source: '예시 데이터',
           unit: '순매수 억 원',
-          rows: rows(dailyHistory(s), { ...q, count: q.count ?? 5 }, 20),
-        }
-      if (!hasToss) throw Error('토스증권 수급 자료가 없어요.')
-      {
-        const data = await readResource(source.recentFlows, signal)
-        return {
-          source: '토스증권',
-          range: '최근 45일',
-          unit: '순매수 주',
-          warnings: data.warnings,
-          rows: rows(data.records, q, 20),
+          rows: values,
+          totals: flowTotals(values),
         }
       }
+      if (!hasToss) throw Error('토스증권 수급 자료가 없어요.')
+      const end = q.until ? Math.min(today, tradingDay(parseStamp(q.until))) : today
+      const data = await readResource(
+        end === today ? source.recentFlows : source.flowSource(end - 45 * dayMs, '', end),
+        signal,
+      )
+      const values = rows(data.records, q, 20)
+      return {
+        source: '토스증권',
+        range: stamp(end - 45 * dayMs) + ' ~ ' + stamp(end),
+        unit: '순매수 주',
+        warnings: data.warnings,
+        rows: values,
+        totals: flowTotals(values),
+      }
+    }
     case 'financials':
     case 'quarters': {
-      const data = sample
-        ? {
-            rows: rows(
-              quarterReports(s).filter((r) => q.kind === 'quarters' || r.quarter === 4),
-              q,
-            ),
-          }
-        : q.kind === 'financials'
-          ? dated(await readResource(source.financials, signal), q)
-          : dated(await readResource(source.quarters, signal), q)
+      const quarterly = q.kind === 'quarters'
+      const cached = sample
+        ? null
+        : quarterly
+          ? await readResource(source.quarters, signal)
+          : await readResource(source.financials, signal)
+      const data = cached
+        ? earningsData([...cached.data], q)
+        : earningsData(
+            quarterReports(s)
+              .filter((r) => quarterly || r.quarter === 4)
+              .map(({ quarter, ...rest }) => (quarterly ? { ...rest, quarter } : rest)),
+            q,
+          )
       return {
         source: sample ? '예시 데이터' : 'OpenDART',
+        updated: cached?.updated,
+        warning: cached?.warning,
         unit: '매출·이익·자산 억원, 주당 원, 이익률·ROE %, date=공개일',
         ...data,
       }

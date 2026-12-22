@@ -1,3 +1,6 @@
+import { benchmark, alignCloses, type Benchmark } from '../chart/analysis/compare.ts'
+import { isSector, sectorLine } from '../market/sectors.ts'
+import { indicatorData, priceLevels, priceMetrics } from './chartMetrics.ts'
 import { viewport } from '../chart/geometry.ts'
 import { calculate } from '../chart/indicators.ts'
 import { chartState, defaultStudy, type ChartState } from '../chart/model.ts'
@@ -6,9 +9,23 @@ import { definition } from '../chart/studies/registry.ts'
 import { backtest, strategies } from '../chart/analysis/backtest.ts'
 import { statistics } from '../chart/analysis/stats.ts'
 import type { Listing } from '../market/catalog.ts'
-import { hasToss, priceSource, resources, sourceLabel, type Resource } from '../market/data.ts'
+import {
+  benchmarks,
+  hasToss,
+  priceSource,
+  resources,
+  sourceLabel,
+  type Resource,
+} from '../market/data.ts'
 import { marketBars, heikinAshi } from '../market/history.ts'
-import { barEnd, isIntraday, kstOffset, type Bar, type Interval } from '../market/series.ts'
+import {
+  barEnd,
+  isIntraday,
+  kstOffset,
+  usesToss,
+  type Bar,
+  type Interval,
+} from '../market/series.ts'
 import { sampleIndices } from '../ui/sampling.ts'
 import type { Query } from './protocol.ts'
 
@@ -96,6 +113,44 @@ function performance(bars: readonly Bar[], start: number) {
   })
 }
 
+// A missing benchmark must not discard the requested price history. Align by
+// trading date and only compare daily closes (partial group bars can differ).
+async function references(chart: ChartState, bars: readonly Bar[], signal: AbortSignal) {
+  const { stock, interval, display, compare } = chart
+  if (interval !== '일') return []
+  if (!stock.quote) {
+    const source = { stock, interval, adjusted: display.adjusted, ha: false }
+    return [stock.market, 'sector'].map((code) => {
+      const line = benchmark(code, source)
+      return { ...line, name: '예시 ' + line.name + ' 동일가중' }
+    })
+  }
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(3000)])
+  const sector = compare.codes.find(isSector)
+  const codes = sector ? [stock.market, sector] : [stock.market]
+  async function read(code: string): Promise<Benchmark> {
+    if (isSector(code)) {
+      const data = await readResource(sectorLine(code), deadline)
+      return {
+        code,
+        name: data.name + ' 동일가중',
+        closes: alignCloses(bars, data.points, interval),
+      }
+    }
+    const points = hasToss
+      ? (await readResource(priceSource(code, interval, display), deadline)).get(interval)
+      : (await readResource(benchmarks, deadline))[code]
+    return {
+      code,
+      name: code + (hasToss ? ' 지수' : ' 동일가중'),
+      closes: alignCloses(bars, points ?? [], interval),
+    }
+  }
+  const results = await Promise.allSettled(codes.map(read))
+  signal.throwIfAborted()
+  return results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
+}
+
 export async function candleData(
   stock: Listing,
   shown: ChartState | undefined,
@@ -127,13 +182,20 @@ export async function candleData(
   const displayStats = synthetic ? statistics(bars) : stats
   const data = {
     ...chartSummary(target),
+    venue: !stock.quote
+      ? '예시 데이터'
+      : usesToss(interval, target.display)
+        ? '토스증권 통합'
+        : 'KRX',
     count: bars.length,
     from: stamp(bars[0]!.time, interval),
     to: stamp(bars.at(-1)!.time, interval),
     through: stamp(barEnd(bars.at(-1)!), interval),
     basis:
       'KRW, 주, KST. profit은 첫 시가 대비 마지막 종가 %, mdd는 최대 낙폭 %, volume은 평균 거래량.' +
-      (synthetic ? ' stats·백테스트는 기초 시세, rows·지표·displayStats는 하이킨 아시.' : ''),
+      (synthetic
+        ? ' stats·metrics·백테스트는 기초 시세, rows·지표·displayStats·지지와 저항·매물대는 하이킨 아시.'
+        : ''),
     stats,
   }
   if (query.kind === 'backtest')
@@ -146,26 +208,30 @@ export async function candleData(
   for (const key of ['ma', 'rsi', 'macd'] as const)
     if (!studies.some((s) => s.key === key)) studies.push(defaultStudy(definition(key)))
   const kinds = requiredFlowKinds(chart.studies, { live: !!stock.quote, hasToss })
-  const indicators = calculate(
-    all.slice(0, end),
+  const date = (time: number) => stamp(time, interval)
+  const history = underlying.slice(0, end)
+  const shownHistory = synthetic ? all.slice(0, end) : history
+  const comparisons = await references(target, history, signal)
+  const values = calculate(
+    shownHistory,
     studies,
     stock,
     interval,
-    undefined,
+    comparisons.find((c) => c.code === stock.market),
     kinds ? resources(stock.code).chartFlows(all, interval, kinds).read().data?.records : undefined,
-  ).map(({ key, periods, lines, def }) => ({
-    key,
-    periods,
-    unit: def.unit,
-    values: lines.map((line) => line.at(-1) ?? null),
-  }))
+  )
+  const indicators = indicatorData(values, shownHistory, date)
+  const metrics = priceMetrics(history, comparisons, date)
+  const bins = studies.find((s) => s.key === 'profile')?.periods[0] ?? 24
+  const { indices: anchors, pivots, volumeProfile } = priceLevels(bars, date, bins)
   // Bound token use, but always include the period's actual high/low anchors for drawing.
   const indices = new Set(
     sampleIndices(
       bars.map((b) => b.close),
-      30,
+      bars.length <= 64 ? 32 : 30 - Math.ceil(anchors.length / 2),
     ),
   )
+  for (const index of anchors) indices.add(index)
   indices.add(bars.findIndex((b) => b.high === displayStats?.high))
   indices.add(bars.findIndex((b) => b.low === displayStats?.low))
   const rows = [...indices]
@@ -178,6 +244,13 @@ export async function candleData(
     ...data,
     ...(synthetic && { displayStats }),
     indicators,
+    metrics,
+    ...(interval === '일' &&
+      !comparisons.some((c) => c.code === stock.market && c.closes[history.length - 1] != null) && {
+        warning: '해당 기준일의 시장 비교 자료 없음',
+      }),
+    pivots,
+    volumeProfile,
     compare: chart.compare.codes,
     drawings: chart.drawings
       .filter(
