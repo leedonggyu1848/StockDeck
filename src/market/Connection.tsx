@@ -4,7 +4,7 @@ import { api, message, type Catalog, type Status } from './api.ts'
 import { installCatalog } from './catalog.ts'
 import { useResource } from './useData.ts'
 import { tradingDay, minuteMs } from './series.ts'
-import { currentPeriod, setPeriod, calendar, hasToss, today } from './data.ts'
+import { currentPeriod, initializeMarket, calendar, hasToss, today } from './data.ts'
 import { day, clock } from './format.ts'
 import './connection.css'
 
@@ -31,7 +31,7 @@ export function Connection({ children }: { children: ReactNode }) {
           return
         }
         installCatalog(listings, archive)
-        setPeriod({ oldest, latest }, status.tossConfigured)
+        initializeMarket({ period: { oldest, latest }, hasToss: status.tossConfigured })
         setReady(true)
       } catch (e) {
         if (!controller.signal.aborted) fail(message(e))

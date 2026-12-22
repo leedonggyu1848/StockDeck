@@ -153,13 +153,13 @@ test('시장 순위는 해당 시장의 최신 종목만 정렬하며 없는 데
 })
 
 test('자료 기준일은 화면과 최신 저장일을 구분하고 원본 오류와 인증 정보를 전달하지 않는다', async (t) => {
-  const { setPeriod } = await import('../src/market/data.ts')
+  const { initializeMarket } = await import('../src/market/data.ts')
   const demo = await project(initialWorkspace(), samsung).query(q('status'), signal)
   assert.equal(demo.mode, 'demo')
   assert.equal(demo.latest, '2026-11-30')
   const oldest = Date.UTC(2025, 0, 1)
   const latest = Date.UTC(2026, 11, 18)
-  setPeriod({ oldest, latest })
+  initializeMarket({ period: { oldest, latest }, hasToss: false })
   t.mock.method(globalThis, 'fetch', async (url) => {
     assert.equal(url, '/api/v1/status')
     return Response.json({

@@ -8,7 +8,7 @@ import { studyTemplates } from '../src/chart/studies/templates.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installCatalog, findListing } from '../src/market/catalog.ts'
-import { setPeriod } from '../src/market/data.ts'
+import { initializeMarket } from '../src/market/data.ts'
 import { project } from '../src/chat/project.ts'
 import { configureChart, openChart } from '../src/chat/chartActions.ts'
 import { initialWorkspace } from '../src/workspace/state.ts'
@@ -31,7 +31,7 @@ test('연결별 AI 지표 목록과 차트 실행이 같은 제한을 적용한�
   const stock = findListing(code)
   const signal = new AbortController().signal
   for (const hasToss of [false, true]) {
-    setPeriod({ oldest: 0, latest: 86400000 }, hasToss)
+    initializeMarket({ period: { oldest: 0, latest: 86400000 }, hasToss })
     const { query } = project(initialWorkspace(), stock)
     const rows = await query({ kind: 'studies', subject: '' }, signal)
     const expected = {

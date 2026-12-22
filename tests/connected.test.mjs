@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { installCatalog, searchStocks, findListing } from '../src/market/catalog.ts'
-import { getBars, sessionRefreshTime, resource, resources, setPeriod } from '../src/market/data.ts'
+import {
+  getBars,
+  sessionRefreshTime,
+  resource,
+  resources,
+  initializeMarket,
+} from '../src/market/data.ts'
 import { dayMs } from '../src/market/series.ts'
 import { marketBars, alignHistory, annualHistory, actions } from '../src/market/history.ts'
 import { eventsFor } from '../src/chart/events/events.ts'
@@ -31,7 +37,7 @@ test('실제 종목 검색과 일·주봉이 원주가를 공유하고 예시 �
   assert.equal(searchStocks('0001a0')[0].name, '테스트우')
   assert.deepEqual(marketBars(stock, '일'), [])
   assert.equal(findListing('005930'), undefined)
-  setPeriod({ oldest: start, latest: start + dayMs })
+  initializeMarket({ period: { oldest: start, latest: start + dayMs }, hasToss: false })
   const bars = [
     {
       time: start,
@@ -135,15 +141,15 @@ test('토스 연결 뒤 새 차트와 이전 기본 차트는 수정주가로 �
   const quote = { code: '000777', name: '테스트', market: 'KOSPI', time: dayMs }
   installCatalog([quote])
   const stock = findListing(quote.code)
-  setPeriod(range, false)
-  t.after(() => setPeriod(range, false))
+  initializeMarket({ period: range, hasToss: false })
+  t.after(() => initializeMarket({ period: range, hasToss: false }))
   const legacy = initialWorkspace()
   const chart = legacy.panels['tab-chart']
   assert.equal(chart.display.adjusted, false)
   chart.count = 60
   chart.display.type = '영역'
   const saved = serialize(legacy)
-  setPeriod(range, true)
+  initializeMarket({ period: range, hasToss: true })
   assert.equal(chartState(stock).display.adjusted, true)
   assert.equal(defaultDisplay(stock).adjusted, true)
   const restored = deserialize(saved).panels['tab-chart']
@@ -173,11 +179,11 @@ test('토스 연결 뒤 새 차트와 이전 기본 차트는 수정주가로 �
   source.load()
   await new Promise((resolve) => setImmediate(resolve))
   assert.equal(marketBars(stock, '일').at(-1).close, 100)
-  setPeriod(range, false)
+  initializeMarket({ period: range, hasToss: false })
   const disconnected = restoreChart({ ...restored, interval: '5분' }, stock)
   assert.equal(disconnected.interval, '일')
   assert.equal(sourceLabel(disconnected.interval, disconnected.display), 'KRX 원주가')
-  setPeriod(range, true)
+  initializeMarket({ period: range, hasToss: true })
   assert.equal(restoreChart(disconnected, stock).display.adjusted, true)
 })
 
@@ -222,7 +228,7 @@ test('통합시세 분봉은 한국 장전부터 같은 날로 묶고 조회 구
   assert.equal(bucket(before, '일'), bucket(start, '일'))
   assert.equal(bucket(before, '주'), bucket(start, '주'))
   const dates = { oldest: start, latest: start + 7 * dayMs }
-  setPeriod({ oldest: start, latest: start }, true)
+  initializeMarket({ period: { oldest: start, latest: start }, hasToss: true })
   const calls = []
   t.mock.method(globalThis, 'fetch', async (path) => {
     const url = new URL(path, 'http://localhost')
@@ -251,7 +257,7 @@ test('통합시세 분봉은 한국 장전부터 같은 날로 묶고 조회 구
   assert.equal(source.read().data.get('1분').length, 6)
   assert.equal(source.read().data.get('5분')[0].volume, 100)
   assert.equal(source.read().data.get('1시간')[0].time, before)
-  setPeriod(dates, false)
+  initializeMarket({ period: dates, hasToss: false })
 })
 
 test('일별 투자자 수급은 주 단위로 누적하고 미공개 잔고를 0이나 전날 값으로 채우지 않는다', async () => {
@@ -392,7 +398,7 @@ test('최근 1년을 벗어난 공시만 한국 날짜에 맞춰 연도별로 �
 test('통합 일·주·월봉은 KRX 기간과 관계없이 전체 이력을 공유하고 오늘만 갱신한다', async (t) => {
   const { priceSource, seriesPeriod, today, recentMinutes } = await import('../src/market/data.ts')
   const krx = { oldest: today - 30 * dayMs, latest: today - dayMs }
-  setPeriod(krx, true)
+  initializeMarket({ period: krx, hasToss: true })
   assert.deepEqual(seriesPeriod('일', false), krx)
   assert.deepEqual(seriesPeriod('1시간', true), recentMinutes)
   const raw = { adjusted: false, unified: true }
@@ -425,4 +431,18 @@ test('통합 일·주·월봉은 KRX 기간과 관계없이 전체 이력을 공
   for (const interval of ['일', '주', '월']) {
     assert.equal(source.read().data.get(interval).length, count)
   }
+})
+
+test('초기화한 시장 범위와 토스 연결에 따라 종목별 수급 캐시를 공유한다', (t) => {
+  const period = { oldest: 100 * dayMs, latest: 200 * dayMs }
+  initializeMarket({ period, hasToss: false })
+  t.after(() => initializeMarket({ period, hasToss: false }))
+  const stock = resources('000991')
+  assert.equal(stock.flowSource(0, 'credit'), stock.flows)
+  initializeMarket({ period, hasToss: true })
+  assert.equal(stock.flowSource(), stock.flows)
+  assert.equal(stock.flowSource(0, 'credit'), stock.flowSource(0, 'credit'))
+  assert.notEqual(stock.flowSource(0, 'credit'), stock.flowSource(0, 'lending'))
+  assert.notEqual(stock.flowSource(0, 'credit'), stock.flowSource(undefined, 'credit'))
+  assert.notEqual(stock.flowSource(0, 'credit'), resources('000992').flowSource(0, 'credit'))
 })

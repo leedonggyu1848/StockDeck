@@ -2,7 +2,7 @@ import { usePublishDate } from '../market/chartDate.ts'
 import { useResource } from '../market/useData.ts'
 import { isIntraday } from '../market/series.ts'
 import { requiredFlowKinds } from './studies/availability.ts'
-import { resources, flowSource, hasToss } from '../market/data.ts'
+import { resources, hasToss } from '../market/data.ts'
 import type { Color } from '../workspace/links.ts'
 import { useLinkedCursor } from './useLinkedCursor.ts'
 import { highlights } from './analysis/rules.ts'
@@ -74,15 +74,12 @@ export function ChartPlot({
   const size = useSize(container)
   const { offset, count, interval, studies } = state
   const { basePrice, lines: comparisons, reference } = comparison
-  const financials = resources(state.stock.code).financials.read().data
+  const stockData = resources(state.stock.code)
+  const financials = stockData.financials.read().data
   const kinds = requiredFlowKinds(studies, { live: !!state.stock.quote, hasToss })
   const requiresFlows = !!kinds
   const trends = useResource(
-    flowSource(
-      state.stock.code,
-      isIntraday(interval) ? state.minutePeriod?.oldest : undefined,
-      kinds,
-    ),
+    stockData.flowSource(isIntraday(interval) ? state.minutePeriod?.oldest : undefined, kinds),
     requiresFlows,
   )
   const trendError = trends.error || trends.data?.warnings.join(' · ')

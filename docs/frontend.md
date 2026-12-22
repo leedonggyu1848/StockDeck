@@ -36,12 +36,15 @@
 
 ### 차트와 데이터
 
-- 지표는 `chart/studies/registry.ts`에 키, 분류, 매개변수, 초기값, 선 이름과 계산 함수를 등록한다. 지표별 계산은 `averages.ts`와 `technical.ts`에 둔다. 이력이 부족한 지점은 `null`로 둔다. 선·점·히스토그램 등 기존 표시 방식은 공용 렌더러를 사용한다. 새 표시 방식은 `paintStudies.ts`에 추가한다.
+- 종목과 조회 범위 변경은 `chart/transitions.ts`의 `changeSeries`, 표시 설정 변경은 `displayChange`를 사용한다. `market/series.ts`의 `resolvePriceBasis`가 주기별 실제 시세 기준을 정한다. 저장값을 만들 때는 `toPricingParams`를 사용한다.
+- 기업 지표의 선택과 저장은 `company/useIndicatorPreferences.ts`, 자료 조회는 `useIndicatorData.ts`, 비교와 실적 전환점 계산은 `indicatorAnalysis.ts`, 그래프는 `IndicatorCharts.tsx`가 담당한다.
+
+- 지표는 `chart/studies/registry.ts`에 키, 분류, 매개변수, 초기값, 선 이름과 계산 함수를 등록한다. 수급 조회가 필요한 지표에는 `flowKind`를 지정한다. 메뉴와 AI가 공유하는 사용 조건은 `chart/studies/availability.ts`에서 관리한다. 지표별 계산은 `averages.ts`와 `technical.ts`에 둔다. 이력이 부족한 지점은 `null`로 둔다. 선·점·히스토그램 등 기존 표시 방식은 공용 렌더러를 사용한다. 새 표시 방식은 `paintStudies.ts`에 추가한다.
 - 지표 종류는 `key`, 한 차트에 추가한 개별 지표는 `id`, 겹쳐 그릴 창은 `lane`으로 구별한다. 저장·복원 검사는 `studies/config.ts`에서 하고, 화면 크기에 따른 높이 계산은 `studies/lanes.ts`에서 한다.
 - 도형은 `chart/drawings/model.ts`에서 이름, 기준점 수, 저장 형식을 정의한다. `shapes.ts`에서 화면 좌표로 바꾼 선과 영역은 렌더링과 클릭 판정에 공용으로 사용한다. `usePlotPointer.ts`는 미완성 도형을 보관하며 편집이 끝난 뒤에만 기록을 남긴다.
 - 차트 문서의 새 필드는 이전에 저장된 값이 없을 때의 기본값을 정한다. `workspace/links.ts`는 사용자가 켠 항목만 같은 색 탭에 전달한다. 포인터 좌표는 별도 이벤트로 주고받고 저장하지 않는다.
 - 백테스트와 조건 강조는 `studies/formula.ts`의 수식 해석기를 공유한다. 실제 모드의 백테스트와 유사 패턴은 Rust에서 계산한다. 요청에 시세 출처, 수정 여부, 기간과 집계 봉의 개수·체크섬을 담아 화면과 같은 데이터로 계산하는지 검사한다. `analysis/useAnalysis.ts`는 입력이 바뀌거나 창이 닫히면 이전 요청을 취소하고 오래된 응답을 무시한다. 데모는 `analysis/backtest.ts`와 패턴 워커를 사용한다.
 - `market/series.ts`의 `Bar.time`은 분봉의 첫 거래 분 또는 첫 거래일 한국 시간 오전 9시를 Unix 밀리초로 기록한다. 5분·15분·1시간봉은 같은 1분 시계열에서 집계한다. 주·월봉에는 첫 시가, 최고가, 최저가, 마지막 종가와 합산 거래량·거래대금을 사용한다. `endTime`은 실제 마지막 거래일로 공시와 실적을 정렬할 때 쓴다. 수식과 주기 집계를 바꾸면 `tests/connected.browser.mjs`에서 Rust와 TypeScript 결과를 대조한다.
-- `market/Connection.tsx`가 거래일 범위와 종목을 설정한 뒤 작업공간을 복원한다. `market/data.ts`의 `priceSource`가 종목·지수, 기간, 분봉 여부와 수정 여부별로 조회 결과를 공유한다. 각 종목의 `resources`는 회사정보·재무·공시·수급을 공유한다. 분기와 과거 공시처럼 요청 수가 많은 자료는 해당 항목을 열 때 불러온다. `market/useData.ts`의 구독으로 로딩·오류·빈 결과를 구분한다. `market/mock.ts`의 예시 시세는 데모에서만 사용한다. 여백의 미래 시점은 `chart/timeline.ts`에만 존재한다. 통계와 매매에는 기초 봉을 사용한다.
+- `market/Connection.tsx`가 거래일 범위와 종목을 설정한 뒤 작업공간을 복원한다. `market/data.ts`는 화면에서 사용하는 공통 진입점이다. 시장 범위와 토스 연결은 `connectionState.ts`, 요청 상태는 `resource.ts`, 장중 갱신은 `session.ts`, 수급은 `flows.ts`가 관리한다. `priceSource.ts`의 `priceSource`가 종목·지수, 기간, 분봉 여부와 수정 여부별로 조회 결과를 공유한다. `stockResources.ts`의 `resources`는 종목별로 회사정보·재무·공시·수급을 공유한다. 분기와 과거 공시처럼 요청 수가 많은 자료는 해당 항목을 열 때 불러온다. `market/useData.ts`의 구독으로 로딩·오류·빈 결과를 구분한다. `market/mock.ts`의 예시 시세는 데모에서만 사용한다. 여백의 미래 시점은 `chart/timeline.ts`에만 존재한다. 통계와 매매에는 기초 봉을 사용한다.
 - `market/realtime.ts`가 보이는 창만 구독한다. `useSyncExternalStore`로 체결과 호가를 공유하고 마지막 구독이 사라지면 스트림을 정리한다. 이전 응답이 늦게 도착해도 더 최근의 체결을 덮지 않는다. 스트림과 분석용 캔들의 갱신 주기는 별도로 관리한다.
 - 시세 레이어는 데이터, 표시 범위, 테마, 크기가 변할 때 그린다. 커서와 편집 중인 선은 별도의 투명 캔버스에 그린다. 저장하는 좌표는 시각과 가격이므로 화면 비율이 달라져도 같은 캔들을 가리킨다.
