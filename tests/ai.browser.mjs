@@ -492,3 +492,86 @@ test('기본 모델의 추론 강도를 선택하고 호환되지 않는 모델�
   assert.equal(req.postDataJSON().effort, undefined)
   await chat(p).locator('.ai-answer').waitFor()
 })
+
+test('본문과 표의 수치를 조회 자료와 대조하고 불일치 시 자동 적용을 멈추며 보고서에서도 근거를 연다', async (t) => {
+  const p = await open(t)
+  const data = []
+  await p.route('**/api/v1/chat/query', (r) => {
+    data.push(r.request().postDataJSON().data)
+    return r.fulfill({ json: { ok: true } })
+  })
+  let prefetch = []
+  await p.route('**/api/v1/chat', (r) => {
+    prefetch = r.request().postDataJSON().prefetch
+    const events = [
+      ...prefetch.map((query, i) => ({
+        type: 'query',
+        query,
+        ref: i + 1,
+        id: String(i).repeat(64),
+        auto: true,
+      })),
+      { type: 'session', session: 'd'.repeat(64) },
+      {
+        type: 'answer',
+        answer: {
+          markdown:
+            '예시 데이터. 일봉 RSI(14)는 70.63입니다. [근거 1](/source/1)\n\n[거짓 근거](/source/16)',
+          blocks: [
+            {
+              type: 'table',
+              title: '지표',
+              columns: ['종목', '종가(원)', 'RSI(14)', '근거'],
+              rows: [['삼성전자', 75300, 71.63, '[근거 1](/source/1)']],
+            },
+            { type: 'action', label: '새 차트', steps: [openChart('005930')] },
+          ],
+        },
+      },
+    ]
+    return r.fulfill({
+      contentType: 'application/x-ndjson',
+      body: events.map((e) => JSON.stringify(e) + '\n').join(''),
+    })
+  })
+  await chat(p).getByLabel('바로 적용').check()
+  await ask(p, '삼성전자 최근 일봉 RSI와 종가')
+  await p
+    .locator('.ai-notice')
+    .getByText(/조회값과 다른 수치/)
+    .waitFor()
+  assert.equal(prefetch.length, 1)
+  assert.equal(prefetch[0].kind, 'candles')
+  assert.equal(data[0].result.metrics.close, 75300)
+  assert.equal(await p.locator('.pane[data-kind=chart]').count(), 1)
+  const details = chat(p).locator('.ai-checks')
+  assert.match(await details.locator('summary').innerText(), /일치 2 · 불일치 1 · 확인 필요 1/)
+  await details.locator('summary').click()
+  assert.match(await details.locator('.mismatch').innerText(), /RSI\(14\) 71.63[\s\S]*70.63338/)
+  await button(details.locator('.mismatch'), '근거 1 보기').click()
+  const dialog = p.getByRole('dialog', { name: '근거 1' })
+  await dialog.getByText(/자동 · 삼성전자 · 시세 이력/).waitFor()
+  assert.match(await dialog.locator('.ai-source-values').innerText(), /75,300원/)
+  await p.keyboard.press('Escape')
+  await chat(p)
+    .locator('.ai-missing')
+    .getByText(/근거 16 미확인/)
+    .waitFor()
+  await button(chat(p).getByRole('table'), '근거 1 보기').click()
+  await dialog.waitFor()
+  await p.keyboard.press('Escape')
+  const sources = chat(p).locator('.chat-sources')
+  await sources.locator('summary').click()
+  await sources.getByText(/일봉 60개 · 2026-\d\d-\d\d ~ 2026-11-30/).click()
+  await button(dialog, '근거 1 닫기').click()
+  await button(chat(p), '보고서로 열기').click()
+  const report = p.locator('.ai-report')
+  await report.locator('.ai-checks.conflict').waitFor()
+  await p.reload()
+  await button(report.locator('.ai-markdown'), '근거 1 보기').click()
+  await dialog.getByText(/답변과 대조한 항목/).waitFor()
+  await p.keyboard.press('Escape')
+  await button(chat(p).locator('.ai-markdown'), '근거 1 보기').click()
+  await button(dialog, '회사정보 열기').click()
+  await p.locator('.pane[data-kind=company]').waitFor()
+})

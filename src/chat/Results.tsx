@@ -23,6 +23,7 @@ export const Result = memo(function Result({
         title: item.text,
         answer: item.answer,
         sources: item.sources ?? [],
+        review: item.review,
       }
   const content = (
     <Suspense fallback={<div className="stream">{item.answer.markdown}</div>}>
@@ -41,7 +42,6 @@ export const Result = memo(function Result({
           {report.stock.name} · {report.stock.quote ? 'AI 보고서' : '예시 데이터 · AI 보고서'}
         </small>
         <h2>{report.title}</h2>
-        {report.sources.length > 0 && <small>{report.sources.join(' / ')}</small>}
         {content}
       </article>
     </div>

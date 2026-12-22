@@ -61,20 +61,53 @@ const globalQueries = [
 ] as const satisfies readonly Query['kind'][]
 type StockQuery = Query & { kind: Exclude<Query['kind'], (typeof globalQueries)[number]> }
 
+function sourcePeriod(result: Record<string, unknown>) {
+  if (typeof result.through === 'string') {
+    const range =
+      typeof result.from === 'string' && result.from !== result.through ? result.from + ' ~ ' : ''
+    return range + result.through
+  }
+  if (isRecord(result.data) && typeof result.data.timestamp === 'string') {
+    const time = Date.parse(result.data.timestamp)
+    if (Number.isFinite(time)) return stamp(time, '1분')
+  }
+  if (Array.isArray(result.rows)) {
+    const dates = result.rows
+      .filter(isRecord)
+      .map((r) => r.date)
+      .filter((d) => typeof d === 'string')
+      .sort()
+    if (dates.length) return dates[0] === dates.at(-1) ? dates[0] : dates[0] + ' ~ ' + dates.at(-1)
+  }
+  const when =
+    result.date ?? result.latest ?? (isRecord(result.screen) ? result.screen.through : null)
+  return typeof when === 'string' ? when : null
+}
+
 export function sourceLabel(q: Query, data: unknown, selected: Listing) {
   const result = isRecord(data) ? (isRecord(data.result) ? data.result : data) : null
   const title = isRecord(data) && typeof data.name === 'string' ? data.name : q.subject.trim()
   const global = oneOf(q.kind, globalQueries)
   const label = [title || (global ? '' : selected.name), queryNames[q.kind]]
-  if (isRecord(data) && typeof data.error === 'string') label.push('조회 실패')
-  else if (result) {
+  if (isRecord(data) && typeof data.error === 'string') {
+    if (q.interval) label.push(q.interval + '봉')
+    if (q.count) label.push(q.count + '건 요청')
+    if (q.until) label.push(q.until + ' 기준')
+    label.push('조회 실패')
+  } else if (result) {
+    if (typeof result.venue === 'string' && result.venue !== '예시 데이터') label.push(result.venue)
     if (typeof result.source === 'string') label.push(result.source)
-    const when =
-      result.through ??
-      result.date ??
-      result.latest ??
-      (isRecord(result.screen) ? result.screen.through : null)
-    if (typeof when === 'string') label.push(when)
+    if (typeof result.interval === 'string')
+      label.push(result.interval + '봉 ' + result.count + '개')
+    const when = sourcePeriod(result)
+    if (when) label.push((q.kind === 'financials' || q.kind === 'quarters' ? '공개일 ' : '') + when)
+    else if (q.until) label.push(q.until + ' 기준')
+    if (Array.isArray(result.rows) && result.rows.length && !result.interval)
+      label.push(
+        result.rows.length + (q.kind === 'flows' || q.kind === 'valuation' ? '거래일' : '건'),
+      )
+    if (q.kind === 'flows' && typeof result.unit === 'string') label.push(result.unit)
+
     if (typeof result.sync === 'string') label.push(result.sync)
     if (Array.isArray(result.rows) && !result.rows.length) label.push('자료 없음')
     if (result.warning || (Array.isArray(result.warnings) && result.warnings.length))
@@ -172,7 +205,7 @@ function ranking(subject: string, q: Query) {
     .rows.slice(0, Math.min(q.count ?? 5, 20))
     .map(quote)
   if (!ranked.length) throw Error('해당 시장 순위 자료가 없어요.')
-  return { market: market ?? '전체', by: key, rows: ranked }
+  return { market: market ?? '전체', by: key, source: ranked[0]!.source, rows: ranked }
 }
 
 async function valuation(s: Listing, q: Query, signal: AbortSignal) {
@@ -271,10 +304,25 @@ async function lookup(
         data: await api('stocks/' + s.code + '/' + q.kind, { signal }),
       }
     case 'profile': {
-      if (sample) return { description: sampleDetails(s).description, sector: s.sector }
+      if (sample)
+        return {
+          source: '예시 데이터',
+          description: sampleDetails(s).description,
+          sector: s.sector,
+        }
       const { data, warning, updated } = await readResource(source.profile, signal)
       const { name, english, ceo, established, industryCode, fiscalMonth } = data
-      return { name, english, ceo, established, industryCode, fiscalMonth, warning, updated }
+      return {
+        source: 'OpenDART',
+        name,
+        english,
+        ceo,
+        established,
+        industryCode,
+        fiscalMonth,
+        warning,
+        updated,
+      }
     }
     case 'filings': {
       if (sample) {

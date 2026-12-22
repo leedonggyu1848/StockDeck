@@ -11,6 +11,7 @@ import { Button, Table, Icon, Trend, download } from '@/ui'
 import { openChart } from './chartActions.ts'
 import { csv, plotTable } from './export.ts'
 import { PlotView } from './Plot.tsx'
+import { Citation, CellText, EvidenceView } from './EvidenceView.tsx'
 import type { Step, Table as TableData, Block } from './protocol.ts'
 import type { ReportState } from './model.ts'
 import { describe } from './workspace.ts'
@@ -102,7 +103,7 @@ function TableView({ table, run, back }: { table: TableData; run: Run; back?: ()
                       ) : typeof value === 'number' ? (
                         format.format(value)
                       ) : (
-                        (value ?? '—')
+                        <CellText text={value ?? '—'} />
                       )}
                     </td>
                   )
@@ -185,6 +186,8 @@ function Figure({ plot, run }: { plot: Extract<Block, { type: 'plot' }>; run: Ru
 const MarkdownActions = createContext<Run | null>(null)
 function Link({ href, children }: { href?: string; children?: ReactNode }) {
   const run = useContext(MarkdownActions)
+  const ref = href?.match(/^\/source\/([1-9]\d{0,2})$/)
+  if (ref) return <Citation number={Number(ref[1])} />
   const match = href?.match(/^\/(chart|company)\/([A-Z0-9]{6})$/)
   const stock = findListing(match?.[2])
   if (stock && run)
@@ -251,72 +254,74 @@ export default function AnswerView({
 }) {
   const { markdown, blocks } = report.answer
   return (
-    <div className="ai-answer">
-      {markdown && (
-        <div className="ai-markdown">
-          <MarkdownActions.Provider value={run}>
-            <Markdown
-              remarkPlugins={[remarkGfm]}
-              skipHtml
-              allowedElements={allowed}
-              components={components}
-            >
-              {markdown}
-            </Markdown>
-          </MarkdownActions.Provider>
-        </div>
-      )}
-      {blocks.map((block, i) => {
-        switch (block.type) {
-          case 'table':
-            return <TableView key={i} table={block} run={run} />
-          case 'plot':
-            return <Figure key={i} plot={block} run={run} />
-          case 'stock': {
-            const stock = findListing(block.code)
-            return stock ? (
-              <Stock key={i} stock={stock} run={run} />
-            ) : (
-              <small key={i}>종목을 찾지 못했어요. {block.code}</small>
-            )
-          }
-          case 'action': {
-            const steps = compose
-              ? block.steps
-              : block.steps.filter((step) => step.type !== 'report')
-            return (
-              steps.length > 0 && (
-                <div className="ai-proposal" key={i}>
-                  <Button onClick={() => run(steps)}>
-                    <Icon name="forward" size={13} />
+    <EvidenceView report={report} run={run}>
+      <div className="ai-answer">
+        {markdown && (
+          <div className="ai-markdown">
+            <MarkdownActions.Provider value={run}>
+              <Markdown
+                remarkPlugins={[remarkGfm]}
+                skipHtml
+                allowedElements={allowed}
+                components={components}
+              >
+                {markdown}
+              </Markdown>
+            </MarkdownActions.Provider>
+          </div>
+        )}
+        {blocks.map((block, i) => {
+          switch (block.type) {
+            case 'table':
+              return <TableView key={i} table={block} run={run} />
+            case 'plot':
+              return <Figure key={i} plot={block} run={run} />
+            case 'stock': {
+              const stock = findListing(block.code)
+              return stock ? (
+                <Stock key={i} stock={stock} run={run} />
+              ) : (
+                <small key={i}>종목을 찾지 못했어요. {block.code}</small>
+              )
+            }
+            case 'action': {
+              const steps = compose
+                ? block.steps
+                : block.steps.filter((step) => step.type !== 'report')
+              return (
+                steps.length > 0 && (
+                  <div className="ai-proposal" key={i}>
+                    <Button onClick={() => run(steps)}>
+                      <Icon name="forward" size={13} />
+                      {block.label}
+                    </Button>
+                    <small>{steps.map(describe).join(' / ')}</small>
+                  </div>
+                )
+              )
+            }
+            case 'followUp':
+              return (
+                compose && (
+                  <Button key={i} className="ai-follow" onClick={() => compose(block.question)}>
                     {block.label}
+                    <Icon name="forward" size={13} />
                   </Button>
-                  <small>{steps.map(describe).join(' / ')}</small>
-                </div>
+                )
               )
-            )
+            default:
+              return null
           }
-          case 'followUp':
-            return (
-              compose && (
-                <Button key={i} className="ai-follow" onClick={() => compose(block.question)}>
-                  {block.label}
-                  <Icon name="forward" size={13} />
-                </Button>
-              )
-            )
-          default:
-            return null
-        }
-      })}
-      {compose && (
-        <div className="ai-actions">
-          <Button onClick={() => run([{ type: 'report' }])}>
-            <Icon name="report" size={14} />
-            보고서로 열기
-          </Button>
-        </div>
-      )}
-    </div>
+        })}
+        {compose && (
+          <div className="ai-actions">
+            <Button onClick={() => run([{ type: 'report' }])}>
+              <Icon name="report" size={14} />
+              보고서로 열기
+            </Button>
+          </div>
+        )}
+      </div>
+    </EvidenceView>
   )
 }

@@ -13,6 +13,8 @@ import { newTab, patchWorkspace, type Workspace } from '../workspace/state.ts'
 import { project, sourceLabel } from './project.ts'
 import { researchPlan } from './research.ts'
 import { reply } from './reply.ts'
+import { verifyAnswer } from './verification.ts'
+import type { Evidence } from './facts.ts'
 import { saveChat } from './history.ts'
 import type { ChatState, ReplyUpdate, ReportState } from './model.ts'
 import type { Step } from './protocol.ts'
@@ -151,6 +153,7 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
       const update = (result: ReplyUpdate['result']) =>
         dispatch({ type: 'reply', id, request, result })
       const sources = new Map<number, string>()
+      const evidence: Evidence[] = []
       const prefetch = researchPlan(text, context, questions.at(-1)?.text)
       void reply(
         {
@@ -173,6 +176,7 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
               (event.auto ? '자동 · ' : '') +
               sourceLabel(event.query, event.data, stock)
             sources.set(event.ref, source)
+            evidence.push(event)
             update({ type: 'lookup', source })
           }
         },
@@ -181,8 +185,10 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
         .then(
           (response) => {
             if (controller.signal.aborted) return
+            const review = verifyAnswer(response.answer, evidence)
             const saved = {
               ...question,
+              review,
               answer: response.answer,
               sources: [...sources].sort(([a], [b]) => a - b).map(([, label]) => label),
             }
@@ -193,10 +199,16 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
             }).catch(() =>
               setNotice({ text: '대화 기록을 저장할 수 없어요. 이 탭에서 계속 이용하세요.' }),
             )
-            update({ type: 'done', ...response, sources: saved.sources })
+            update({ type: 'done', ...response, sources: saved.sources, review })
             if (!auto || controller.signal.aborted) return
             const actions = response.answer.blocks.filter((b) => b.type === 'action')
             if (!actions.length) return
+            if (review?.mismatch) {
+              setNotice({
+                text: '조회값과 다른 수치가 있어요. 수치 대조를 확인한 뒤 직접 적용하세요.',
+              })
+              return
+            }
             const action = actions[0]!
             if (
               actions.length !== 1 ||
@@ -213,6 +225,7 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
                 title: text,
                 answer: response.answer,
                 sources: saved.sources,
+                review,
               })
           },
           (error) =>

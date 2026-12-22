@@ -222,7 +222,7 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
                 {question.model && <small title={question.model}>{question.model}</small>}
                 {question.effort && <small>추론 {effortLabels[question.effort]}</small>}
               </div>
-              {!!question.sources?.length && (
+              {!question.answer && !!question.sources?.length && (
                 <details className="chat-sources">
                   <summary>조회 자료 {question.sources.length}건</summary>
                   {question.sources.map((source) => (
@@ -283,7 +283,7 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
         <div className="row composer-actions">
           <label
             className="auto-apply"
-            title="이번 답변에 실행안이 하나면 바로 적용해요. 도형 삭제는 버튼으로만 실행해요."
+            title="이번 답변에 실행안이 하나면 바로 적용해요. 수치 불일치가 있거나 도형을 삭제할 때는 직접 실행해요."
           >
             <Checkbox checked={auto} onChange={(e) => setAuto(e.target.checked)} />
             바로 적용
