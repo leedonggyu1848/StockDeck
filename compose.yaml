@@ -42,6 +42,7 @@ services:
         condition: service_healthy
     environment:
       STOCKDECK_BIND: 0.0.0.0
+      STOCKDECK_AI_SOCKET: /run/stockdeck-ai/chat.sock
       STOCKDECK_HISTORY_DAYS: ${STOCKDECK_HISTORY_DAYS:-3650}
       STOCKDECK_LOG: ${STOCKDECK_LOG:-info}
       KRX_API_KEY: ${KRX_API_KEY:-}
@@ -56,6 +57,7 @@ services:
         exec setpriv --reuid="$$(stat -c %u data)" --regid="$$(stat -c %g data)" --clear-groups stockdeck
     volumes:
       - ./data:/app/data
+      - ./.stockdeck-ai:/run/stockdeck-ai:ro
     ports:
       - "127.0.0.1:${STOCKDECK_PORT:-4173}:4173"
     healthcheck:

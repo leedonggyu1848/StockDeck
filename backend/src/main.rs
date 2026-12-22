@@ -1,6 +1,7 @@
 mod analysis;
 mod api;
 mod benchmarks;
+mod chat;
 mod config;
 mod dart;
 mod dates;
@@ -57,6 +58,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     market.refresh(None).map_err(|e| e.message())?;
     let streams = toss.clone();
     let app = api::router(api::App {
+        chat: chat::Chat::new(config.chat_socket),
         cache: Default::default(),
         db,
         market,

@@ -22,6 +22,7 @@ use crate::{
 
 #[derive(Clone)]
 pub struct App {
+    pub chat: crate::chat::Chat,
     pub cache: std::sync::Arc<crate::analysis::Cache>,
     pub db: Db,
     pub market: Market,
@@ -46,10 +47,7 @@ pub fn router(app: App) -> Router {
         .route("/stocks/{code}/financials", get(financials))
         .route("/stocks/{code}/quarters", get(quarters))
         .merge(crate::toss::routes())
-        .route(
-            "/chat",
-            post(|| async { Json(serde_json::json!({"reply":"hello world"})) }),
-        )
+        .merge(crate::chat::routes(app.chat.clone()))
         .layer(DefaultBodyLimit::max(65536))
         .layer(middleware::from_fn(log_api));
     Router::new()
@@ -286,6 +284,7 @@ mod tests {
         let dart = Dart::new(db.clone(), http);
         let toss = Toss::new(db.clone(), reqwest::Client::new(), None);
         let app = router(App {
+            chat: Default::default(),
             cache: Default::default(),
             db,
             market,
@@ -329,11 +328,20 @@ mod tests {
         )
         .await
         .unwrap();
-        assert_eq!(chat.status(), 200);
-        assert_eq!(
-            &to_bytes(chat.into_body(), 1024).await.unwrap()[..],
-            br#"{"reply":"hello world"}"#
-        );
+        assert_eq!(chat.status(), 403);
+        let offline = call(
+            Request::post("/api/v1/chat")
+                .header("host", "localhost")
+                .header("content-type", "application/json")
+                .header("x-stockdeck-ai", "1")
+                .body(Body::from("private"))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(offline.status(), 503);
+        let body = to_bytes(offline.into_body(), 1024).await.unwrap();
+        assert!(!String::from_utf8_lossy(&body).contains("private"));
         let bad = call(
             Request::post("/api/v1/sync")
                 .header("sec-fetch-site", "cross-site")

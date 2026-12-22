@@ -146,6 +146,7 @@ before(async () => {
     env: {
       ...process.env,
       STOCKDECK_DATA_DIR: dataDir,
+      STOCKDECK_AI_SOCKET: join(dataDir, 'test-ai.sock'),
       STOCKDECK_DATABASE_URL: pg.url,
       STOCKDECK_PORT: '0',
       STOCKDECK_LOG: 'debug',
@@ -237,9 +238,7 @@ test('로컬 서버는 캐시만으로 일·주·월봉 전략과 패턴을 계�
   assert.ok(hits.length > 0 && hits.length <= 30)
   assert.ok(hits.every((v) => v.to + 5 < 210 && v.sample.length === 30))
   assert.equal((await post('patterns', { ...query, horizon: 0 })).status, 400)
-  assert.deepEqual(await (await post('chat?token=' + secret, { message: secret })).json(), {
-    reply: 'hello world',
-  })
+  assert.equal((await post('chat?token=' + secret, { message: secret })).status, 403)
   const logDir = join(dataDir, 'logs')
   const logs = await Promise.all(
     (await readdir(logDir)).map((f) => readFile(join(logDir, f), 'utf8')),
