@@ -32,8 +32,8 @@ export function useIndicatorData(
   const kinds = indicatorFlowKinds(keys)
   const showFlows = !!stock.quote && hasToss && !stock.archived && !!kinds && bars.length > 0
   const sources = resources(stock.code)
-  const showRank = !!stock.quote && keys.includes('rank')
-  const ranks = useResource(resources(stock.code).capitalRanks, showRank)
+  const showRank = !!stock.quote && keys.includes('rank') && bars.length > 0
+  const ranks = useResource(sources.capitalRanks({ oldest, latest }), showRank)
   const flow = useResource(
     showFlows ? sources.flowSource(oldest, kinds, latest) : sources.flows,
     showFlows,
@@ -54,10 +54,10 @@ export function useIndicatorData(
         flows: records,
         basis,
         start,
-        ranks: new Map(ranks.data),
+        ranks: showRank ? new Map(ranks.data) : undefined,
       })
     return sampleHistory(stock, bars, basis, start)
-  }, [bars, stock, annual, quarters, basis, start, records, ranks.data])
+  }, [bars, stock, annual, quarters, basis, start, records, showRank, ranks.data])
   const events = useMemo(
     () =>
       !rows.length

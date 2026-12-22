@@ -211,12 +211,27 @@ async fn refresh(State(app): State<App>, Query(options): Query<SyncOptions>) -> 
     Ok(StatusCode::ACCEPTED)
 }
 
+#[derive(Deserialize)]
+struct RankQuery {
+    oldest: Option<i64>,
+    latest: Option<i64>,
+}
+
 async fn capital_ranks(
     State(app): State<App>,
     Path(code): Path<String>,
+    Query(query): Query<RankQuery>,
 ) -> Result<Json<Vec<(i64, i64)>>> {
+    let bounds = match (query.oldest, query.latest) {
+        (Some(oldest), Some(latest)) => Bounds { oldest, latest },
+        (None, None) => Bounds {
+            oldest: 0,
+            latest: i64::MAX,
+        },
+        _ => return Err(crate::error::Error::BadRequest),
+    };
     app.db
-        .run(move |db| market::capital_ranks(db, &code))
+        .run(move |db| market::capital_ranks(db, &code, bounds))
         .await
         .map(Json)
 }

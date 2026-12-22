@@ -1,5 +1,7 @@
 import {
   api,
+  fetchCapitalRanks,
+  type Bounds,
   type Annual,
   type Cached,
   type Filing,
@@ -23,6 +25,29 @@ export function hasMoreFilings(profile?: Profile) {
     : profile.filingCount > profile.filings.length
 }
 
+function rankCache(code: string) {
+  const entries: { bounds: Bounds; source: Resource<[number, number][]> }[] = []
+  return (bounds: Bounds) => {
+    const { oldest, latest } = bounds
+    for (const entry of entries) {
+      const saved = entry.bounds
+      const state = entry.source.read()
+      if (
+        saved.oldest <= oldest &&
+        saved.latest >= latest &&
+        !state.error &&
+        (state.data || state.loading)
+      )
+        return entry.source
+    }
+    const exact = entries.find((e) => e.bounds.oldest === oldest && e.bounds.latest === latest)
+    if (exact) return exact.source
+    const source = resource(() => fetchCapitalRanks(code, bounds))
+    entries.push({ bounds, source })
+    return source
+  }
+}
+
 function stockResources(code: string) {
   const path = 'stocks/' + code + '/'
   const archives = new Map<number, Resource<Cached<Filing[]>>>()
@@ -38,7 +63,7 @@ function stockResources(code: string) {
         ['월', aggregate(daily, '월')],
       ])
     }),
-    capitalRanks: resource(() => api<[number, number][]>(path + 'capital-ranks')),
+    capitalRanks: rankCache(code),
     info: resource(() => api<StockInfo>(path + 'info')),
     limits: resource(() => api<PriceLimits>(path + 'limits')),
     warnings: resource(async () => ({

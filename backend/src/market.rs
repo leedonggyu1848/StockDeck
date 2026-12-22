@@ -154,15 +154,15 @@ pub fn candles(db: &mut Client, code: &str, bounds: Bounds) -> Result<Vec<Candle
 }
 
 // 순위는 요청한 종목과 같은 거래일·시장의 전체 상장 종목을 기준으로 계산한다.
-pub fn capital_ranks(db: &mut Client, code: &str) -> Result<Vec<(i64, i64)>> {
-    if !valid_code(code) {
+pub fn capital_ranks(db: &mut Client, code: &str, bounds: Bounds) -> Result<Vec<(i64, i64)>> {
+    if !valid_code(code) || bounds.oldest < 0 || bounds.oldest > bounds.latest {
         return Err(Error::BadRequest);
     }
     let rows = db.query(
         "SELECT p.day, 1 + (SELECT count(*) FROM prices q
          WHERE q.day=p.day AND q.market=p.market AND q.cap>p.cap)
-         FROM prices p WHERE p.code=$1 ORDER BY p.day",
-        &[&code],
+         FROM prices p WHERE p.code=$1 AND p.day BETWEEN $2 AND $3 ORDER BY p.day",
+        &[&code, &bounds.oldest, &bounds.latest],
     )?;
     rows.iter()
         .map(|r| Ok((r.try_get(0)?, r.try_get(1)?)))
@@ -414,6 +414,58 @@ mod tests {
         assert_eq!(rows.len(), 2);
         assert_eq!((&*rows[0].code, rows[0].time), ("000002", 2));
         assert_eq!((&*rows[1].code, rows[1].time), ("000001", 1));
+    }
+
+    #[test]
+    fn daily_capital_ranks_keep_ties_and_market_changes_in_bounded_queries() {
+        let mut db = crate::db::test_client();
+        for day in 1..=4 {
+            let mut stock = quote("000001", 100);
+            let peer = quote("000002", 100);
+            let mut halted = quote("000003", 0);
+            let mut other = quote("000004", 100);
+            stock.cap = if day == 1 { peer.cap } else { peer.cap - 1 };
+            halted.cap += 1;
+            other.market = "KOSDAQ";
+            if day > 2 {
+                stock.market = other.market;
+                if day == 4 {
+                    stock.cap = other.cap;
+                }
+            }
+            write_session(&mut db, day, vec![stock, peer, halted, other]).unwrap();
+        }
+        let all = capital_ranks(
+            &mut db,
+            "000001",
+            Bounds {
+                oldest: 0,
+                latest: i64::MAX,
+            },
+        )
+        .unwrap();
+        assert_eq!(all, vec![(1, 2), (2, 3), (3, 2), (4, 1)]);
+        let part = capital_ranks(
+            &mut db,
+            "000001",
+            Bounds {
+                oldest: 2,
+                latest: 3,
+            },
+        )
+        .unwrap();
+        assert_eq!(part, all[1..3]);
+        assert!(
+            capital_ranks(
+                &mut db,
+                "000001",
+                Bounds {
+                    oldest: 3,
+                    latest: 2
+                }
+            )
+            .is_err()
+        );
     }
 
     #[test]

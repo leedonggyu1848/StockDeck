@@ -1,5 +1,6 @@
 import {
   api,
+  fetchCapitalRanks,
   message,
   post,
   type Annual,
@@ -162,7 +163,7 @@ async function run(job: Job): Promise<Output> {
           )
             quarters = await report<Quarter>('quarters')
         }
-        if (used.has('rank')) ranks = new Map(await api<[number, number][]>(path + 'capital-ranks'))
+        if (used.has('rank')) ranks = new Map(await fetchCapitalRanks(symbol, job.bounds!))
         const kinds = indicatorFlowKinds(used)
         if (kinds) {
           const flow = await fetchFlows(symbol, job.bounds!, kinds)

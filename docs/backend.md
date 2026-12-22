@@ -59,6 +59,8 @@ docker exec stockdeck-postgres pg_dump -U stockdeck -Fc -n stockdeck stockdeck >
 
 [KRX OPEN API 서비스 목록](https://openapi.krx.co.kr/contents/OPP/INFO/service/OPPINFO004.cmd)에서 일별매매정보, 지수 일별시세와 종목기본정보는 별도 서비스입니다. 이 앱이 KRX에 요청하는 범위는 두 시장의 일별매매정보입니다. 최신 종목에 공표 등락률과 소속부를 표시하고 시가총액과 거래대금 순위는 시장별로 계산합니다. 소속부는 업종 분류와 구분합니다. 지수와 상장 세부 정보, 투자자별 매매는 토스증권에서 받습니다.
 
+지표 추이의 시장 시총 순위는 표시 기간에 전년 비교용 374일을 더해 읽고, 이미 조회한 범위 안에서는 같은 결과를 재사용합니다. 서버는 시작할 때 `prices(day, market, cap)` 인덱스가 없으면 만듭니다. 기존 DB의 첫 시작 시 빌드 시간과 저장 공간이 추가로 필요합니다.
+
 ### 토스증권 통합 시세
 
 - [인증 처리](../backend/src/toss/client.rs)는 `client_credentials`로 토큰을 받아 서버 메모리에만 보관합니다. HTTP와 웹소켓이 토큰을 공유합니다. 401 응답을 받으면 같은 토큰을 무효화하고 한 번만 재발급을 시도합니다. GET 요청은 API 그룹별로 간격을 두고, 일시적인 통신 장애와 한도 초과에 최대 3회 시도합니다. [공식 REST 명세](https://openapi.tossinvest.com/openapi-docs/latest/openapi.json)와 [인증·시세 FAQ](https://openapi.tossinvest.com/openapi-docs/faq.md)를 참고하세요.
@@ -95,6 +97,7 @@ docker exec stockdeck-postgres pg_dump -U stockdeck -Fc -n stockdeck stockdeck >
 | `POST /sync?days=365` | 한 번에 하나의 수집 작업을 시작합니다. 기간을 생략하면 서버 기본값을 사용합니다. |
 | `POST /sync/stop` | 현재 날짜의 처리가 끝난 뒤 중지합니다. 두 수집 API 모두 접수 시 202를 반환합니다. |
 | `GET /stocks/{code}/candles` | `oldest`, `latest` 쿼리 범위에 포함된 일봉을 오래된 순으로 반환합니다. 가격, 거래대금과 봉 시가총액 `cap`은 원 단위입니다. |
+| `GET /stocks/{code}/capital-ranks` | `oldest`와 `latest`를 함께 지정하면 양 끝을 포함한 거래일별 시장 시총 순위를 반환합니다. 둘 다 생략하면 전체 이력을 반환합니다. 같은 시장에서 시총이 더 큰 종목 수에 1을 더해 동순위를 유지합니다. |
 | `GET /benchmarks` | 동일한 범위의 코스피·코스닥 자체 동일가중선. 첫날은 각각 1,000입니다. |
 | `GET /calendar` | 오늘의 KRX·NXT 통합 거래 시간, 이전·다음 영업일과 휴장 여부 |
 | `GET /series/{symbol}` | 종목코드 또는 `KOSPI`, `KOSDAQ`. `oldest`, `latest`, `minute`, `adjusted`로 조회합니다. `cached=true`일 때만 최대 28일의 분봉을 캐시에서 조회하고 미스 시 JSON `null`을 반환합니다. 일반 요청당 1분봉은 7일, 일봉은 3660일 이내입니다. 지수에는 수정주가를 적용하지 않습니다. |

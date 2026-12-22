@@ -1,6 +1,11 @@
 import type { Quote } from './catalog.ts'
 
 export type Bounds = { oldest: number; latest: number }
+export function fetchCapitalRanks(code: string, { oldest, latest }: Bounds) {
+  return api<[number, number][]>(
+    'stocks/' + code + '/capital-ranks?oldest=' + oldest + '&latest=' + latest,
+  )
+}
 export type Status = {
   oldest: number | null
   latest: number | null

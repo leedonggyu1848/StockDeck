@@ -200,6 +200,15 @@ test('로컬 서버는 캐시만으로 일·주·월봉 전략과 패턴을 계�
   assert.equal(status.sessions, 240)
   assert.ok(status.bytes > 0)
   assert.equal((await fetch(api + 'sync?days=99999', { method: 'POST' })).status, 400)
+  const ranks = api + 'stocks/005930/capital-ranks'
+  const all = await (await fetch(ranks)).json()
+  assert.equal(all.length, 240)
+  const partial = await (
+    await fetch(ranks + '?oldest=' + daily[11].time + '&latest=' + daily[30].time)
+  ).json()
+  assert.deepEqual(partial, all.slice(11, 31))
+  for (const query of ['?oldest=1', '?oldest=2&latest=1'])
+    assert.equal((await fetch(ranks + query)).status, 400)
   assert.equal(status.latest, latest)
   assert.match(status.sync.error, /인증키/)
   const post = async (path, data) =>

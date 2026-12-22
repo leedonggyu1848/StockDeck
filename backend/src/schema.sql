@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS prices (
     PRIMARY KEY (code, day)
 );
 CREATE INDEX IF NOT EXISTS prices_by_day ON prices(day);
+CREATE INDEX IF NOT EXISTS prices_by_day_market_cap ON prices(day, market, cap);
 CREATE TABLE IF NOT EXISTS cache (
     name TEXT PRIMARY KEY,
     updated BIGINT NOT NULL,

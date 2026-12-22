@@ -484,3 +484,48 @@ test('수급 조회는 필요한 항목만 선택하고 양 끝 포함 3660일�
     assert.equal(result.investors.records[0].time, (days - 1) * dayMs)
   }
 })
+
+test('시총 순위는 조회 구간과 전년 비교분만 받고 넓은 캐시를 재사용한다', async (t) => {
+  const { indicatorPeriod } = await import('../src/company/useIndicatorData.ts')
+  const { changeAt, history } = await import('../src/company/indicators.ts')
+  const bars = Array.from({ length: 2400 }, (_, i) => ({
+    time: i * dayMs,
+    close: 100,
+    volume: 100,
+    shares: 10000,
+  }))
+  const all = bars.map(({ time }, i) => [time, ((i * 7) % 359) + 1])
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (path) => {
+    const p = new URL(path, 'http://local').searchParams
+    const a = Number(p.get('oldest')),
+      b = Number(p.get('latest'))
+    calls.push([a, b])
+    return Response.json(all.filter(([time]) => time >= a && time <= b))
+  })
+  const cache = resources('001812').capitalRanks
+  const full = indicatorPeriod(bars, 0),
+    five = indicatorPeriod(bars, 5),
+    short = indicatorPeriod(bars, 1)
+  const source = cache(five)
+  source.load()
+  assert.equal(cache(short), source)
+  await nextTurn()
+  assert.equal(cache(short), source)
+  assert.notEqual(cache(full), source)
+  assert.deepEqual(calls, [[five.oldest, five.latest]])
+  const rows = (range, data) =>
+    history({
+      bars: range.bars,
+      annual: [],
+      start: short.start,
+      basis: 'TTM',
+      ranks: new Map(data),
+    })
+  const changes = rows(short, source.read().data).map((r) => changeAt(r, 'rank'))
+  assert.ok(changes.every((n) => n !== null))
+  assert.deepEqual(
+    changes,
+    rows(full, all).map((r) => changeAt(r, 'rank')),
+  )
+})
