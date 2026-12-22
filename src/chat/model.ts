@@ -58,7 +58,7 @@ export type ReplyUpdate = {
   result:
     | { type: 'delta'; text: string }
     | { type: 'lookup'; source: string }
-    | { type: 'done'; answer: Answer; session: string }
+    | { type: 'done'; answer: Answer; session: string; sources?: string[] }
     | { type: 'failed'; message: string }
 }
 export function applyReply(state: ChatState, { request, result }: ReplyUpdate): ChatState {
@@ -76,6 +76,7 @@ export function applyReply(state: ChatState, { request, result }: ReplyUpdate): 
     case 'done':
       session = result.session
       question.answer = result.answer
+      if (result.sources) question.sources = result.sources
       break
     case 'failed':
       question.error = result.message

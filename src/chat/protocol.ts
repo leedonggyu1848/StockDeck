@@ -158,9 +158,12 @@ export const modelList = z
   .max(128)
 export type ModelChoice = z.infer<typeof modelChoice>
 export type ModelList = z.infer<typeof modelList>
+export const maxQueries = 16
+export const maxPrefetch = 12
 export const requestSchema = z
   .strictObject({
     provider: provider.optional(),
+    prefetch: z.array(querySchema).max(maxPrefetch).optional(),
     model: modelId.optional(),
     effort: reasoningEffort.optional(),
     session: sessionSchema.nullable(),
@@ -189,7 +192,13 @@ export type ChatRequest = z.infer<typeof requestSchema>
 export const streamSchema = z.union([
   z.strictObject({ type: z.literal('session'), session: sessionSchema }),
   z.strictObject({ type: z.literal('delta'), text: z.string().max(24000) }),
-  z.strictObject({ type: z.literal('query'), id: sessionSchema, query: querySchema }),
+  z.strictObject({
+    type: z.literal('query'),
+    id: sessionSchema,
+    query: querySchema,
+    ref: z.number().int().min(1).max(maxQueries).optional(),
+    auto: z.boolean().optional(),
+  }),
   z.strictObject({ type: z.literal('answer'), answer: answerSchema }),
   z.strictObject({ type: z.literal('error'), message: z.string().max(500) }),
 ])

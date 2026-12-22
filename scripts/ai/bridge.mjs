@@ -4,6 +4,7 @@ import { mkdir, open, readFile, rename, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   answerSchema,
+  maxQueries,
   modelList,
   modelsRequest,
   querySchema,
@@ -78,7 +79,7 @@ export async function bridge(provider, directory, timeoutMs = 180000) {
       const waiting = pending.get(body?.id)
       if (!waiting || !Object.hasOwn(body, 'data')) return invalid()
       pending.delete(body.id)
-      waiting(JSON.stringify(body.data))
+      waiting(body.data)
       return json(res, 200, { ok: true })
     }
     const forget = req.url === '/forget'
@@ -115,13 +116,17 @@ export async function bridge(provider, directory, timeoutMs = 180000) {
     const timer = setTimeout(() => controller.abort(), timeoutMs)
     res.on('close', () => controller.abort())
     const send = (event) => res.write(JSON.stringify(event) + '\n')
-    let queries = 0
-    async function query(raw) {
+    // A ref belongs to exactly one lookup in this turn, even if several tools request it.
+    const lookups = new Map()
+    function lookup(raw, auto = false) {
       signal.throwIfAborted()
-      if (++queries > 16) throw new ChatError('한 번에 조회할 수 있는 항목을 초과했어요.')
       const query = querySchema.parse(raw)
+      const key = JSON.stringify(query)
+      if (lookups.has(key)) return lookups.get(key)
+      const ref = lookups.size + 1
+      if (ref > maxQueries) throw new ChatError('한 번에 조회할 수 있는 항목을 초과했어요.')
       const id = token()
-      return new Promise((resolve, reject) => {
+      const task = new Promise((resolve, reject) => {
         const cancel = () => {
           pending.delete(id)
           reject(new Error('cancelled'))
@@ -129,10 +134,17 @@ export async function bridge(provider, directory, timeoutMs = 180000) {
         signal.addEventListener('abort', cancel, { once: true })
         pending.set(id, (data) => {
           signal.removeEventListener('abort', cancel)
-          resolve(data)
+          resolve({ ref, query, data })
         })
-        send({ type: 'query', id, query })
+        send({ type: 'query', id, query, ref, auto })
       })
+      lookups.set(key, task)
+      return task
+    }
+    let calls = 0
+    async function query(raw) {
+      if (++calls > maxQueries) throw new ChatError('조회 한도를 초과했어요.')
+      return JSON.stringify(await lookup(raw))
     }
     try {
       let thread = null
@@ -155,11 +167,20 @@ export async function bridge(provider, directory, timeoutMs = 180000) {
       }
       res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' })
       res.flushHeaders()
+      const prefetch = input.data.prefetch ?? []
+      for (let i = 0; i < prefetch.length; i += 4) {
+        await Promise.all(prefetch.slice(i, i + 4).map((q) => lookup(q, true)))
+      }
+      const evidence = lookups.size ? await Promise.all(lookups.values()) : undefined
       const response = await provider.run({
         thread,
         model: input.data.model,
         effort: input.data.effort,
-        input: { question: input.data.question, context: input.data.context },
+        input: {
+          question: input.data.question,
+          context: input.data.context,
+          ...(evidence && { evidence }),
+        },
         signal,
         query,
         delta: (text) => send({ type: 'delta', text }),

@@ -115,7 +115,12 @@ export function openaiProvider({ apiKey, model, models = '', fetch }) {
         content,
         ...(message.phase && { phase: message.phase }),
       }
-      return { thread: remember(previous, user, assistant), answer: JSON.parse(content) }
+      // Automatic lookups are turn-local, just like subsequent function results.
+      const retained = {
+        role: 'user',
+        content: prompt({ question: input.question, context: input.context }),
+      }
+      return { thread: remember(previous, retained, assistant), answer: JSON.parse(content) }
     }
     throw new ChatError('연속 조회 한도에 도달했어요. 요청을 나눠 주세요.')
   }

@@ -118,7 +118,12 @@ for await (const line of createInterface({ input: process.stdin })) {
       context = data.stockdeck
       if (question === '중지') break
       if (question === '오류') send({ id, error: { message: 'hidden upstream error' } })
-      else if (question === '조회') query('quote')
+      else if (question === '자동 조회') {
+        assert.equal(data.evidence.length, 1)
+        assert.equal(data.evidence[0].ref, 1)
+        assert.equal(data.evidence[0].data.price, 1234)
+        query('quote')
+      } else if (question === '조회') query('quote')
       else if (question === '모델 확인') answer(model ?? '자동')
       else if (question === '허용 안 됨') answer('거부', [{ type: 'shell' }])
       else

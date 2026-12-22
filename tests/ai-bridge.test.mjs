@@ -198,3 +198,21 @@ test('제공자 전환 시 대화 접근을 격리하고 회전하는 제공자 
   await restart()
   assert.equal((await post({ ...input, session: first.token })).token, first.token)
 })
+
+test('자동 자료를 모델 입력에 넣고 중복된 모델 도구 호출에는 같은 번호로 답한다', async (t) => {
+  const { post } = await start(t)
+  const q = { kind: 'quote', subject: '', count: null, interval: null, until: null }
+  const response = await post(
+    { ...input, question: '자동 조회', prefetch: [q, q] },
+    '/turn',
+    async (event) => {
+      assert.equal(event.auto, true)
+      assert.equal(event.ref, 1)
+      assert.deepEqual(event.query, q)
+      assert.equal((await post({ id: event.id, data: { price: 1234 } }, '/query')).status, 200)
+    },
+  )
+  assert.equal(response.events.filter((e) => e.type === 'query').length, 1)
+  assert.match(response.last.answer.markdown, /"ref":1/)
+  assert.match(response.last.answer.markdown, /1234/)
+})

@@ -119,7 +119,7 @@ docker exec stockdeck-postgres pg_dump -U stockdeck -Fc -n stockdeck stockdeck >
 | `POST /patterns` | 구간과 검색 범위, 거래량 가중치, 이후 봉 수에 따라 최대 30건의 유사 구간을 반환합니다. |
 | `GET /chat/status` | 호스트 연결의 `provider`를 반환합니다. 꺼져 있으면 `null`입니다. |
 | `POST /chat/models` | `provider`가 현재 연결과 일치하면 모델별 `id`, `name`과 선택 사항인 `efforts`(지원 추론 강도), `isDefault`(기본 모델 여부)를 배열로 반환합니다. |
-| `POST /chat` | `provider`, `session`, `question`, `context`와 선택 사항인 `model` ID와 `effort`(모델 지정 시)를 받고 NDJSON으로 조회 요청·본문 조각·세션·검증된 최종 답변 또는 오류를 보냅니다. |
+| `POST /chat` | `provider`, `session`, `question`, `context`와 선택 사항인 `model` ID, `effort`(모델 지정 시), `prefetch`(질문별 자동 조회 조건 최대 12건)를 받고 NDJSON으로 조회 요청·본문 조각·세션·검증된 최종 답변 또는 오류를 보냅니다. |
 | `POST /chat/query` | 호스트가 발급한 일회성 `id`와 브라우저에서 조회한 `data`를 전송합니다. |
 | `POST /chat/forget` | `session`에 연결된 대화 상태를 삭제합니다. |
 

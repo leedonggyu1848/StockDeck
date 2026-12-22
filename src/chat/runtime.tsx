@@ -11,6 +11,7 @@ import { useCommands } from '../workspace/commands.tsx'
 import { tabIds, type TabId } from '../workspace/layout.ts'
 import { newTab, patchWorkspace, type Workspace } from '../workspace/state.ts'
 import { project, sourceLabel } from './project.ts'
+import { researchPlan } from './research.ts'
 import { reply } from './reply.ts'
 import { saveChat } from './history.ts'
 import type { ChatState, ReplyUpdate, ReportState } from './model.ts'
@@ -149,15 +150,29 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
       })
       const update = (result: ReplyUpdate['result']) =>
         dispatch({ type: 'reply', id, request, result })
-      const sources = new Set<string>()
+      const sources = new Map<number, string>()
+      const prefetch = researchPlan(text, context, questions.at(-1)?.text)
       void reply(
-        { provider, model, effort, session: session ?? null, question: text, context },
+        {
+          provider,
+          model,
+          effort,
+          prefetch: prefetch.length ? prefetch : undefined,
+          session: session ?? null,
+          question: text,
+          context,
+        },
         query,
         (event) => {
           if (event.type === 'delta') update(event)
           else {
-            const source = sourceLabel(event.query, event.data, stock)
-            sources.add(source)
+            const source =
+              '[' +
+              event.ref +
+              '] ' +
+              (event.auto ? '자동 · ' : '') +
+              sourceLabel(event.query, event.data, stock)
+            sources.set(event.ref, source)
             update({ type: 'lookup', source })
           }
         },
@@ -166,7 +181,11 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
         .then(
           (response) => {
             if (controller.signal.aborted) return
-            const saved = { ...question, answer: response.answer, sources: [...sources] }
+            const saved = {
+              ...question,
+              answer: response.answer,
+              sources: [...sources].sort(([a], [b]) => a - b).map(([, label]) => label),
+            }
             void saveChat({
               ...panel,
               session: response.session,
@@ -174,7 +193,7 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
             }).catch(() =>
               setNotice({ text: '대화 기록을 저장할 수 없어요. 이 탭에서 계속 이용하세요.' }),
             )
-            update({ type: 'done', ...response })
+            update({ type: 'done', ...response, sources: saved.sources })
             if (!auto || controller.signal.aborted) return
             const actions = response.answer.blocks.filter((b) => b.type === 'action')
             if (!actions.length) return

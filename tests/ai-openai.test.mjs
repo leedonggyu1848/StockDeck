@@ -108,6 +108,7 @@ test('Responses SDK 모의 스트림에서 프로젝트 조회 후 답변하고 
   const chunks = []
   const result = await provider.run({
     ...turn,
+    input: { ...input, evidence: [{ ref: 1, query, data: { close: 123, raw: 'private-data' } }] },
     async query(request) {
       assert.deepEqual(request, query)
       return '{"close":123,"unused":"private-data"}'
@@ -123,6 +124,8 @@ test('Responses SDK 모의 스트림에서 프로젝트 조회 후 답변하고 
   assert.equal(request.model, key.model)
   assert.equal(request.store, false)
   assert.equal(request.stream, true)
+  assert.equal(JSON.parse(request.input.at(-1).content).evidence[0].data.close, 123)
+  assert.equal(JSON.parse(result.thread[0].content).evidence, undefined)
   assert.deepEqual(request.tools[0].parameters, lookup.inputSchema)
   assert.deepEqual(request.text.format.schema, outputSchema)
   assert.equal(request.text.format.strict, true)

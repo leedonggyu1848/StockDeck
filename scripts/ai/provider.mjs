@@ -9,7 +9,7 @@ import { answerSchema, querySchema } from '../../src/chat/protocol.ts'
  *   name: string,
  *   models: (signal: AbortSignal) => Promise<import('../../src/chat/protocol.ts').ModelList>,
  *   run: (turn: {
- *     thread: T | null, model?: string, effort?: ChatRequest['effort'], input: Pick<ChatRequest, 'question' | 'context'>, signal: AbortSignal,
+ *     thread: T | null, model?: string, effort?: ChatRequest['effort'], input: Pick<ChatRequest, 'question' | 'context'> & { evidence?: unknown[] }, signal: AbortSignal,
  *     query: (args: unknown) => Promise<string>, delta: (text: string) => void
  *   }) => Promise<{ thread: T, answer: Answer }>,
  *   forget: (thread: T, signal: AbortSignal) => Promise<void>
@@ -45,7 +45,11 @@ export const lookup = {
 export { instructions } from './instructions.mjs'
 
 export function prompt(input) {
-  return JSON.stringify({ stockdeck: input.context, question: input.question })
+  return JSON.stringify({
+    stockdeck: input.context,
+    evidence: input.evidence,
+    question: input.question,
+  })
 }
 
 // Only the first JSON string is provisional text. Buffer split escapes, never action payloads.
