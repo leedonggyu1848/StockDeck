@@ -209,7 +209,7 @@ export function TabGroup({ group, state, compact }: Props) {
             </Popover>
           )}
 
-          {panel.kind !== 'chat' && (
+          {panel.kind !== 'chat' && panel.kind !== 'report' && (
             <LinkMenu id={id} links={state.links} company={panel.kind === 'company'} />
           )}
           {!compact && (

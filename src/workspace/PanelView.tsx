@@ -17,5 +17,12 @@ export const PanelView = memo(function PanelView({ id, panel, theme, crosshair }
     return (
       <ChartPanel crosshair={crosshair} state={panel} update={update} open={open} theme={theme} />
     )
+  if (panel.kind === 'report')
+    return (
+      <article className="messages">
+        <h2>{panel.title}</h2>
+        <p className="stream">{panel.answer.markdown}</p>
+      </article>
+    )
   return <ChatPanel id={id} state={panel} update={update} open={open} />
 })

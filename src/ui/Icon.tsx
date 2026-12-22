@@ -26,6 +26,7 @@ const paths = {
   chart: 'M6 2v4m0 11v5M3 6h6v11H3zM17 2v8m0 9v3m-3-12h6v9h-6z',
   company:
     'M3 21h18M5 21V4a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v17m0-12h4v12M8 7h1m3 0h1m-5 4h1m3 0h1m-5 4h1m3 0h1M10 21v-3h1v3',
+  report: 'M5 2h10l4 4v16H5zM8 11h8M8 15h8M8 7h3',
   chat: 'M10 4c1 6 2 7 8 8-6 1-7 2-8 8-1-6-2-7-8-8 6-1 7-2 8-8Zm9-2v5m-2.5-2.5h5M19 17v4m-2-2h4',
   layout: 'M4 3h16q1 0 1 1v16q0 1-1 1H4q-1 0-1-1V4q0-1 1-1ZM14 3v18m0-9h7',
   maximize: 'M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6',

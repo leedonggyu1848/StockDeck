@@ -12,6 +12,24 @@ export type Question = {
   pending?: string
   partial?: string
 }
+export type ReportState = {
+  kind: 'report'
+  stock: Listing
+  title: string
+  answer: Answer
+  sources: readonly string[]
+}
+export function restoreReport(item: Record<string, unknown>, stock: Listing): ReportState | null {
+  const result = answerSchema.safeParse(item.answer)
+  if (
+    !result.success ||
+    typeof item.title !== 'string' ||
+    !Array.isArray(item.sources) ||
+    !item.sources.every((s) => typeof s === 'string')
+  )
+    return null
+  return { kind: 'report', stock, title: item.title, answer: result.data, sources: item.sources }
+}
 export type ChatState = {
   kind: 'chat'
   stock: Listing

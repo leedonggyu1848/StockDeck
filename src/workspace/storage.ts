@@ -1,7 +1,7 @@
 import { localKey } from '../market/mode.ts'
 import { readLinks, unlinked } from './links.ts'
 import { restoreChart } from '../chart/model.ts'
-import { restoreChat } from '../chat/model.ts'
+import { restoreChat, restoreReport } from '../chat/model.ts'
 import { sections } from '../company/model.ts'
 import { findListing } from '../market/catalog.ts'
 import { isRecord, oneOf } from '../validation.ts'
@@ -17,6 +17,8 @@ function restorePanel(value: unknown): Panel | null {
   switch (value.kind) {
     case 'chart':
       return restoreChart(value, stock)
+    case 'report':
+      return restoreReport(value, stock)
     case 'chat':
       return restoreChat(value, stock)
     case 'company':

@@ -1,7 +1,7 @@
 import { unlinked, linkedEdit, linkChange, type Links, type LinkAction } from './links.ts'
 import { type ChartState, chartState } from '../chart/model.ts'
 import type { CompanyState } from '../company/model.ts'
-import { applyReply, type ReplyUpdate, type ChatState } from '../chat/model.ts'
+import { applyReply, type ReplyUpdate, type ReportState, type ChatState } from '../chat/model.ts'
 import { samsung, type Listing } from '../market/catalog.ts'
 import {
   activate,
@@ -19,12 +19,14 @@ import {
   type TabId,
 } from './layout.ts'
 
-export type Panel = ChartState | CompanyState | ChatState
+export type Panel = ChartState | CompanyState | ChatState | ReportState
 export type Kind = Panel['kind']
-export const labels = { chart: '차트', company: '회사정보', chat: 'AI 채팅' } satisfies Record<
-  Kind,
-  string
->
+export const labels = {
+  chart: '차트',
+  company: '회사정보',
+  chat: 'AI 채팅',
+  report: 'AI 보고서',
+} satisfies Record<Kind, string>
 export type Theme = 'dark' | 'light'
 export type Workspace = {
   links: Links
@@ -35,7 +37,7 @@ export type Workspace = {
   theme: Theme
 }
 
-export function createPanel(kind: Kind, stock: Listing = samsung): Panel {
+export function createPanel(kind: Exclude<Kind, 'report'>, stock: Listing = samsung): Panel {
   switch (kind) {
     case 'chart':
       return chartState(stock)
@@ -80,8 +82,8 @@ function arrange(state: Workspace): Workspace {
   const panels = { ...state.panels }
   const ids = tabIds(state.layout)
   const byKind = (kind: Kind) => ids.filter((id) => panels[id]?.kind === kind)
-  function forKind(kind: Kind): Group {
-    const related = byKind(kind)
+  function forKind(kind: Exclude<Kind, 'report'>): Group {
+    const related = kind === 'chat' ? [...byKind(kind), ...byKind('report')] : byKind(kind)
     const id: TabId = `tab-${kind}`
     if (!related.length) {
       panels[id] = createPanel(kind)

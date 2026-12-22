@@ -39,7 +39,8 @@ export function readLinks(value: unknown, panels: Workspace['panels']): Links | 
     const id = rawId
     const color = value.members[id]
     if (color === undefined) continue
-    if (!oneOf(color, colors) || panels[id]?.kind === 'chat') return null
+    if (!oneOf(color, colors) || panels[id]?.kind === 'chat' || panels[id]?.kind === 'report')
+      return null
     links.members[id] = color
   }
   return links
@@ -58,7 +59,13 @@ function synchronize(
   previous: Panel | undefined,
   fields: readonly Property[],
 ): Panel {
-  if (target.kind === 'chat' || source.kind === 'chat') return target
+  if (
+    target.kind === 'chat' ||
+    target.kind === 'report' ||
+    source.kind === 'chat' ||
+    source.kind === 'report'
+  )
+    return target
   const changed =
     fields.includes('종목') &&
     source.stock.code !== previous?.stock.code &&
@@ -152,7 +159,7 @@ function mergeDrawings(panels: Workspace['panels'], ids: TabId[]) {
 export function linkChange(state: Workspace, action: LinkAction): Workspace {
   const { id } = action
   const active = state.panels[id]
-  if (!active || active.kind === 'chat') return state
+  if (!active || active.kind === 'chat' || active.kind === 'report') return state
   const panels = { ...state.panels },
     members = { ...state.links.members },
     groups = { ...state.links.groups }

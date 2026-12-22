@@ -65,3 +65,80 @@ test('알 수 없는 종목·지표, 유효하지 않은 비교와 날짜에는 
     await assert.rejects(configureChart({ ...base, ...wrong }, undefined, signal))
   }
 })
+
+import { plan, patch } from '../src/chat/workspace.ts'
+import { initialWorkspace, reduceWorkspace } from '../src/workspace/state.ts'
+import { deserialize, serialize } from '../src/workspace/storage.ts'
+import { groups, tabIds } from '../src/workspace/layout.ts'
+const report = {
+  kind: 'report',
+  stock: samsung,
+  title: '비교',
+  sources: [],
+  answer: { markdown: '결과', blocks: [] },
+}
+test('두 차트와 보고서를 동시에 배치하고 답변, 초안과 기존 탭을 보존해 되돌린다', async () => {
+  const state = initialWorkspace()
+  const result = await plan(
+    state,
+    'tab-chat',
+    [
+      { ...openChart('005930'), target: 'existing', drawings: [level] },
+      openChart('000660'),
+      { type: 'report' },
+    ],
+    report,
+    signal,
+  )
+  assert.equal(result.layout.axis, 'row')
+  assert.deepEqual(
+    groups(result.layout).map((g) => result.panels[g.active].kind),
+    ['chart', 'chart', 'report', 'chat'],
+  )
+  assert.equal(tabIds(result.layout).length, 5)
+  assert.equal(result.panels['tab-chart'].drawings.length, 1)
+  assert.equal(state.panels['tab-chart'].drawings.length, 0)
+  const restored = deserialize(serialize(result))
+  const arranged = reduceWorkspace(restored, { type: 'arrange' })
+  assert.equal(tabIds(arranged.layout).length, 5)
+  assert.deepEqual(
+    Object.values(arranged.panels).find((p) => p.kind === 'report'),
+    report,
+  )
+  const changed = reduceWorkspace(result, {
+    type: 'edit',
+    id: 'tab-chat',
+    panel: { ...result.panels['tab-chat'], draft: '작성 중' },
+  })
+  const undo = patch(changed, result, state)
+  assert.equal(undo.panels['tab-chat'].draft, '작성 중')
+  assert.deepEqual(undo.layout, state.layout)
+  assert.equal(undo.panels['tab-chart'].drawings.length, 0)
+  assert.equal(
+    patch(reduceWorkspace(result, { type: 'close', id: 'tab-chart' }), result, state),
+    null,
+  )
+})
+test('잘못된 복합 동작은 일부만 적용하지 않고 기존 연결·탭을 모두 보존한다', async () => {
+  const state = initialWorkspace()
+  const original = serialize(state)
+  await assert.rejects(
+    plan(
+      state,
+      'tab-chat',
+      [{ ...openChart('005930'), target: 'existing', drawings: [level] }, openChart('123XYZ')],
+      report,
+      signal,
+    ),
+  )
+  assert.equal(serialize(state), original)
+  const company = await plan(
+    state,
+    'tab-chat',
+    [{ type: 'company', code: '000660', section: '재무' }],
+    report,
+    signal,
+  )
+  assert.equal(company.panels[company.current].section, '재무')
+  assert.ok(deserialize(serialize(company)))
+})
