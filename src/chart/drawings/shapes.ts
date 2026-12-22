@@ -46,7 +46,7 @@ function project(g: Geometry, d: Drawing) {
       18,
       Math.min(
         g.plotWidth,
-        14 + [...label].reduce((s, c) => s + (c.charCodeAt(0) > 127 ? 11 : 6.3), 0),
+        14 + Array.from(label).reduce((s, c) => s + (c.charCodeAt(0) > 127 ? 11 : 6.3), 0),
       ),
     )
     output.push({

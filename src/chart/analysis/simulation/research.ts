@@ -33,6 +33,7 @@ export type Job = {
   dividends: string
 }
 export type Row = { label: string; stats: Stats; plan?: Plan; code?: string }
+export type ResearchMessage = { progress: string } | { error: string } | { output: Output }
 export type Output = { result?: Simulation; rows: Row[]; warnings: string[]; title: string }
 export function requested(plans: Plan[], interval: Interval) {
   const used = new Set<Key>()

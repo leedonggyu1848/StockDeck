@@ -1,3 +1,4 @@
+import { isRecord } from '../validation.ts'
 import { api } from '../market/api.ts'
 import {
   modelList,
@@ -81,9 +82,9 @@ export async function reply(
     !response.body ||
     !response.headers.get('content-type')?.includes('application/x-ndjson')
   ) {
-    const data = await response.json().catch(() => null)
+    const data: unknown = await response.json().catch(() => null)
     throw Error(
-      typeof data?.message === 'string'
+      isRecord(data) && typeof data.message === 'string'
         ? data.message
         : '호스트에서 npm run ai를 실행하고 StockDeck 서버에 연결하세요.',
     )

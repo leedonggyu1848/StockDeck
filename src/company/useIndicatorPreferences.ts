@@ -1,3 +1,4 @@
+import { oneOf } from '../validation.ts'
 import { useState } from 'react'
 import { localKey } from '../market/mode.ts'
 import { groups, presets, metrics, type Key } from './indicators.ts'
@@ -8,7 +9,7 @@ const initial = groups['핵심 지표']!
 function saved(): Key[] {
   try {
     const list: unknown = JSON.parse(localStorage.getItem(storage) ?? 'null')
-    if (Array.isArray(list) && list.length && list.every((k) => all.includes(k)))
+    if (Array.isArray(list) && list.length && list.every((k: unknown): k is Key => oneOf(k, all)))
       return [...new Set(list)]
   } catch {
     /* 브라우저 저장소가 차단돼도 현재 창에서 편집할 수 있다. */

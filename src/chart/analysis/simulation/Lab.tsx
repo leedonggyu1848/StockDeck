@@ -8,7 +8,7 @@ import type { Props } from '../Backtest.tsx'
 import type { OrderRules } from '../backtest.ts'
 import { selection } from '../selection.ts'
 import { defaults, validate, type Plan, type Settings } from './simulate.ts'
-import { tokens, type Job, type Output, type Task } from './research.ts'
+import { tokens, type Job, type Output, type ResearchMessage, type Task } from './research.ts'
 import { Results } from './Results.tsx'
 import './lab.css'
 
@@ -145,14 +145,14 @@ export function Lab({
       const w = new Worker(new URL('./research.worker.ts', import.meta.url), { type: 'module' })
       worker.current = w
       status('전략 계산 중…')
-      w.onmessage = (e) => {
+      w.onmessage = (e: MessageEvent<ResearchMessage>) => {
         if (worker.current !== w) return
-        if (e.data.progress) {
+        if ('progress' in e.data) {
           status(e.data.progress)
           return
         }
         cancel()
-        if (e.data.error) notify(e.data.error)
+        if ('error' in e.data) notify(e.data.error)
         else show(e.data.output)
       }
       w.onerror = (e) => {

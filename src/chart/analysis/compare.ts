@@ -170,7 +170,7 @@ export function rollingComparison(
         : rate(then, v) - rate(base, other)
     })
   // Rebase periodically so eviction errors do not accumulate over long histories.
-  const out: (number | null)[] = new Array(values.length).fill(null)
+  const out: (number | null)[] = Array.from({ length: values.length }, () => null)
   let sx = 0,
     sy = 0,
     xx = 0,

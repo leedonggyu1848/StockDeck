@@ -1,3 +1,4 @@
+import { message } from '../market/api.ts'
 import { useEffect, useState } from 'react'
 import { Icon, IconButton } from '../ui/Icon.tsx'
 import { Popover } from '../ui/Popover.tsx'
@@ -23,7 +24,7 @@ function Options({ provider, selected, choose }: Props) {
         if (!controller.signal.aborted) setModels(items)
       },
       (e) => {
-        if (!controller.signal.aborted) setError(e.message)
+        if (!controller.signal.aborted) setError(message(e))
       },
     )
     return () => controller.abort()

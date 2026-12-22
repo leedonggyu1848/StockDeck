@@ -30,9 +30,14 @@ import {
   requested,
   type Job,
   type Output,
+  type ResearchMessage,
 } from './research.ts'
 import { simulate, prepare, type Asset } from './simulate.ts'
 import { day } from '../../../market/format.ts'
+
+function send(message: ResearchMessage) {
+  self.postMessage(message)
+}
 
 async function run(job: Job): Promise<Output> {
   const { code, interval, pricing, bars, selection, range, task } = job
@@ -206,7 +211,7 @@ async function run(job: Job): Promise<Output> {
     const assets: Asset[] = []
     for (const [i, symbol] of job.codes.entries()) {
       if (i % 10 === 0 || selection)
-        self.postMessage({ progress: i + 1 + ' / ' + job.codes.length + ' · ' + symbol })
+        send({ progress: i + 1 + ' / ' + job.codes.length + ' · ' + symbol })
       try {
         const a = await asset(symbol)
         if (task === '포트폴리오') assets.push(prepare(a, plan, start, end))
@@ -242,8 +247,8 @@ async function run(job: Job): Promise<Output> {
 }
 self.onmessage = async (e: MessageEvent<Job>) => {
   try {
-    self.postMessage({ output: await run(e.data) })
+    send({ output: await run(e.data) })
   } catch (error) {
-    self.postMessage({ error: message(error) })
+    send({ error: message(error) })
   }
 }

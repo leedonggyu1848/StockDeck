@@ -177,7 +177,7 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   if (res.status === 202 || res.status === 204) return undefined as T
   if (!res.headers.get('content-type')?.includes('application/json'))
     throw Error('로컬 서버를 찾을 수 없어요. docker compose up -d 또는 npm run dev로 시작하세요.')
-  return res.json()
+  return res.json() as Promise<T>
 }
 
 export function post<T>(path: string, payload: unknown, signal?: AbortSignal) {
