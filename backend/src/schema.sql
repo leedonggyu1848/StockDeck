@@ -49,6 +49,15 @@ CREATE TABLE IF NOT EXISTS toss_sessions (
     PRIMARY KEY (symbol, minute, adjusted, day)
 );
 
+-- 일봉의 첫 체결 이전에 확인한 빈 날짜는 한 행으로 보관한다.
+CREATE TABLE IF NOT EXISTS toss_daily_prefix (
+    symbol TEXT NOT NULL,
+    adjusted BOOLEAN NOT NULL,
+    first_day BIGINT NOT NULL,
+    updated BIGINT NOT NULL,
+    PRIMARY KEY (symbol, adjusted)
+);
+
 -- 당일 종목 목록의 수치다. 소속부는 업종과 다르며 최신 거래일만 보관한다.
 CREATE TABLE IF NOT EXISTS krx_listing_info (
     code TEXT PRIMARY KEY,

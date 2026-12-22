@@ -30,6 +30,8 @@ pub(super) struct Window {
     adjusted: bool,
     #[serde(default)]
     cached: bool,
+    #[serde(default)]
+    history: bool,
 }
 
 fn is_index(symbol: &str) -> bool {
@@ -47,14 +49,16 @@ impl Window {
             || self.latest > dates::stamp(dates::today())
             || self.oldest % DAY != 0
             || self.latest % DAY != 0
-            || self.latest - self.oldest
-                >= (if !self.minute {
-                    3660
-                } else if self.cached {
-                    28
-                } else {
-                    7
-                }) * DAY
+            || (self.history && (self.minute || self.oldest != 0))
+            || (!self.history
+                && self.latest - self.oldest
+                    >= (if !self.minute {
+                        3660
+                    } else if self.cached {
+                        28
+                    } else {
+                        7
+                    }) * DAY)
             || (is_index(symbol) && self.adjusted)
         {
             return Err(Error::BadRequest);
@@ -198,9 +202,30 @@ impl Toss {
     }
 }
 
-fn missing(db: &mut Client, symbol: &str, w: Window) -> Result<Vec<Window>> {
+// 체결이 없던 첫 구간에도 일반 일봉과 같은 수정주가별 만료 시간을 적용한다.
+fn first_day(db: &mut Client, symbol: &str, adjusted: bool, now: Option<i64>) -> Result<i64> {
+    let row = db.query_opt(
+        "SELECT first_day, updated FROM toss_daily_prefix WHERE symbol=$1 AND adjusted=$2",
+        &[&symbol, &adjusted],
+    )?;
+    let Some(row) = row else { return Ok(0) };
+    let updated: i64 = row.get(1);
+    let ttl = if adjusted { 86_400 } else { 7 * 86_400 };
+    if now.is_some_and(|time| time - updated >= ttl) {
+        return Ok(0);
+    }
+    Ok(row.get(0))
+}
+
+fn missing(db: &mut Client, symbol: &str, mut w: Window) -> Result<Vec<Window>> {
     let now = Utc::now().timestamp();
     let today = dates::stamp(dates::today());
+    if !w.minute {
+        w.oldest = w.oldest.max(first_day(db, symbol, w.adjusted, Some(now))?);
+        if w.oldest > w.latest {
+            return Ok(vec![]);
+        }
+    }
     let rows=db.query("SELECT day,updated FROM toss_sessions WHERE symbol=$1 AND minute=$2 AND adjusted=$3 AND day BETWEEN $4 AND $5",&[&symbol,&w.minute,&w.adjusted,&w.oldest,&w.latest])?;
     let mut fresh = HashSet::new();
     for row in rows {
@@ -240,16 +265,37 @@ fn store(db: &mut Client, symbol: &str, w: Window, bars: &[Candle]) -> Result<()
     for bar in bars {
         sessions.entry(session(bar.time)).or_default().push(bar);
     }
-    let days: Vec<_> = w.days().collect();
+    let now = Utc::now().timestamp();
+    let mut tx = db.transaction()?;
+    let mut start = w.oldest;
+    if !w.minute && w.oldest == 0 {
+        // 오늘은 장중 정정에 대비해 항상 개별 날짜로 남긴다.
+        start = sessions
+            .keys()
+            .next()
+            .copied()
+            .unwrap_or(w.latest + DAY)
+            .min(dates::stamp(dates::today()));
+        tx.execute("INSERT INTO toss_daily_prefix VALUES ($1,$2,$3,$4)
+            ON CONFLICT(symbol,adjusted) DO UPDATE SET first_day=excluded.first_day,updated=excluded.updated
+            WHERE toss_daily_prefix.first_day<=excluded.first_day OR $5",
+            &[&symbol,&w.adjusted,&start,&now,&(!sessions.is_empty())])?;
+    } else if !w.minute
+        && let Some(day) = sessions.keys().next()
+    {
+        // 이후 일부 구간을 다시 조회해 과거 체결을 발견하면 빈 구간을 축소한다.
+        tx.execute("UPDATE toss_daily_prefix SET first_day=$3 WHERE symbol=$1 AND adjusted=$2 AND first_day>$3",
+            &[&symbol,&w.adjusted,day])?;
+    }
+    let days: Vec<_> = Window { oldest: start, ..w }.days().collect();
     let data = days
         .iter()
         .map(|day| serde_json::to_string(&sessions.remove(day).unwrap_or_default()))
         .collect::<std::result::Result<Vec<_>, _>>()
         .map_err(|_| Error::InvalidData)?;
-    let mut tx = db.transaction()?;
     tx.execute("INSERT INTO toss_sessions SELECT $1,$2,$3,day,$4,bars FROM unnest($5::bigint[],$6::text[]) AS x(day,bars)
         ON CONFLICT(symbol,minute,adjusted,day) DO UPDATE SET updated=excluded.updated,bars=excluded.bars",
-        &[&symbol,&w.minute,&w.adjusted,&Utc::now().timestamp(),&days,&data])?;
+        &[&symbol,&w.minute,&w.adjusted,&now,&days,&data])?;
     tx.execute(
         "UPDATE revisions SET version=version+1 WHERE kind='toss'",
         &[],
@@ -277,8 +323,16 @@ pub(crate) fn stored_bars(
     {
         return Err(Error::BadRequest);
     }
+    let oldest = if minute {
+        bounds.oldest
+    } else {
+        bounds.oldest.max(first_day(db, symbol, adjusted, None)?)
+    };
+    if oldest > bounds.latest {
+        return Ok(vec![]);
+    }
     let rows=db.query("SELECT bars FROM toss_sessions WHERE symbol=$1 AND minute=$2 AND adjusted=$3 AND day BETWEEN $4 AND $5 ORDER BY day",
-        &[&symbol,&minute,&adjusted,&bounds.oldest,&bounds.latest])?;
+        &[&symbol,&minute,&adjusted,&oldest,&bounds.latest])?;
     let mut result = Vec::new();
     let mut days = 0;
     for row in rows {
@@ -286,7 +340,7 @@ pub(crate) fn stored_bars(
         result.extend(serde_json::from_str::<Vec<Candle>>(text).map_err(|_| Error::Storage)?);
         days += 1;
     }
-    if days != (bounds.latest - bounds.oldest) / DAY + 1 {
+    if days != (bounds.latest - oldest) / DAY + 1 {
         return Err(Error::Changed);
     }
     Ok(result)
@@ -319,8 +373,11 @@ pub(super) async fn chart(
     Path(symbol): Path<String>,
     Query(window): Query<Window>,
 ) -> Result<Json<Option<Vec<Candle>>>> {
+    load_window(&app.toss, symbol, window).await.map(Json)
+}
+
+async fn load_window(toss: &Toss, symbol: String, window: Window) -> Result<Option<Vec<Candle>>> {
     window.validate(&symbol)?;
-    let toss = app.toss;
     let lock = toss.requests.for_key(&format!(
         "series.{symbol}.{}.{}",
         window.minute, window.adjusted
@@ -329,9 +386,9 @@ pub(super) async fn chart(
     let code = symbol.clone();
     let gaps = toss.db.run(move |db| missing(db, &code, window)).await?;
     if window.cached && !gaps.is_empty() {
-        return Ok(Json(None));
+        return Ok(None);
     }
-    for gap in gaps {
+    for gap in gaps.into_iter().rev() {
         let data = toss.fetch_series(&symbol, gap).await?;
         let code = symbol.clone();
         let entire = gap.oldest == window.oldest && gap.latest == window.latest;
@@ -347,7 +404,7 @@ pub(super) async fn chart(
             })
             .await?;
         if entire {
-            return Ok(Json(Some(bars)));
+            return Ok(Some(bars));
         }
     }
     toss.db
@@ -368,7 +425,7 @@ pub(super) async fn chart(
             Ok(bars)
         })
         .await
-        .map(|bars| Json(Some(bars)))
+        .map(Some)
 }
 
 #[cfg(test)]
@@ -439,8 +496,30 @@ mod tests {
             minute: false,
             adjusted: false,
             cached: false,
+            history: false,
         };
         assert!(window.validate("005930").is_err());
+        let history = Window {
+            history: true,
+            ..window
+        };
+        assert!(history.validate("005930").is_ok());
+        assert!(
+            Window {
+                minute: true,
+                ..history
+            }
+            .validate("005930")
+            .is_err()
+        );
+        assert!(
+            Window {
+                oldest: DAY,
+                ..history
+            }
+            .validate("005930")
+            .is_err()
+        );
         let bounds = Bounds {
             oldest: 0,
             latest: window.latest,
@@ -476,6 +555,86 @@ mod tests {
     }
 
     #[test]
+    fn daily_prefix_compresses_only_verified_days_and_keeps_gaps_visible() {
+        let mut db = crate::db::test_client();
+        let first = dates::stamp(dates::parse("20250602").unwrap());
+        let window = Window {
+            oldest: 0,
+            latest: first + DAY,
+            minute: false,
+            adjusted: true,
+            cached: false,
+            history: true,
+        };
+        let bounds = Bounds {
+            oldest: 0,
+            latest: window.latest,
+        };
+        let bar = row("2025-06-02T00:00:00+09:00", "40")
+            .decode(false, false, window.latest)
+            .unwrap()
+            .unwrap();
+        store(&mut db, "005930", window, std::slice::from_ref(&bar)).unwrap();
+        let count: i64 = db
+            .query_one("SELECT count(*) FROM toss_sessions", &[])
+            .unwrap()
+            .get(0);
+        assert_eq!(count, 2);
+        assert!(missing(&mut db, "005930", window).unwrap().is_empty());
+        assert_eq!(
+            stored_bars(&mut db, "005930", false, true, bounds).unwrap()[0].time,
+            bar.time
+        );
+        assert!(stored_bars(&mut db, "005930", false, false, bounds).is_err());
+        let earlier = Window {
+            latest: first - 5 * DAY,
+            ..window
+        };
+        store(&mut db, "005930", earlier, &[]).unwrap();
+        assert_eq!(first_day(&mut db, "005930", true, None).unwrap(), first);
+        db.execute("UPDATE toss_daily_prefix SET updated=0", &[])
+            .unwrap();
+        assert_eq!(
+            missing(&mut db, "005930", window).unwrap()[0].latest,
+            first - DAY
+        );
+        db.execute("DELETE FROM toss_sessions WHERE day=$1", &[&first])
+            .unwrap();
+        assert!(stored_bars(&mut db, "005930", false, true, bounds).is_err());
+        assert_eq!(missing(&mut db, "005930", window).unwrap()[0].latest, first);
+        let older = Candle {
+            time: first - DAY,
+            ..bar
+        };
+        store(
+            &mut db,
+            "005930",
+            Window {
+                oldest: first - DAY,
+                latest: first - DAY,
+                history: false,
+                ..window
+            },
+            &[older],
+        )
+        .unwrap();
+        assert_eq!(
+            first_day(&mut db, "005930", true, None).unwrap(),
+            first - DAY
+        );
+        let before = Bounds {
+            oldest: 0,
+            latest: first - DAY,
+        };
+        assert_eq!(
+            stored_bars(&mut db, "005930", false, true, before)
+                .unwrap()
+                .len(),
+            1
+        );
+    }
+
+    #[test]
     fn price_bases_and_days_stay_separate_in_analysis() {
         let mut db = crate::db::test_client();
         let day = dates::stamp(dates::parse("20250602").unwrap());
@@ -485,6 +644,7 @@ mod tests {
             minute: true,
             adjusted: true,
             cached: false,
+            history: false,
         };
         let bars = ["08:01", "08:05", "08:06"].map(|t| {
             row(&format!("2025-06-02T{t}:00+09:00"), "40")
