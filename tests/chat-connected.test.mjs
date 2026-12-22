@@ -97,6 +97,12 @@ test('토스 과거 수급의 종료일과 주 단위를 보존하고 같은 기
   )
   assert.equal(review.match, 2)
   assert.equal(review.unknown, 1)
+  const [periodSource, daySource] = review.sources.map((source) => source.lines.join(' '))
+  assert.match(periodSource, /외국인 합계 120주/)
+  assert.match(periodSource, /개인 합계 확인 불가/)
+  assert.doesNotMatch(periodSource, /개인 (?:합계 )?-60주/)
+  assert.match(daySource, /개인 -60주/)
+  assert.doesNotMatch(daySource, /합계 확인 불가/)
   const incomplete = verifyAnswer(
     { markdown: '개인 -60주.\n2거래일 개인 0주.\n마지막 거래일 개인 -60주.', blocks: [] },
     [item],

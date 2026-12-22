@@ -99,13 +99,16 @@ function valuations(rows: Row[], add: Add) {
   }
 }
 
+const investors = [
+  ['foreign', '외국인'],
+  ['institute', '기관'],
+  ['retail', '개인'],
+] as const
 function flows(result: Row, rows: Row[], add: Add) {
   const unit = result.unit === '순매수 주' ? '주' : '억 원'
   function record(row: Row, scope: Scope) {
     const coverage = { ...scope, flowWindow: rows.length }
-    add('외국인', row.foreign, unit, coverage)
-    add('기관', row.institute, unit, coverage)
-    add('개인', row.retail, unit, coverage)
+    for (const [key, label] of investors) add(label, row[key], unit, coverage)
   }
   if (isRecord(result.totals))
     record(result.totals, { date: text(result.totals.through), span: number(result.totals.count) })
@@ -242,6 +245,46 @@ function collect(kind: Query['kind'], result: Row, rows: Row[], add: Add) {
   }
 }
 
+function snapshotValues(kind: Query['kind'], facts: Fact[], flowPeriod: boolean) {
+  const values: string[] = []
+  const visible = new Set<string>()
+  for (const fact of facts) {
+    if (fact.historical || fact.benchmark || visible.size >= 18) continue
+    if (fact.flowWindow && fact.span !== fact.flowWindow) continue
+    if (
+      (kind === 'chart' || kind === 'candles') &&
+      [
+        '1봉 수익률',
+        '전일 종가',
+        '직전 20봉 평균 거래량',
+        '평균 거래량',
+        '구간 고가',
+        '구간 저가',
+        '최대 낙폭',
+      ].includes(fact.metric)
+    )
+      continue
+    const label =
+      (kind === 'ranking' ? fact.name + ' ' : '') +
+      (fact.strategy ? fact.strategy + ' ' : '') +
+      (flowPeriod && !fact.flowWindow && fact.date ? fact.date + ' ' : '') +
+      fact.metric +
+      (flowPeriod && fact.flowWindow ? ' 합계' : '') +
+      (fact.params && ['RSI', 'MACD'].includes(fact.metric) ? '(' + fact.params + ')' : '')
+    if (visible.has(label) && fact.metric !== '지지' && fact.metric !== '저항') continue
+    visible.add(label)
+    values.push(
+      (
+        label +
+        ' ' +
+        amount(fact) +
+        (fact.date && ['지지', '저항'].includes(fact.metric) ? ' (' + fact.date + ')' : '')
+      ).slice(0, 86),
+    )
+  }
+  return values
+}
+
 // Extract only known fields from this turn. Numeric codes, dates and unrelated
 // values should never count as support for a claim just because they are equal.
 export function extractEvidence({ ref, query, data }: Evidence) {
@@ -287,39 +330,13 @@ export function extractEvidence({ ref, query, data }: Evidence) {
   if (query.kind === 'valuation' && rows.at(-1)?.year)
     lines.add(rows.at(-1)!.year + '년 연간 실적 기준')
   if (typeof result.execution === 'string') lines.add(result.execution.slice(0, 180))
-  const values: string[] = []
-  const visible = new Set<string>()
-  for (const fact of facts) {
-    if (fact.historical || fact.benchmark || visible.size >= 18) continue
-    if (
-      (query.kind === 'chart' || query.kind === 'candles') &&
-      [
-        '1봉 수익률',
-        '전일 종가',
-        '직전 20봉 평균 거래량',
-        '평균 거래량',
-        '구간 고가',
-        '구간 저가',
-        '최대 낙폭',
-      ].includes(fact.metric)
-    )
-      continue
-    const label =
-      (query.kind === 'ranking' ? fact.name + ' ' : '') +
-      (fact.strategy ? fact.strategy + ' ' : '') +
-      fact.metric +
-      (fact.params && ['RSI', 'MACD'].includes(fact.metric) ? '(' + fact.params + ')' : '')
-    if (visible.has(label) && fact.metric !== '지지' && fact.metric !== '저항') continue
-    visible.add(label)
-    values.push(
-      (
-        label +
-        ' ' +
-        amount(fact) +
-        (fact.date && ['지지', '저항'].includes(fact.metric) ? ' (' + fact.date + ')' : '')
-      ).slice(0, 86),
-    )
+  // A daily reading can support a dated claim, but never fill a missing period total.
+  const flowPeriod = query.kind === 'flows' && rows.length > 1
+  if (flowPeriod && isRecord(result.totals)) {
+    for (const [key, label] of investors)
+      if (result.totals[key] == null) lines.add(label + ' 합계 확인 불가 · 일부 값 누락')
   }
+  const values = snapshotValues(query.kind, facts, flowPeriod)
   for (let i = 0; i < values.length; i += 2) lines.add(values.slice(i, i + 2).join(' · '))
   const source: Source = { ref, code, available, lines: [...lines].slice(0, 10) }
   const receipt = text(first?.receipt)

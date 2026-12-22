@@ -580,6 +580,8 @@ test('본문과 표의 수치를 조회 자료와 대조하고 불일치 시 자
   await button(report.locator('.ai-markdown'), '근거 2 보기').click()
   const flow = p.getByRole('dialog', { name: '근거 2' })
   await flow.getByText(/5거래일 · 순매수 억 원/).waitFor()
+  await flow.getByText(/외국인 합계 2,183억 원/).waitFor()
+  await flow.getByText(/2026-11-30 외국인 보유율/).waitFor()
   await flow.getByText(/1거래일 · -373억 원/).waitFor()
   await p.keyboard.press('Escape')
   await button(report.locator('.ai-markdown'), '근거 1 보기').click()
