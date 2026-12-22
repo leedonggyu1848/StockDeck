@@ -1552,3 +1552,93 @@ test('지표가 첫 화면이어도 잘린 최근 공시를 채우고 휴장일 
   await page.locator('.chart-target').waitFor()
   assert.equal(requests, 1)
 })
+
+test('지표 처음·중간·마지막의 공시 축이 추이와 맞고 같은 날 6건을 키보드와 포인터로 각각 확인한다', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  t.after(() => page.close())
+  page.setDefaultTimeout(5000)
+  const filings = [0, 120, 120, 120, 120, 120, 120, 239].map((index, n) => ({
+    time: daily[index].time,
+    filer: '테스트',
+    title: '공시 ' + n,
+    receipt: String(20250101000001 + n),
+  }))
+  await page.route('**/api/v1/stocks/005930/company', async (r) => {
+    const json = await (await r.fetch()).json()
+    Object.assign(json.data, { filings, filingCount: filings.length })
+    await r.fulfill({ json })
+  })
+  await page.goto(root)
+  await page.getByRole('tab', { name: '지표 추이', exact: true }).click()
+  const markers = page.locator('.ind-events button')
+  const group = markers.getByText('6', { exact: true })
+  await group.waitFor()
+  for (const [width, height] of [
+    [1440, 900],
+    [1024, 768],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const points = await markers.evaluateAll((buttons) => {
+      const plot = document.querySelector('.ind-grid .ind-plot').getBoundingClientRect()
+      return buttons.map((b) => {
+        const box = b.getBoundingClientRect()
+        return {
+          x: box.left + box.width / 2 - plot.left,
+          w: box.width,
+          h: box.height,
+          plot: plot.width,
+        }
+      })
+    })
+    assert.equal(points.length, 3)
+    for (const [i, index] of [0, 120, 239].entries()) {
+      const pt = points[i]
+      assert.ok(Math.abs(pt.x - (index / 239) * pt.plot) < 0.5)
+      assert.ok(pt.w >= 24 && pt.h >= 24)
+    }
+  }
+  const list = page.locator('.ind-event-list')
+  // 원문을 활성화하되 테스트 중 브라우저 밖으로 요청하지 않는다.
+  const selected = await page.evaluateHandle(() => {
+    const receipts = []
+    document.addEventListener('click', (e) => {
+      if (e.target.matches('.ind-event-list a')) {
+        e.preventDefault()
+        receipts.push(new URL(e.target.href).searchParams.get('rcpNo'))
+      }
+    })
+    return receipts
+  })
+  await group.click()
+  await list.waitFor()
+  assert.equal(await list.getByRole('button').count(), 6)
+  for (const f of filings.slice(1, 7)) {
+    const link = list.getByRole('link', { name: f.title + ' 원문 열기' })
+    assert.ok((await link.getAttribute('href')).endsWith(f.receipt))
+    await link.click()
+  }
+  await page.keyboard.press('Escape')
+  await list.waitFor({ state: 'hidden' })
+  assert.ok(await group.evaluate((el) => el === document.activeElement))
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  await list.waitFor()
+  await page.keyboard.press('Enter')
+  for (const f of filings.slice(1, 7)) {
+    const pin = list.getByRole('button', { name: new RegExp(f.title + ' · ') })
+    assert.ok(await pin.evaluate((el) => el === document.activeElement))
+    await page.keyboard.press('Tab')
+    assert.equal(await page.locator(':focus').getAttribute('aria-label'), f.title + ' 원문 열기')
+    await page.keyboard.press('Enter')
+    if (f !== filings[6]) await page.keyboard.press('Tab')
+  }
+  const receipts = filings.slice(1, 7).map((f) => f.receipt)
+  assert.deepEqual(await selected.jsonValue(), [...receipts, ...receipts])
+  await page.keyboard.press('Escape')
+  await list.waitFor({ state: 'hidden' })
+  await group.click()
+  await list.getByRole('button', { name: /공시 6 · / }).click()
+  const actual = new Date(filings[1].time).toISOString().slice(0, 10).replaceAll('-', '.')
+  assert.equal(await page.locator('.ind-date b').textContent(), actual)
+  await list.waitFor({ state: 'hidden' })
+})

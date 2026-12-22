@@ -1,4 +1,5 @@
 import { indicatorColors as colors } from '../ui/tokens/series.ts'
+import { position } from './indicatorAnalysis.ts'
 import { Button, Table } from '@/ui'
 import { memo, useState, useMemo } from 'react'
 import { day, eok, number, tone } from '../market/format.ts'
@@ -6,7 +7,6 @@ import { metrics, changeAt, type Key, type Point } from './indicators.ts'
 
 type Cursor = { i: number; hover: (n: number) => void; pin: (n: number) => void }
 type ChartProps = { rows: Point[]; fields: Key[]; cursor: Cursor }
-export const position = (i: number, last: number) => (last ? (100 * i) / last : 50)
 const decimal = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 })
 function format(value: number | null | undefined, unit: string) {
   if (value == null) return '—'
@@ -220,8 +220,8 @@ export function Combined({ rows, fields, cursor, indexed }: ChartProps & { index
   return (
     <div className="ind-combined">
       <div className="ind-caption">
-        <span>최저 {format(stats.min, '')}</span>
         <span>최고 {format(stats.max, '')}</span>
+        <span>최저 {format(stats.min, '')}</span>
       </div>
       <Plot rows={rows} fields={fields} cursor={cursor} {...stats} median={indexed ? 100 : 0} />
       <div className="ind-stats">

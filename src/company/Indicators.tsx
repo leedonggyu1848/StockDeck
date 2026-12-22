@@ -8,12 +8,12 @@ import { receiptUrl } from '../market/api.ts'
 import { useChartDate } from '../market/chartDate.ts'
 import { ArchivePicker } from '../market/ArchivePicker.tsx'
 import { Notice } from '../market/Notice.tsx'
-import { styles } from '../chart/events/events.ts'
+import { IndicatorEvents } from './IndicatorEvents.tsx'
 import { flowKinds, groups, presets, metrics, totals, type Key, type Basis } from './indicators.ts'
 import { useIndicatorData } from './useIndicatorData.ts'
 import { useIndicatorPreferences } from './useIndicatorPreferences.ts'
 import { profitMilestones, comparisonRows, indicatorIndex } from './indicatorAnalysis.ts'
-import { Heat, Combined, Metric, position } from './IndicatorCharts.tsx'
+import { Heat, Combined, Metric } from './IndicatorCharts.tsx'
 import './indicators.css'
 
 export function Indicators({
@@ -61,6 +61,7 @@ export function Indicators({
     hover: (n: number) => setHover(date(n)),
     pin: (n: number) => setPinned(date(n)),
   }
+  const hasEvents = events.length > 0 || milestones.size > 0
   const report = current?.report
   const summary = compareMode ? scale : basis === 'TTM' ? '최근 4분기' : basis
   return (
@@ -207,39 +208,21 @@ export function Indicators({
               · 연간 {current?.annual?.year ?? '—'}
             </small>
             <div className="ind-caption ind-columns">
-              {view === '추이' && <span>지표 · 기준일 값</span>}
-              {events.length > 0 ? (
-                <div className="ind-events">
-                  {events.toReversed().map((e, j) => (
-                    <Button
-                      key={j}
-                      title={day(e.time) + ' ' + e.title}
-                      aria-label={day(e.time) + ' ' + e.title}
-                      style={{
-                        left: position(e.index, last) + '%',
-                        background: styles[e.kind].color,
-                      }}
-                      onClick={() => setPinned(date(e.index))}
-                    />
-                  ))}
-                  {[...milestones].map(([n, title]) => (
-                    <Button
-                      className="ind-milestone"
-                      key={'mark' + n}
-                      title={day(rows[n]!.time) + ' ' + title}
-                      aria-label={day(rows[n]!.time) + ' ' + title}
-                      style={{ left: position(n, last) + '%' }}
-                      onClick={() => setPinned(date(n))}
-                    />
-                  ))}
-                </div>
+              <span>{view === '추이' ? '지표 · 기준일 값' : '이벤트'}</span>
+              {hasEvents ? (
+                <IndicatorEvents
+                  events={events}
+                  milestones={milestones}
+                  rows={rows}
+                  pin={setPinned}
+                />
               ) : (
-                view === '추이' && <span>기간 추이</span>
+                <span>기간 추이</span>
               )}
-              {view === '추이' && <span>전년 대비</span>}
+              <span>{view === '추이' ? '전년 대비' : day(end.time)}</span>
             </div>
           </div>
-          {events.length > 0 && (
+          {hasEvents && (
             <>
               {pinned != null && milestones.get(i)}
               {pinned != null &&

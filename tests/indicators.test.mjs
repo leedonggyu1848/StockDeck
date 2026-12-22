@@ -1,5 +1,6 @@
 import {
   profitMilestones,
+  groupEvents,
   comparisonRows,
   indicatorIndex,
 } from '../src/company/indicatorAnalysis.ts'
@@ -109,4 +110,29 @@ test('지표 날짜 선택은 거래 사이에서 직전 값을 사용하고 기
   assert.equal(comparisonRows(rows, ['price'], '실제 수치'), null)
   assert.equal(comparisonRows(rows, ['price'], '시작점 100')[0].values.price, 100)
   assert.equal(comparisonRows(rows, ['price'], '전년 대비')[2].values.price, 2)
+})
+
+test('이벤트의 위치는 추이와 같은 거래일 축을 따르고 같은 날과 가까운 날만 묶는다', () => {
+  const items = [100, 51, 50, 50, 0, 50, 50, 50, 50, 58, 65].map((index, id) => ({ index, id }))
+  const groups = groupEvents(items, 100, 500)
+  assert.deepEqual(
+    groups.map((g) => [g.left, g.items.length]),
+    [
+      [0, 1],
+      [50, 7],
+      [58, 1],
+      [65, 1],
+      [100, 1],
+    ],
+  )
+  assert.deepEqual(
+    groupEvents(items, 100, 100).map((g) => g.left),
+    [0, 50, 100],
+  )
+  assert.deepEqual(groupEvents([{ index: 0 }], 0, 100), [{ left: 50, items: [{ index: 0 }] }])
+  assert.equal(groupEvents(items, 100, 4000).find((g) => g.left === 50).items.length, 6)
+  assert.deepEqual(
+    groups.flatMap((g) => g.items).toSorted((a, b) => a.id - b.id),
+    items,
+  )
 })

@@ -31,3 +31,21 @@ export function profitMilestones(rows: Point[]) {
   })
   return notes
 }
+
+export const position = (i: number, last: number) => (last ? (100 * i) / last : 50)
+
+// 묶음의 기준은 첫 거래일이다. 연속 공시가 전체 기간을 한 묶음으로 만들지 않게 한다.
+export function groupEvents<T extends { index: number }>(
+  items: readonly T[],
+  last: number,
+  width: number,
+) {
+  const groups: { left: number; items: T[] }[] = []
+  for (const item of items.toSorted((a, b) => a.index - b.index)) {
+    const left = position(item.index, last)
+    const prev = groups.at(-1)
+    if (prev && ((left - prev.left) * width) / 100 < 34) prev.items.push(item)
+    else groups.push({ left, items: [item] })
+  }
+  return groups
+}
