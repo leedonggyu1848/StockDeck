@@ -22,14 +22,20 @@ import { defaultDisplay, restoreChart, type ChartState } from './model.ts'
 import {
   priceOptionsFor,
   scales,
+  comparisonScaleNote,
   chartTypes,
   maxPadding,
   paddingStep,
   type Display,
 } from './options.ts'
 
-type SettingsProps = { chart: ChartState; save: (display: Display) => void; close: () => void }
-export function ChartSettings({ chart, save, close }: SettingsProps) {
+type SettingsProps = {
+  chart: ChartState
+  comparing: boolean
+  save: (display: Display) => void
+  close: () => void
+}
+export function ChartSettings({ chart, comparing, save, close }: SettingsProps) {
   const [draft, setDraft] = useState(chart.display)
   const options = priceOptionsFor(chart.interval)
   const p = palette()
@@ -56,9 +62,11 @@ export function ChartSettings({ chart, save, close }: SettingsProps) {
           <Segmented
             label="가격 축"
             options={scales}
-            value={draft.scale}
+            value={comparing ? '백분율' : draft.scale}
+            disabled={comparing}
             onChange={(scale) => setDraft({ ...draft, scale })}
           />
+          {comparing && <small>{comparisonScaleNote(draft.scale)}</small>}
         </div>
         {live && hasToss && (
           <Select

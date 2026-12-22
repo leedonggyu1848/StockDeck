@@ -25,6 +25,17 @@ test('화면과 PNG가 공통으로 쓰는 비교 범례는 결측과 실제 수
   assert.equal(g.formatComparison(series, 2), '—')
   assert.equal(g.formatComparison(series, 3), '—')
   assert.equal(g.formatComparison({ ...series, prices: [] }, 0), '—')
+  const empty = geometry(
+    { width: 800, height: 500 },
+    getBars(samsung),
+    [],
+    { count: 30, offset: 0 },
+    {
+      comparisons: [{ ...series, prices: [] }],
+      display: { ...standard, scale: '로그' },
+    },
+  )
+  assert.equal(empty.scale, '로그')
 })
 
 test('지표의 초기 구간은 비우고 평균과 표준편차 및 RSI를 계산한다', () => {

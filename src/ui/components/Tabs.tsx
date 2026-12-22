@@ -16,12 +16,18 @@ export function Segmented<T extends string>({
   value,
   onChange,
   renderLabel,
+  disabled,
   children,
-}: Options<T>) {
+}: Options<T> & { disabled?: boolean }) {
   return (
     <div className="dialog-tabs" role="group" aria-label={label}>
       {options.map((option) => (
-        <Button key={option} aria-pressed={option === value} onClick={() => onChange(option)}>
+        <Button
+          key={option}
+          disabled={disabled}
+          aria-pressed={option === value}
+          onClick={() => onChange(option)}
+        >
           {renderLabel?.(option) ?? option}
         </Button>
       ))}

@@ -4,6 +4,8 @@ import { between, isColor } from './studies/config.ts'
 
 export const chartTypes = ['캔들', '선', '영역', '하이킨 아시'] as const
 export const scales = ['일반', '로그', '백분율'] as const
+export const comparisonScaleNote = (saved: Display['scale']) =>
+  '비교 중에는 백분율 축을 사용해요. 비교를 종료하면 ' + saved + ' 축으로 돌아가요.'
 export const maxPadding = 0.6
 // 드래그로 확보하는 일시적인 여백과 설정에서 지정한 여백을 구분한다.
 export const maxPanPadding = 0.1

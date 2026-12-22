@@ -63,6 +63,12 @@ export type Comparison = {
   factor?: number
   prices: readonly (number | null)[]
 }
+// 조회 중이거나 기준 가격이 없어 비교선을 만들지 못한 행은 축을 바꾸지 않는다.
+export const hasComparison = (lines: readonly Comparison[]) =>
+  lines.some(
+    (line) =>
+      line.prices.length > 0 && (line.factor != null || line.prices.some((price) => price != null)),
+  )
 type Options = {
   display?: Display
   focus?: string
@@ -96,7 +102,7 @@ export function geometry(
   const { priceBottom, bands, maximized } = studyLayout(studies, plotHeight, focus)
   const overlays = studies.filter((s) => s.lane === 'price')
   const basePrice = options.basePrice ?? visible[0]?.close ?? 1
-  const scale = comparisons.length ? '백분율' : display.scale
+  const scale = hasComparison(comparisons) ? '백분율' : display.scale
   const formatPrice = (price: number) =>
     scale === '백분율' ? percent((price / basePrice - 1) * 100) : number(price)
   function formatComparison(series: Comparison, index: number) {

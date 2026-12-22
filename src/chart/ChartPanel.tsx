@@ -34,7 +34,7 @@ import type { ViewProps } from '../workspace/commands.tsx'
 import type { Theme } from '../workspace/state.ts'
 import { PricePreview } from './PricePreview.tsx'
 import { ChartPlot } from './ChartPlot.tsx'
-import { viewport, atDate, indexForTime } from './geometry.ts'
+import { hasComparison, viewport, atDate, indexForTime } from './geometry.ts'
 
 import { RangeDialog } from './analysis/RangeDialog.tsx'
 import './chart.css'
@@ -208,6 +208,7 @@ function ChartContent({
   const comparison = useComparisons(state, bars)
   const events = useEvents(state, raw, data, update, jump)
   const controls = {
+    comparing: hasComparison(comparison.lines),
     selectVwap: () => {
       if (focus !== 'price') setFocus('')
       d.choose('avwap')
@@ -291,6 +292,7 @@ function ChartContent({
       {sheet === 'display' && (
         <ChartSettings
           chart={state}
+          comparing={controls.comparing}
           save={(display) => changeView(displayChange(state, display))}
           close={closeSheet}
         />

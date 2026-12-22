@@ -26,7 +26,7 @@ import {
   Timeframes,
 } from '@/ui'
 import type { ChartState, Point, Study } from './model.ts'
-import { priceOptionsFor, autoPrice, chartTypes, scales } from './options.ts'
+import { priceOptionsFor, autoPrice, chartTypes, scales, comparisonScaleNote } from './options.ts'
 import { Studies } from './Studies.tsx'
 import { viewport, zoom, type Location } from './geometry.ts'
 import { resetView, type ViewChange } from './navigation.ts'
@@ -36,6 +36,7 @@ const dailyIntervals = allIntervals.filter((i) => !isIntraday(i))
 
 export type ChartSheet = 'display' | 'date' | 'saved' | 'compare' | 'rules'
 export type Controls = {
+  comparing: boolean
   state: ChartState
   update: (s: ChartState) => void
   changeView: (patch: ViewChange) => void
@@ -260,7 +261,8 @@ export function ChartFooter({
   bars: readonly Bar[]
   help: string
 }) {
-  const { state, changeView, show } = controls
+  const { state, changeView, show, comparing } = controls
+  const currentScale = comparing ? '백분율' : state.display.scale
   const view = viewport(state, bars.length)
   const first = bars[bars.length - view.offset - view.count],
     last = bars[bars.length - view.offset - 1]
@@ -329,24 +331,26 @@ export function ChartFooter({
       </small>
       <Popover
         label="가격 축 표시"
-        className="scale-button"
+        className={comparing ? 'scale-button comparing' : 'scale-button'}
+        popupClass="scale-options"
         align="right"
         trigger={
           <>
-            {state.compare.codes.some((c) => c !== state.stock.code)
-              ? '백분율'
-              : state.display.scale}
+            {currentScale}
+            {comparing && ' · 비교 중'}
             <Icon name="chevron" size={12} />
           </>
         }
       >
         {(close) => (
           <>
+            {comparing && <p>{comparisonScaleNote(state.display.scale)}</p>}
             {scales.map((scale) => (
               <MenuItem
                 key={scale}
 
-                aria-pressed={state.display.scale === scale}
+                disabled={comparing}
+                aria-pressed={currentScale === scale}
                 onClick={() => {
                   changeView({ display: { scale, ...autoPrice } })
                   close()

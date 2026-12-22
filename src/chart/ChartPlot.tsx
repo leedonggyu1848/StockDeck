@@ -190,6 +190,7 @@ export function ChartPlot({
   return (
     <div
       className="price-plot"
+      data-price-scale={g.scale}
       data-cursor-time={cursor ? bars[g.indexAt(cursor.x)]?.time : undefined}
       data-density={g.priceTop < 40 ? 'short' : g.priceTop < 60 ? 'medium' : 'full'}
       ref={container}
