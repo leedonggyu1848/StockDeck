@@ -352,6 +352,8 @@ test('React에서 Rust 시세·공시·재무·비교·백테스트·패턴·채
   await page.getByText('저장된 기간에 거래가 있는 봉이 없어요.').waitFor()
   await select('차트', '005930')
   await page.locator('canvas[tabindex]').waitFor()
+  await button('AI 모델 선택').click()
+  await button('Test Light').click()
   const input = page.getByLabel('AI 메시지')
   await input.fill(secret)
   await input.press('Enter')
@@ -361,12 +363,15 @@ test('React에서 Rust 시세·공시·재무·비교·백테스트·패턴·채
     .waitFor()
   const chat = requests.find((r) => r.url().endsWith('/chat'))
   assert.equal(chat.postDataJSON().question, secret)
+  assert.equal(chat.postDataJSON().model, 'test-light')
   assert.equal(chat.postDataJSON().session, null)
   await page.reload()
   await page
     .locator('.exchange')
     .getByText(/답변입니다/)
     .waitFor()
+  await button('AI 모델 선택').click()
+  await button('Test Pro').click()
   await input.fill('조회')
   await input.press('Enter')
   await page
@@ -378,13 +383,9 @@ test('React에서 Rust 시세·공시·재무·비교·백테스트·패턴·채
       (r) => r.url().endsWith('/chat/query') && r.postDataJSON().data.result.source === 'KRX 일봉',
     ),
   )
-  assert.match(
-    requests
-      .filter((r) => r.url().endsWith('/chat'))
-      .at(-1)
-      .postDataJSON().session,
-    /^[a-f0-9]{64}$/,
-  )
+  const followUp = requests.findLast((r) => r.url().endsWith('/chat')).postDataJSON()
+  assert.match(followUp.session, /^[a-f0-9]{64}$/)
+  assert.equal(followUp.model, 'test-pro')
   const sources = page.locator('.chat-sources').last()
   await sources.locator('summary').click()
   await sources.getByText(/일봉 시세 · KRX 일봉 · \d{4}-\d{2}-\d{2}/).waitFor()

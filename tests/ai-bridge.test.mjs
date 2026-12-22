@@ -120,6 +120,29 @@ test('미허용 응답·요청과 CLI 오류를 차단하고 제한 시간을 �
 test('API 키로 로그인한 CLI는 사용자의 별도 설정 없이 호출하지 않는다', async (t) => {
   const { post } = await start(t, 'apiKey')
   assert.match((await post(input)).last.message, /codex login/)
+  assert.match((await post({ provider: 'codex' }, '/models')).last.message, /codex login/)
+})
+
+test('Codex에서 보이는 텍스트 모델만 선택하고 같은 세션의 다음 질문에 다른 모델을 쓴다', async (t) => {
+  const { post } = await start(t)
+  const request = { provider: 'codex' }
+  assert.equal((await post({ provider: 'openai' }, '/models')).status, 409)
+  assert.equal((await post({ ...request, cwd: '/tmp' }, '/models')).status, 400)
+  assert.deepEqual((await post(request, '/models')).last, [
+    { id: 'test-light', name: 'Test Light' },
+    { id: 'test-pro', name: 'Test Pro' },
+  ])
+  const turn = { ...input, ...request, question: '모델 확인' }
+  for (const model of ['test-hidden', 'test-image', 'other']) {
+    const denied = await post({ ...turn, model })
+    assert.match(denied.last.message, /선택한 모델/)
+    assert.ok(!denied.token)
+  }
+  const first = await post({ ...turn, model: 'test-light' })
+  assert.equal(first.last.answer.markdown, 'test-light')
+  const next = await post({ ...turn, session: first.token, model: 'test-pro' })
+  assert.equal(next.token, first.token)
+  assert.equal(next.last.answer.markdown, 'test-pro')
 })
 
 test('Codex로 보내는 JSON 규격은 64비트 정수 범위를 넘지 않는다', async () => {

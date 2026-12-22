@@ -2,7 +2,14 @@ import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { mkdir, open, readFile, rename, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
-import { answerSchema, querySchema, requestSchema, sessionSchema } from '../../src/chat/protocol.ts'
+import {
+  answerSchema,
+  modelList,
+  modelsRequest,
+  querySchema,
+  requestSchema,
+  sessionSchema,
+} from '../../src/chat/protocol.ts'
 import { ChatError } from './provider.mjs'
 
 const token = () => randomBytes(32).toString('hex')
@@ -52,6 +59,7 @@ export async function bridge(provider, directory, timeoutMs = 180000) {
   await mkdir(directory, { mode: 0o700, recursive: true })
   const active = new Set()
   const pending = new Map()
+  let listing
 
   async function handle(req, res) {
     if (req.method === 'GET' && req.url === '/health')
@@ -74,13 +82,29 @@ export async function bridge(provider, directory, timeoutMs = 180000) {
       return json(res, 200, { ok: true })
     }
     const forget = req.url === '/forget'
-    const input = forget ? sessionSchema.safeParse(body?.session) : requestSchema.safeParse(body)
-    if ((!forget && req.url !== '/turn') || !input.success) return invalid()
+    const models = req.url === '/models'
+    const input = forget
+      ? sessionSchema.safeParse(body?.session)
+      : (models ? modelsRequest : requestSchema).safeParse(body)
+    if ((!forget && !models && req.url !== '/turn') || !input.success) return invalid()
     // A stale page showing Codex must not send a billable API turn after a host restart.
     if (!forget && (input.data.provider ?? 'codex') !== provider.name)
       return json(res, 409, {
         message: 'AI 제공자가 변경됐어요. 연결 상태를 확인하고 다시 보내세요.',
       })
+    if (models) {
+      try {
+        // 여러 탭이 동시에 목록을 열어도 CLI는 하나만 시작한다.
+        listing ??= provider.models(AbortSignal.timeout(10000)).finally(() => {
+          listing = undefined
+        })
+        return json(res, 200, modelList.parse(await listing))
+      } catch (error) {
+        return json(res, 502, {
+          message: error instanceof ChatError ? error.message : '모델 목록을 불러올 수 없어요.',
+        })
+      }
+    }
     const session = body.session ?? token()
     if (active.has(session) || active.size >= 3)
       return json(res, 409, { message: '이미 응답을 생성하고 있어요. 잠시 후 다시 시도하세요.' })
@@ -133,6 +157,7 @@ export async function bridge(provider, directory, timeoutMs = 180000) {
       res.flushHeaders()
       const response = await provider.run({
         thread,
+        model: input.data.model,
         input: { question: input.data.question, context: input.data.context },
         signal,
         query,

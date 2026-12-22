@@ -7,8 +7,9 @@ import { answerSchema, querySchema } from '../../src/chat/protocol.ts'
  * @template T
  * @typedef {{
  *   name: string,
+ *   models: (signal: AbortSignal) => Promise<import('../../src/chat/protocol.ts').ModelList>,
  *   run: (turn: {
- *     thread: T | null, input: Pick<ChatRequest, 'question' | 'context'>, signal: AbortSignal,
+ *     thread: T | null, model?: string, input: Pick<ChatRequest, 'question' | 'context'>, signal: AbortSignal,
  *     query: (args: unknown) => Promise<string>, delta: (text: string) => void
  *   }) => Promise<{ thread: T, answer: Answer }>,
  *   forget: (thread: T, signal: AbortSignal) => Promise<void>
@@ -16,6 +17,7 @@ import { answerSchema, querySchema } from '../../src/chat/protocol.ts'
  */
 // Only messages from this error class may reach a browser.
 export class ChatError extends Error {}
+export const modelUnavailable = '선택한 모델을 사용할 수 없어요. 모델 목록에서 다시 선택하세요.'
 
 // Keep the provider schema small. The full constraints run both on the host and in the UI.
 function jsonSchema(schema) {

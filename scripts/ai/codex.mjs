@@ -1,7 +1,9 @@
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
+import { modelId } from '../../src/chat/protocol.ts'
 import {
   ChatError,
+  modelUnavailable,
   instructions,
   lookup,
   outputSchema,
@@ -40,8 +42,6 @@ const options = [
   'project_doc_max_bytes=0',
   '-c',
   'model_provider="openai"',
-  '-c',
-  'model_reasoning_effort="low"',
   ...disabled.flatMap((key) => ['--disable', key]),
 ]
 const unavailable = 'Codex CLI를 시작할 수 없어요. 호스트의 설치와 버전을 확인하세요.'
@@ -59,7 +59,7 @@ function start(cwd) {
 
 /** @returns {import('./provider.mjs').Provider<string>} */
 export function codexProvider(cwd, launch = start) {
-  async function exchange({ thread, input, signal, query, delta }) {
+  async function exchange({ thread, input, model, signal, query, delta, listOnly = false }) {
     signal.throwIfAborted()
     const child = launch(cwd)
     const kill = () => child.kill('SIGKILL')
@@ -76,11 +76,20 @@ export function codexProvider(cwd, launch = start) {
     const call = (id, method, params = {}) => write({ id, method, params })
     const config = {
       cwd,
+      model,
       approvalPolicy: 'never',
       sandbox: 'read-only',
       modelProvider: 'openai',
       baseInstructions: instructions,
     }
+    function openThread() {
+      if (thread) call(3, 'thread/resume', { ...config, threadId: thread, excludeTurns: true })
+      else call(3, 'thread/start', { ...config, environments: [], dynamicTools: [lookup] })
+    }
+    const models = new Map()
+    const list = (cursor) =>
+      call(6, 'model/list', { modelProvider: 'openai', includeHidden: false, limit: 128, cursor })
+    let effort = 'low'
     let id = thread
     let turnId, finalText
     let started = false
@@ -134,10 +143,28 @@ export function codexProvider(cwd, launch = start) {
         } else if (event.id === 2) {
           if (result.account?.type !== 'chatgpt')
             throw new ChatError('호스트에서 codex login으로 ChatGPT에 로그인하세요.')
-          if (!input) call(5, 'thread/delete', { threadId: thread })
-          else if (thread)
-            call(3, 'thread/resume', { ...config, threadId: thread, excludeTurns: true })
-          else call(3, 'thread/start', { ...config, environments: [], dynamicTools: [lookup] })
+          if (listOnly || model) list()
+          else if (!input) call(5, 'thread/delete', { threadId: thread })
+          else openThread()
+        } else if (event.id === 6) {
+          // Validate again on the authenticated connection that will run this turn.
+          for (const item of result.data) {
+            if (item.hidden || (item.inputModalities && !item.inputModalities.includes('text')))
+              continue
+            if (modelId.safeParse(item.model).success) models.set(item.model, item)
+            if (models.size >= 128) break
+          }
+          if (result.nextCursor && models.size < 128) {
+            list(result.nextCursor)
+            continue
+          }
+          if (listOnly)
+            return Array.from(models, ([id, item]) => ({ id, name: item.displayName || id }))
+          const choice = models.get(model)
+          if (!choice) throw new ChatError(modelUnavailable)
+          if (!choice.supportedReasoningEfforts?.some((option) => option.reasoningEffort === 'low'))
+            effort = choice.defaultReasoningEffort
+          openThread()
         } else if (event.id === 3) {
           id = result.thread.id
           if (
@@ -149,10 +176,12 @@ export function codexProvider(cwd, launch = start) {
             result.modelProvider !== 'openai'
           )
             throw new ChatError('제한된 Codex 세션을 만들 수 없어요.')
+          if (model && result.model !== model) throw new ChatError(modelUnavailable)
           call(4, 'turn/start', {
             threadId: id,
+            model,
             environments: [],
-            effort: 'low',
+            effort,
             outputSchema,
             input: [{ type: 'text', text: prompt(input), text_elements: [] }],
           })
@@ -191,5 +220,10 @@ export function codexProvider(cwd, launch = start) {
       close()
     }
   }
-  return { name: 'codex', run: exchange, forget: (thread, signal) => exchange({ thread, signal }) }
+  return {
+    name: 'codex',
+    models: (signal) => exchange({ signal, listOnly: true }),
+    run: exchange,
+    forget: (thread, signal) => exchange({ thread, signal }),
+  }
 }

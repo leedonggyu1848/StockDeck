@@ -136,11 +136,18 @@ export const querySchema = z.strictObject({
 export type Query = z.infer<typeof querySchema>
 
 export const sessionSchema = z.string().regex(/^[a-f0-9]{64}$/)
+const provider = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/)
+export const modelId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/)
+export const modelChoice = z.strictObject({ provider, id: modelId })
+export const modelsRequest = z.strictObject({ provider })
+export const modelList = z
+  .array(z.strictObject({ id: modelId, name: z.string().trim().min(1).max(128) }))
+  .max(128)
+export type ModelChoice = z.infer<typeof modelChoice>
+export type ModelList = z.infer<typeof modelList>
 export const requestSchema = z.strictObject({
-  provider: z
-    .string()
-    .regex(/^[a-z][a-z0-9-]{0,31}$/)
-    .optional(),
+  provider: provider.optional(),
+  model: modelId.optional(),
   session: sessionSchema.nullable(),
   question: z.string().trim().min(1).max(4000),
   context: z.strictObject({

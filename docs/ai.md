@@ -36,6 +36,16 @@ curl -fsS http://127.0.0.1:4173/api/v1/chat/status
 
 Linux에서 소켓 파일은 `.stockdeck-ai/chat.sock`이며 소유자만 접근합니다. `docker compose exec -T app stat -c '%u %a %n' /app/data /run/stockdeck-ai/chat.sock`으로 앱 실행 UID와 소켓 소유자를 비교하세요. Docker Desktop, 원격 Docker 데몬이나 UID 매핑 환경은 Unix 소켓 공유가 동작하지 않을 수 있습니다. 권한을 전체 사용자에게 열지 마세요.
 
+## 모델 선택
+
+**AI 채팅** 상단의 연결 표시 옆에서 **모델 선택**을 누릅니다. 선택하지 않으면 기존 호스트 설정을 따릅니다. 모델을 고르면 버튼이 모델 ID로 바뀝니다. 답변 생성이 끝난 뒤 이 버튼을 다시 누르면 같은 대화에서 다음 질문의 모델을 바꿀 수 있습니다. 이전 답변 옆에는 그 질문에 직접 지정했던 모델 ID가 남습니다.
+
+- Codex는 메뉴를 열 때 로그인한 계정의 [모델 목록](https://learn.chatgpt.com/docs/app-server#list-models-modellist)을 조회합니다. 이때 질문이나 차트 자료는 보내지 않습니다. 목록이 바뀌면 메뉴의 새로고침을 눌러 다시 고르세요.
+- 모델 선택은 대화별로 저장합니다. **새 대화**와 탭 복제는 현재 모델을 이어받고 독립된 세션으로 시작합니다. **대화 기록**에서는 마지막으로 답변을 받았을 때 선택한 모델을 복원합니다.
+- 제공자는 호스트에서만 변경합니다. 유료 API로 전환하면 아래에서 설정한 모델만 표시합니다. 이전 제공자에서 선택한 모델은 다른 제공자에게 보내지 않습니다.
+
+업데이트 후에는 `docker compose up -d --build`로 앱을 다시 빌드하고 실행 중인 호스트 연결을 `npm run ai:stop`으로 종료한 뒤 `npm run ai`로 다시 시작하세요.
+
 ## 질문하고 적용하기
 
 - **현재 차트**에서 “이 차트의 거래량과 RSI를 설명하고 지지선과 저항선을 표시해 줘.”처럼 요청합니다. 원하는 차트의 **+**에서 채팅을 열면 그 차트를 우선 참조합니다.
@@ -100,13 +110,15 @@ Linux에서 소켓 파일은 `.stockdeck-ai/chat.sock`이며 소유자만 접근
 STOCKDECK_AI_PROVIDER=openai npm run ai
 ```
 
+기본 모델 외에 허용할 ID가 있으면 호스트의 `STOCKDECK_AI_MODELS`에 쉼표로 구분해 지정하세요. 예를 들어 `STOCKDECK_AI_MODELS="$SECOND_MODEL,$THIRD_MODEL" STOCKDECK_AI_PROVIDER=openai npm run ai`로 시작할 수 있습니다. 각 변수에는 계정에서 사용할 수 있는 모델 ID를 넣으세요. 추가 목록을 지정하지 않으면 `STOCKDECK_AI_MODEL` 하나만 사용할 수 있습니다.
+
 채팅 상단의 연결 상태를 다시 확인합니다. **OpenAI API · 유료** 표시를 확인한 후 새 대화를 엽니다. 돌아가려면 프로그램을 종료하고 `STOCKDECK_AI_PROVIDER=codex npm run ai`를 실행합니다. 제공자 간 대화를 자동 전달하지 않습니다. 기존 제공자로 돌아가면 해당 대화의 후속 질문을 이어갈 수 있습니다. 앱 재빌드는 필요 없습니다.
 
 API 경로는 [Responses API의 수동 대화 관리](https://developers.openai.com/api/docs/guides/conversation-state)를 사용합니다. `store: false`로 요청하고 호스트에 최근 질문·답변 최대 12쌍을 저장합니다. 길면 약 48,000자를 기준으로 오래된 쌍부터 제외하고 마지막 한 쌍은 유지합니다. 조회 원문과 중간 도구 결과는 현재 요청 안에서만 사용합니다. 이 설정이 제공자의 모든 로그 삭제를 의미하지는 않습니다. 한 질문당 최대 6회 모델 호출, 한 호출당 최대 출력 8,000토큰이며 오류 시 자동으로 재시도하지 않습니다.
 
 ## 개발과 검증
 
-[제공자 계약](../scripts/ai/provider.mjs)은 `name`, `run`, `forget`으로 구성합니다. `run`은 호스트가 보관하는 대화 상태, 질문·화면 요약, 중지 신호, 읽기 전용 조회 함수와 텍스트 스트림 함수를 받아 새 대화 상태와 [검증 가능한 답변](../src/chat/protocol.ts)을 반환합니다. 새 제공자는 [선택 함수](../scripts/ai/select.mjs)에 등록합니다. 브라우저는 제공자의 URL, 인증키, CLI 옵션, 스레드 ID를 지정할 수 없습니다.
+[제공자 계약](../scripts/ai/provider.mjs)은 `name`, `models`, `run`, `forget`으로 구성합니다. `models`는 선택할 수 있는 모델을 나열합니다. `run`은 선택한 모델 ID를 검증하고 호스트가 보관하는 대화 상태, 질문·화면 요약, 중지 신호, 읽기 전용 조회 함수와 텍스트 스트림 함수를 받아 새 대화 상태와 [검증 가능한 답변](../src/chat/protocol.ts)을 반환합니다. 새 제공자는 [선택 함수](../scripts/ai/select.mjs)에 등록합니다. 브라우저는 제공자의 URL, 인증키, CLI 옵션, 스레드 ID를 지정할 수 없습니다.
 
 ```sh
 npm test

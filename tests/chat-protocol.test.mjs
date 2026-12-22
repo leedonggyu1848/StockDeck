@@ -48,6 +48,9 @@ test('모델 출력으로 코드 실행, 임의 주소, 다른 스레드나 파�
     context: { mode: 'live', code: '005930', name: '삼성전자', charts: [] },
   }
   assert.ok(requestSchema.safeParse(input).success)
+  assert.ok(requestSchema.safeParse({ ...input, model: 'test-model.1' }).success)
+  for (const model of ['', 'a'.repeat(129), '--model', '../test', false, {}])
+    assert.ok(!requestSchema.safeParse({ ...input, model }).success)
   assert.ok(!requestSchema.safeParse({ ...input, threadId: 'other' }).success)
   assert.ok(!requestSchema.safeParse({ ...input, question: ' '.repeat(100) }).success)
 })

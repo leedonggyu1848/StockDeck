@@ -92,6 +92,14 @@ async function open(t) {
     assert.deepEqual(errors, [])
   })
   await p.route('**/api/v1/chat/status', (route) => route.fulfill({ json: { provider: 'codex' } }))
+  await p.route('**/api/v1/chat/models', (route) =>
+    route.fulfill({
+      json: [
+        { id: 'test-light', name: 'Test Light' },
+        { id: 'test-pro', name: 'Test Pro' },
+      ],
+    }),
+  )
   await p.route('**/api/v1/chat', async (route) => {
     const data = route.request().postDataJSON()
     const result =
@@ -222,6 +230,8 @@ test('닫은 대화를 검색해서 다시 열고 서버와 브라우저 기록�
     deleted = route.request().postDataJSON().session
     return route.fulfill({ json: { ok: true } })
   })
+  await button(chat(p), 'AI 모델 선택').click()
+  await button(p, 'Test Pro').click()
   await ask(p, '주봉을 비교해 줘')
   await chat(p).locator('.ai-answer').waitFor()
   await button(chat(p), '새 대화').click()
@@ -240,6 +250,7 @@ test('닫은 대화를 검색해서 다시 열고 서버와 브라우저 기록�
     ask(p, '이어서'),
   ])
   assert.equal(turn.postDataJSON().session, 'a'.repeat(64))
+  assert.equal(turn.postDataJSON().model, 'test-pro')
   await chat(p).locator('.ai-answer').nth(1).waitFor()
   await button(chat(p), '대화 삭제').click()
   await button(p, '삭제하기').click()
@@ -267,12 +278,67 @@ test('서버 연결이 끊긴 상태에서는 사용자가 명시한 경우에�
   await p.getByText('저장된 대화가 없어요.').waitFor()
 })
 
-test('호스트의 선택이 바뀌면 유료 API 표시와 전송할 제공자를 함께 갱신한다', async (t) => {
+test('질문별로 고른 모델을 표시하고 같은 대화에서 모델을 바꾸고 복원한다', async (t) => {
   const p = await open(t)
+  const picker = button(chat(p), 'AI 모델 선택')
+  const [models] = await Promise.all([
+    p.waitForRequest((r) => r.url().endsWith('/chat/models')),
+    picker.click(),
+  ])
+  assert.deepEqual(models.postDataJSON(), { provider: 'codex' })
+  assert.equal(models.headers()['x-stockdeck-ai'], '1')
+  await button(p, 'Test Light').click()
+  const [first] = await Promise.all([
+    p.waitForRequest((r) => r.url().endsWith('/chat')),
+    ask(p, '대기'),
+  ])
+  assert.equal(first.postDataJSON().model, 'test-light')
+  assert.ok(await picker.isDisabled())
+  await chat(p).locator('.ai-answer').waitFor()
+  await picker.click()
+  assert.equal(await button(p, 'Test Light').getAttribute('aria-pressed'), 'true')
+  await button(p, 'Test Pro').click()
+  await p.reload()
+  await picker.getByText('test-pro').waitFor()
+  const [second] = await Promise.all([
+    p.waitForRequest((r) => r.url().endsWith('/chat')),
+    ask(p, '이어서'),
+  ])
+  assert.equal(second.postDataJSON().session, 'a'.repeat(64))
+  assert.equal(second.postDataJSON().model, 'test-pro')
+  await chat(p).locator('.ai-answer').nth(1).waitFor()
+  assert.deepEqual(await chat(p).locator('.bot-label small[title]').allTextContents(), [
+    'test-light',
+    'test-pro',
+  ])
+  await button(chat(p), '새 대화').click()
+  await picker.getByText('test-pro').waitFor()
+  assert.equal(await chat(p).locator('.exchange').count(), 0)
+  await p.setViewportSize({ width: 375, height: 750 })
+  await p.getByRole('tab', { name: 'AI 채팅', exact: true }).last().click()
+  assert.ok(
+    await chat(p)
+      .locator('.chat-tools')
+      .evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
+  )
+})
+
+test('목록 오류 후 모델을 다시 조회하고 제공자를 바꾸면 이전 모델을 보내지 않는다', async (t) => {
+  const p = await open(t)
+  await p.route(
+    '**/api/v1/chat/models',
+    (route) => route.fulfill({ status: 502, json: { message: '모델 목록 오류' } }),
+    { times: 1 },
+  )
+  await button(chat(p), 'AI 모델 선택').click()
+  await p.getByText('모델 목록 오류').waitFor()
+  await button(p, '모델 목록 새로고침').click()
+  await button(p, 'Test Pro').click()
   await p.route('**/api/v1/chat/status', (route) => route.fulfill({ json: { provider: 'openai' } }))
   await button(chat(p), 'Codex').click()
   await button(chat(p), 'OpenAI API · 유료').waitFor()
   const [request] = await Promise.all([p.waitForRequest((r) => r.url().endsWith('/chat')), ask(p)])
   assert.equal(request.postDataJSON().provider, 'openai')
+  assert.equal(request.postDataJSON().model, undefined)
   await chat(p).locator('.ai-answer').waitFor()
 })

@@ -1,5 +1,6 @@
 import { api } from '../market/api.ts'
 import {
+  modelList,
   requestSchema,
   streamSchema,
   type ChatRequest,
@@ -21,6 +22,18 @@ export async function providerName() {
 
 export function forget(session: string) {
   return api('chat/forget', { method: 'POST', headers, body: JSON.stringify({ session }) })
+}
+
+export async function listModels(provider: string, signal: AbortSignal) {
+  const data = await api('chat/models', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ provider }),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+  })
+  const models = modelList.safeParse(data)
+  if (!models.success || !models.data.length) throw Error('선택할 수 있는 모델이 없어요.')
+  return models.data
 }
 
 async function* events(body: ReadableStream<Uint8Array>) {

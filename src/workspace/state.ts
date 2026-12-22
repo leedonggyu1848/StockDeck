@@ -133,7 +133,13 @@ export function reduceWorkspace(state: Workspace, action: Action): Workspace {
       let panel = action.panel
       if (panel.kind === 'chat' && anchor && action.anchor) {
         if (anchor === panel)
-          panel = { kind: 'chat', stock: panel.stock, draft: panel.draft, questions: [] }
+          panel = {
+            kind: 'chat',
+            stock: panel.stock,
+            draft: panel.draft,
+            model: panel.model,
+            questions: [],
+          }
         else if (anchor.kind === 'chart') panel = { ...panel, origin: action.anchor }
       }
       return {

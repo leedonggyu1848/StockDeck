@@ -121,6 +121,8 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
       const request = crypto.randomUUID()
       const controller = new AbortController()
       const { stock, session, questions, origin } = panel
+      const model = panel.model?.provider === provider ? panel.model.id : undefined
+      const question = { stock, text, model }
       const { context, query } = project(workspace, stock, origin)
       turns.set(id, { request, controller })
       dispatch({
@@ -129,14 +131,14 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
         panel: {
           ...panel,
           draft: '',
-          questions: [...questions, { stock, text, pending: request }],
+          questions: [...questions, { ...question, pending: request }],
         },
       })
       const update = (result: ReplyUpdate['result']) =>
         dispatch({ type: 'reply', id, request, result })
       const sources = new Set<string>()
       void reply(
-        { provider, session: session ?? null, question: text, context },
+        { provider, model, session: session ?? null, question: text, context },
         query,
         (event) => {
           if (event.type === 'delta') update(event)
@@ -151,7 +153,7 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
         .then(
           (response) => {
             if (controller.signal.aborted) return
-            const saved = { stock, text, answer: response.answer, sources: [...sources] }
+            const saved = { ...question, answer: response.answer, sources: [...sources] }
             void saveChat({
               ...panel,
               session: response.session,

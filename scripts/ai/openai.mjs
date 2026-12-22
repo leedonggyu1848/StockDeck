@@ -1,6 +1,8 @@
 import OpenAI from 'openai'
+import { modelList } from '../../src/chat/protocol.ts'
 import {
   ChatError,
+  modelUnavailable,
   instructions,
   lookup,
   outputSchema,
@@ -25,9 +27,19 @@ function remember(previous, user, answer) {
 }
 
 /** @returns {import('./provider.mjs').Provider<import('openai/resources/responses/responses').EasyInputMessage[]>} */
-export function openaiProvider({ apiKey, model, fetch }) {
+export function openaiProvider({ apiKey, model, models = '', fetch }) {
   if (!apiKey?.trim() || !model?.trim())
     throw Error('OpenAI API에는 호스트의 OPENAI_API_KEY와 STOCKDECK_AI_MODEL이 필요해요.')
+  // Only the host can opt in to additional billable models.
+  const allowed = new Set([
+    model.trim(),
+    ...models
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+  ])
+  const choices = modelList.safeParse(Array.from(allowed, (id) => ({ id, name: id })))
+  if (!choices.success) throw Error('STOCKDECK_AI_MODEL과 STOCKDECK_AI_MODELS를 확인하세요.')
   const client = new OpenAI({
     apiKey: apiKey.trim(),
     adminAPIKey: null,
@@ -37,7 +49,8 @@ export function openaiProvider({ apiKey, model, fetch }) {
     fetchOptions: { redirect: 'error' },
     fetch,
   })
-  async function run({ thread, input, signal, query, delta }) {
+  async function run({ thread, input, signal, query, delta, model: selected = model.trim() }) {
+    if (!allowed.has(selected)) throw new ChatError(modelUnavailable)
     const previous = thread ?? []
     const user = { role: 'user', content: prompt(input) }
     const messages = [...previous, user]
@@ -45,7 +58,7 @@ export function openaiProvider({ apiKey, model, fetch }) {
       signal.throwIfAborted()
       const events = await client.responses.create(
         {
-          model: model.trim(),
+          model: selected,
           store: false,
           instructions,
           tools: [tool],
@@ -93,6 +106,9 @@ export function openaiProvider({ apiKey, model, fetch }) {
   }
   return {
     name: 'openai',
+    async models() {
+      return choices.data
+    },
     async run(turn) {
       try {
         return await run(turn)

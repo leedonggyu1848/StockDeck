@@ -1,11 +1,19 @@
 import { findListing, type Listing } from '../market/catalog.ts'
 import { isRecord } from '../validation.ts'
 import { isTabId, type TabId } from '../workspace/layout.ts'
-import { answerSchema, sessionSchema, type Answer } from './protocol.ts'
+import {
+  answerSchema,
+  modelChoice,
+  modelId,
+  sessionSchema,
+  type Answer,
+  type ModelChoice,
+} from './protocol.ts'
 
 export type Question = {
   stock: Listing
   text: string
+  model?: string
   answer?: Answer
   error?: string
   sources?: readonly string[]
@@ -35,6 +43,7 @@ export type ChatState = {
   stock: Listing
   draft: string
   questions: readonly Question[]
+  model?: ModelChoice
   session?: string
   origin?: TabId
 }
@@ -83,6 +92,8 @@ export function restoreChat(value: Record<string, unknown>, stock: Listing): Cha
     const source = findListing(item.stock)
     if (!source) return null
     const question: Question = { stock: source, text: item.text }
+    const model = modelId.safeParse(item.model)
+    if (model.success) question.model = model.data
     const reply = answerSchema.safeParse(item.answer)
     if (reply.success) question.answer = reply.data
     else if (typeof item.error === 'string') question.error = item.error
@@ -93,11 +104,13 @@ export function restoreChat(value: Record<string, unknown>, stock: Listing): Cha
     questions.push(question)
   }
   const session = sessionSchema.safeParse(value.session)
+  const model = modelChoice.safeParse(value.model)
   return {
     kind: 'chat',
     stock,
     draft: value.draft,
     questions,
+    ...(model.success ? { model: model.data } : {}),
     ...(session.success ? { session: session.data } : {}),
     ...(isTabId(value.origin) ? { origin: value.origin } : {}),
   }

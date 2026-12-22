@@ -106,8 +106,13 @@ test(
     }
     t.after(stop)
     await start()
+    assert.deepEqual(JSON.parse(await api('/models', { provider: 'codex' })), [
+      { id: 'test-light', name: 'Test Light' },
+      { id: 'test-pro', name: 'Test Pro' },
+    ])
     const data = {
       question: '테스트',
+      model: 'test-light',
       session: null,
       context: { mode: 'demo', code: '005930', name: '삼성전자', charts: [] },
     }
@@ -118,7 +123,7 @@ test(
     await stop()
     assert.equal(JSON.parse(await api('/status')).provider, null)
     await start()
-    const second = await turn({ ...data, session, question: '다음' })
+    const second = await turn({ ...data, session, model: 'test-pro', question: '다음' })
     assert.match(second.at(-1).answer.markdown, /이어서/)
     assert.equal(second.find((e) => e.type === 'session').session, session)
     assert.equal(JSON.parse(await api('/forget', { session })).ok, true)

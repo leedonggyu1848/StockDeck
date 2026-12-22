@@ -35,6 +35,9 @@
 }
 .bot-label small {
   font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .exchange p {
   margin: 8px 0 11px;
@@ -146,6 +149,7 @@
 }
 .chat-tools small {
   font-size: 11px;
+  white-space: nowrap;
 }
 .provider span {
   width: 6px;
@@ -155,6 +159,48 @@
 }
 .provider span.online {
   background: var(--mint);
+}
+.model-picker {
+  min-width: 0;
+  max-width: 175px;
+  gap: 4px;
+  background: var(--field);
+}
+.model-picker span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.model-options {
+  width: 225px;
+  font-size: 13px;
+}
+.model-options .menu-label {
+  padding-block: 0;
+}
+.model-options p {
+  padding: 8px 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.model-options .menu-item {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  justify-content: space-between;
+  text-align: left;
+}
+@container (max-width:440px) {
+  .chat-tools .new-chat span {
+    display: none;
+  }
+}
+@container (max-width:390px) {
+  .chat-tools small span {
+    display: none;
+  }
+  .chat-tools .model-picker {
+    padding-inline: 4px;
+    gap: 2px;
+  }
 }
 .chat-starters {
   display: flex;

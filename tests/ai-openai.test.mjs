@@ -54,6 +54,31 @@ test('명시적으로 호스트에서 키·모델과 제공자를 모두 설정�
     /STOCKDECK_AI_PROVIDER/,
   )
 })
+test('유료 API는 호스트 기본 모델과 허용한 추가 모델만 표시하고 사용한다', async () => {
+  const configured = await selectProvider('.', {
+    ...env,
+    STOCKDECK_AI_PROVIDER: 'openai',
+    STOCKDECK_AI_MODELS: ' test-pro, test-model ,test-pro,',
+  })
+  assert.deepEqual(await configured.models(), [
+    { id: 'test-model', name: 'test-model' },
+    { id: 'test-pro', name: 'test-pro' },
+  ])
+  assert.throws(() => openaiProvider({ ...key, models: 'not valid' }), /STOCKDECK_AI_MODELS/)
+  const calls = []
+  const provider = openaiProvider({
+    ...key,
+    models: 'test-pro',
+    async fetch(url, init) {
+      calls.push(JSON.parse(init.body).model)
+      return final()
+    },
+  })
+  const first = await provider.run({ ...turn, model: 'test-pro' })
+  await assert.rejects(provider.run({ ...turn, model: 'not-allowed' }), /선택한 모델/)
+  await provider.run({ ...turn, thread: first.thread })
+  assert.deepEqual(calls, ['test-pro', 'test-model'])
+})
 test('Responses SDK 모의 스트림에서 프로젝트 조회 후 답변하고 필요한 대화만 로컬에 보관한다', async () => {
   const query = { kind: 'quote', subject: '', count: null, interval: null, until: null }
   const asks = []

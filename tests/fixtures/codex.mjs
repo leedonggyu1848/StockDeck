@@ -3,7 +3,7 @@ import { createInterface } from 'node:readline'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 
-let threadId, question, context
+let threadId, question, context, model
 const turnId = randomUUID()
 const send = (event) => console.log(JSON.stringify(event))
 const response = (id, result) => send({ id, result })
@@ -37,6 +37,38 @@ for await (const line of createInterface({ input: process.stdin })) {
     case 'account/read':
       response(id, { account: { type: process.argv[2] ?? 'chatgpt' } })
       break
+    case 'model/list':
+      assert.equal(params.includeHidden, false)
+      assert.equal(params.modelProvider, 'openai')
+      response(
+        id,
+        params.cursor === 'more'
+          ? {
+              data: [
+                {
+                  model: 'test-pro',
+                  displayName: 'Test Pro',
+                  supportedReasoningEfforts: [{ reasoningEffort: 'medium' }],
+                  defaultReasoningEffort: 'medium',
+                },
+              ],
+              nextCursor: null,
+            }
+          : {
+              data: [
+                {
+                  model: 'test-light',
+                  displayName: 'Test Light',
+                  supportedReasoningEfforts: [{ reasoningEffort: 'low' }],
+                  description: 'private metadata',
+                },
+                { model: 'test-hidden', hidden: true },
+                { model: 'test-image', inputModalities: ['image'] },
+              ],
+              nextCursor: 'more',
+            },
+      )
+      break
     case 'thread/start':
     case 'thread/resume': {
       assert.equal(params.sandbox, 'read-only')
@@ -47,9 +79,11 @@ for await (const line of createInterface({ input: process.stdin })) {
         assert.equal(params.dynamicTools.length, 1)
       }
       threadId = params.threadId ?? randomUUID()
+      model = params.model
       assert.match(threadId, /^[a-f\d-]{36}$/)
       response(id, {
         thread: { id: threadId },
+        model: model ?? 'test-light',
         modelProvider: 'openai',
         approvalPolicy: 'never',
         sandbox: { type: 'readOnly', networkAccess: false },
@@ -63,14 +97,18 @@ for await (const line of createInterface({ input: process.stdin })) {
     case 'turn/start': {
       assert.deepEqual(params.environments, [])
       assert.equal(params.threadId, threadId)
+      assert.equal(params.model, model)
+      assert.equal(params.effort, model === 'test-pro' ? 'medium' : 'low')
       assert.ok(params.outputSchema.properties.blocks)
       response(id, { turn: { id: turnId } })
       const data = JSON.parse(params.input[0].text)
+      assert.equal(data.model, undefined)
       question = data.question
       context = data.stockdeck
       if (question === '중지') break
       if (question === '오류') send({ id, error: { message: 'hidden upstream error' } })
       else if (question === '조회') query('quote')
+      else if (question === '모델 확인') answer(model ?? '자동')
       else if (question === '허용 안 됨') answer('거부', [{ type: 'shell' }])
       else
         answer('**' + context.name + '** ' + (question === '다음' ? '이어서' : '답변') + '입니다.')

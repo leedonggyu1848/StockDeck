@@ -95,6 +95,7 @@ export function Floating({
 
 type PopoverProps = {
   label: string
+  disabled?: boolean
   trigger: ReactNode
   children: (close: () => void) => ReactNode
   align?: FloatingProps['align']
@@ -104,6 +105,7 @@ type PopoverProps = {
 
 export function Popover({
   label,
+  disabled,
   trigger,
   children,
   align,
@@ -118,6 +120,7 @@ export function Popover({
     <>
       <button
         type="button"
+        disabled={disabled}
         title={label}
         aria-label={label}
         aria-expanded={open}

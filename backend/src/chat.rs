@@ -36,6 +36,7 @@ impl Chat {
 pub fn routes(chat: Chat) -> Router<crate::api::App> {
     Router::new()
         .route("/chat/status", get(status))
+        .route("/chat/models", post(|s, h, b| forward(s, h, b, "models")))
         .route("/chat", post(|s, h, b| forward(s, h, b, "turn")))
         .route("/chat/query", post(|s, h, b| forward(s, h, b, "query")))
         .route("/chat/forget", post(|s, h, b| forward(s, h, b, "forget")))

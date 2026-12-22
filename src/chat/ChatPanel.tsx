@@ -1,4 +1,5 @@
 import { History } from './History.tsx'
+import { ModelPicker } from './ModelPicker.tsx'
 import { removeChat } from './history.ts'
 import { Result } from './Results.tsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -21,7 +22,7 @@ function DeleteChat({
   const [error, setError] = useState('')
   const [localFailed, setLocalFailed] = useState(false)
   function reset() {
-    update({ kind: 'chat', stock: state.stock, questions: [], draft: '', origin: state.origin })
+    update({ ...state, questions: [], draft: '', session: undefined })
     close()
   }
   async function remove(localOnly: boolean) {
@@ -128,14 +129,37 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
               ? 'OpenAI API · 유료'
               : (provider ?? (provider === null ? '연결 확인' : '연결 중'))}
         </button>
-        {!stock.quote && <small>예시 데이터</small>}
+        {provider && (
+          <ModelPicker
+            key={provider}
+            provider={provider}
+            disabled={!!pending}
+            selected={state.model?.provider === provider ? state.model.id : undefined}
+            choose={(model) => update({ ...state, model })}
+          />
+        )}
+        {!stock.quote && (
+          <small>
+            예시<span> 데이터</span>
+          </small>
+        )}
         <button
-          className="push"
+          aria-label="새 대화"
+          title="새 대화"
+          className="push new-chat"
           onClick={() =>
-            open({ kind: 'chat', stock, questions: [], draft: '', origin: state.origin })
+            open({
+              kind: 'chat',
+              stock,
+              questions: [],
+              draft: '',
+              origin: state.origin,
+              model: state.model,
+            })
           }
         >
-          <Icon name="plus" size={14} />새 대화
+          <Icon name="plus" size={14} />
+          <span>새 대화</span>
         </button>
         <IconButton label="대화 기록" icon="time" size={15} onClick={() => showHistory(true)} />
         <IconButton
@@ -200,6 +224,7 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
                 <img src="/stockdeck.svg" alt="" width="20" height="20" />
                 <strong>StockDeck AI</strong>
                 <small>{question.stock.name}</small>
+                {question.model && <small title={question.model}>{question.model}</small>}
               </div>
               {!!question.sources?.length && (
                 <details className="chat-sources">
