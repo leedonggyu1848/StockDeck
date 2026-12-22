@@ -56,9 +56,7 @@ export function chartSummary(chart: ChartState) {
   const all = marketBars(stock, interval, display, minutePeriod)
   const view = viewport(chart, all.length)
   const end = all.length - view.offset
-  const source = stock.quote
-    ? sourceLabel(interval, display)
-    : '예시 ' + (display.adjusted ? '수정주가' : '원주가')
+  const source = sourceLabel(interval, display, stock)
   return {
     code: stock.code,
     interval,

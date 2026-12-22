@@ -1,10 +1,10 @@
 import { LegendStrip } from './studies/LegendStrip.tsx'
 import { useRef, type PointerEvent } from 'react'
-import type { Bar, Interval } from '../market/series.ts'
+import { barEnd, type Bar, type Interval } from '../market/series.ts'
 import type { Listing } from '../market/catalog.ts'
-import { day, number, tone, won } from '../market/format.ts'
+import { dateTime, day, number, tone, won } from '../market/format.ts'
 import { sourceLabel } from '../market/data.ts'
-import { Button, IconButton, Mark, PriceChange } from '@/ui'
+import { Button, IconButton, Mark, Popover, PriceChange } from '@/ui'
 import { resizeStudies } from './studies/lanes.ts'
 import { label } from './studies/paintStudies.ts'
 import { studyCaption, type Study } from './studies/config.ts'
@@ -23,6 +23,7 @@ type Props = {
   g: Geometry
   stock: Listing
   bars: readonly Bar[]
+  raw: readonly Bar[]
   index: number
   interval: Interval
   actions: StudyActions
@@ -134,30 +135,55 @@ function BandDivider({ g, i, actions }: { g: Geometry; i: number; actions: Study
   )
 }
 
-export function Legend({ g, stock, bars, index, interval, actions, editDrawing }: Props) {
+export function Legend({ g, stock, bars, raw, index, interval, actions, editDrawing }: Props) {
   const bar = bars[index]
   if (!bar) return null
+  const base = raw[index]
+  const synthetic = g.display.type === '하이킨 아시'
+  const source = sourceLabel(interval, g.display, stock)
   const previous = bars[index - 1]?.close ?? bar.open
   const delta = bar.close - previous
   return (
     <>
       {g.priceBottom > 0 && (
         <div className="chart-legend" style={{ maxWidth: Math.max(100, g.plotWidth - 16) }}>
-          <div className="row">
+          <div className="row legend-price">
             <Mark stock={stock} />
-            <strong>{stock.name}</strong>
+            <strong title={stock.name}>{stock.name}</strong>
             <small>
               {interval}봉 · {stock.market}
               {stock.archived && stock.quote && ' · ' + day(stock.quote.time) + '까지'}
-              {g.display.type === '하이킨 아시' ? ' · HA' : ''}
-              {stock.quote
-                ? ' · ' + sourceLabel(interval, g.display)
-                : g.display.adjusted
-                  ? ''
-                  : ' · 원주가'}
+              {' · ' + source}
             </small>
+            {synthetic && base && (
+              <Popover
+                label="하이킨 아시 합성 종가와 변환 전 시세"
+                className="ha-badge"
+                popupClass="ha-detail"
+                trigger="HA 합성"
+              >
+                {() => (
+                  <>
+                    <strong>
+                      {stock.name} · {interval}봉
+                    </strong>
+                    <span>
+                      {dateTime(barEnd(base), interval)} · {source}
+                    </span>
+                    <span>
+                      하이킨 아시 합성 종가 <b>{won(bar.close)}</b>
+                    </span>
+                    <span>
+                      변환 전 종가 <b>{won(base.close)}</b>
+                    </span>
+                    <small>구간 분석과 CSV는 변환 전 시세를 써요.</small>
+                  </>
+                )}
+              </Popover>
+            )}
             <b>{won(bar.close)}</b>
             <PriceChange rate={(delta / previous) * 100} />
+            {synthetic && base && <span className="ha-original">변환 전 {won(base.close)}</span>}
           </div>
           <div className="row ohlc">
             {(['open', 'high', 'low', 'close'] as const).map((key, i) => (

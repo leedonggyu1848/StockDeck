@@ -6,6 +6,7 @@ import {
   tradingDay,
   usesToss,
   resolvePriceBasis,
+  pricing,
   type Pricing,
   type Interval,
 } from './series.ts'
@@ -33,7 +34,8 @@ export function seriesPeriod(interval: Interval, choice: boolean | Pricing, sele
   return usesToss(interval, choice) ? { oldest: 0, latest: today } : period
 }
 
-export function sourceLabel(interval: Interval, choice: boolean | Pricing) {
+export function sourceLabel(interval: Interval, choice: boolean | Pricing, stock?: Listing) {
+  if (stock && !stock.quote) return pricing(choice).adjusted ? '예시 수정주가' : '예시 원주가'
   switch (resolvePriceBasis(interval, choice)) {
     case 'krx-raw':
       return 'KRX 원주가'

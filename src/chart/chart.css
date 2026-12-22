@@ -115,6 +115,45 @@
 .chart-legend {
   top: 12px;
 }
+.legend-price {
+  white-space: nowrap;
+}
+.legend-price strong,
+.legend-price small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.legend-price strong {
+  flex-shrink: 0;
+  max-width: 32%;
+}
+.chart-legend .ha-badge {
+  pointer-events: auto;
+  color: var(--accent);
+  background: var(--tint);
+  padding: var(--space-2) var(--space-5);
+  font-size: var(--font-xs);
+  font-weight: var(--weight-medium);
+}
+.ha-original {
+  color: var(--muted);
+}
+.ha-detail {
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--space-12);
+  max-width: min(300px, 95vw);
+  font-size: var(--font-sm);
+}
+@container (max-width:720px) {
+  .ha-original {
+    display: none;
+  }
+  .legend-price strong {
+    flex-shrink: 1;
+  }
+}
 .chart-legend .stock-mark {
   width: var(--control-sm);
   height: var(--control-sm);

@@ -94,11 +94,7 @@ export function RangeDialog({
           </b>
           <small>
             {chart.interval}봉 {selected.length}개 · {number(days)}거래일 ·{' '}
-            {chart.stock.quote
-              ? sourceLabel(chart.interval, chart.display)
-              : chart.display.adjusted
-                ? '수정주가'
-                : '원주가'}
+            {sourceLabel(chart.interval, chart.display, chart.stock)}
           </small>
           <PeriodPicker
             key={a + '-' + b}

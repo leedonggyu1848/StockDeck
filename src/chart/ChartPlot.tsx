@@ -42,6 +42,7 @@ type Props = {
   focus: string
   state: ChartState
   bars: readonly Bar[]
+  raw: readonly Bar[]
   theme: Theme
   d: DrawingController
   analyze: (first: number, last: number) => void
@@ -61,6 +62,7 @@ export function ChartPlot({
   focus,
   state,
   bars,
+  raw,
   theme,
   d,
   analyze,
@@ -134,7 +136,7 @@ export function ChartPlot({
   useEffect(() => {
     if (d.tool !== 'cursor') overlay.current?.focus({ preventScroll: true })
   }, [d.tool])
-  useImperativeHandle(image, () => () => exportChart(g, state, lines), [g, state, lines])
+  useImperativeHandle(image, () => () => exportChart(g, state, lines, raw), [g, state, lines, raw])
   useLayoutEffect(() => {
     if (main.current && size.width > 0)
       paintChart(main.current, g, interval, palette(state.display))
@@ -260,6 +262,7 @@ export function ChartPlot({
         g={g}
         stock={state.stock}
         bars={bars}
+        raw={raw}
         index={index}
         interval={interval}
       />

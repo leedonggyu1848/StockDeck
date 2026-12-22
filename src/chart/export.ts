@@ -1,8 +1,7 @@
 import { download } from '../ui/download.ts'
 import { sourceLabel } from '../market/data.ts'
-import { live } from '../market/mode.ts'
 import { eventGroups, styles } from './events/events.ts'
-import { barEnd } from '../market/series.ts'
+import { barEnd, type Bar } from '../market/series.ts'
 import { dateTime, won } from '../market/format.ts'
 import { palette } from './canvas.ts'
 import { drawShape } from './drawings/paintDrawing.ts'
@@ -13,7 +12,12 @@ import { paintChart } from './paint.ts'
 import { studyCaption } from './studies/config.ts'
 import { label } from './studies/paintStudies.ts'
 
-export function exportChart(g: Geometry, state: ChartState, lines: readonly Drawing[]) {
+export function exportChart(
+  g: Geometry,
+  state: ChartState,
+  lines: readonly Drawing[],
+  raw: readonly Bar[],
+) {
   const surface = document.createElement('canvas')
   const p = palette(g.display)
   paintChart(surface, g, state.interval, p)
@@ -21,23 +25,29 @@ export function exportChart(g: Geometry, state: ChartState, lines: readonly Draw
   const last = g.visible.at(-1)
   if (!c || !last) return
   for (const d of lines) drawShape(c, g, d, false, p)
-  const name =
-    state.stock.name + ' · ' + state.interval + '봉 · ' + dateTime(barEnd(last), state.interval)
+  const i = g.start + g.count - 1
+  const source = sourceLabel(state.interval, state.display, state.stock)
+  const name = [
+    state.stock.name,
+    state.interval + '봉',
+    dateTime(barEnd(last), state.interval),
+    state.display.type,
+    source,
+  ].join(' · ')
+  const base = raw[i]
+  const price =
+    state.display.type === '하이킨 아시' && base
+      ? '합성 종가 ' + won(last.close) + '   ·   변환 전 ' + won(base.close)
+      : won(last.close)
   c.fillStyle = p.text
   c.font = p.titleFont
-  c.fillText(
-    name +
-      '   ' +
-      won(last.close) +
-      (live ? '   · ' + sourceLabel(state.interval, state.display) : '   · 목데이터'),
-    12,
-    17,
-    g.plotWidth - 20,
-  )
+  const title = name + '    ' + price
+  const split = g.priceTop > 40 && c.measureText(title).width > g.plotWidth - 20
+  c.fillText(split ? name : title, 12, 17, g.plotWidth - 20)
+  if (split) c.fillText(price, 12, 39, g.plotWidth - 20)
   c.font = p.detailFont
   c.fillStyle = p.dim
-  const i = g.start + g.count - 1
-  if (g.priceTop > 40)
+  if (!split && g.priceTop > 40)
     c.fillText(
       '시 ' +
         won(last.open) +

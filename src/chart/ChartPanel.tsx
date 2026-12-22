@@ -393,7 +393,7 @@ function ChartContent({
             image={image}
             menu={setContext}
             actions={{ studies, change: changeStudies, edit: setEditor, focus: setFocus }}
-            {...{ focus, state, bars, theme, d, analyze, changeView }}
+            {...{ focus, state, bars, raw, theme, d, analyze, changeView }}
           />
         </div>
       </div>

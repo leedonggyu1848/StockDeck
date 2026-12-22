@@ -972,6 +972,47 @@ test('상단에서 연 백테스트의 전체 이력 선택과 입력 조건은 
   assert.equal(await dialog.getByLabel('매수 조건').inputValue(), 'RSI(9) < 25')
 })
 
+test('하이킨 아시 합성값과 변환 전 종가를 좁은 차트와 PNG에서도 식별한다', async (t) => {
+  const p = await openPage(t)
+  const price = p.locator('.legend-price > b')
+  const original = await price.textContent()
+  await button(p, '차트 유형').click()
+  await button(p, '하이킨 아시').click()
+  const badge = button(p, '하이킨 아시 합성 종가와 변환 전 시세')
+  await badge.waitFor()
+  const synthetic = await price.textContent()
+  assert.notEqual(original, synthetic)
+  assert.match(await p.locator('.ha-original').textContent(), new RegExp(original))
+  for (const width of [800, 390]) {
+    await p.setViewportSize({ width, height: 720 })
+    await badge.click()
+    const details = await p.locator('.ha-detail').textContent()
+    assert.ok(details.includes('변환 전 종가 ' + original))
+    assert.ok(details.includes('합성 종가 ' + synthetic))
+    await p.keyboard.press('Escape')
+  }
+  await p.evaluate(() => {
+    const proto = CanvasRenderingContext2D.prototype
+    const draw = proto.fillText
+    window.labels = []
+    proto.fillText = function (...args) {
+      if (!this.canvas.isConnected) window.labels.push(args[0])
+      return draw.apply(this, args)
+    }
+  })
+  await button(p, '차트 메뉴').click()
+  const file = p.waitForEvent('download')
+  await button(p, 'PNG로 저장').click()
+  assert.match((await file).suggestedFilename(), /하이킨 아시 · 예시 수정주가/)
+  const labels = await p.evaluate(() => window.labels.join(' '))
+  assert.ok(labels.includes('합성 종가 ' + synthetic) && labels.includes('변환 전 ' + original))
+  await p.setViewportSize({ width: 1440, height: 900 })
+  await button(p, '차트 유형').click()
+  await button(p, '캔들').click()
+  await badge.waitFor({ state: 'detached' })
+  assert.equal(await price.textContent(), original)
+})
+
 test('월봉·분봉의 하단, 비교와 저장 파일은 마지막으로 포함한 시각을 쓴다', async (t) => {
   const p = await openPage(t)
   await button(p, '월').click()
