@@ -5,9 +5,9 @@
 .event-list summary {
   display: flex;
   align-items: baseline;
-  gap: 9px;
+  gap: var(--space-9);
   flex-wrap: wrap;
-  padding: 12px 6px;
+  padding: var(--space-12) var(--space-6);
   cursor: pointer;
 }
 .event-list summary span {
@@ -19,17 +19,17 @@
 }
 .event-list details[open] {
   background: var(--field);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 .event-list p {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.65;
-  padding: 5px 10px 8px;
+  padding: var(--space-5) var(--space-10) var(--space-8);
   color: var(--dim);
 }
 .event-list .row {
-  padding: 2px 7px 7px;
+  padding: var(--space-2) var(--space-7) var(--space-7);
 }
 .event-list a {
   color: var(--accent);
@@ -39,10 +39,8 @@
   width: 19px;
   height: 19px;
   border: 1px solid;
-  border-radius: 50%;
-  font:
-    600 11px Arial,
-    sans-serif;
+  border-radius: var(--radius-round);
+  font: var(--weight-semibold) var(--font-xs) var(--font-numeric);
   letter-spacing: 0;
   cursor: pointer;
   padding: 0;

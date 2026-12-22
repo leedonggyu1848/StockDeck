@@ -3,11 +3,11 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  --inset: 16px;
-  font-size: 12px;
+  --inset: var(--space-16);
+  font-size: var(--font-sm);
 }
 .company-tools {
-  padding: 7px var(--inset);
+  padding: var(--space-7) var(--inset);
   border-bottom: 1px solid var(--line);
 }
 .company-tools .search {
@@ -15,7 +15,7 @@
 }
 .company-tools button {
   color: var(--accent);
-  font-size: 12px;
+  font-size: var(--font-sm);
 }
 .company-scroll {
   flex: 1;
@@ -24,24 +24,24 @@
   padding: 0 var(--inset) var(--inset);
 }
 .company-price {
-  padding: 11px 0 5px;
-  gap: 10px;
+  padding: var(--space-11) 0 var(--space-5);
+  gap: var(--space-10);
 }
 .quote-main {
   flex-shrink: 0;
 }
 .quote-main b {
-  font-size: 14px;
+  font-size: var(--font-lg);
 }
 .quote-main small {
-  font-size: 11px;
+  font-size: var(--font-xs);
 }
 .quote-main strong {
-  letter-spacing: -0.6px;
-  font-size: 21px;
+  letter-spacing: var(--tracking-price);
+  font-size: var(--font-price);
 }
 .quote-main .row + .row {
-  margin-top: 3px;
+  margin-top: var(--space-3);
 }
 .spark {
   width: 26%;
@@ -58,88 +58,88 @@
 }
 .company-nav button {
   border-radius: 0;
-  padding: 7px 1px;
+  padding: var(--space-7) var(--space-1);
   color: var(--muted);
   border-bottom: 2px solid transparent;
-  font-size: 12px;
+  font-size: var(--font-sm);
 }
 .company-nav button[aria-selected='true'] {
   color: var(--text);
   border-color: var(--edge);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 .company-content {
-  padding-top: 11px;
+  padding-top: var(--space-11);
 }
 .company-overview {
   display: grid;
-  gap: 14px;
+  gap: var(--space-14);
 }
 .company-overview .wide-info {
   display: none;
 }
 .company-panel h3 {
-  font-size: 13px;
+  font-size: var(--font-md);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 8px;
-  letter-spacing: -0.3px;
+  margin-bottom: var(--space-8);
+  letter-spacing: var(--tracking-title);
 }
 .company-panel h3 small {
-  font-size: 11px;
-  font-weight: 400;
+  font-size: var(--font-xs);
+  font-weight: var(--weight-regular);
 }
 .company-panel p {
   line-height: 1.75;
   color: var(--dim);
-  margin: 8px 0 13px;
+  margin: var(--space-8) 0 var(--space-13);
 }
 .metrics {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 8px 7%;
+  gap: var(--space-8) 7%;
 }
 .metrics > div {
   display: flex;
   justify-content: space-between;
-  gap: 4px;
+  gap: var(--space-4);
   border-bottom: 1px solid var(--line);
-  padding-bottom: 5px;
+  padding-bottom: var(--space-5);
 }
 .metrics dt {
   color: var(--muted);
 }
 .metrics dd {
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 .flow-cards {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 7px;
+  gap: var(--space-7);
 }
 .flow-cards > div {
   background: var(--field);
-  border-radius: 6px;
-  padding: 9px 10px;
+  border-radius: var(--radius-md);
+  padding: var(--space-9) var(--space-10);
   color: var(--dim);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 3px;
+  gap: var(--space-3);
 }
 .flow-cards span {
-  font-size: 11px;
+  font-size: var(--font-xs);
 }
 .flow-cards strong {
-  font-size: 12px;
+  font-size: var(--font-sm);
 }
 .price-range {
   height: 5px;
-  margin: 16px 0 9px;
+  margin: var(--space-16) 0 var(--space-9);
   position: relative;
   background: linear-gradient(to right, var(--blue), var(--red));
-  border-radius: 5px;
+  border-radius: var(--radius-chip);
 }
 .price-range i {
   position: absolute;
@@ -149,11 +149,11 @@
   transform: translate(-50%, -50%);
   background: var(--panel);
   border: 2px solid var(--text);
-  border-radius: 50%;
+  border-radius: var(--radius-round);
 }
 .financial-bars {
   display: flex;
-  margin: 10px 0;
+  margin: var(--space-10) 0;
 }
 .financial-bars div {
   display: flex;
@@ -162,59 +162,59 @@
   align-items: center;
   height: 120px;
   justify-content: flex-end;
-  gap: 5px;
+  gap: var(--space-5);
 }
 .financial-bars i {
   width: 35%;
-  border-radius: 4px 4px 0 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
 }
 .financial-bars div:not(:last-child) i {
   opacity: 0.52;
 }
 .company-content table {
   width: 100%;
-  font-size: 12px;
+  font-size: var(--font-sm);
   border-collapse: collapse;
   text-align: right;
-  margin-top: 14px;
+  margin-top: var(--space-14);
 }
 .company-content th,
 .company-content td {
-  padding: 9px 0;
+  padding: var(--space-9) 0;
   border-bottom: 1px solid var(--line);
 }
 .company-content th {
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   color: var(--muted);
 }
 .company-content :is(th, td):first-child {
   text-align: left;
 }
 .period-switch {
-  margin-bottom: 12px;
+  margin-bottom: var(--space-12);
 }
 .company-content details {
   border-bottom: 1px solid var(--line);
 }
 .company-content summary {
-  padding: 10px 0;
+  padding: var(--space-10) 0;
   cursor: pointer;
   line-height: 1.6;
 }
 .company-content summary small {
-  margin-right: 10px;
+  margin-right: var(--space-10);
 }
 @container (max-width:430px) {
   .company-panel {
-    --inset: 11px;
+    --inset: var(--space-11);
   }
   .flow-cards > div {
     display: grid;
-    padding: 6px 9px;
+    padding: var(--space-6) var(--space-9);
   }
   .metrics {
-    gap: 7px 5%;
-    font-size: 11px;
+    gap: var(--space-7) 5%;
+    font-size: var(--font-xs);
   }
   .company-nav {
     gap: 4%;
@@ -223,7 +223,7 @@
     display: none;
   }
   .quote-main strong {
-    font-size: 19px;
+    font-size: var(--font-brand);
   }
   .company-tools .search {
     width: 64%;
@@ -231,70 +231,70 @@
 }
 @container (min-width:700px) {
   .company-panel {
-    --inset: clamp(24px, 4cqw, 60px);
-    font-size: 14px;
+    --inset: clamp(var(--space-24), 4cqw, 60px);
+    font-size: var(--font-lg);
   }
   .company-tools {
-    padding-block: 12px;
+    padding-block: var(--space-12);
   }
   .company-price {
-    padding: 22px 0;
-    gap: 14px;
+    padding: var(--space-22) 0;
+    gap: var(--space-14);
   }
   .company-price .stock-mark {
     width: 44px;
     height: 44px;
-    font-size: 20px;
+    font-size: var(--font-mark);
   }
   .quote-main b {
-    font-size: 19px;
+    font-size: var(--font-brand);
   }
   .quote-main strong {
-    font-size: 29px;
+    font-size: var(--font-display);
   }
   .quote-main small {
-    font-size: 13px;
+    font-size: var(--font-md);
   }
   .spark {
     height: 62px;
   }
   .company-nav button {
-    font-size: 14px;
-    padding: 12px 2px;
+    font-size: var(--font-lg);
+    padding: var(--space-12) var(--space-2);
   }
   .company-content {
-    padding-top: 22px;
+    padding-top: var(--space-22);
   }
   .company-overview {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+    gap: var(--space-16);
   }
   .company-overview .wide-info {
     display: block;
   }
   .company-overview .company-block {
     border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 20px;
+    border-radius: var(--radius-panel);
+    padding: var(--space-20);
   }
   .company-panel h3 {
-    font-size: 16px;
-    margin-bottom: 14px;
+    font-size: var(--font-title);
+    margin-bottom: var(--space-14);
   }
   .metrics {
-    gap: 12px 6%;
-    font-size: 13px;
+    gap: var(--space-12) 6%;
+    font-size: var(--font-md);
   }
   .flow-cards > div {
     flex-direction: column;
     align-items: flex-start;
-    gap: 8px;
+    gap: var(--space-8);
   }
   .flow-cards strong {
-    font-size: 15px;
+    font-size: var(--font-xl);
   }
   .company-content table {
-    font-size: 14px;
+    font-size: var(--font-lg);
   }
 }
 @container (min-width:700px) and (max-width:900px) {
@@ -304,25 +304,25 @@
 }
 @container (max-width:699px) {
   .company-overview {
-    gap: 11px;
+    gap: var(--space-11);
   }
   .company-price {
-    padding: 9px 0 3px;
+    padding: var(--space-9) 0 var(--space-3);
   }
   .company-content {
-    padding-top: 9px;
+    padding-top: var(--space-9);
   }
   .metrics {
-    row-gap: 6px;
+    row-gap: var(--space-6);
   }
   .metrics > div {
-    padding-bottom: 4px;
+    padding-bottom: var(--space-4);
   }
   .flow-cards > div {
-    padding-block: 7px;
+    padding-block: var(--space-7);
   }
   .company-overview > .company-block:nth-child(3) {
-    margin-top: 7px;
+    margin-top: var(--space-7);
   }
 }
 @container (max-width:390px) {
@@ -332,35 +332,35 @@
 }
 @container (max-height:325px) {
   .company-tools {
-    padding-block: 4px;
+    padding-block: var(--space-4);
   }
   .company-price {
-    padding: 6px 0 2px;
+    padding: var(--space-6) 0 var(--space-2);
   }
   .quote-main strong {
-    font-size: 17px;
+    font-size: var(--font-heading);
   }
   .company-content {
-    padding-top: 6px;
+    padding-top: var(--space-6);
   }
   .company-nav button {
-    padding-block: 5px;
+    padding-block: var(--space-5);
   }
   .company-overview {
-    gap: 7px;
+    gap: var(--space-7);
   }
   .company-panel h3 {
-    font-size: 12px;
-    margin-bottom: 5px;
+    font-size: var(--font-sm);
+    margin-bottom: var(--space-5);
   }
   .metrics {
-    row-gap: 3px;
+    row-gap: var(--space-3);
   }
   .metrics > div {
-    padding-bottom: 3px;
+    padding-bottom: var(--space-3);
   }
   .flow-cards > div {
-    padding-block: 5px;
+    padding-block: var(--space-5);
   }
 }
 .company-content a {
@@ -372,8 +372,8 @@
 }
 .filing {
   display: grid;
-  gap: 4px;
-  padding: 10px 0;
+  gap: var(--space-4);
+  padding: var(--space-10) 0;
   line-height: 1.5;
   border-bottom: 1px solid var(--line);
 }
@@ -382,7 +382,7 @@
 }
 .filing-search {
   width: 100%;
-  margin-bottom: 4px;
+  margin-bottom: var(--space-4);
 }
 .company-content .metrics dd {
   text-align: right;
@@ -410,18 +410,18 @@
 .trend-details dd {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   justify-content: space-between;
 }
 .trend-details > div {
-  padding: 6px 0;
+  padding: var(--space-6) 0;
   border-bottom: 1px solid var(--line);
 }
 .trend-details dt {
   color: var(--muted);
 }
 .trend-details dd small {
-  font-size: 10px;
+  font-size: var(--font-2xs);
 }
 .stock-trends > small {
   line-height: 1.6;
@@ -432,14 +432,14 @@
 }
 
 .listing-details {
-  margin-bottom: 16px;
+  margin-bottom: var(--space-16);
 }
 .book-status {
-  margin: 6px 0 10px;
-  gap: 6px;
+  margin: var(--space-6) 0 var(--space-10);
+  gap: var(--space-6);
 }
 .book-status button {
-  font-size: 11px;
+  font-size: var(--font-xs);
   color: var(--accent);
 }
 .company-content table.book-table {
@@ -447,7 +447,7 @@
   table-layout: fixed;
 }
 .company-content .book-table :is(td, th) {
-  padding: 5px 2px;
+  padding: var(--space-5) var(--space-2);
   text-align: center;
   overflow-wrap: anywhere;
 }
@@ -460,7 +460,7 @@
 .book-table tbody .price {
   color: var(--book);
   background: color-mix(in srgb, var(--book) 9%, transparent);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 .book-table td {
   position: relative;
@@ -479,10 +479,10 @@
 }
 .book-table tfoot {
   background: var(--field);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 .book-table tfoot th {
-  font-size: 10px;
+  font-size: var(--font-2xs);
 }
 @container (max-width:380px) {
   .company-panel .company-nav {
@@ -490,8 +490,8 @@
     justify-content: space-between;
   }
   .company-content .book-table :is(td, th) {
-    padding: 4px 1px;
-    font-size: 11px;
+    padding: var(--space-4) var(--space-1);
+    font-size: var(--font-xs);
   }
 }
 
@@ -500,7 +500,7 @@
 }
 @container (max-width:410px) {
   .company-content .income-table {
-    font-size: 11px;
+    font-size: var(--font-xs);
   }
   .company-content .income-table :is(th, td):last-child {
     display: none;
@@ -509,20 +509,20 @@
 
 .filing-controls {
   justify-content: space-between;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-8);
 }
 .filing-controls select {
   font: inherit;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--field);
-  padding: 4px 6px;
+  padding: var(--space-4) var(--space-6);
   color: var(--text);
 }
 .more-filings {
   width: 100%;
-  font-size: 12px;
-  padding: 10px;
+  font-size: var(--font-sm);
+  padding: var(--space-10);
   color: var(--accent);
   background: var(--field);
 }
@@ -531,17 +531,17 @@
   overflow-x: auto;
 }
 .investor-span {
-  margin-top: 9px;
+  margin-top: var(--space-9);
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--space-4);
 }
 .investor-table table {
-  margin: 5px 0 10px;
+  margin: var(--space-5) 0 var(--space-10);
   white-space: nowrap;
 }
 .investor-table td,
 .investor-table th {
-  padding: 6px 4px;
+  padding: var(--space-6) var(--space-4);
 }
 .investor-table .detail-start {
   border-top: 2px solid var(--dim);
@@ -554,14 +554,14 @@
 }
 
 .book-limits {
-  margin: 10px 0;
-  gap: 8px;
+  margin: var(--space-10) 0;
+  gap: var(--space-8);
   justify-content: space-between;
   flex-wrap: wrap;
 }
 .company-panel p.warning-stock {
   color: var(--gold);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .ranking-table :is(th, td):nth-child(2) {
@@ -574,7 +574,7 @@
 }
 .ranking-table button {
   text-align: left;
-  padding: 2px 0;
+  padding: var(--space-2) 0;
   height: auto;
   white-space: normal;
 }

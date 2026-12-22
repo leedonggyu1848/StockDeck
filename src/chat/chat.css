@@ -1,5 +1,5 @@
 .chat-panel {
-  --chat-gap: 15px;
+  --chat-gap: var(--space-15);
   display: flex;
   flex: 1;
   min-height: 0;
@@ -10,7 +10,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: var(--chat-gap) var(--chat-gap) 5px;
+  padding: var(--chat-gap) var(--chat-gap) var(--space-5);
 }
 .exchange,
 .welcome {
@@ -18,40 +18,40 @@
   margin: auto;
 }
 .exchange + .exchange {
-  margin-top: 25px;
+  margin-top: var(--space-25);
 }
 .bubble {
   max-width: 90%;
   width: fit-content;
-  margin: 0 0 13px auto;
+  margin: 0 0 var(--space-13) auto;
   background: var(--tint);
-  padding: 9px 14px;
-  border-radius: 15px 15px 3px 15px;
+  padding: var(--space-9) var(--space-14);
+  border-radius: var(--radius-dialog) var(--radius-dialog) var(--radius-xs) var(--radius-dialog);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .bot-label {
-  gap: 7px;
+  gap: var(--space-7);
 }
 .bot-label small {
-  font-size: 11px;
+  font-size: var(--font-xs);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .exchange p {
-  margin: 8px 0 11px;
+  margin: var(--space-8) 0 var(--space-11);
   color: var(--dim);
   word-break: keep-all;
 }
 .composer {
   background: var(--field);
   border: 1px solid var(--border);
-  margin: 10px auto var(--chat-gap);
+  margin: var(--space-10) auto var(--chat-gap);
   width: min(calc(100% - 2 * var(--chat-gap)), 760px);
-  border-radius: 14px;
-  padding: 10px 12px;
-  box-shadow: 0 2px 9px #00000006;
+  border-radius: var(--radius-composer);
+  padding: var(--space-10) var(--space-12);
+  box-shadow: var(--shadow-composer);
 }
 .composer:focus-within {
   border-color: var(--edge);
@@ -61,7 +61,7 @@
   outline: none;
   resize: none;
   width: 100%;
-  padding: 0 2px 9px;
+  padding: 0 var(--space-2) var(--space-9);
   max-height: 120px;
   field-sizing: content;
   min-height: 33px;
@@ -73,13 +73,13 @@
   border-color: var(--line);
 }
 .composer .search input {
-  font-size: 12px;
+  font-size: var(--font-sm);
 }
 .composer .search > span {
   display: none;
 }
 .composer .icon-btn {
-  border-radius: 50%;
+  border-radius: var(--radius-round);
 }
 .welcome {
   display: flex;
@@ -87,7 +87,7 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 10px;
+  gap: var(--space-10);
   height: 100%;
   min-height: 176px;
 }
@@ -96,11 +96,11 @@
 }
 @container (max-width:400px) {
   .chat-panel {
-    --chat-gap: 10px;
-    font-size: 12px;
+    --chat-gap: var(--space-10);
+    font-size: var(--font-sm);
   }
   .composer .row {
-    gap: 3px;
+    gap: var(--space-3);
   }
   .composer .search {
     width: 106px;
@@ -108,11 +108,11 @@
 }
 @container (min-width:760px) {
   .chat-panel {
-    --chat-gap: 30px;
-    font-size: 15px;
+    --chat-gap: var(--space-30);
+    font-size: var(--font-xl);
   }
   .composer {
-    padding: 16px;
+    padding: var(--space-16);
   }
   .composer textarea {
     min-height: 52px;
@@ -120,41 +120,41 @@
 }
 @container (max-height:435px) {
   .chat-panel {
-    --chat-gap: 10px;
-    font-size: 12px;
+    --chat-gap: var(--space-10);
+    font-size: var(--font-sm);
   }
   .bubble {
-    padding: 6px 10px;
-    margin-bottom: 7px;
+    padding: var(--space-6) var(--space-10);
+    margin-bottom: var(--space-7);
   }
   .exchange p {
-    margin: 6px 0;
+    margin: var(--space-6) 0;
   }
   .composer {
-    margin-block: 5px 9px;
-    padding: 7px 10px;
+    margin-block: var(--space-5) var(--space-9);
+    padding: var(--space-7) var(--space-10);
   }
   .composer textarea {
     min-height: 28px;
-    padding-bottom: 6px;
+    padding-bottom: var(--space-6);
   }
 }
 .chat-tools {
-  margin: 2px 8px;
-  gap: 4px;
-  font-size: 12px;
+  margin: var(--space-2) var(--space-8);
+  gap: var(--space-4);
+  font-size: var(--font-sm);
 }
 .chat-tools button {
-  padding: 4px 6px;
+  padding: var(--space-4) var(--space-6);
 }
 .chat-tools small {
-  font-size: 11px;
+  font-size: var(--font-xs);
   white-space: nowrap;
 }
 .provider span {
   width: 6px;
   height: 6px;
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   background: var(--muted);
 }
 .provider span.online {
@@ -163,7 +163,7 @@
 .model-picker {
   min-width: 0;
   max-width: 175px;
-  gap: 4px;
+  gap: var(--space-4);
   background: var(--field);
 }
 .model-picker span {
@@ -172,15 +172,15 @@
 }
 .model-options {
   width: 225px;
-  font-size: 13px;
+  font-size: var(--font-md);
 }
 .model-options .menu-label {
   padding-block: 0;
 }
 .model-options p {
-  padding: 8px 10px;
+  padding: var(--space-8) var(--space-10);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-sm);
 }
 .model-options .menu-item {
   white-space: normal;
@@ -198,41 +198,41 @@
     display: none;
   }
   .chat-tools .model-picker {
-    padding-inline: 4px;
-    gap: 2px;
+    padding-inline: var(--space-4);
+    gap: var(--space-2);
   }
 }
 .chat-starters {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 5px;
+  gap: var(--space-5);
 }
 .chat-starters button {
   border: 1px solid var(--border);
-  border-radius: 16px;
-  font-size: 12px;
-  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  font-size: var(--font-sm);
+  padding: var(--space-5) var(--space-10);
 }
 .welcome h2 {
-  font-size: 16px;
+  font-size: var(--font-title);
 }
 .chat-sources {
   color: var(--muted);
-  font-size: 11px;
-  margin-top: 5px;
+  font-size: var(--font-xs);
+  margin-top: var(--space-5);
 }
 .chat-sources summary {
   cursor: pointer;
   width: fit-content;
 }
 .chat-error {
-  margin-top: 5px;
+  margin-top: var(--space-5);
   color: var(--red);
 }
 .chat-error button {
   color: var(--accent);
-  font-size: 12px;
+  font-size: var(--font-sm);
 }
 .stream {
   white-space: pre-wrap;
@@ -241,19 +241,19 @@
 @container (max-height:435px) {
   .welcome {
     min-height: 100px;
-    gap: 6px;
+    gap: var(--space-6);
   }
   .chat-tools {
     margin-block: 0;
   }
 }
 .auto-apply {
-  font-size: 11px;
+  font-size: var(--font-xs);
   color: var(--muted);
   white-space: nowrap;
   cursor: pointer;
   display: inline-flex;
-  gap: 4px;
+  gap: var(--space-4);
   align-items: center;
 }
 .auto-apply input {
@@ -269,18 +269,18 @@
   left: 50%;
   transform: translateX(-50%);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-panel);
   box-shadow: var(--shadow);
   background: var(--raised);
   z-index: 40;
-  padding: 6px 8px 6px 14px;
-  font-size: 13px;
+  padding: var(--space-6) var(--space-8) var(--space-6) var(--space-14);
+  font-size: var(--font-md);
   max-width: 95vw;
   width: max-content;
 }
 .ai-notice button:not(.icon-btn) {
   color: var(--accent);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 .chat-history-item {
   text-align: left;
@@ -291,10 +291,10 @@
 }
 @container (max-width:345px) {
   .chat-tools {
-    margin-inline: 4px;
-    gap: 1px;
+    margin-inline: var(--space-4);
+    gap: var(--space-1);
   }
   .chat-tools small {
-    font-size: 10px;
+    font-size: var(--font-2xs);
   }
 }

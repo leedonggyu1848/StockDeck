@@ -1,32 +1,32 @@
 .analysis-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(140px, 47%), 1fr));
-  gap: 1px;
-  border-radius: 10px;
+  gap: var(--space-1);
+  border-radius: var(--radius-card);
   overflow: hidden;
   background: var(--line);
   border: 1px solid var(--line);
 }
 .analysis-grid div {
-  padding: 13px 12px;
+  padding: var(--space-13) var(--space-12);
   background: var(--field);
   display: grid;
-  gap: 6px;
+  gap: var(--space-6);
 }
 .analysis-grid dt {
-  font-size: 11.5px;
+  font-size: var(--font-data);
   color: var(--muted);
 }
 .analysis-grid dd {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--font-xl);
+  font-weight: var(--weight-semibold);
 }
 .analysis-trend {
   height: 120px;
-  padding: 10px;
+  padding: var(--space-10);
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
 }
 .fill-list {
   max-height: 160px;
@@ -34,7 +34,7 @@
 }
 .fill-list .row {
   border-bottom: 1px solid var(--line);
-  padding: 5px;
+  padding: var(--space-5);
 }
 .patterns {
   overflow: auto;
@@ -45,10 +45,10 @@
   grid-template-columns: minmax(130px, 1fr) minmax(70px, 27%) 83px;
   align-items: center;
   text-align: left;
-  gap: 10px;
+  gap: var(--space-10);
   width: 100%;
   white-space: normal;
-  padding: 12px 8px;
+  padding: var(--space-12) var(--space-8);
   border-bottom: 1px solid var(--line);
 }
 .pattern-row span:last-child {
@@ -60,7 +60,7 @@
 .distribution {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
-  gap: 3px;
+  gap: var(--space-3);
 }
 .distribution div {
   display: flex;
@@ -68,15 +68,15 @@
   flex-direction: column;
   justify-content: flex-end;
   text-align: center;
-  gap: 4px;
+  gap: var(--space-4);
 }
 .distribution span {
   width: 80%;
-  border-radius: 3px 3px 0 0;
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
   opacity: 0.85;
 }
 .distribution small {
-  font-size: 11px;
+  font-size: var(--font-xs);
 }
 @media (max-width: 430px) {
   .pattern-row {
@@ -86,16 +86,16 @@
     display: none;
   }
   .distribution small {
-    font-size: 10px;
+    font-size: var(--font-2xs);
   }
 }
 .compare-picks {
   display: flex;
-  gap: 4px;
+  gap: var(--space-4);
   flex-wrap: wrap;
   max-height: 110px;
   overflow: auto;
-  font-size: 12px;
+  font-size: var(--font-sm);
 }
 .compare-table {
   overflow: auto;
@@ -104,21 +104,21 @@
   width: 100%;
   border-collapse: collapse;
   white-space: nowrap;
-  font-size: 11.5px;
+  font-size: var(--font-data);
   text-align: right;
 }
 .compare-table td,
 .compare-table th {
   text-align: right;
   border-bottom: 1px solid var(--line);
-  padding: 6px 4px;
+  padding: var(--space-6) var(--space-4);
 }
 .compare-table td:first-child,
 .compare-table th:first-child {
   text-align: left;
 }
 .compare-table th {
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   color: var(--muted);
 }
 .rule-item small {
@@ -126,15 +126,15 @@
 }
 .period-picker {
   flex-basis: 100%;
-  border-radius: 9px;
+  border-radius: var(--radius-picker);
   border: 1px solid var(--border);
-  padding: 12px;
+  padding: var(--space-12);
   background: var(--panel);
 }
 
 .sector-picker {
   display: grid;
-  gap: 6px;
+  gap: var(--space-6);
 }
 .sector-picker select {
   max-width: 100%;

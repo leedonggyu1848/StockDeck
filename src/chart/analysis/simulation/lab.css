@@ -3,14 +3,14 @@
 }
 .lab details {
   border-top: 1px solid var(--line);
-  padding-top: 10px;
+  padding-top: var(--space-10);
 }
 .lab summary {
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   cursor: pointer;
 }
 .lab details[open] > summary {
-  margin-bottom: 12px;
+  margin-bottom: var(--space-12);
 }
 .lab p,
 .lab small {
@@ -22,14 +22,14 @@
 .lab-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
-  gap: 10px;
-  margin: 10px 0;
+  gap: var(--space-10);
+  margin: var(--space-10) 0;
 }
 .lab-fields label,
 .lab-fields span {
   display: grid;
-  gap: 5px;
-  font-size: 12px;
+  gap: var(--space-5);
+  font-size: var(--font-sm);
   color: var(--dim);
   min-width: 0;
 }
@@ -42,7 +42,7 @@
   min-width: 0;
 }
 .lab details > .row {
-  margin-block: 8px;
+  margin-block: var(--space-8);
 }
 .lab-table {
   overflow: auto;
@@ -52,11 +52,11 @@
   width: 100%;
   text-align: right;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: var(--font-sm);
   border-collapse: collapse;
 }
 .lab-table :is(td, th) {
-  padding: 8px 9px;
+  padding: var(--space-8) var(--space-9);
   border-bottom: 1px solid var(--line);
 }
 .lab-table th {
@@ -69,7 +69,7 @@
   text-align: left;
 }
 .lab-results {
-  padding-top: 12px;
+  padding-top: var(--space-12);
   border-top: 1px solid var(--line);
 }
 .lab-results .analysis-trend {

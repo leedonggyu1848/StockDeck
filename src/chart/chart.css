@@ -5,42 +5,42 @@
   flex: 1;
 }
 .chart-tools {
-  padding: 7px 12px;
-  gap: 11px;
+  padding: var(--space-7) var(--space-12);
+  gap: var(--space-11);
   border-bottom: 1px solid var(--line);
-  font-size: 12px;
+  font-size: var(--font-sm);
 }
 .chart-tools .search {
   width: clamp(165px, 24cqw, 225px);
 }
 .timeframes {
-  gap: 1px;
+  gap: var(--space-1);
 }
 .timeframes button {
-  padding: 6px 8px;
+  padding: var(--space-6) var(--space-8);
 }
 .interval-picker {
   display: none;
   background: var(--field);
-  border-radius: 6px;
-  padding: 5px;
+  border-radius: var(--radius-md);
+  padding: var(--space-5);
   color: var(--text);
 }
 .study-button {
-  padding: 6px;
-  gap: 6px;
+  padding: var(--space-6);
+  gap: var(--space-6);
 }
 .study-button span {
   color: var(--accent);
   background: var(--tint);
-  border-radius: 5px;
-  padding: 1px 5px;
-  font-size: 11px;
+  border-radius: var(--radius-chip);
+  padding: var(--space-1) var(--space-5);
+  font-size: var(--font-xs);
 }
 .ask-chart {
   color: var(--accent);
   background: var(--tint);
-  font-size: 12px;
+  font-size: var(--font-sm);
 }
 .chart-body {
   position: relative;
@@ -52,21 +52,21 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-5);
   position: absolute;
   inset: 0 auto 0 0;
   overflow-y: auto;
   scrollbar-width: none;
   width: var(--rail);
   flex: none;
-  padding: 10px 0;
+  padding: var(--space-10) 0;
   border-right: 1px solid var(--line);
 }
 .drawing-tools .icon-btn,
 .draw-color {
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: var(--control-lg);
+  height: var(--control-lg);
   color: var(--dim);
 }
 .drawing-tools .tool-help {
@@ -76,7 +76,7 @@
 .drawing-tools hr {
   width: 50%;
   border-color: var(--border);
-  margin: 3px 0;
+  margin: var(--space-3) 0;
 }
 .draw-color {
   cursor: pointer;
@@ -94,13 +94,11 @@
 }
 .draw-color::before {
   content: '';
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   width: 13px;
   height: 13px;
   background: currentColor;
-  box-shadow:
-    0 0 0 3px var(--panel),
-    0 0 0 4px var(--border);
+  box-shadow: var(--shadow-swatch);
 }
 .draw-color:focus-within {
   outline: 2px solid var(--edge);
@@ -127,31 +125,31 @@
   left: 16px;
   pointer-events: none;
   line-height: 1.3;
-  font-size: 11px;
+  font-size: var(--font-xs);
   color: var(--dim);
 }
 .chart-legend {
   top: 12px;
 }
 .chart-legend .stock-mark {
-  width: 24px;
-  height: 24px;
-  font-size: 12px;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  font-size: var(--font-sm);
 }
 .chart-legend strong,
 .chart-legend b {
   color: var(--text);
-  font-size: 16px;
+  font-size: var(--font-title);
 }
 .chart-legend .ohlc {
-  font-size: 11.5px;
-  margin: 6px 0 4px;
+  font-size: var(--font-data);
+  margin: var(--space-6) 0 var(--space-4);
   color: var(--muted);
 }
 .chart-legend .ohlc b,
 .overlay-labels b {
   font-size: inherit;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   color: inherit;
 }
 .ohlc b.up {
@@ -161,63 +159,63 @@
   color: var(--blue);
 }
 .overlay-labels {
-  gap: 13px;
-  font-size: 11px;
+  gap: var(--space-13);
+  font-size: var(--font-xs);
 }
 .overlay-labels span {
-  gap: 5px;
+  gap: var(--space-5);
 }
 .band-label {
-  font-size: 12px;
+  font-size: var(--font-sm);
 }
 .band-label b {
-  font-size: 11px;
-  font-weight: 500;
+  font-size: var(--font-xs);
+  font-weight: var(--weight-medium);
 }
 .chart-footer {
   border-top: 1px solid var(--line);
-  padding: 4px 12px;
-  font-size: 11px;
-  gap: 3px;
+  padding: var(--space-4) var(--space-12);
+  font-size: var(--font-xs);
+  gap: var(--space-3);
 }
 .chart-footer button {
-  padding: 6px;
+  padding: var(--space-6);
 }
 .chart-range {
-  font-size: 11px;
+  font-size: var(--font-xs);
 }
 .study-row {
-  gap: 3px;
+  gap: var(--space-3);
 }
 .study-row button[role='checkbox'] {
   flex: 1;
   justify-content: flex-start;
   text-align: left;
-  padding: 8px 9px;
-  gap: 10px;
+  padding: var(--space-8) var(--space-9);
+  gap: var(--space-10);
 }
 .study-row small {
   display: block;
-  font-size: 10px;
-  margin-top: 2px;
+  font-size: var(--font-2xs);
+  margin-top: var(--space-2);
 }
 .tick {
   display: grid;
   place-items: center;
   width: 16px;
   height: 16px;
-  border-radius: 5px;
+  border-radius: var(--radius-chip);
   border: 1px solid var(--muted);
 }
 [aria-checked='true'] .tick {
   background: var(--solid);
   border-color: var(--solid);
-  color: white;
+  color: var(--on-solid);
 }
 @container (max-width:700px) {
   .chart-tools {
-    padding: 7px;
-    gap: 5px;
+    padding: var(--space-7);
+    gap: var(--space-5);
   }
   .ask-chart {
     display: none;
@@ -238,7 +236,7 @@
     max-width: 74px;
   }
   .chart-tools {
-    gap: 3px;
+    gap: var(--space-3);
   }
   .chart-tools .search {
     min-width: 95px;
@@ -248,35 +246,35 @@
     display: none;
   }
   .study-button {
-    padding: 5px;
-    gap: 3px;
+    padding: var(--space-5);
+    gap: var(--space-3);
   }
   .chart-legend,
   .band-label {
     left: 8px;
   }
   .chart-legend .ohlc {
-    font-size: 10px;
-    gap: 5px;
+    font-size: var(--font-2xs);
+    gap: var(--space-5);
   }
   .chart-legend .stock-mark {
     display: none;
   }
   .chart-legend .row {
-    gap: 5px;
+    gap: var(--space-5);
   }
   .chart-legend strong,
   .chart-legend b {
-    font-size: 13px;
+    font-size: var(--font-md);
   }
   .chart-legend .overlay-labels {
-    font-size: 10px;
+    font-size: var(--font-2xs);
   }
   .chart-panel {
     --rail: 36px;
   }
   .drawing-tools {
-    gap: 2px;
+    gap: var(--space-2);
   }
 }
 .price-plot:not([data-density='full']) .chart-legend {
@@ -288,21 +286,21 @@
 }
 @container (max-height:505px) {
   .chart-tools {
-    padding-block: 4px;
+    padding-block: var(--space-4);
   }
   .chart-footer {
-    padding-block: 1px;
+    padding-block: var(--space-1);
   }
   .drawing-tools {
-    gap: 1px;
-    padding: 4px 0;
+    gap: var(--space-1);
+    padding: var(--space-4) 0;
   }
   .drawing-tools :is(.icon-btn, .draw-color) {
-    height: 28px;
-    width: 28px;
+    height: var(--control-height);
+    width: var(--control-height);
   }
   .band-label {
-    font-size: 10px;
+    font-size: var(--font-2xs);
   }
 }
 @container (max-height:450px) and (min-width:410px) {
@@ -311,9 +309,9 @@
   }
   .drawing-tools {
     display: grid;
-    grid-template-columns: repeat(2, 28px);
+    grid-template-columns: repeat(2, var(--control-height));
     place-content: start center;
-    gap: 5px 3px;
+    gap: var(--space-5) var(--space-3);
   }
   .drawing-tools hr {
     display: none;
@@ -338,9 +336,9 @@
   bottom: 30px;
   left: 9px;
   right: 8px;
-  padding: 5px 8px;
+  padding: var(--space-5) var(--space-8);
   background: var(--panel);
-  font-size: 11px;
+  font-size: var(--font-xs);
   color: var(--dim);
 }
 .study-load button {

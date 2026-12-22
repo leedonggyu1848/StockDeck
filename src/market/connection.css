@@ -3,8 +3,8 @@
   justify-items: center;
   align-content: center;
   height: 100dvh;
-  gap: 14px;
-  padding: 24px;
+  gap: var(--space-14);
+  padding: var(--space-24);
 }
 .connecting :is(h1, p) {
   margin: 0;
@@ -14,11 +14,11 @@
   color: var(--dim);
 }
 .connecting button {
-  padding: 8px 14px;
+  padding: var(--space-8) var(--space-14);
 }
 .connecting a {
   color: var(--accent);
-  margin-left: 10px;
+  margin-left: var(--space-10);
 }
 .status .status-dot.offline {
   background: var(--gold);
@@ -30,7 +30,7 @@
 .status .status-link {
   color: var(--accent);
   font-size: inherit;
-  padding: 0 4px;
+  padding: 0 var(--space-4);
   height: auto;
 }
 
@@ -56,9 +56,9 @@
 
 .market-hours {
   display: grid;
-  gap: 6px;
+  gap: var(--space-6);
   background: var(--field);
-  padding: 10px;
-  border-radius: 8px;
+  padding: var(--space-10);
+  border-radius: var(--radius-lg);
   font-variant-numeric: tabular-nums;
 }

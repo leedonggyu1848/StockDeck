@@ -1,0 +1,31 @@
+:root {
+  --on-solid: #fff;
+  --solid-hover: #6240db;
+  --live: #1aae96;
+  --milestone: #e69c3c;
+  --on-link: #14161e;
+  --backdrop: #03061182;
+  --range: #9979ff;
+  --target: #167e6b;
+  --stop: #bb4259;
+
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-chip: 5px;
+  --radius-md: 6px;
+  --radius-field: 7px;
+  --radius-lg: 8px;
+  --radius-picker: 9px;
+  --radius-card: 10px;
+  --radius-popup: 11px;
+  --radius-panel: 12px;
+  --radius-composer: 14px;
+  --radius-dialog: 15px;
+  --radius-pill: 16px;
+  --radius-round: 50%;
+
+  --shadow-composer: 0 2px 9px #00000006;
+  --shadow-focus: 0 0 0 2px var(--tint);
+  --shadow-tab: inset 0 2px var(--edge);
+  --shadow-swatch: 0 0 0 3px var(--panel), 0 0 0 4px var(--border);
+}

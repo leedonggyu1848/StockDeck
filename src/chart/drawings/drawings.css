@@ -2,14 +2,14 @@
   position: absolute;
   top: 8px;
   right: 83px;
-  gap: 3px;
-  font-size: 11px;
+  gap: var(--space-3);
+  font-size: var(--font-xs);
   background: var(--raised);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
   z-index: 2;
-  padding: 2px 4px 2px 10px;
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-10);
 }
 .drawing-selection span {
   max-width: 95px;
@@ -18,22 +18,22 @@
   text-overflow: ellipsis;
 }
 .drawing-selection .icon-btn {
-  width: 24px;
-  height: 24px;
+  width: var(--control-sm);
+  height: var(--control-sm);
 }
 .draw-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 7px;
+  gap: var(--space-7);
 }
 .draw-grid .menu-item {
-  padding: 7px 9px;
-  font-size: 12px;
+  padding: var(--space-7) var(--space-9);
+  font-size: var(--font-sm);
 }
 .draw-grid .menu-label {
   color: var(--accent);
   border-bottom: 1px solid var(--line);
-  margin-bottom: 4px;
+  margin-bottom: var(--space-4);
 }
 .drawing-tools .custom-active {
   color: var(--accent);
@@ -44,8 +44,8 @@
   overscroll-behavior: contain;
 }
 .layer-row {
-  gap: 2px;
-  font-size: 12px;
+  gap: var(--space-2);
+  font-size: var(--font-sm);
 }
 .layer-row button:first-child {
   justify-content: flex-start;
@@ -54,18 +54,18 @@
 .layer-row i {
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   flex-shrink: 0;
 }
 .layer-row small {
-  font-size: 10px;
+  font-size: var(--font-2xs);
 }
 @media (max-width: 420px) {
   .draw-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .layer-row .icon-btn {
-    width: 24px;
+    width: var(--control-sm);
   }
   .layer-row small {
     display: none;
@@ -75,8 +75,8 @@
   .drawing-selection {
     top: 4px;
     right: 30px;
-    gap: 1px;
-    padding: 2px;
+    gap: var(--space-1);
+    padding: var(--space-2);
   }
   .drawing-selection .drawing-name {
     display: none;
@@ -99,21 +99,21 @@
 }
 @container (min-height:451px) and (max-height:720px) {
   .drawing-tools {
-    gap: 2px;
-    padding-block: 5px;
+    gap: var(--space-2);
+    padding-block: var(--space-5);
   }
   .drawing-tools .icon-btn,
   .drawing-tools .draw-color {
-    height: 28px;
-    width: 28px;
+    height: var(--control-height);
+    width: var(--control-height);
   }
 }
 @container (max-height:450px) and (min-width:410px) {
   .drawing-tools {
-    gap: 1px 3px;
+    gap: var(--space-1) var(--space-3);
   }
   .drawing-tools .icon-btn,
   .drawing-tools .draw-color {
-    height: 24px;
+    height: var(--control-sm);
   }
 }

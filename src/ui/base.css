@@ -1,66 +1,15 @@
+@import './tokens/themes.css';
+@import './tokens/surfaces.css';
+@import './tokens/typography.css';
+@import './tokens/spacing.css';
+
 :root {
-  color-scheme: dark;
-  --shell: #101217;
-  --panel: #171a22;
-  --raised: #1d202a;
-  --field: #1e222c;
-  --hover: #292e3c;
-  --tabs: #1b1e27;
-  --border: #303541;
-  --line: #292d38;
-  --grid: #282d39;
-  --text: #f0f2f8;
-  --dim: #c0c6d5;
-  --muted: #99a3b8;
-  --accent: #b29aff;
-  --solid: #7551ed;
-  --edge: #9979ff;
-  --tint: #322b4d;
-  --red: #ff697e;
-  --blue: #62a1ff;
-  --mint: #2dcabd;
-  --gold: #f8b14e;
-  --shadow: 0 12px 42px #0005, 0 2px 7px #0003;
-  font-family:
-    Inter,
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    Arial,
-    'Pretendard',
-    'Apple SD Gothic Neo',
-    'Noto Sans CJK KR',
-    'Malgun Gothic',
-    sans-serif;
-  font-size: 13px;
+  font-family: var(--font-family);
+  font-size: var(--font-md);
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.22px;
+  letter-spacing: var(--tracking-body);
   background: var(--shell);
   color: var(--text);
-}
-:root[data-theme='light'] {
-  color-scheme: light;
-  --shell: #eef0f6;
-  --panel: #fff;
-  --raised: #fff;
-  --field: #f5f6fa;
-  --hover: #eceff6;
-  --tabs: #f4f5f9;
-  --border: #d8dce6;
-  --line: #e9ebf2;
-  --grid: #eaedf3;
-  --text: #1a2031;
-  --dim: #434c60;
-  --muted: #657086;
-  --accent: #6341ca;
-  --solid: #6846df;
-  --edge: #825bf7;
-  --tint: #efebff;
-  --red: #d92f50;
-  --blue: #2666d9;
-  --mint: #008c85;
-  --gold: #c4770c;
-  --shadow: 0 12px 42px #2127431a, 0 2px 6px #111b3412;
 }
 * {
   box-sizing: border-box;
@@ -84,13 +33,13 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 6px 9px;
-  border-radius: 6px;
+  gap: var(--space-6);
+  padding: var(--space-6) var(--space-9);
+  border-radius: var(--radius-md);
   cursor: pointer;
   white-space: nowrap;
   color: var(--dim);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   user-select: none;
 }
 button:hover:enabled,
@@ -120,16 +69,16 @@ textarea::placeholder {
 }
 button.primary {
   background: var(--solid);
-  color: white;
-  font-weight: 600;
+  color: var(--on-solid);
+  font-weight: var(--weight-semibold);
 }
 button.primary:hover:enabled {
-  background: #6240db;
-  color: white;
+  background: var(--solid-hover);
+  color: var(--on-solid);
 }
 .icon-btn {
-  width: 28px;
-  height: 28px;
+  width: var(--control-height);
+  height: var(--control-height);
   flex: none;
   padding: 0;
   color: var(--muted);
@@ -149,7 +98,7 @@ dd {
 }
 small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-sm);
 }
 .up {
   color: var(--red);
@@ -163,7 +112,7 @@ small {
 .row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .divider {
   width: 1px;
@@ -176,25 +125,25 @@ small {
   z-index: 100;
   background: var(--raised);
   box-shadow: var(--shadow);
-  padding: 6px;
+  padding: var(--space-6);
   border: 1px solid var(--border);
-  border-radius: 11px;
+  border-radius: var(--radius-popup);
   min-width: 175px;
   max-width: calc(100vw - 12px);
   overflow: auto;
 }
 .menu-label {
   color: var(--muted);
-  padding: 7px 9px;
-  font-size: 11px;
-  font-weight: 600;
+  padding: var(--space-7) var(--space-9);
+  font-size: var(--font-xs);
+  font-weight: var(--weight-semibold);
 }
 .menu-item {
   display: flex;
   justify-content: flex-start;
   width: 100%;
-  padding: 9px 10px;
-  gap: 10px;
+  padding: var(--space-9) var(--space-10);
+  gap: var(--space-10);
 }
 .menu-item svg {
   color: var(--muted);
@@ -205,10 +154,10 @@ small {
 hr {
   border: 0;
   border-top: 1px solid var(--border);
-  margin: 5px 2px;
+  margin: var(--space-5) var(--space-2);
 }
 .empty-message {
-  padding: 24px 12px;
+  padding: var(--space-24) var(--space-12);
   text-align: center;
   color: var(--muted);
 }
@@ -216,25 +165,25 @@ hr {
 .live-price {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 0;
+  gap: var(--space-5);
+  padding: var(--space-4) 0;
   font-variant-numeric: tabular-nums;
-  font-size: 11px;
+  font-size: var(--font-xs);
   white-space: nowrap;
   color: var(--muted);
 }
 .live-price i {
   width: 6px;
   height: 6px;
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   background: var(--dim);
 }
 .live-price i[data-active='true'] {
-  background: #1aae96;
+  background: var(--live);
 }
 .live-price b,
 .quote-main .live-price b {
-  font-size: 12px;
+  font-size: var(--font-sm);
   color: var(--text);
 }
 @container (max-width:660px) {

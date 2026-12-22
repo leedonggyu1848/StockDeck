@@ -10,24 +10,24 @@
   overflow: auto;
 }
 .chart-panel .chart-tools {
-  gap: 6px;
+  gap: var(--space-6);
 }
 .chart-tools .search {
   min-width: 100px;
 }
 .chart-tools .timeframes button {
-  padding: 6px 7px;
+  padding: var(--space-6) var(--space-7);
 }
 .chart-menu {
   min-width: 202px;
 }
 .chart-menu .menu-item {
-  padding: 8px 10px;
+  padding: var(--space-8) var(--space-10);
 }
 .chart-footer .scale-button {
-  margin-left: 8px;
+  margin-left: var(--space-8);
   color: var(--dim);
-  gap: 4px;
+  gap: var(--space-4);
 }
 .chart-range {
   white-space: nowrap;
@@ -44,7 +44,7 @@
 }
 @container (max-width:795px) {
   .chart-panel .chart-tools {
-    gap: 3px;
+    gap: var(--space-3);
   }
   .chart-tools .quick-display,
   .chart-tools .divider {
@@ -54,17 +54,17 @@
     width: 130px;
   }
   .chart-tools .timeframes button {
-    padding: 6px;
+    padding: var(--space-6);
   }
 }
 .chart-tools .minute-period {
   color: var(--accent);
-  padding: 5px 6px;
+  padding: var(--space-5) var(--space-6);
   background: var(--tint);
 }
 @container (max-width:766px) {
   .chart-tools .timeframes button {
-    padding-inline: 4px;
+    padding-inline: var(--space-4);
   }
   .chart-tools:has(.minute-period) .quick-compare {
     display: none;
@@ -101,10 +101,10 @@
     display: none;
   }
   .chart-panel .chart-tools {
-    padding-inline: 5px;
+    padding-inline: var(--space-5);
   }
   .chart-footer {
-    padding-inline: 5px;
+    padding-inline: var(--space-5);
   }
 }
 @container (max-width:325px) {
@@ -113,7 +113,7 @@
     display: none;
   }
   .chart-tools .interval-picker {
-    padding: 4px;
+    padding: var(--space-4);
   }
   .chart-panel .chart-tools .search {
     min-width: 73px;
@@ -126,8 +126,8 @@
 }
 .chart-tools .quick-test {
   color: var(--accent);
-  padding: 6px 7px;
-  gap: 4px;
+  padding: var(--space-6) var(--space-7);
+  gap: var(--space-4);
 }
 @container (max-width:838px) {
   .chart-tools .quick-test span {

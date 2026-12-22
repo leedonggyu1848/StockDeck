@@ -1,7 +1,7 @@
 .company-panel .company-nav {
   overflow-x: auto;
   white-space: nowrap;
-  gap: clamp(8px, 2.6cqw, 22px);
+  gap: clamp(var(--space-8), 2.6cqw, var(--space-22));
 }
 .company-nav button {
   flex-shrink: 0;
@@ -9,13 +9,13 @@
 .indicators {
   font-variant-numeric: tabular-nums;
   line-height: 1.45;
-  padding-bottom: 16px;
+  padding-bottom: var(--space-16);
 }
 .indicators button,
 .indicators select {
   font-size: inherit;
-  border-radius: 5px;
-  padding: 4px 6px;
+  border-radius: var(--radius-chip);
+  padding: var(--space-4) var(--space-6);
   color: var(--dim);
 }
 .indicators select {
@@ -26,7 +26,7 @@
 .indicators button[aria-pressed='true'] {
   background: color-mix(in srgb, var(--accent) 13%, transparent);
   color: var(--accent);
-  font-weight: 650;
+  font-weight: var(--weight-emphasis);
 }
 .ind-toolbar,
 .ind-caption,
@@ -35,18 +35,18 @@
 .ind-stats {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-4);
   justify-content: space-between;
 }
 .ind-toolbar,
 .ind-stats {
   flex-wrap: wrap;
-  margin-bottom: 6px;
+  margin-bottom: var(--space-6);
 }
 .ind-toolbar > div {
   background: var(--field);
-  padding: 2px;
-  border-radius: 7px;
+  padding: var(--space-2);
+  border-radius: var(--radius-field);
 }
 .ind-edit button:first-child {
   margin-left: auto;
@@ -56,7 +56,7 @@
   top: 36px;
   z-index: 1;
   background: var(--panel);
-  padding: 6px 0;
+  padding: var(--space-6) 0;
   white-space: nowrap;
 }
 .ind-date input {
@@ -71,17 +71,17 @@
 .ind-caption,
 .ind-stats,
 .indicators small {
-  font-size: 11px;
+  font-size: var(--font-xs);
   color: var(--muted);
 }
 .ind-caption {
-  margin: 4px 0;
+  margin: var(--space-4) 0;
 }
 .ind-events {
   height: 14px;
   position: relative;
   background: var(--field);
-  margin: 8px 3px;
+  margin: var(--space-8) var(--space-3);
 }
 .ind-events button {
   position: absolute;
@@ -103,25 +103,25 @@
   display: grid;
   grid-template-columns: minmax(96px, 24%) minmax(0, 1fr) minmax(74px, 17%);
   align-items: center;
-  gap: 10px;
+  gap: var(--space-10);
   min-height: 57px;
 }
 .ind-grid > button {
   display: block;
   text-align: left;
-  padding: 6px 0;
-  font-size: 11px;
+  padding: var(--space-6) 0;
+  font-size: var(--font-xs);
   color: var(--dim);
   overflow-wrap: anywhere;
 }
 .ind-grid strong {
   display: block;
-  font-size: 14px;
+  font-size: var(--font-lg);
   color: var(--text);
 }
 .ind-grid > span {
   text-align: right;
-  font-size: 11px;
+  font-size: var(--font-xs);
   overflow-wrap: anywhere;
 }
 .ind-grid > small {
@@ -154,18 +154,18 @@
 .ind-plot b {
   width: 6px;
   height: 6px;
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   transform: translate(-50%, -50%);
 }
 .ind-stats {
-  padding: 7px;
+  padding: var(--space-7);
   background: var(--field);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   color: var(--dim);
 }
 .ind-combined .ind-plot {
   height: clamp(160px, 36cqw, 320px);
-  margin: 4px 4px 12px;
+  margin: var(--space-4) var(--space-4) var(--space-12);
 }
 .ind-table {
   overflow: auto;
@@ -177,7 +177,7 @@
   white-space: nowrap;
 }
 .ind-table table :is(th, td) {
-  padding: 6px 8px;
+  padding: var(--space-6) var(--space-8);
 }
 .ind-table th {
   position: sticky;
@@ -204,10 +204,10 @@
   .ind-grid > span,
   .ind-stats,
   .ind-caption {
-    font-size: 13px;
+    font-size: var(--font-md);
   }
   .ind-grid strong {
-    font-size: 17px;
+    font-size: var(--font-heading);
   }
   .ind-grid .ind-plot {
     height: 56px;
@@ -215,8 +215,8 @@
 }
 .ind-editor {
   background: var(--field);
-  padding: 8px;
-  border-radius: 6px;
+  padding: var(--space-8);
+  border-radius: var(--radius-md);
 }
 .indicators .ind-toolbar > button {
   background: var(--field);
@@ -233,25 +233,25 @@
   }
   .indicators .ind-date {
     top: 31px;
-    padding: 2px 0;
+    padding: var(--space-2) 0;
   }
   .ind-toolbar {
-    margin-bottom: 3px;
+    margin-bottom: var(--space-3);
   }
   .ind-grid {
     min-height: 46px;
   }
   .indicators .ind-caption {
-    margin: 1px 0;
+    margin: var(--space-1) 0;
   }
   .ind-events {
-    margin: 3px;
+    margin: var(--space-3);
   }
 }
 .ind-events .ind-milestone {
-  background: #e69c3c;
+  background: var(--milestone);
   top: 8px;
   height: 6px;
   width: 6px;
-  border-radius: 50%;
+  border-radius: var(--radius-round);
 }
