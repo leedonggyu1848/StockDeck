@@ -383,9 +383,36 @@
 .filing span {
   color: var(--text);
 }
+.filing-query {
+  position: relative;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.filing-query > svg,
+.filing-query .icon-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.filing-query > svg {
+  left: var(--space-9);
+  color: var(--muted);
+  pointer-events: none;
+}
+.filing-query .icon-btn {
+  right: var(--space-3);
+}
 .filing-search {
   width: 100%;
-  margin-bottom: var(--space-4);
+  height: var(--field-height);
+  padding-inline: var(--space-32) var(--control-lg);
+}
+.filing-search:focus {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-focus);
+}
+.filing-search::-webkit-search-cancel-button {
+  display: none;
 }
 .company-content .metrics dd {
   text-align: right;
@@ -525,8 +552,28 @@
 }
 
 .filing-controls {
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-8);
+  align-items: center;
   margin-bottom: var(--space-8);
+}
+.filing-controls h3 {
+  justify-content: start;
+  gap: var(--space-8);
+  margin-bottom: 0;
+}
+.filing-controls h3 small {
+  text-wrap: pretty;
+}
+@container (min-width:620px) {
+  .filing-controls {
+    grid-template-columns: minmax(0, 15em) max-content minmax(230px, 460px);
+    gap: var(--space-14);
+  }
+  .filing-query {
+    grid-column: auto;
+  }
 }
 .more-filings {
   width: 100%;

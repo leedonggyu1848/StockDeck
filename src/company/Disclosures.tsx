@@ -1,4 +1,4 @@
-import { Select, Input, Button } from '@/ui'
+import { Select, Input, Button, Icon, IconButton } from '@/ui'
 import { useContext, useLayoutEffect, useRef } from 'react'
 import { CurrentVisit, useVisitState } from './visits.tsx'
 import { indexForTime } from '../chart/geometry.ts'
@@ -29,6 +29,7 @@ export function Disclosures({
   const [limit, setLimit] = useVisitState('limit', size)
   const visit = useContext(CurrentVisit)
   const list = useRef<HTMLElement>(null)
+  const search = useRef<HTMLInputElement>(null)
   const stock = resources(code)
   const full = !!year || hasMoreFilings(profile)
   const history = useResource(year ? stock.archive(year) : stock.filings, full)
@@ -49,11 +50,23 @@ export function Disclosures({
   }, [visit, loading])
   return (
     <section ref={list}>
-      <div className="row filing-controls">
+      <div className="filing-controls">
         <h3>
           공시{' '}
-          <small>
-            {number(filtered.length)}건{loading && !year ? ' · 일부 조회됨' : ''}
+          <small aria-live="polite">
+            {loading && year ? (
+              history.error ? (
+                '조회 실패'
+              ) : (
+                '조회 중…'
+              )
+            ) : (
+              <>
+                {term && '검색 결과 '}
+                {number(filtered.length)}건
+                {loading ? ' · 일부 조회됨' : term && ' · 전체 ' + number(available.length) + '건'}
+              </>
+            )}
           </small>
         </h3>
         <Select
@@ -72,19 +85,34 @@ export function Disclosures({
             </option>
           ))}
         </Select>
+        <div className="filing-query">
+          <Icon name="search" size={15} />
+          <Input
+            ref={search}
+            type="search"
+            className="filing-search"
+            aria-label="공시 검색"
+            placeholder="공시명 또는 제출인 검색"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value)
+              setLimit(size)
+            }}
+          />
+          {query && (
+            <IconButton
+              icon="close"
+              size={14}
+              label="검색어 지우기"
+              onClick={() => {
+                setQuery('')
+                setLimit(size)
+                search.current?.focus()
+              }}
+            />
+          )}
+        </div>
       </div>
-      <Input
-        variant="embedded"
-        type="search"
-        className="filing-search"
-        aria-label="공시 검색"
-        placeholder="공시명 또는 제출인 검색"
-        value={query}
-        onChange={(e) => {
-          setQuery(e.target.value)
-          setLimit(size)
-        }}
-      />
       {full && <Notice state={history} source="OpenDART 전체 공시" />}
       {!loading && !filtered.length && (
         <p>{term ? '일치하는 공시가 없어요.' : '이 기간에 접수된 공시가 없어요.'}</p>

@@ -942,9 +942,21 @@ test('첫 100건 이후의 공시도 검색하고 연도와 차트 이벤트 필
   await page.getByRole('tab', { name: '공시', exact: true }).click()
   await page.locator('.filing-controls').getByText(/101건/).waitFor()
   assert.equal(await page.locator('.filing').count(), 50)
-  await page.getByLabel('공시 검색').fill('배당결정')
+  const input = page.getByRole('searchbox', { name: '공시 검색' })
+  const border = await input.evaluate((el) => ({
+    height: el.offsetHeight,
+    border: getComputedStyle(el).borderWidth,
+  }))
+  assert.ok(border.height >= 28 && border.border !== '0px')
+  await input.fill('배당결정')
   await page.locator('.filing').getByText('현금ㆍ현물배당결정').waitFor()
-  await page.getByLabel('공시 검색').fill('')
+  await page.getByText('검색 결과 1건 · 전체 101건').waitFor()
+  await input.fill('일치하는 회사가 없음')
+  await page.getByText('일치하는 공시가 없어요.').waitFor()
+  await page.getByRole('button', { name: '검색어 지우기' }).click()
+  assert.equal(await input.inputValue(), '')
+  assert.ok(await input.evaluate((el) => el === document.activeElement))
+  assert.equal(await page.locator('.filing').count(), 50)
   await page.getByLabel('공시 조회 기간').selectOption('1999')
   await page
     .locator('.filing')
