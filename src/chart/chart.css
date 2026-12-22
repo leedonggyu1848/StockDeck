@@ -92,7 +92,7 @@
   opacity: 0;
   cursor: pointer;
 }
-.draw-color:before {
+.draw-color::before {
   content: '';
   border-radius: 50%;
   width: 13px;
@@ -312,8 +312,7 @@
   .drawing-tools {
     display: grid;
     grid-template-columns: repeat(2, 28px);
-    justify-content: center;
-    align-content: start;
+    place-content: start center;
     gap: 5px 3px;
   }
   .drawing-tools hr {

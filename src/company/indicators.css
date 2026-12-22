@@ -107,6 +107,7 @@
   min-height: 57px;
 }
 .ind-grid > button {
+  display: block;
   text-align: left;
   padding: 6px 0;
   font-size: 11px;
@@ -211,9 +212,6 @@
   .ind-grid .ind-plot {
     height: 56px;
   }
-}
-.ind-grid > button {
-  display: block;
 }
 .ind-editor {
   background: var(--field);

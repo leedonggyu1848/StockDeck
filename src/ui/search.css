@@ -40,7 +40,9 @@
   height: 32px;
   flex: none;
   color: white;
-  font: bold 13px Arial;
+  font:
+    bold 13px Arial,
+    sans-serif;
   border-radius: 50%;
   letter-spacing: -0.3px;
 }

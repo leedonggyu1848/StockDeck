@@ -13,7 +13,9 @@
   border-bottom: 1px solid var(--border);
 }
 .brand {
-  font: bold 19px Arial;
+  font:
+    bold 19px Arial,
+    sans-serif;
   letter-spacing: -0.7px;
 }
 .workspace-title {
