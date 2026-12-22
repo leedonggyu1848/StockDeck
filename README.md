@@ -2,7 +2,7 @@
 
 코스피·코스닥 시세와 공시를 한 화면에서 보고 매매 조건을 시험하는 개인용 로컬 앱입니다. React로 작업창과 차트를 그리며 Rust 서버가 KRX·OpenDART·토스증권 데이터를 수집하고 PostgreSQL에 저장합니다. 구간 백테스트와 유사 패턴 검색도 로컬에서 실행합니다.
 
-[차트 사용법](docs/chart.md) · [서버와 API](docs/backend.md) · [프론트엔드 설계](docs/frontend.md) · [라이트 모드 예시](docs/screens/light.png)
+[차트 사용법](docs/chart.md) · [AI 채팅과 설정](docs/ai.md) · [서버와 API](docs/backend.md) · [프론트엔드 설계](docs/frontend.md) · [라이트 모드 예시](docs/screens/light.png)
 
 ## 실행하기
 
@@ -28,6 +28,16 @@ docker compose up -d
 | 전체 종료 | `docker compose down` |
 
 시세는 `stockdeck-pg17` 볼륨에 유지됩니다. **`down -v`는 DB 볼륨을 삭제할 수 있습니다.** 기존 SQLite 파일이 있으면 처음에 한 번 이관합니다. 기존 단독 PostgreSQL 컨테이너를 사용 중인 환경은 [전환 방법](docs/backend.md#postgresql-시작과-이관)을 먼저 확인하세요.
+
+### AI 채팅 연결하기
+
+Linux 호스트에 Node.js 22.18 이상과 Codex CLI가 있어야 합니다. 이미 실행 중인 앱은 `docker compose up -d --build`로 소켓 마운트를 반영하세요. 호스트에서 `npm ci`를 실행하고 `codex login status`로 ChatGPT 로그인을 확인합니다. 필요한 경우 `codex login`으로 로그인한 뒤 아래 명령을 실행해 둡니다.
+
+```sh
+npm run ai
+```
+
+**AI 채팅** 왼쪽 위에서 연결 상태를 확인합니다. 질문을 보내면 질문과 선택한 화면 요약, 조회한 자료가 AI에 전송됩니다. 기본값은 Codex의 ChatGPT 로그인입니다. 호스트 연결을 끄면 AI 요청만 중지됩니다. [질문 예시, 저장 위치와 선택적 유료 API 전환](docs/ai.md)을 확인하세요.
 
 ### 개발용 실행
 
@@ -55,7 +65,7 @@ npm run dev
 - **보조지표**에서 지표와 수식을 조합합니다. 왼쪽 도구로 추세선과 [Anchored VWAP](docs/chart.md#anchored-vwap)을 연속해서 그립니다. Esc를 누르면 이동 모드로 돌아갑니다. **전체**로 저장된 이력 끝까지 축소할 수 있습니다.
 - **[백테스트 → 전략 실험실](docs/chart.md#전략-실험실)**에서 재무·수급 조건과 상위 주기 수식을 쓰고 자금 관리, 매매 비용, 손절·익절을 설정합니다. 전략 비교, 종목별 일괄 검사, 공동 자금 포트폴리오와 구간 외 검증을 실행할 수 있습니다.
 - **백테스트 → 빠른 계산**에서 매수·매도 수식과 편도 비용을 정합니다. 직전 봉까지 계산한 신호를 다음 봉 시가에 체결하고 단순 보유와 수익률·최대 낙폭을 비교합니다. **구간 분석**에서는 통계, 유사 패턴, 공시 원문, 노트와 CSV도 사용할 수 있습니다.
-- **AI 채팅**은 입력한 내용에 관계없이 `hello world`를 표시합니다. 질문 원문은 이 브라우저에 남습니다. 채팅에서 분석을 실행하는 기능은 아직 없습니다.
+- **[AI 채팅](docs/ai.md)**에서 “삼성전자와 SK하이닉스 6개월 차트를 나란히 열고 연간 실적을 표와 그래프로 보여 줘”처럼 요청하세요. 답변의 실행 버튼으로 [비교 차트와 보고서](docs/screens/ai.png)를 열고 **대화 기록**에서 이전 질문을 이어갑니다.
 
 ## 데이터 범위
 
@@ -80,7 +90,7 @@ npm run dev
 
 - 기본 데이터베이스는 Docker 볼륨 `stockdeck-pg17`의 PostgreSQL입니다. 원본 `data/stockdeck.sqlite3`는 남겨 두며 이후 갱신은 PostgreSQL에만 저장합니다. 호스트에는 `127.0.0.1`로만 포트를 공개합니다. 키는 서버에서 읽으며 `VITE_` 접두사를 붙이지 않습니다. 기본 데이터 폴더와 `.env`는 Git에서 제외합니다.
 - 콘솔과 `data/logs/stockdeck.YYYY-MM-DD.log`에 수집 진행, HTTP 경로·상태·처리 시간과 오류 분류를 남깁니다. 일별 파일은 최대 7개 보관합니다. 자세한 로그는 `STOCKDECK_LOG=debug`로 켭니다. [설정과 장애 진단](docs/backend.md)에서 확인할 수 있습니다.
-- 작업공간·도형·노트·채팅·초안은 브라우저의 `localStorage`에 저장합니다. 실제 모드는 `stockdeck.krx.*`, 데모는 기존 `orbit.*`을 사용합니다. 포트나 브라우저 프로필이 바뀌면 별도의 작업공간이 열립니다. 탭을 닫기 전에 보관할 작업은 **레이아웃 → 작업공간 저장 · 불러오기**에서 저장하세요.
+- 작업공간·도형·노트·채팅·초안은 브라우저의 `localStorage`에 저장합니다. 완료된 대화는 IndexedDB에도 보관하며 호스트에 [세션 연결 정보](docs/ai.md#연결과-저장-위치)를 저장합니다. 실제 모드는 `stockdeck.krx.*`, 데모는 기존 `orbit.*`을 사용합니다. 포트나 브라우저 프로필이 바뀌면 별도의 작업공간이 열립니다. 탭을 닫기 전에 보관할 작업은 **레이아웃 → 작업공간 저장 · 불러오기**에서 저장하세요.
 
 ## 검증
 
@@ -88,6 +98,7 @@ npm run dev
 npm test
 npm run test:rust
 npm run test:ui
+npm run test:ai:docker
 node scripts/benchmark.mjs
 cargo fmt --manifest-path backend/Cargo.toml --check
 cargo clippy --manifest-path backend/Cargo.toml --locked --all-targets -- -D warnings

@@ -16,6 +16,7 @@
 | `STOCKDECK_PORT` | `4173` | 릴리스 서버 포트입니다. 0이면 빈 포트를 배정합니다. 개발용 서버는 항상 빈 포트를 씁니다. |
 | `STOCKDECK_DATA_DIR` | `data` | 기존 SQLite 파일을 찾고 로그를 기록합니다. 상대 경로의 기준은 프로젝트 루트입니다. |
 | `STOCKDECK_DATABASE_URL` | 로컬 Docker 자동 구성 | 직접 운영하는 로컬 PostgreSQL의 전용 데이터베이스 연결 URL |
+| `STOCKDECK_AI_SOCKET` | `.stockdeck-ai/chat.sock` | [호스트 AI 연결](ai.md) 전용 Unix 소켓 경로입니다. Compose에서는 `/run/stockdeck-ai/chat.sock`을 사용합니다. |
 | `STOCKDECK_LOG` | `info` | `debug`에서 외부 호출 시간, 캐시 적중과 날짜별 처리 내역을 추가합니다. |
 
 서버는 로컬 사용을 전제로 합니다. UI는 동일 출처의 `/api/v1`을 사용합니다. Rust가 KRX·OpenDART·토스증권의 HTTPS API에 요청하고 토스증권 실시간 시세는 WSS로 받습니다. 주문이나 계좌 조회는 하지 않습니다. 화면에서 공시 원문을 누르면 브라우저가 DART를 새 탭에서 엽니다. 인증키를 브라우저 환경 변수, 경로, 테스트용 응답에 넣지 마세요.
@@ -110,7 +111,12 @@ docker exec stockdeck-postgres pg_dump -U stockdeck -Fc -n stockdeck stockdeck >
 | `GET /stocks/{code}/quarters` | 사업연도·분기별 매출액, 영업이익, 순이익, 영업이익률, 연결 여부와 접수번호 |
 | `POST /backtest` | 구간, 매수·매도 수식 트리, 편도 비용을 받아 전략·단순 보유의 수익률, 최대 낙폭, 평가액과 체결 내역을 반환합니다. `preview: true`이면 긴 그래프만 최대 802점으로 줄이고 원래 인덱스 `positions`를 포함합니다. 지표와 체결은 전체 봉으로 계산합니다. |
 | `POST /patterns` | 구간과 검색 범위, 거래량 가중치, 이후 봉 수에 따라 최대 30건의 유사 구간을 반환합니다. |
-| `POST /chat` | 본문 없이 호출합니다. 응답은 `{"reply":"hello world"}`입니다. |
+| `GET /chat/status` | 호스트 연결의 `provider`를 반환합니다. 꺼져 있으면 `null`입니다. |
+| `POST /chat` | `provider`, `session`, `question`, `context`를 받고 NDJSON으로 조회 요청·본문 조각·세션·검증된 최종 답변 또는 오류를 보냅니다. |
+| `POST /chat/query` | 호스트가 발급한 일회성 `id`와 브라우저에서 조회한 `data`를 전송합니다. |
+| `POST /chat/forget` | `session`에 연결된 대화 상태를 삭제합니다. |
+
+채팅 POST에는 `Content-Type: application/json`과 `X-StockDeck-AI: 1`이 필요합니다. 로컬 호스트와 브라우저의 동일 출처를 검사하고 본문을 64 KiB로 제한합니다. 대화 중 브라우저의 자료 조회 회신을 기다리므로 스트림은 압축하지 않습니다. 호스트가 없으면 HTTP 503을 반환합니다. [연결 방법과 데이터 범위](ai.md) 및 [요청·응답 형식](../src/chat/protocol.ts)을 참고하세요.
 
 [분석 요청](../backend/src/analysis/mod.rs)의 `selection`은 `code`, `interval`(1분·5분·15분·1시간·일·주·월), `adjusted`(수정주가), `unified`(통합 원주가), `bounds`(화면에 적용한 `oldest`와 `latest`), `range`(집계 후 0부터 세는 시작·끝 인덱스, 양쪽 포함)로 구성됩니다. 서버는 같은 범위의 기초 1분봉 또는 일봉을 PostgreSQL에서 읽어 집계합니다. 화면에서 보낸 봉 개수 `expected`와 시각·OHLCV의 변경 감지용 `checksum`을 대조합니다. 값이 달라졌으면 HTTP 409를 반환합니다. 차트 시세를 새로고침한 뒤 구간을 다시 선택하세요.
 
@@ -123,7 +129,7 @@ docker exec stockdeck-postgres pg_dump -U stockdeck -Fc -n stockdeck stockdeck >
 
 ```sh
 curl -s http://127.0.0.1:4173/api/v1/status
-curl -s -X POST http://127.0.0.1:4173/api/v1/chat
+curl -s http://127.0.0.1:4173/api/v1/chat/status
 tail -n 30 data/logs/stockdeck.*.log
 ```
 
