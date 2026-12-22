@@ -43,6 +43,8 @@ export function usePlotPointer({ g, d, menu, changeView, analyze }: Props) {
   const snap = prefs.magnet
   function reset() {
     gesture.current = null
+    // 도구나 원본 도형이 바뀌면 진행 중인 포인터 입력과 미리보기를 함께 취소한다.
+    // oxlint-disable-next-line react/set-state-in-effect
     wait(null)
     show([])
     mark(null)

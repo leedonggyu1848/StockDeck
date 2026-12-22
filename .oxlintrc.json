@@ -1,0 +1,203 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "import", "jsx-a11y", "promise", "node", "oxc", "unicorn"],
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "eslint/array-callback-return": "error",
+    "eslint/default-case-last": "error",
+    "eslint/eqeqeq": [
+      "error",
+      "always",
+      {
+        "null": "ignore"
+      }
+    ],
+    "eslint/no-alert": "error",
+    "eslint/no-array-constructor": "error",
+    "eslint/no-constant-binary-expression": "error",
+    "eslint/no-constructor-return": "error",
+    "eslint/no-debugger": "error",
+    "eslint/no-duplicate-imports": "error",
+    "eslint/no-else-return": "error",
+    "eslint/no-empty-pattern": "error",
+    "eslint/no-eval": "error",
+    "eslint/no-extend-native": "error",
+    "eslint/no-implicit-coercion": [
+      "error",
+      {
+        "boolean": false,
+        "number": false
+      }
+    ],
+    "eslint/no-implied-eval": "error",
+    "eslint/no-inner-declarations": "error",
+    "eslint/no-labels": "error",
+    "eslint/no-lone-blocks": "error",
+    "eslint/no-lonely-if": "error",
+    "eslint/no-new": "error",
+    "eslint/no-new-func": "error",
+    "eslint/no-new-wrappers": "error",
+    "eslint/no-object-constructor": "error",
+    "eslint/no-param-reassign": "error",
+    "eslint/no-promise-executor-return": "error",
+    "eslint/no-proto": "error",
+    "eslint/no-return-assign": ["error", "always"],
+    "eslint/no-sequences": "error",
+    "eslint/no-template-curly-in-string": "error",
+    "eslint/no-throw-literal": "error",
+    "eslint/no-unexpected-multiline": "error",
+    "eslint/no-unmodified-loop-condition": "error",
+    "eslint/no-unneeded-ternary": "error",
+    "eslint/no-unreachable": "error",
+    "eslint/no-unreachable-loop": "error",
+    "eslint/no-unsafe-optional-chaining": "error",
+    "eslint/no-useless-call": "error",
+    "eslint/no-useless-catch": "error",
+    "eslint/no-useless-computed-key": "error",
+    "eslint/no-useless-concat": "error",
+    "eslint/no-useless-constructor": "error",
+    "eslint/no-useless-escape": "error",
+    "eslint/no-useless-rename": "error",
+    "eslint/no-useless-return": "error",
+    "eslint/no-var": "error",
+    "eslint/object-shorthand": "error",
+    "eslint/prefer-const": "error",
+    "eslint/prefer-object-spread": "error",
+    "eslint/prefer-promise-reject-errors": "error",
+    "import/first": "error",
+    "import/no-commonjs": "error",
+    "import/no-cycle": "error",
+    "import/no-duplicates": "error",
+    "import/no-mutable-exports": "error",
+    "import/no-self-import": "error",
+    "jsx-a11y/no-noninteractive-tabindex": [
+      "error",
+      {
+        "roles": ["separator"]
+      }
+    ],
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "promise/no-multiple-resolved": "error",
+    "promise/no-new-statics": "error",
+    "promise/no-return-wrap": "error",
+    "promise/valid-params": "error",
+    "react/jsx-no-comment-textnodes": "error",
+    "react/jsx-no-constructed-context-values": "error",
+    "react/jsx-no-script-url": "error",
+    "react/jsx-no-target-blank": "error",
+    "react/jsx-no-useless-fragment": "error",
+    "react/no-danger": "error",
+    "react/no-unstable-nested-components": "error",
+    "react/react-in-jsx-scope": "off",
+    "react/rules-of-hooks": "error",
+    "typescript/await-thenable": "error",
+    "typescript/consistent-type-exports": "error",
+    "typescript/consistent-type-imports": "error",
+    "typescript/no-array-delete": "error",
+    "typescript/no-base-to-string": "error",
+    "typescript/no-confusing-non-null-assertion": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-for-in-array": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/no-non-null-asserted-nullish-coalescing": "error",
+    "typescript/no-unnecessary-boolean-literal-compare": "error",
+    "typescript/no-unnecessary-parameter-property-assignment": "error",
+    "typescript/no-unnecessary-template-expression": "error",
+    "typescript/no-unnecessary-type-assertion": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-enum-comparison": "error",
+    "typescript/no-unsafe-function-type": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/no-useless-empty-export": "error",
+    "typescript/only-throw-error": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "unicorn/no-array-fill-with-reference-type": "error",
+    "unicorn/no-instanceof-array": "error",
+    "unicorn/no-invalid-remove-event-listener": "error",
+    "unicorn/no-thenable": "error",
+    "unicorn/no-unnecessary-await": "error",
+    "unicorn/no-useless-promise-resolve-reject": "error",
+    "unicorn/no-useless-spread": "error",
+    "unicorn/prefer-array-some": "error",
+    "unicorn/prefer-node-protocol": "error",
+    "unicorn/prefer-number-properties": "error",
+    "unicorn/prefer-type-error": "error"
+  },
+  "overrides": [
+    {
+      "files": ["src/market/catalog.ts", "src/market/connectionState.ts"],
+      "rules": {
+        "import/no-mutable-exports": "off"
+      }
+    },
+    {
+      "files": ["src/**/*.ts", "src/**/*.tsx"],
+      "rules": {
+        "eslint/max-params": ["error", 6],
+        "eslint/max-depth": ["error", 4],
+        "eslint/max-nested-callbacks": ["error", 4],
+        "eslint/max-lines-per-function": [
+          "error",
+          {
+            "max": 300,
+            "skipBlankLines": true,
+            "skipComments": true
+          }
+        ],
+        "eslint/complexity": [
+          "error",
+          {
+            "max": 50,
+            "variant": "modified"
+          }
+        ],
+        "eslint/no-console": "error"
+      }
+    },
+    {
+      "files": [
+        "src/market/{connectionState,flows,resource,session,stockResources,priceSource}.ts"
+      ],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "./data.ts",
+                "message": "시세 모듈 내부에서는 원본 모듈에서 직접 가져오세요."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/chart/canvas.ts"],
+      "rules": {
+        "eslint/max-params": ["error", 7]
+      }
+    },
+    {
+      "files": ["src/chart/studies/registry.ts"],
+      "rules": {
+        "eslint/max-params": ["error", 8]
+      }
+    },
+    {
+      "files": [
+        "src/chart/drawings/DrawingEditor.tsx",
+        "src/chart/events/EventViews.tsx",
+        "src/chat/History.tsx"
+      ],
+      "rules": {
+        "jsx-a11y/no-autofocus": "off"
+      }
+    }
+  ]
+}
