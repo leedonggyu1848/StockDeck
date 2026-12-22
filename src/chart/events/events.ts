@@ -4,14 +4,8 @@ import { getBars, resources } from '../../market/data.ts'
 import { reports } from '../../market/company.ts'
 import { actions, quarterReports } from '../../market/history.ts'
 import type { Listing } from '../../market/catalog.ts'
-import { clock, day, eok, won } from '../../market/format.ts'
-import {
-  isIntraday,
-  resolvePriceBasis,
-  type Pricing,
-  type Bar,
-  type Interval,
-} from '../../market/series.ts'
+import { dateTime, day, eok, won } from '../../market/format.ts'
+import { resolvePriceBasis, type Pricing, type Bar, type Interval } from '../../market/series.ts'
 import type { EventKind, Events, Memo } from './model.ts'
 import { indexForTime, type Geometry } from '../geometry.ts'
 
@@ -33,9 +27,6 @@ export const styles: Record<EventKind, { symbol: string; color: string }> = {
   매수: { symbol: 'B', color: eventColors.매수 },
   매도: { symbol: 'S', color: eventColors.매도 },
   노트: { symbol: '✎', color: eventColors.노트 },
-}
-export function dateTime(time: number, interval: Interval) {
-  return day(time) + (isIntraday(interval) ? ' ' + clock(time) : '')
 }
 export function filingKind(title: string): EventKind {
   const normalized = title.replace(/[\sㆍ·,]/g, '')

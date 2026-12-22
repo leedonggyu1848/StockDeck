@@ -32,6 +32,7 @@ export function mergeMinutes(raw: Bar[], prior?: Series, latest = today): Series
         const b = old[end + i]!
         return (
           v.time === b.time &&
+          v.endTime === b.endTime &&
           v.open === b.open &&
           v.close === b.close &&
           v.low === b.low &&

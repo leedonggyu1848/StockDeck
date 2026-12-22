@@ -4,8 +4,8 @@ import { hasToss } from '../../market/data.ts'
 import { live } from '../../market/mode.ts'
 import { useMemo, useState } from 'react'
 import { findListing, searchStocks } from '../../market/catalog.ts'
-import { clock, day, percent, tone } from '../../market/format.ts'
-import { isIntraday, kstOffset, type Bar } from '../../market/series.ts'
+import { clock, dateTime, percent, tone } from '../../market/format.ts'
+import { barEnd, isIntraday, kstOffset, type Bar } from '../../market/series.ts'
 import { Button, IconButton, Input, Select, FormStack, FormActions, Table, Dialog } from '@/ui'
 import { barIndex, viewport } from '../geometry.ts'
 import { isoDay } from '../ChartSettings.tsx'
@@ -186,7 +186,7 @@ export function CompareDialog({ chart, bars, value, change, close }: Props) {
             첫 표시 봉
           </Button>
           <small className="push">
-            {day(last)} {intraday && clock(last) + ' 봉'} 종가까지
+            {bars[end] && dateTime(barEnd(bars[end]), chart.interval) + ' 종가까지'}
           </small>
         </div>
         {main && (

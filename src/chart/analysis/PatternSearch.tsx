@@ -1,13 +1,12 @@
 import { useAnalysis } from './useAnalysis.ts'
-import { usesToss } from '../../market/series.ts'
+import { barEnd, usesToss } from '../../market/series.ts'
 import { selection } from './selection.ts'
 import { live } from '../../market/mode.ts'
 import { useEffect, useMemo, useState } from 'react'
 import { findListing, listings } from '../../market/catalog.ts'
 import { marketBars } from '../../market/history.ts'
-import { percent, tone } from '../../market/format.ts'
+import { dateTime, percent, tone } from '../../market/format.ts'
 import { Button, Select, FormStack, Trend } from '@/ui'
-import { dateTime } from '../events/events.ts'
 import type { ChartState } from '../model.ts'
 import { Metrics } from './Metrics.tsx'
 import { mean, type Period } from './stats.ts'
@@ -97,7 +96,7 @@ function Results({
                   {stock.name} · {match.score.toFixed(1)}점
                 </b>
                 <small>
-                  {dateTime(first.time, chart.interval)} – {dateTime(last.time, chart.interval)}
+                  {dateTime(first.time, chart.interval)} – {dateTime(barEnd(last), chart.interval)}
                 </small>
                 <small>
                   가격 {match.price.toFixed(2)} · 거래량 {match.volume.toFixed(2)}

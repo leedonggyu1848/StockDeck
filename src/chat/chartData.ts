@@ -7,7 +7,7 @@ import { statistics } from '../chart/analysis/stats.ts'
 import type { Listing } from '../market/catalog.ts'
 import { hasToss, priceSource, resources, sourceLabel, type Resource } from '../market/data.ts'
 import { marketBars, heikinAshi } from '../market/history.ts'
-import { bucket, isIntraday, kstOffset, type Bar, type Interval } from '../market/series.ts'
+import { barEnd, isIntraday, kstOffset, type Bar, type Interval } from '../market/series.ts'
 import { sampleIndices } from '../ui/sampling.ts'
 import type { Query } from './protocol.ts'
 
@@ -65,7 +65,7 @@ export function chartSummary(chart: ChartState) {
     source: source + ' · ' + display.type,
     count: view.count,
     from: view.count ? stamp(all[end - view.count]!.time, interval) : null,
-    to: view.count ? stamp(all[end - 1]!.time, interval) : null,
+    to: view.count ? stamp(barEnd(all[end - 1]!), interval) : null,
     studies: chart.studies
       .filter((s) => !s.hidden)
       .slice(0, 12)
@@ -81,17 +81,6 @@ export async function loadBars(chart: ChartState, signal: AbortSignal) {
   }
   const bars = marketBars(stock, interval, display, minutePeriod)
   return display.type === '하이킨 아시' ? heikinAshi(bars) : bars
-}
-
-function periodEnd(chart: ChartState, bar: Bar) {
-  if (bar.endTime != null) return bar.endTime
-  const { stock, interval, display } = chart
-  if (interval !== '주' && interval !== '월') return bar.time
-  const key = bucket(bar.time, interval)
-  return (
-    marketBars(stock, '일', display).findLast((b) => bucket(b.time, interval) === key)?.time ??
-    bar.time
-  )
 }
 
 function performance(bars: readonly Bar[], start: number) {
@@ -125,7 +114,7 @@ export async function candleData(
     : Infinity
   const right = visible ? all.length - view.offset : all.length
   let end = right
-  while (end && query.until && periodEnd(target, all[end - 1]!) > cutoff) end--
+  while (end && query.until && barEnd(all[end - 1]!) > cutoff) end--
   const count = query.count ?? (visible ? view.count : query.kind === 'backtest' ? 250 : 60)
   const start = Math.max(visible ? right - view.count : 0, end - count)
   const bars = all.slice(start, end)
@@ -142,7 +131,7 @@ export async function candleData(
     count: bars.length,
     from: stamp(bars[0]!.time, interval),
     to: stamp(bars.at(-1)!.time, interval),
-    through: stamp(periodEnd(target, bars.at(-1)!), interval),
+    through: stamp(barEnd(bars.at(-1)!), interval),
     basis:
       'KRW, 주, KST. profit은 첫 시가 대비 마지막 종가 %, mdd는 최대 낙폭 %, volume은 평균 거래량.' +
       (synthetic ? ' stats·백테스트는 기초 시세, rows·지표·displayStats는 하이킨 아시.' : ''),

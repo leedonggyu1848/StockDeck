@@ -1,5 +1,5 @@
 import type { Listing } from './catalog.ts'
-import { kstOffset } from './series.ts'
+import { kstOffset, isIntraday, type Interval } from './series.ts'
 const integer = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 })
 export const number = (n: number) => integer.format(n)
 export const won = (n: number) => number(n) + '원'
@@ -21,4 +21,7 @@ export function eok(value: number) {
 }
 export const day = (time: number) =>
   new Date(time + kstOffset).toISOString().slice(0, 10).replaceAll('-', '.')
+export function dateTime(time: number, interval: Interval) {
+  return day(time) + (isIntraday(interval) ? ' ' + clock(time) : '')
+}
 export const clock = (time: number) => new Date(time + kstOffset).toISOString().slice(11, 16)

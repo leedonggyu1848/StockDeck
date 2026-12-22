@@ -64,6 +64,11 @@ export function bucket(time: number, interval: Interval) {
   }
 }
 
+// time은 봉의 식별자다. 종가와 기간 표시는 마지막으로 포함한 시각을 쓴다.
+export function barEnd(bar: Pick<Bar, 'time' | 'endTime'>) {
+  return bar.endTime ?? bar.time
+}
+
 export function aggregate(bars: readonly Bar[], interval: Interval): Bar[] {
   const result: Bar[] = []
   let group: number | undefined
@@ -71,7 +76,9 @@ export function aggregate(bars: readonly Bar[], interval: Interval): Bar[] {
     const next = bucket(bar.time, interval)
     const tail = result.at(-1)
     if (!tail || next !== group) {
-      result.push({ ...bar })
+      const first = { ...bar }
+      if (interval === '일') delete first.endTime
+      result.push(first)
       group = next
     } else {
       tail.high = Math.max(tail.high, bar.high)
@@ -85,7 +92,7 @@ export function aggregate(bars: readonly Bar[], interval: Interval): Bar[] {
       else delete tail.cap
       if (bar.shares != null) tail.shares = bar.shares
       else delete tail.shares
-      if (bar.endTime != null) tail.endTime = bar.endTime
+      if (interval !== '일') tail.endTime = barEnd(bar)
     }
   }
   return result

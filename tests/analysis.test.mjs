@@ -24,6 +24,7 @@ test('구간 통계는 시가를 기준으로 이전 고점 낙폭과 저점 상
   assert.ok(Math.abs(v.profit - 30) < 1e-6)
   assert.ok(Math.abs(v.rally - 400 / 9) < 1e-6)
   assert.equal(v.mdd, -25)
+  assert.ok(priceCsv(data).startsWith('\uFEFF봉 시작(KST),'))
   assert.equal(priceCsv(data).split('\r\n').length, 5)
   assert.equal(statistics([]), null)
 })
@@ -52,6 +53,8 @@ test('구간의 거래일은 실제 일봉을 세고 마지막 주·월봉의 �
   const weekly = getBars(samsung, '주')
   const monthly = getBars(samsung, '월')
   const minutes = getBars(samsung, '5분')
+  assert.equal(monthly.at(-1).endTime, daily.at(-1).time)
+  assert.equal(weekly.at(-2).endTime, Date.UTC(2026, 10, 27))
   assert.deepEqual(tradingSpan(weekly.at(-2), weekly.at(-2), '주', daily), {
     days: 5,
     through: Date.UTC(2026, 10, 27),
@@ -66,7 +69,7 @@ test('구간의 거래일은 실제 일봉을 세고 마지막 주·월봉의 �
   })
   assert.deepEqual(tradingSpan(minutes.at(-79), minutes.at(-2), '5분', daily), {
     days: 2,
-    through: minutes.at(-2).time,
+    through: minutes.at(-2).time + 4 * 60_000,
   })
 })
 test('이전 봉 신호를 구간 첫 시가에 적용하고 이후 봉을 참조하지 않는다', () => {

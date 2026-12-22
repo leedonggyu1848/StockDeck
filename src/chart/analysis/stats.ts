@@ -1,5 +1,5 @@
 import { clock, day } from '../../market/format.ts'
-import { bucket, isIntraday, type Interval, type Bar } from '../../market/series.ts'
+import { barEnd, bucket, isIntraday, type Interval, type Bar } from '../../market/series.ts'
 
 export type Period = readonly [number, number]
 export const mean = (items: readonly number[]) =>
@@ -19,13 +19,13 @@ export function tradingSpan(first: Bar, last: Bar, interval: Interval, daily: re
       if (day >= start && day !== previous) days++
       previous = day
     }
-    return { days, through: last.time }
+    return { days, through: barEnd(last) }
   }
   const unit = interval
   const start = bucket(first.time, unit)
   const end = bucket(last.time, unit)
   let days = 0
-  let through = last.time
+  let through = barEnd(last)
   for (const session of daily) {
     const current = bucket(session.time, unit)
     if (current < start) continue
@@ -79,7 +79,7 @@ export function statistics(bars: readonly Bar[]) {
     volume: mean(bars.map((b) => b.volume)),
   }
 }
-const header = '\uFEFF일시(KST),시가,고가,저가,종가,거래량\r\n'
+const header = '\uFEFF봉 시작(KST),시가,고가,저가,종가,거래량\r\n'
 function csvRows(bars: readonly Bar[]) {
   return bars
     .map((b) =>

@@ -1,7 +1,7 @@
 import { Button, Input, FormStack } from '@/ui'
 import { useState } from 'react'
 import { isIntraday, type Bar, type Interval } from '../../market/series.ts'
-import { dateTime } from '../events/events.ts'
+import { dateTime } from '../../market/format.ts'
 import { periodForDates, type Period } from './stats.ts'
 
 type Props = { bars: readonly Bar[]; interval: Interval; range: Period; apply: (p: Period) => void }

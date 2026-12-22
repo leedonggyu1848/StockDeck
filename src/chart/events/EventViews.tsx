@@ -5,10 +5,10 @@ import { tradingDay } from '../../market/series.ts'
 import { receiptUrl } from '../../market/api.ts'
 import { Notice } from '../../market/Notice.tsx'
 import type { StockData } from '../../market/useData.ts'
-import { day } from '../../market/format.ts'
+import { dateTime, day } from '../../market/format.ts'
 import { Button, IconButton, Textarea, Form, FormStack, FormActions, Dialog } from '@/ui'
 import { eventKinds, type Events, type Memo } from './model.ts'
-import { dateTime, styles, type ChartEvent } from './events.ts'
+import { styles, type ChartEvent } from './events.ts'
 import './events.css'
 
 function ArchivePicker({ archives }: { archives: FilingArchive[] }) {

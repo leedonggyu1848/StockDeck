@@ -4,8 +4,9 @@ import { MinutePeriod } from './MinutePeriod.tsx'
 import { hasToss } from '../market/data.ts'
 import { live } from '../market/mode.ts'
 import { useId, useRef, type ReactNode } from 'react'
-import { day, number, won } from '../market/format.ts'
+import { dateTime, day, number, won } from '../market/format.ts'
 import {
+  barEnd,
   intervals as allIntervals,
   isIntraday,
   resolvePriceBasis,
@@ -302,7 +303,11 @@ export function ChartFooter({
         <LivePrice code={state.stock.code} />
       )}
       <small className="push chart-range">
-        {help ? help + ' · Esc로 종료' : first && last && day(first.time) + ' – ' + day(last.time)}
+        {help
+          ? help + ' · Esc로 종료'
+          : first &&
+            last &&
+            dateTime(first.time, state.interval) + ' – ' + dateTime(barEnd(last), state.interval)}
       </small>
       <Popover
         label="가격 축 표시"

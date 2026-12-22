@@ -2,7 +2,8 @@ import { download } from '../ui/download.ts'
 import { sourceLabel } from '../market/data.ts'
 import { live } from '../market/mode.ts'
 import { eventGroups, styles } from './events/events.ts'
-import { day, won } from '../market/format.ts'
+import { barEnd } from '../market/series.ts'
+import { dateTime, won } from '../market/format.ts'
 import { palette } from './canvas.ts'
 import { drawShape } from './drawings/paintDrawing.ts'
 import { anchorCaption } from './drawings/avwap.ts'
@@ -20,7 +21,8 @@ export function exportChart(g: Geometry, state: ChartState, lines: readonly Draw
   const last = g.visible.at(-1)
   if (!c || !last) return
   for (const d of lines) drawShape(c, g, d, false, p)
-  const name = state.stock.name + ' · ' + state.interval + '봉 · ' + day(last.time)
+  const name =
+    state.stock.name + ' · ' + state.interval + '봉 · ' + dateTime(barEnd(last), state.interval)
   c.fillStyle = p.text
   c.font = p.titleFont
   c.fillText(
@@ -88,6 +90,6 @@ export function exportChart(g: Geometry, state: ChartState, lines: readonly Draw
     c.fillText(items.length > 1 ? String(items.length) : style.symbol, x, g.priceBottom - 18, 14)
   }
   surface.toBlob((blob) => {
-    if (blob) download(blob, name + '.png')
+    if (blob) download(blob, name.replaceAll(':', '-') + '.png')
   }, 'image/png')
 }

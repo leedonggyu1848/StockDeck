@@ -972,6 +972,25 @@ test('상단에서 연 백테스트의 전체 이력 선택과 입력 조건은 
   assert.equal(await dialog.getByLabel('매수 조건').inputValue(), 'RSI(9) < 25')
 })
 
+test('월봉·분봉의 하단, 비교와 저장 파일은 마지막으로 포함한 시각을 쓴다', async (t) => {
+  const p = await openPage(t)
+  await button(p, '월').click()
+  assert.match(await p.locator('.chart-range').textContent(), / – 2026\.11\.30$/)
+  await button(p, '종목 비교').click()
+  await p.getByText('2026.11.30 종가까지').waitFor()
+  await button(p, '차트 보기').click()
+  await button(p, '차트 메뉴').click()
+  const png = p.waitForEvent('download')
+  await button(p, 'PNG로 저장').click()
+  assert.match((await png).suggestedFilename(), /2026\.11\.30.*\.png$/)
+  await button(p, '5분').click()
+  assert.match(await p.locator('.chart-range').textContent(), /15:29$/)
+  await button(p, '현재 구간 백테스트').click()
+  const csv = p.waitForEvent('download')
+  await button(p, 'CSV 저장').click()
+  assert.match((await csv).suggestedFilename(), /2026\.11\.30 15-29\.csv$/)
+})
+
 test('주봉 구간 분석은 마지막 주의 거래일을 모두 포함해 통계와 노트에 표시한다', async (t) => {
   const p = await openPage(t)
   await button(p, '주').click()
