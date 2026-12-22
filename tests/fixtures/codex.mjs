@@ -2,6 +2,7 @@
 import { createInterface } from 'node:readline'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { instructions } from '../../scripts/ai/instructions.mjs'
 
 let threadId, question, context, model
 const turnId = randomUUID()
@@ -76,6 +77,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       break
     case 'thread/start':
     case 'thread/resume': {
+      assert.equal(params.baseInstructions, instructions)
       assert.equal(params.sandbox, 'read-only')
       assert.equal(params.approvalPolicy, 'never')
       if (method === 'thread/start') {

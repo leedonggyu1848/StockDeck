@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { openaiProvider } from '../scripts/ai/openai.mjs'
 import { selectProvider } from '../scripts/ai/select.mjs'
-import { ChatError, lookup, outputSchema } from '../scripts/ai/provider.mjs'
+import { ChatError, instructions, lookup, outputSchema } from '../scripts/ai/provider.mjs'
 
 const env = { STOCKDECK_AI_MODEL: 'test-model', OPENAI_API_KEY: 'not-a-secret' }
 const key = { model: env.STOCKDECK_AI_MODEL, apiKey: env.OPENAI_API_KEY }
@@ -136,6 +136,7 @@ test('Responses SDK 모의 스트림에서 프로젝트 조회 후 답변하고 
   assert.equal(JSON.parse(asks[2].request.input.at(-1).content).question, '계속')
   await provider.forget(result.thread, turn.signal)
   assert.equal(asks.length, 3)
+  for (const call of asks) assert.equal(call.request.instructions, instructions)
 })
 test('API 취소·실패·미완료 응답을 재시도하지 않고 인증 정보나 제공자의 응답 원문을 숨긴다', async () => {
   let calls = 0
