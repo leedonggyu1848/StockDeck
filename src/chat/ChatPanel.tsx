@@ -1,5 +1,6 @@
 import { History } from './History.tsx'
 import { ModelPicker } from './ModelPicker.tsx'
+import { ChartScope } from './ChartScope.tsx'
 import { removeChat } from './history.ts'
 import { Result } from './Results.tsx'
 import { useLayoutEffect, useRef, useState } from 'react'
@@ -256,6 +257,7 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
         )}
       </div>
       <div className="composer">
+        <ChartScope state={state} update={update} />
         {(connection === 'missing' || connection === 'failed' || connection === 'changed') && (
           <div className="chat-connection" role="status">
             {connection === 'changed'

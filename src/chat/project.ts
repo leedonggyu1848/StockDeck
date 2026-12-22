@@ -115,6 +115,16 @@ export function chartTabs(workspace: Workspace, preferred?: TabId, staged: reado
   })
 }
 
+export const maxChatCharts = 8
+export function chatCharts(workspace: Workspace, preferred?: TabId, selection?: readonly TabId[]) {
+  const options = chartTabs(workspace, preferred)
+  const selected = (selection ? options.filter(({ id }) => selection.includes(id)) : options).slice(
+    0,
+    maxChatCharts,
+  )
+  return { options, selected }
+}
+
 function resolveStock(subject: string, selected: Listing) {
   if (!subject) return selected
   const known = findListing(subject)
@@ -292,14 +302,20 @@ async function lookup(
 
 // Capture the turn's selected stock and workspace. Never send drafts, chat history, notes,
 // saved layouts, credentials or arbitrary fields from the application state.
-export function project(workspace: Workspace, stock: Listing, preferred?: TabId) {
-  const charts = chartTabs(workspace, preferred).map((x) => x.chart)
+export function project(
+  workspace: Workspace,
+  stock: Listing,
+  preferred?: TabId,
+  selection?: readonly TabId[],
+) {
+  const { selected } = chatCharts(workspace, preferred, selection)
+  const charts = selected.map((x) => x.chart)
   const mode = stock.quote ? 'live' : 'demo'
   const context: ChatRequest['context'] = {
     mode,
     code: stock.code,
     name: stock.name,
-    charts: charts.slice(0, 8).map(chartSummary),
+    charts: charts.map(chartSummary),
   }
   async function query(q: Query, signal: AbortSignal) {
     signal.throwIfAborted()
@@ -347,7 +363,7 @@ export function project(workspace: Workspace, stock: Listing, preferred?: TabId)
               const p = workspace.panels[g.active]
               return p?.kind === 'company'
                 ? { kind: p.kind, code: p.stock.code, section: p.section }
-                : p?.kind === 'chart'
+                : p?.kind === 'chart' && selected.some(({ id }) => id === g.active)
                   ? chartSummary(p)
                   : { kind: p?.kind }
             }),

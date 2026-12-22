@@ -51,7 +51,7 @@ async function transaction<T>(
   }
 }
 
-export async function saveChat({ session, stock, questions, model }: ChatState) {
+export async function saveChat({ session, stock, questions, model, chartIds }: ChatState) {
   if (!session || !questions.length) return
   const summary: Entry = {
     session,
@@ -64,7 +64,10 @@ export async function saveChat({ session, stock, questions, model }: ChatState) 
   const items = questions.map((q) => ({ ...q, stock: q.stock.code }))
   await transaction('readwrite', (list, chats) => {
     list.put(summary, session)
-    return chats.put({ draft: '', session, stock: stock.code, questions: items, model }, session)
+    return chats.put(
+      { draft: '', session, stock: stock.code, questions: items, model, chartIds },
+      session,
+    )
   })
 }
 

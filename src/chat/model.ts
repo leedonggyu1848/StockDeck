@@ -46,6 +46,7 @@ export type ChatState = {
   model?: ModelChoice
   session?: string
   origin?: TabId
+  chartIds?: readonly TabId[]
 }
 export type ReplyUpdate = {
   type: 'reply'
@@ -114,5 +115,12 @@ export function restoreChat(value: Record<string, unknown>, stock: Listing): Cha
     ...(model.success ? { model: model.data } : {}),
     ...(session.success ? { session: session.data } : {}),
     ...(isTabId(value.origin) ? { origin: value.origin } : {}),
+    ...(value.chartIds === undefined
+      ? {}
+      : {
+          chartIds: Array.isArray(value.chartIds)
+            ? [...new Set(value.chartIds.filter(isTabId))].slice(0, 8)
+            : [],
+        }),
   }
 }

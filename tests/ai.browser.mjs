@@ -170,6 +170,62 @@ test('연결 확인·미설정·오류·제공자 변경 중 Enter와 버튼 모
   assert.equal(calls[0].provider, 'openai')
 })
 
+test('배경 차트를 포함한 전송 범위와 요청 본문은 일치하고 모두 제외한 선택도 복원한다', async (t) => {
+  const p = await open(t)
+  const { initialWorkspace } = await import('../src/workspace/state.ts')
+  const { serialize } = await import('../src/workspace/storage.ts')
+  const { findListing } = await import('../src/market/catalog.ts')
+  const { chartSummary } = await import('../src/chat/chartData.ts')
+  const state = initialWorkspace()
+  const daily = state.panels['tab-chart']
+  const monthly = { ...daily, interval: '월', count: 23 }
+  state.panels['tab-month'] = monthly
+  state.panels['tab-week'] = { ...daily, interval: '주', stock: findListing('000660') }
+  state.layout = {
+    kind: 'group',
+    tabs: ['tab-chart', 'tab-month', 'tab-week', 'tab-chat'],
+    active: 'tab-chat',
+  }
+  state.current = 'tab-chat'
+  await p.addInitScript(
+    ([key, s]) => {
+      if (sessionStorage.getItem('scope-sample')) return
+      sessionStorage.setItem('scope-sample', '1')
+      localStorage.setItem(key, s)
+    },
+    [storageKey, serialize(state)],
+  )
+  await p.reload()
+  await button(chat(p), 'Codex').waitFor()
+  const scope = chat(p).locator('.chat-scope')
+  assert.match(await scope.innerText(), /차트 3개.*배경 3개/)
+  await scope.click()
+  const details = p.locator('.scope-details')
+  await button(details, '현재 종목만').click()
+  assert.equal(await details.locator('input:checked').count(), 2)
+  await details.getByRole('checkbox', { name: /삼성전자 · 일봉/ }).uncheck()
+  assert.equal(await details.locator('input:checked').count(), 1)
+  await details.getByText(/23봉/).waitFor()
+  await button(details, '확인').click()
+  const sent = () => p.waitForRequest((r) => r.url().endsWith('/chat'))
+  const [first] = await Promise.all([sent(), ask(p, '월봉만 분석')])
+  assert.deepEqual(first.postDataJSON().context.charts, [chartSummary(monthly)])
+  await chat(p).locator('.ai-answer').waitFor()
+  await scope.click()
+  await button(details, '모두 제외').click()
+  await button(details, '확인').click()
+  await p.waitForFunction(
+    (key) => JSON.parse(localStorage.getItem(key))?.panels['tab-chat'].chartIds?.length === 0,
+    storageKey,
+  )
+  await p.reload()
+  await button(chat(p), 'Codex').waitFor()
+  assert.match(await scope.innerText(), /차트 0개/)
+  await input(p).fill('차트 제외')
+  const [last] = await Promise.all([sent(), button(chat(p), '보내기').click()])
+  assert.deepEqual(last.postDataJSON().context.charts, [])
+})
+
 test('AI 표, 그래프, 종목 카드, 안전한 링크, 후속 질문과 다운로드', async (t) => {
   const p = await open(t)
   await ask(p)

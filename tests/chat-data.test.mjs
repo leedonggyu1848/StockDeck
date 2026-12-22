@@ -53,6 +53,30 @@ test('차트 주기와 이전 구간·가격 기준을 유지하고 원문·메�
     !JSON.stringify([context, data, await query(q('workspace'), signal)]).includes('private'),
   )
 })
+test('차트 선택은 최대 8개이며 제외한 탭은 작업공간이나 후속 차트 조회에 사용하지 않는다', async () => {
+  const state = initialWorkspace()
+  const chart = state.panels['tab-chart']
+  const ids = Array.from({ length: 10 }, (_, i) => 'tab-' + i)
+  for (const [i, id] of ids.entries())
+    state.panels[id] = { ...chart, interval: i === 9 ? '월' : '주', count: 40 + i }
+  state.layout = { kind: 'group', tabs: ids, active: 'tab-9' }
+  state.current = 'tab-9'
+  const full = project(state, samsung)
+  assert.equal(full.context.charts.length, 8)
+  assert.equal(full.context.charts[0].count, 49)
+  const choice = project(state, samsung, 'tab-9', ['tab-2', 'tab-2', 'tab-removed'])
+  assert.equal(choice.context.charts.length, 1)
+  assert.equal(choice.context.charts[0].count, 42)
+  const layout = await choice.query(q('workspace'), signal)
+  assert.deepEqual(layout.panels, [{ kind: 'chart' }])
+  const chartResult = await choice.query(q('chart'), signal)
+  assert.equal(chartResult.result.interval, '주')
+  assert.equal(chartResult.result.count, 42)
+  const empty = project(state, samsung, 'tab-9', [])
+  assert.deepEqual(empty.context.charts, [])
+  assert.equal((await empty.query(q('chart'), signal)).result.interval, '일')
+})
+
 test('모의 데이터에 실시간 시세를 섞지 않고 요청한 회사 정보와 전략만 제공한다', async () => {
   const { query } = project(initialWorkspace(), samsung)
   assert.equal((await query(q('search', '하이닉스'), signal))[0].code, '000660')

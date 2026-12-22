@@ -27,6 +27,7 @@ type Runtime = {
   stop: (id: TabId) => void
 }
 const RuntimeContext = createContext<Runtime | null>(null)
+export const ChartWorkspace = createContext<Workspace | null>(null)
 export function useChat() {
   const runtime = useContext(RuntimeContext)
   if (!runtime) throw Error('대화 기능이 준비되지 않았어요.')
@@ -135,7 +136,7 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
       const { stock, session, questions, origin } = panel
       const model = panel.model?.provider === provider ? panel.model.id : undefined
       const question = { stock, text, model }
-      const { context, query } = project(workspace, stock, origin)
+      const { context, query } = project(workspace, stock, origin, panel.chartIds)
       turns.set(id, { request, controller })
       dispatch({
         type: 'edit',
@@ -212,7 +213,7 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
   }))
   return (
     <RuntimeContext.Provider value={runtime}>
-      {children}
+      <ChartWorkspace.Provider value={state}>{children}</ChartWorkspace.Provider>
       {notice && (
         <div className="ai-notice row" role="status">
           <span>{notice.text}</span>

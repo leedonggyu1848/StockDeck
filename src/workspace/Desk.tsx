@@ -1,4 +1,5 @@
-import { useSyncExternalStore, type PointerEvent } from 'react'
+import type { PointerEvent } from 'react'
+import { useCompactDesk } from './useCompactDesk.ts'
 import { locate, tabIds, type Axis, type Layout } from './layout.ts'
 import type { Workspace } from './state.ts'
 import { useCommands } from './commands.tsx'
@@ -66,14 +67,8 @@ function Branch({ node, path, state }: BranchProps) {
   )
 }
 
-const compactMedia = matchMedia('(max-width: 760px)')
-const subscribe = (listener: () => void) => {
-  compactMedia.addEventListener('change', listener)
-  return () => compactMedia.removeEventListener('change', listener)
-}
-
 export function Desk({ state }: { state: Workspace }) {
-  const compact = useSyncExternalStore(subscribe, () => compactMedia.matches)
+  const compact = useCompactDesk()
   const { layout, current } = state
   if (!layout || !current)
     return (
