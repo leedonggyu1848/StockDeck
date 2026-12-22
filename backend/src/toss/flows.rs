@@ -14,12 +14,12 @@ use axum::{
 use chrono::{DateTime, NaiveDate};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use tracing::warn;
 
 const DAY: i64 = 86_400_000;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
     Investor,
     Program,
@@ -29,6 +29,40 @@ enum Kind {
 }
 
 impl Kind {
+    const ALL: [Self; 5] = [
+        Self::Investor,
+        Self::Program,
+        Self::Short,
+        Self::Credit,
+        Self::Lending,
+    ];
+
+    fn key(self) -> &'static str {
+        match self {
+            Self::Investor => "investor",
+            Self::Program => "program",
+            Self::Short => "short",
+            Self::Credit => "credit",
+            Self::Lending => "lending",
+        }
+    }
+
+    fn selected(query: Option<&str>) -> Result<Vec<Self>> {
+        let Some(keys) = query else {
+            return Ok(Self::ALL.to_vec());
+        };
+        let mut remaining: HashSet<_> = keys.split(',').collect();
+        // 요청 순서와 관계없이 경고와 오류를 같은 순서로 처리한다.
+        let selected = Self::ALL
+            .into_iter()
+            .filter(|kind| remaining.remove(kind.key()))
+            .collect();
+        if !remaining.is_empty() {
+            return Err(Error::BadRequest);
+        }
+        Ok(selected)
+    }
+
     fn path(self) -> &'static str {
         match self {
             Self::Investor => "investor-trading",
@@ -241,45 +275,16 @@ pub(super) async fn history(
     {
         return Err(Error::BadRequest);
     }
-    let selected = query
-        .kinds
-        .as_deref()
-        .unwrap_or("investor,program,short,credit,lending")
-        .split(',')
-        .collect::<Vec<_>>();
-    if selected.iter().any(|key| {
-        !matches!(
-            *key,
-            "investor" | "program" | "short" | "credit" | "lending"
-        )
-    }) {
-        return Err(Error::BadRequest);
-    }
-    let fetch = async |kind: Kind, key: &str| {
-        if selected.contains(&key) {
-            app.toss.trend(&code, kind, bounds).await
-        } else {
-            Ok(Vec::new())
-        }
-    };
-    let (investor, program, short, credit, lending) = tokio::join!(
-        fetch(Kind::Investor, "investor"),
-        fetch(Kind::Program, "program"),
-        fetch(Kind::Short, "short"),
-        fetch(Kind::Credit, "credit"),
-        fetch(Kind::Lending, "lending")
-    );
+    let selected = Kind::selected(query.kinds.as_deref())?;
+    let requests = selected
+        .iter()
+        .map(|&kind| app.toss.trend(&code, kind, bounds));
+    let results = futures_util::future::join_all(requests).await;
     let mut rows = BTreeMap::new();
     let mut investors = Trading::stock();
     let mut warnings = vec![];
     let mut failure = None;
-    for (kind, data) in [
-        (Kind::Investor, investor),
-        (Kind::Program, program),
-        (Kind::Short, short),
-        (Kind::Credit, credit),
-        (Kind::Lending, lending),
-    ] {
+    for (kind, data) in selected.into_iter().zip(results) {
         match data {
             Ok(records) => {
                 for (time, value) in records {
@@ -317,6 +322,18 @@ pub(super) async fn history(
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn selects_known_kinds_once_in_stable_order() {
+        assert_eq!(Kind::selected(None).unwrap(), Kind::ALL);
+        assert_eq!(
+            Kind::selected(Some("lending,short,short")).unwrap(),
+            [Kind::Short, Kind::Lending]
+        );
+        for key in ["", "other", "investor,", "credit,unknown"] {
+            assert!(Kind::selected(Some(key)).is_err());
+        }
+    }
+
     #[test]
     fn maps_units_and_does_not_invent_missing_data() {
         let mut flow = Flow::default();
