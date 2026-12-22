@@ -1642,3 +1642,71 @@ test('지표 처음·중간·마지막의 공시 축이 추이와 맞고 같은 
   assert.equal(await page.locator('.ind-date b').textContent(), actual)
   await list.waitFor({ state: 'hidden' })
 })
+
+test('손익 막대는 공통 0선에서 부호대로 뻗고 0과 미공시는 막대를 그리지 않는다', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+  t.after(() => page.close())
+  page.setDefaultTimeout(5000)
+  const profit = [-114900, 0, null, 229800]
+  await page.route('**/api/v1/stocks/005930/financials', async (r) => {
+    const json = await (await r.fetch()).json()
+    json.data = profit.map((value, i) => ({
+      ...json.data[0],
+      year: 2021 + i,
+      profit: value,
+      net: -10 * (i + 1),
+    }))
+    await r.fulfill({ json })
+  })
+  await page.goto(root)
+  const company = page.locator('.company-panel')
+  await company.getByRole('tab', { name: '재무', exact: true }).click()
+  const plots = company.locator('.financial-plot')
+  await plots.nth(3).waitFor()
+  const check = async (metric) => {
+    await company.getByRole('button', { name: metric, exact: true }).click()
+    return plots.evaluateAll((els) =>
+      els.map((el) => {
+        const plot = el.getBoundingClientRect()
+        const zero = el.querySelector('.financial-zero').getBoundingClientRect().top
+        const bar = el.querySelector('i')?.getBoundingClientRect()
+        const label = el.querySelector('small').getBoundingClientRect()
+        return {
+          zero,
+          top: plot.top,
+          bottom: plot.bottom,
+          barTop: bar?.top,
+          barBottom: bar?.bottom,
+          barHeight: bar?.height,
+          text: el.innerText,
+          labelTop: label.top,
+          labelBottom: label.bottom,
+        }
+      }),
+    )
+  }
+  const positive = await check('매출액')
+  assert.ok(positive.every((x) => x.zero === x.bottom && x.barBottom === x.zero))
+  const negative = await check('순이익')
+  assert.ok(
+    negative.every(
+      (x) =>
+        x.zero === x.top &&
+        x.barTop === x.zero &&
+        x.barBottom > x.zero &&
+        x.labelTop >= x.barBottom,
+    ),
+  )
+  const mixed = await check('영업이익')
+  const [loss, zero, missing, gain] = mixed
+  assert.ok(mixed.every((x) => x.zero === loss.zero))
+  assert.deepEqual(
+    mixed.map((x) => x.text),
+    ['-114,900', '0', '—', '229,800'],
+  )
+  assert.ok(loss.barTop === loss.zero && loss.barBottom > loss.zero)
+  assert.ok(Math.abs(gain.barBottom - gain.zero) < 0.1 && gain.labelBottom <= gain.barTop)
+  assert.ok(Math.abs(gain.barHeight - 2 * loss.barHeight) < 0.1)
+  assert.equal(zero.barHeight, undefined)
+  assert.equal(missing.barHeight, undefined)
+})

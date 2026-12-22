@@ -1,3 +1,4 @@
+import { FinancialBars } from './FinancialBars.tsx'
 import { Button, Table } from '@/ui'
 import { useEffect } from 'react'
 import { useVisitState } from './visits.tsx'
@@ -18,7 +19,6 @@ const label = (row: Row) =>
 function Results({ rows }: { rows: Row[] }) {
   const [metric, setMetric] = useVisitState('metric', 'sales')
   const recent = rows.slice(-4)
-  const max = Math.max(1, ...recent.map((row) => Math.abs(row[metric] ?? 0)))
   return (
     <>
       <div className="row period-switch">
@@ -28,23 +28,7 @@ function Results({ rows }: { rows: Row[] }) {
           </Button>
         ))}
       </div>
-      <div className="financial-bars">
-        {recent.map((row) => {
-          const value = row[metric]
-          return (
-            <div key={label(row)}>
-              <small>{amount(value)}</small>
-              <i
-                style={{
-                  height: (Math.abs(value ?? 0) / max) * 74,
-                  background: (value ?? 0) < 0 ? 'var(--blue)' : 'var(--accent)',
-                }}
-              />
-              <span>{label(row)}</span>
-            </div>
-          )
-        })}
-      </div>
+      <FinancialBars entries={recent.map((row) => ({ label: label(row), value: row[metric] }))} />
       <Table className="income-table">
         <thead>
           <tr>

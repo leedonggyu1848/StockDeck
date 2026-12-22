@@ -1,3 +1,4 @@
+import { FinancialBars } from './FinancialBars.tsx'
 import { Indicators } from './Indicators.tsx'
 import { LivePrice } from '../market/LivePrice.tsx'
 import { Metrics } from './Metrics.tsx'
@@ -145,7 +146,6 @@ function Profile({ stock: listing }: Props) {
 function Financials({ stock }: Props) {
   const rows = annualResults(stock)
   const [field, setField] = useVisitState('demoMetric', 'sales')
-  const high = Math.max(1, ...rows.map((r) => Math.abs(r[field])))
   return (
     <div className="financials">
       <h3>
@@ -159,20 +159,9 @@ function Financials({ stock }: Props) {
           영업이익
         </Button>
       </div>
-      <div className="financial-bars">
-        {rows.map((r) => (
-          <div key={r.year}>
-            <small>{eok(r[field])}</small>
-            <i
-              style={{
-                height: (Math.abs(r[field]) / high) * 70 + '%',
-                background: r[field] < 0 ? 'var(--blue)' : 'var(--edge)',
-              }}
-            />
-            <small>{r.year}</small>
-          </div>
-        ))}
-      </div>
+      <FinancialBars
+        entries={rows.map((row) => ({ label: String(row.year), value: row[field] }))}
+      />
       <Table>
         <thead>
           <tr>

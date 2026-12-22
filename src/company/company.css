@@ -139,22 +139,48 @@
 .financial-bars {
   display: flex;
   margin: var(--space-10) 0;
+  font-variant-numeric: tabular-nums;
 }
-.financial-bars div {
-  display: flex;
+.financial-column {
   flex: 1;
-  flex-direction: column;
-  align-items: center;
-  height: 120px;
-  justify-content: flex-end;
-  gap: var(--space-5);
+  min-width: 0;
+  text-align: center;
 }
-.financial-bars i {
+.financial-plot {
+  position: relative;
+  height: 76px;
+  margin-block: var(--space-24);
+}
+.financial-zero {
+  position: absolute;
+  inset-inline: 0;
+  height: 1px;
+  background: var(--muted);
+}
+.financial-plot i {
+  position: absolute;
+  left: 32.5%;
   width: 35%;
+  background: var(--accent);
   border-radius: var(--radius-sm) var(--radius-sm) 0 0;
 }
-.financial-bars div:not(:last-child) i {
-  opacity: 0.52;
+.financial-plot.negative i {
+  background: var(--blue);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+}
+.financial-column:not(:last-child) i {
+  opacity: 0.65;
+}
+.financial-plot small {
+  position: absolute;
+  inset-inline: 0;
+  color: var(--text);
+  transform: translateY(-100%);
+  padding-block: var(--space-2);
+}
+.financial-plot.negative small {
+  transform: none;
+  color: var(--blue);
 }
 .company-content table {
   margin-top: var(--space-14);
