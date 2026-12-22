@@ -19,10 +19,12 @@ impl Connections {
 }
 impl Drop for Connections {
     fn drop(&mut self) {
-        // Synchronous postgres clients drive their own runtime during shutdown.
-        if let Ok(handle) = tokio::runtime::Handle::try_current() {
-            let pool = self.0.take();
-            handle.spawn_blocking(move || drop(pool));
+        // 종료 중인 Tokio는 spawn_blocking을 거절하고 호출 스레드에서 클로저를 버린다.
+        // 마지막 풀의 동기 postgres 클라이언트는 별도 스레드에서 정리하고 완료까지 기다린다.
+        if tokio::runtime::Handle::try_current().is_ok() {
+            std::thread::scope(|scope| {
+                scope.spawn(|| drop(self.0.take()));
+            });
         }
     }
 }
@@ -127,4 +129,38 @@ pub fn valid_code(code: &str) -> bool {
         && code
             .bytes()
             .all(|c| c.is_ascii_digit() || c.is_ascii_uppercase())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Db;
+    use std::sync::mpsc;
+    use tokio::runtime::Builder;
+
+    #[test]
+    fn last_pool_owner_can_drop_after_blocking_executor_stops() {
+        // 취소된 작업 안에서 발생한 패닉은 Tokio가 잡으므로 연결 정리 시점에 확인한다.
+        struct Closed(mpsc::Sender<bool>);
+        impl Drop for Closed {
+            fn drop(&mut self) {
+                let _ = self.0.send(!std::thread::panicking());
+            }
+        }
+        let db = Db::test();
+        let (tx, rx) = mpsc::channel();
+        let mut conn = db.0.get().unwrap();
+        r2d2::PooledConnection::extensions_mut(&mut conn).insert(Closed(tx));
+        drop(conn);
+        let stopping = Builder::new_current_thread().build().unwrap();
+        let handle = stopping.handle().clone();
+        drop(stopping);
+
+        // 종료 처리 중인 비동기 작업에서는 새 blocking 작업을 예약할 수 없다.
+        let worker = Builder::new_current_thread().build().unwrap();
+        worker.block_on(async move {
+            let _guard = handle.enter();
+            drop(db);
+        });
+        assert_eq!(rx.recv_timeout(std::time::Duration::from_secs(3)), Ok(true));
+    }
 }

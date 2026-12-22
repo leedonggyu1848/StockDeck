@@ -192,6 +192,7 @@ after(async () => {
   ai?.close()
   pg?.close()
   if (dataDir) await rm(dataDir, { recursive: true, force: true })
+  if (server?.pid) assert.deepEqual([server.exitCode, server.signalCode], [0, null])
 })
 
 test('로컬 서버는 캐시만으로 일·주·월봉 전략과 패턴을 계산하고 로그에 본문이나 쿼리를 기록하지 않는다', async () => {
