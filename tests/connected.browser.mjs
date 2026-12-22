@@ -74,11 +74,13 @@ async function seed() {
   }
   // 외부 인증 없이도 1분봉에서 서버 체결 계산까지 검증한다.
   const today = tradingDay(Date.now())
-  const insert = db.prepare('INSERT INTO toss_sessions VALUES (?,?,0,?,unixepoch()+120,?)')
+  const insert = db.prepare('INSERT INTO toss_sessions VALUES (?,1,?,?,unixepoch()+120,?)')
   for (let day = today - 6 * dayMs; day <= today; day += dayMs) {
     const rows = daily.map((bar, i) => ({ ...bar, time: day + i * 60_000 }))
-    for (const code of ['005930', 'KOSPI'])
-      insert.run(code, 1, day, JSON.stringify(day === today ? [] : rows))
+    const data = JSON.stringify(day === today ? [] : rows)
+    insert.run('005930', 1, day, data)
+    insert.run('005930', 0, day, data)
+    insert.run('KOSPI', 0, day, data)
   }
   const insertDay = db.prepare('INSERT INTO toss_sessions VALUES (?,0,?, ?,unixepoch()+120,?)')
   // 통합 일봉은 1970년부터 요청하므로 상장 전 날짜에도 빈 세션을 저장한다.
@@ -279,6 +281,11 @@ test('React에서 Rust 시세·공시·재무·비교·백테스트·패턴·채
   }
   await page.goto(root)
   await page.locator('canvas[tabindex]').waitFor()
+  await page
+    .locator('.chart-legend')
+    .getByText(/KRX 원주가/)
+    .waitFor()
+  assert.ok(!requests.some((r) => r.url().includes('/series/')))
   await page.getByText('120원', { exact: true }).waitFor()
   assert.equal(requests.filter((r) => r.url().includes('005930/candles')).length, 1)
   assert.equal(await page.getByText('목데이터').count(), 0)
@@ -448,6 +455,53 @@ test('시세가 하나도 없을 때 키 오류를 알리고 사용자가 선택
   await p.getByText('목데이터', { exact: false }).waitFor()
 })
 
+async function connectToss(page) {
+  await page.route('**/api/v1/market', async (route) => {
+    const json = await (await route.fetch()).json()
+    json.status.tossConfigured = true
+    await route.fulfill({ json })
+  })
+}
+
+test('기존 기본 차트는 토스 수정주가를 자동 조회하고 실패 시 선택한 KRX 일봉을 복원한다', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  t.after(() => page.close())
+  page.setDefaultTimeout(5000)
+  const legend = page.locator('.chart-legend')
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  await page.goto(root)
+  await legend.getByText(/KRX 원주가/).waitFor()
+  await button('주').click()
+  await legend.getByText(/주봉/).waitFor()
+  await connectToss(page)
+  await page.addInitScript(() => {
+    window.EventSource = class {
+      close() {}
+    }
+  })
+  await page.route('**/api/v1/calendar', (route) =>
+    route.fulfill({ json: { today: { date: '2026-09-02', integrated: null } } }),
+  )
+  await page.route('**/api/v1/stocks/005930/price', (route) =>
+    route.fulfill({ json: { lastPrice: '1000', timestamp: null } }),
+  )
+  const queries = []
+  await page.route('**/api/v1/series/005930?*', (route) => {
+    queries.push(new URL(route.request().url()).searchParams.get('adjusted'))
+    return route.fulfill({ status: 503, json: { message: '통합 시세 조회 실패' } })
+  })
+  await page.reload()
+  await page.getByText(/통합 시세 조회 실패/).waitFor()
+  await button('다시 시도').click()
+  await page.getByText(/통합 시세 조회 실패/).waitFor()
+  assert.deepEqual(queries, ['true', 'true'])
+  await button('KRX 일봉으로').click()
+  await legend.getByText(/일봉.*KRX 원주가/).waitFor()
+  await page.reload()
+  await legend.getByText(/일봉.*KRX 원주가/).waitFor()
+  assert.equal(queries.length, 2)
+})
+
 test('토스증권 체결·호가를 창끼리 공유하고 수급 단위 및 분봉 서버 분석을 유지한다', async (t) => {
   const page = await browser.newPage({ viewport: { width: 1500, height: 920 } })
   page.setDefaultTimeout(8000)
@@ -457,12 +511,7 @@ test('토스증권 체결·호가를 창끼리 공유하고 수급 단위 및 �
     await page.close()
     assert.deepEqual(errors, [])
   })
-  await page.route('**/api/v1/market', async (route) => {
-    const response = await route.fetch()
-    const json = await response.json()
-    json.status.tossConfigured = true
-    await route.fulfill({ json })
-  })
+  await connectToss(page)
   const timestamp = '2026-09-02T09:12:00+09:00'
   await page.route('**/api/v1/stocks/005930/limits', (route) =>
     route.fulfill({ json: { timestamp, upperLimitPrice: '16200', lowerLimitPrice: '8750' } }),
@@ -585,11 +634,34 @@ test('토스증권 체결·호가를 창끼리 공유하고 수급 단위 및 �
   })
   const button = (name) => page.getByRole('button', { name, exact: true })
   const tab = (name) => page.getByRole('tab', { name, exact: true })
+  const series = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.pathname.includes('/series/')) series.push(url)
+  })
   await page.goto(root)
+  const legend = page.locator('.chart-legend')
+  await legend.getByText(/토스 통합 · 수정주가/).waitFor()
+  assert.ok(series.length > 0)
+  assert.ok(series.every((url) => url.searchParams.get('adjusted') === 'true'))
+  const initial = series.filter((url) => url.searchParams.get('oldest') === '0').length
+  assert.equal(initial, 1)
+  for (const interval of ['주', '월', '일']) {
+    await button(interval).click()
+    await legend.getByText(new RegExp(interval + '봉.*토스 통합 · 수정주가')).waitFor()
+  }
+  assert.equal(series.filter((url) => url.searchParams.get('oldest') === '0').length, initial)
+  await button('차트 유형').click()
+  assert.equal(await page.getByRole('checkbox', { name: /수정주가/ }).count(), 0)
+  await page.keyboard.press('Escape')
+  await button('차트 설정').click()
+  assert.equal(await page.getByLabel('시세 기준').inputValue(), 'adjusted')
+  assert.equal(await page.getByRole('checkbox', { name: /수정주가/ }).count(), 0)
+  await page.keyboard.press('Escape')
   await page.locator('.live-price i[data-active="true"]').first().waitFor()
   assert.equal(reads, 1)
   await button('사용 방법').click()
-  await page.getByText(/KRX 원주가와 토스 통합 시세/).waitFor()
+  await page.getByText(/토스 수정주가로 열려요/).waitFor()
   await page.keyboard.press('Escape')
   await tab('호가').click()
   await page.locator('.book-table').waitFor()
@@ -659,11 +731,17 @@ test('토스증권 체결·호가를 창끼리 공유하고 수급 단위 및 �
   await button('체결 1건 차트에 표시').waitFor()
   const selection = (await sent).postDataJSON().selection
   assert.equal(selection.interval, '5분')
+  assert.equal(selection.adjusted, true)
   assert.equal(selection.expected, 288)
   await page.keyboard.press('Escape')
   await button('종목 비교').click()
   await button('KOSPI 지수').click()
   await page.locator('.compare-table tbody button').waitFor()
+  assert.ok(
+    series.some(
+      (url) => url.pathname.endsWith('/KOSPI') && url.searchParams.get('adjusted') === 'false',
+    ),
+  )
   await button('차트 보기').click()
   await button('일').click()
   await button('종목 비교').click()
@@ -690,11 +768,16 @@ test('토스증권 체결·호가를 창끼리 공유하고 수급 단위 및 �
   assert.equal(raw.adjusted, false)
   await page.keyboard.press('Escape')
   await button('차트 유형').click()
-  await page.getByRole('checkbox', { name: '수정주가' }).click()
-  await page
-    .locator('.chart-legend')
-    .getByText(/수정주가/)
-    .waitFor()
+  assert.equal(await button('토스 통합 원주가').getAttribute('aria-pressed'), 'true')
+  await button('토스 통합 원주가').click()
+  await legend.getByText(/토스 통합 · 수정주가/).waitFor()
+  await button('차트 유형').click()
+  await button('KRX 원주가').click()
+  await legend.getByText(/KRX 원주가/).waitFor()
+  await button('차트 설정').click()
+  await button('기본값').click()
+  await button('적용').click()
+  await legend.getByText(/토스 통합 · 수정주가/).waitFor()
 })
 
 test('첫 100건 이후의 공시도 검색하고 연도와 차트 이벤트 필터를 바꾼다', async (t) => {
@@ -809,11 +892,7 @@ test('거래 중 숨겼던 차트를 장 마감 뒤 다시 열면 오늘 분봉�
       close() {}
     }
   })
-  await page.route('**/api/v1/market', async (route) => {
-    const data = await (await route.fetch()).json()
-    data.status.tossConfigured = true
-    await route.fulfill({ json: data })
-  })
+  await connectToss(page)
   await page.route('**/api/v1/calendar', (route) =>
     route.fulfill({
       json: {
@@ -835,6 +914,9 @@ test('거래 중 숨겼던 차트를 장 마감 뒤 다시 열면 오늘 분봉�
   const queries = []
   await page.route('**/api/v1/series/005930?*', (route) => {
     const query = new URL(route.request().url()).searchParams
+    assert.equal(query.get('adjusted'), 'true')
+    if (query.get('minute') === 'false')
+      return route.fulfill({ json: Number(query.get('latest')) === today ? daily : [] })
     queries.push([Number(query.get('oldest')), Number(query.get('latest'))])
     const price = queries.length === 1 ? 12345 : 12567
     return route.fulfill({
@@ -847,7 +929,7 @@ test('거래 중 숨겼던 차트를 장 마감 뒤 다시 열면 오늘 분봉�
   await button('일').click()
   await page
     .locator('.chart-legend')
-    .getByText(/KRX 원주가/)
+    .getByText(/토스 통합 · 수정주가/)
     .waitFor()
   await page.clock.setFixedTime(at('21:10'))
   await button('1분').click()
@@ -856,7 +938,7 @@ test('거래 중 숨겼던 차트를 장 마감 뒤 다시 열면 오늘 분봉�
   await button('일').click()
   await page
     .locator('.chart-legend')
-    .getByText(/KRX 원주가/)
+    .getByText(/토스 통합 · 수정주가/)
     .waitFor()
   await button('1분').click()
   await page.locator('.chart-legend').getByText('12,567원').waitFor()

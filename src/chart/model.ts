@@ -1,7 +1,7 @@
 import { isRule, type Rule } from './analysis/rules.ts'
 import { isCompare, noCompare, type Compare } from './analysis/compare.ts'
 import type { Listing } from '../market/catalog.ts'
-import { firstMinuteDay, hasToss, today } from '../market/data.ts'
+import { defaultAdjusted, firstMinuteDay, hasToss, today } from '../market/data.ts'
 import type { Bounds } from '../market/api.ts'
 import { dayMs, isIntraday, intervals, type Interval } from '../market/series.ts'
 import { oneOf, isRecord } from '../validation.ts'
@@ -36,6 +36,10 @@ export type ChartState = {
   drawingPrefs: DrawingPrefs
 }
 
+export function defaultDisplay(stock: Listing): Display {
+  return { ...standard, adjusted: defaultAdjusted(stock) }
+}
+
 export function chartState(stock: Listing): ChartState {
   return {
     kind: 'chart',
@@ -43,7 +47,7 @@ export function chartState(stock: Listing): ChartState {
     interval: '일',
     count: 120,
     offset: 0,
-    display: standard,
+    display: defaultDisplay(stock),
     events: defaultEvents,
     compare: noCompare,
     rules: [],
@@ -68,7 +72,7 @@ export function restoreChart(value: Record<string, unknown>, stock: Listing): Ch
       ? { oldest: minutePeriod.oldest, latest: minutePeriod.latest }
       : undefined
   const drawings = readDrawings(value.drawings)
-  const saved = value.display === undefined ? standard : value.display
+  const saved = value.display === undefined ? defaultDisplay(stock) : value.display
   const studies = readStudies(value.studies)
   if (
     !oneOf(interval, intervals) ||
@@ -90,10 +94,17 @@ export function restoreChart(value: Record<string, unknown>, stock: Listing): Ch
     return null
   // 이전 버전은 드래그한 여백도 저장했다. 설정 슬라이더로 고를 수 있던 값은 유지한다.
   const steps = (saved.padding * 100) / paddingStep
-  const display =
+  let display =
     saved.padding > maxPanPadding && Math.abs(steps - Math.round(steps)) > 1e-8
       ? { ...saved, padding: standard.padding }
       : saved
+  if (stock.quote) {
+    // 이전 기본값에는 unified가 없고, 원주가를 직접 고른 차트에는 true/false가 저장된다.
+    if (hasToss && !display.adjusted && display.unified === undefined)
+      display = { ...display, adjusted: true }
+    if (!hasToss && (display.adjusted || display.unified))
+      display = { ...display, adjusted: false, unified: undefined }
+  }
   return {
     kind: 'chart',
     stock,
@@ -101,10 +112,7 @@ export function restoreChart(value: Record<string, unknown>, stock: Listing): Ch
     ...(selected ? { minutePeriod: selected } : {}),
     count,
     offset,
-    display:
-      stock.quote && !hasToss && (display.adjusted || display.unified)
-        ? { ...display, adjusted: false, unified: false }
-        : display,
+    display,
     studies,
     drawings,
     drawingPrefs,

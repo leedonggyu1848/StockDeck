@@ -1,5 +1,5 @@
 import { sampleDetails } from './catalog.ts'
-import { getBars, priceSource } from './data.ts'
+import { defaultAdjusted, getBars, priceSource } from './data.ts'
 import type { Bounds } from './api.ts'
 import type { Listing } from './catalog.ts'
 import { sampleEnd } from './mock.ts'
@@ -66,7 +66,7 @@ function unadjusted(stock: Listing, base: readonly Bar[]) {
 export function marketBars(
   stock: Listing,
   interval: Interval,
-  choice: boolean | Pricing = !stock.quote,
+  choice: boolean | Pricing = defaultAdjusted(stock),
   selected?: Bounds,
 ): readonly Bar[] {
   if (stock.quote)

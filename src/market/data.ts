@@ -77,6 +77,10 @@ export function setPeriod(bounds: Bounds, toss = false) {
   period = bounds
   hasToss = toss
 }
+// 연결 상태는 종목 목록을 받은 뒤에 결정된다. 예시 시세도 수정주가가 기본이다.
+export function defaultAdjusted(stock: Listing) {
+  return !stock.quote || hasToss
+}
 export function currentPeriod() {
   return period
 }

@@ -4,7 +4,7 @@ import { hasToss } from '../market/data.ts'
 import { live } from '../market/mode.ts'
 import { useId, useRef, type ReactNode } from 'react'
 import { day, number, won } from '../market/format.ts'
-import { intervals as allIntervals, isIntraday, type Bar } from '../market/series.ts'
+import { intervals as allIntervals, isIntraday, usesToss, type Bar } from '../market/series.ts'
 import { Icon, IconButton } from '../ui/Icon.tsx'
 import { StockSearch } from '../ui/StockSearch.tsx'
 import { Floating, Popover } from '../ui/Popover.tsx'
@@ -54,29 +54,34 @@ function ChartTypes({
         </button>
       ))}
       <hr />
-      {live && hasToss && !isIntraday(state.interval) && (
+      {live && hasToss && (
         <>
-          <div className="menu-label">일 · 주 · 월봉 시세</div>
-          {[false, true].map((unified) => (
-            <button
-              key={String(unified)}
-              className="menu-item"
-              aria-pressed={!state.display.adjusted && !!state.display.unified === unified}
-              onClick={() =>
-                changeView({ offset: 0, display: { unified, adjusted: false, ...autoPrice } })
-              }
-            >
-              {unified ? '토스 통합 원주가' : 'KRX 원주가'}
-              {!state.display.adjusted && !!state.display.unified === unified && (
-                <Icon name="check" size={13} />
-              )}
-            </button>
-          ))}
+          <div className="menu-label">원주가 보기 · 해제하면 수정주가</div>
+          {(isIntraday(state.interval) ? [true] : [false, true]).map((unified) => {
+            const active =
+              !state.display.adjusted && usesToss(state.interval, state.display) === unified
+            return (
+              <button
+                key={String(unified)}
+                className="menu-item"
+                aria-pressed={active}
+                onClick={() => {
+                  const price = active
+                    ? { adjusted: true, unified: undefined }
+                    : { adjusted: false, unified }
+                  changeView({ offset: 0, display: { ...price, ...autoPrice } })
+                  close()
+                }}
+              >
+                {unified ? '토스 통합 원주가' : 'KRX 원주가'}
+                {active && <Icon name="check" size={13} />}
+              </button>
+            )
+          })}
         </>
       )}
-      {live && !hasToss ? (
-        <div className="menu-label">KRX 원주가 · 일봉 기준</div>
-      ) : (
+      {live && !hasToss && <div className="menu-label">KRX 원주가 · 일봉 기준</div>}
+      {!live && (
         <button
           className="menu-item"
           role="checkbox"
@@ -86,7 +91,7 @@ function ChartTypes({
           }
         >
           <span className="tick">{state.display.adjusted && <Icon name="check" size={13} />}</span>
-          {live ? '토스 통합 수정주가' : '수정주가'}
+          수정주가
         </button>
       )}
     </>

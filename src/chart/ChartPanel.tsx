@@ -189,7 +189,11 @@ function ChartContent({
   const [sheet, show] = useState<ChartSheet | null>(null)
   const [context, menu] = useState<ChartTarget | null>(null)
   function changeView(next: ViewChange) {
-    if (next.count !== undefined || next.offset !== undefined || next.display?.padding !== undefined)
+    if (
+      next.count !== undefined ||
+      next.offset !== undefined ||
+      next.display?.padding !== undefined
+    )
       setPan(
         next.futureBars && next.count ? { count: next.count, futureBars: next.futureBars } : null,
       )
@@ -281,7 +285,7 @@ function ChartContent({
       )}
       {sheet === 'display' && (
         <ChartSettings
-          value={state.display}
+          chart={state}
           save={(display) => {
             const changed = sourceLabel(interval, display) !== sourceLabel(interval, state.display)
             changeView(changed ? { display: { ...display, ...autoPrice }, offset: 0 } : { display })

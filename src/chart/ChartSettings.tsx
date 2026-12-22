@@ -2,18 +2,18 @@ import { hasToss } from '../market/data.ts'
 import { live } from '../market/mode.ts'
 import { useState } from 'react'
 import { day } from '../market/format.ts'
-import type { Bar } from '../market/series.ts'
+import { isIntraday, usesToss, type Bar } from '../market/series.ts'
 import { Dialog } from '../ui/Dialog.tsx'
 import { Presets } from '../ui/presets.tsx'
 import { findListing } from '../market/catalog.ts'
 import { isRecord } from '../validation.ts'
 import { palette } from './canvas.ts'
-import { restoreChart, type ChartState } from './model.ts'
-import { standard, scales, chartTypes, maxPadding, paddingStep, type Display } from './options.ts'
+import { defaultDisplay, restoreChart, type ChartState } from './model.ts'
+import { scales, chartTypes, maxPadding, paddingStep, type Display } from './options.ts'
 
-type SettingsProps = { value: Display; save: (display: Display) => void; close: () => void }
-export function ChartSettings({ value, save, close }: SettingsProps) {
-  const [draft, set] = useState(value)
+type SettingsProps = { chart: ChartState; save: (display: Display) => void; close: () => void }
+export function ChartSettings({ chart, save, close }: SettingsProps) {
+  const [draft, set] = useState(chart.display)
   const p = palette()
   return (
     <Dialog title="차트 설정" close={close}>
@@ -57,23 +57,27 @@ export function ChartSettings({ value, save, close }: SettingsProps) {
         </div>
         {live && hasToss && (
           <label className="field">
-            일 · 주 · 월봉 원주가
+            시세 기준
             <select
-              value={draft.unified ? 'toss' : 'krx'}
+              value={draft.adjusted ? 'adjusted' : usesToss(chart.interval, draft) ? 'toss' : 'krx'}
               onChange={(e) =>
-                set({ ...draft, unified: e.target.value === 'toss', adjusted: false })
+                set({
+                  ...draft,
+                  adjusted: e.target.value === 'adjusted',
+                  unified: e.target.value === 'toss',
+                })
               }
             >
-              <option value="krx">KRX 원주가</option>
+              <option value="adjusted">토스 수정주가 (기본)</option>
+              {!isIntraday(chart.interval) && <option value="krx">KRX 원주가</option>}
               <option value="toss">토스 통합 원주가</option>
             </select>
           </label>
         )}
-        {live && !hasToss ? (
-          <small>KRX 비수정 주가예요. 분할·배당락이 그대로 반영돼요.</small>
-        ) : (
+        {live && !hasToss && <small>KRX 비수정 주가예요. 분할·배당락이 그대로 반영돼요.</small>}
+        {!live && (
           <label className="field">
-            {live ? '토스증권 통합 시세 · 수정주가' : '분할·배당 반영 수정주가'}
+            분할·배당 반영 수정주가
             <input
               type="checkbox"
               checked={draft.adjusted}
@@ -142,7 +146,10 @@ export function ChartSettings({ value, save, close }: SettingsProps) {
           ))}
         </div>
         <div className="form-actions">
-          <button type="button" onClick={() => set(standard)}>
+          <button
+            type="button"
+            onClick={() => set({ ...defaultDisplay(chart.stock), unified: undefined })}
+          >
             기본값
           </button>
           <button type="button" onClick={close}>

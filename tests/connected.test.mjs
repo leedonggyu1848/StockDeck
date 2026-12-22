@@ -8,6 +8,7 @@ import { eventsFor } from '../src/chart/events/events.ts'
 import { defaultEvents } from '../src/chart/events/model.ts'
 import { initialWorkspace } from '../src/workspace/state.ts'
 import { serialize, deserialize } from '../src/workspace/storage.ts'
+import { chartState, defaultDisplay, restoreChart } from '../src/chart/model.ts'
 
 test('실제 종목 검색과 일·주봉이 원주가를 공유하고 예시 이벤트는 섞이지 않는다', async (t) => {
   const start = Date.UTC(2025, 0, 6)
@@ -123,6 +124,61 @@ test('최신 시세 목록에서 빠진 종목도 차트, 비교와 채팅을 �
   assert.equal(restored.panels['tab-company'].stock.quote.time, 1)
   assert.equal(restored.panels['tab-chat'].questions[0].stock.code, past.code)
   assert.deepEqual(JSON.parse(serialize(restored)), JSON.parse(saved))
+})
+
+test('토스 연결 뒤 새 차트와 이전 기본 차트는 수정주가로 열고 직접 고른 원주가는 보존한다', async (t) => {
+  const { chartSummary } = await import('../src/chat/chartData.ts')
+  const { workspacePresets } = await import('../src/workspace/presets.ts')
+  const { priceSource, sourceLabel } = await import('../src/market/data.ts')
+  const { intervals } = await import('../src/market/series.ts')
+  const range = { oldest: 0, latest: dayMs }
+  const quote = { code: '000777', name: '테스트', market: 'KOSPI', time: dayMs }
+  installCatalog([quote])
+  const stock = findListing(quote.code)
+  setPeriod(range, false)
+  t.after(() => setPeriod(range, false))
+  const legacy = initialWorkspace()
+  const chart = legacy.panels['tab-chart']
+  assert.equal(chart.display.adjusted, false)
+  chart.count = 60
+  chart.display.type = '영역'
+  const saved = serialize(legacy)
+  setPeriod(range, true)
+  assert.equal(chartState(stock).display.adjusted, true)
+  assert.equal(defaultDisplay(stock).adjusted, true)
+  const restored = deserialize(saved).panels['tab-chart']
+  assert.equal(restored.display.type, '영역')
+  assert.equal(restored.count, 60)
+  assert.equal(restored.display.adjusted, true)
+  assert.equal(restoreChart({ ...chart, display: undefined }, stock).display.adjusted, true)
+  for (const interval of intervals) {
+    assert.equal(sourceLabel(interval, restored.display), '토스 통합 · 수정주가')
+    assert.match(chartSummary({ ...restored, interval }).source, /토스 통합 · 수정주가/)
+  }
+  for (const { state } of workspacePresets(stock, 'dark')) {
+    for (const panel of Object.values(state.panels)) {
+      if (panel.kind === 'chart') assert.equal(panel.display.adjusted, true)
+    }
+  }
+  for (const unified of [false, true]) {
+    const display = { ...chart.display, adjusted: false, unified }
+    assert.deepEqual(restoreChart({ ...chart, display }, stock).display, display)
+  }
+  const source = priceSource(stock.code, '일', true)
+  t.mock.method(globalThis, 'fetch', async (path) => {
+    const params = new URL(path, 'http://localhost').searchParams
+    assert.equal(params.get('adjusted'), 'true')
+    return Response.json(Number(params.get('oldest')) === 0 ? [{ time: dayMs, close: 100 }] : [])
+  })
+  source.load()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(marketBars(stock, '일').at(-1).close, 100)
+  setPeriod(range, false)
+  const disconnected = restoreChart({ ...restored, interval: '5분' }, stock)
+  assert.equal(disconnected.interval, '일')
+  assert.equal(sourceLabel(disconnected.interval, disconnected.display), 'KRX 원주가')
+  setPeriod(range, true)
+  assert.equal(restoreChart(disconnected, stock).display.adjusted, true)
 })
 
 test('요청 실패는 명시적으로 노출하고 재시도할 수 있다', async () => {

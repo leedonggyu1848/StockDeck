@@ -1,5 +1,4 @@
 import type { Pricing } from '../market/series.ts'
-import { live } from '../market/mode.ts'
 import { isRecord, oneOf } from '../validation.ts'
 import { between, isColor } from './studies/config.ts'
 
@@ -26,7 +25,7 @@ export const autoPrice = { yZoom: 1, yShift: 0 }
 export const standard: Display = {
   type: '캔들',
   scale: '일반',
-  adjusted: !live,
+  adjusted: true,
   grid: true,
   axis: true,
   lastPrice: true,
