@@ -91,3 +91,35 @@ test('시세 로딩 중 AI 조회만 취소해도 기존 화면의 자료 구독
   assert.equal(await second, 3)
   assert.ok(!source.active())
 })
+
+test('하이킨 아시의 지표·표시봉과 실제 구간 통계·백테스트를 구분한다', async () => {
+  const state = initialWorkspace()
+  const base = project(state, samsung)
+  const chart = state.panels['tab-chart']
+  const synthetic = project(
+    {
+      ...state,
+      panels: {
+        ...state.panels,
+        'tab-chart': { ...chart, display: { ...chart.display, type: '하이킨 아시' } },
+      },
+    },
+    samsung,
+  )
+  const request = q('chart')
+  const { result: actual } = await base.query(request, signal)
+  const { result: shown } = await synthetic.query(request, signal)
+  assert.deepEqual(shown.stats, actual.stats)
+  assert.notEqual(shown.displayStats.open, actual.stats.open)
+  assert.notEqual(shown.rows.at(-1)[4], actual.rows.at(-1)[4])
+  assert.deepEqual(
+    (await synthetic.query(q('backtest'), signal)).result.results,
+    (await base.query(q('backtest'), signal)).result.results,
+  )
+})
+test('시점 조회에 기준일 뒤 거래가 포함된 주봉을 쓰지 않는다', async () => {
+  const { query } = project(initialWorkspace(), samsung)
+  const { result } = await query({ ...q('candles'), interval: '주', until: '2026-11-25' }, signal)
+  assert.equal(result.to, '2026-11-16')
+  assert.equal(result.through, '2026-11-20')
+})

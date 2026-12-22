@@ -7,7 +7,7 @@ import { statistics } from '../chart/analysis/stats.ts'
 import type { Listing } from '../market/catalog.ts'
 import { hasToss, priceSource, resources, sourceLabel, type Resource } from '../market/data.ts'
 import { marketBars, heikinAshi } from '../market/history.ts'
-import { isIntraday, kstOffset, type Bar, type Interval } from '../market/series.ts'
+import { bucket, isIntraday, kstOffset, type Bar, type Interval } from '../market/series.ts'
 import { sampleIndices } from '../ui/sampling.ts'
 import type { Query } from './protocol.ts'
 
@@ -83,6 +83,17 @@ export async function loadBars(chart: ChartState, signal: AbortSignal) {
   return display.type === '하이킨 아시' ? heikinAshi(bars) : bars
 }
 
+function periodEnd(chart: ChartState, bar: Bar) {
+  if (bar.endTime != null) return bar.endTime
+  const { stock, interval, display } = chart
+  if (interval !== '주' && interval !== '월') return bar.time
+  const key = bucket(bar.time, interval)
+  return (
+    marketBars(stock, '일', display).findLast((b) => bucket(b.time, interval) === key)?.time ??
+    bar.time
+  )
+}
+
 function performance(bars: readonly Bar[], start: number) {
   return Object.entries(strategies).map(([name, rule]) => {
     const report = backtest(bars, [start, bars.length - 1], rule)
@@ -113,24 +124,35 @@ export async function candleData(
     ? parseStamp(query.until) + (query.until.length === 10 ? 15 * 3600000 - 1 : 0)
     : Infinity
   const right = visible ? all.length - view.offset : all.length
-  const end = all.slice(0, right).findLastIndex((b) => (b.endTime ?? b.time) <= cutoff) + 1
+  let end = right
+  while (end && query.until && periodEnd(target, all[end - 1]!) > cutoff) end--
   const count = query.count ?? (visible ? view.count : query.kind === 'backtest' ? 250 : 60)
   const start = Math.max(visible ? right - view.count : 0, end - count)
   const bars = all.slice(start, end)
   if (!bars.length) throw Error('조회할 봉이 없어요.')
+  // As in the range analysis panel, trades and returns use the underlying rather than synthetic series.
+  const synthetic = target.display.type === '하이킨 아시'
+  const underlying = synthetic
+    ? marketBars(stock, interval, target.display, target.minutePeriod)
+    : all
+  const stats = statistics(underlying.slice(start, end))
+  const displayStats = synthetic ? statistics(bars) : stats
   const data = {
     ...chartSummary(target),
     count: bars.length,
     from: stamp(bars[0]!.time, interval),
     to: stamp(bars.at(-1)!.time, interval),
-    basis: 'KRW, 주, KST. profit은 첫 시가 대비 마지막 종가 %, mdd는 최대 낙폭 %',
-    stats: statistics(bars),
+    through: stamp(periodEnd(target, bars.at(-1)!), interval),
+    basis:
+      'KRW, 주, KST. profit은 첫 시가 대비 마지막 종가 %, mdd는 최대 낙폭 %, volume은 평균 거래량.' +
+      (synthetic ? ' stats·백테스트는 기초 시세, rows·지표·displayStats는 하이킨 아시.' : ''),
+    stats,
   }
   if (query.kind === 'backtest')
     return {
       ...data,
       execution: '직전 종가 신호, 다음 시가 체결, 비용 0%, 단순 보유와 비교',
-      results: performance(all.slice(0, end), start),
+      results: performance(underlying.slice(0, end), start),
     }
   const studies = chart.studies.filter((s) => !s.hidden && s.key !== 'custom').slice(0, 10)
   for (const key of ['ma', 'rsi', 'macd'] as const)
@@ -155,8 +177,8 @@ export async function candleData(
       30,
     ),
   )
-  indices.add(bars.findIndex((b) => b.high === data.stats?.high))
-  indices.add(bars.findIndex((b) => b.low === data.stats?.low))
+  indices.add(bars.findIndex((b) => b.high === displayStats?.high))
+  indices.add(bars.findIndex((b) => b.low === displayStats?.low))
   const rows = [...indices]
     .sort((a, b) => a - b)
     .map((i) => {
@@ -165,6 +187,7 @@ export async function candleData(
     })
   return {
     ...data,
+    ...(synthetic && { displayStats }),
     indicators,
     compare: chart.compare.codes,
     drawings: chart.drawings
