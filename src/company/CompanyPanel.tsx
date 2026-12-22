@@ -4,7 +4,7 @@ import { Metrics } from './Metrics.tsx'
 import { CompanyData } from './CompanyData.tsx'
 import { useStock } from '../market/useData.ts'
 import { sampleDetails, type Listing } from '../market/catalog.ts'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { getBars, hasToss } from '../market/data.ts'
 import { annualResults, flows, flowTotal, fundamentals, reports } from '../market/company.ts'
 import { change, day, eok, number, signed, tone, volume, won } from '../market/format.ts'
@@ -269,6 +269,10 @@ export function CompanyPanel({ state, update, open }: ViewProps<CompanyState>) {
   const section = available.includes(state.section) ? state.section : '개요'
   const Content = section === '호가' || section === '지표 추이' ? Overview : views[section]
   const data = useStock(stock.code)
+  const scroll = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    scroll.current?.scrollTo(0, 0)
+  }, [section])
   const openChart = (item: Listing) => open(createPanel('chart', item))
   return (
     <div className="company-panel">
@@ -282,7 +286,7 @@ export function CompanyPanel({ state, update, open }: ViewProps<CompanyState>) {
           차트 열기
         </Button>
       </StockToolbar>
-      <div className="company-scroll" key={stock.code + section}>
+      <div className="company-scroll" ref={scroll} key={stock.code}>
         {stock.archived && stock.quote && (
           <p className="empty-message">저장된 마지막 시세 · {day(stock.quote.time)} 기준</p>
         )}
@@ -300,6 +304,7 @@ export function CompanyPanel({ state, update, open }: ViewProps<CompanyState>) {
             <Indicators stock={stock} data={data} />
           ) : stock.quote ? (
             <CompanyData
+              key={section}
               section={section}
               stock={stock}
               quote={stock.quote}
