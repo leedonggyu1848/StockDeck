@@ -103,6 +103,36 @@ function favoriteIds(data: unknown): StudyId[] {
     .map((def) => def.key)
 }
 
+function StudyTemplates({ studies, change }: Props) {
+  const [warning, setWarning] = useState('')
+  const context = { live, hasToss }
+  function apply(list: readonly Study[]) {
+    const unavailable = list
+      .map((item) => definition(item.key))
+      .find((def) => !isStudyAvailable(def, context))
+    if (unavailable) {
+      setWarning(
+        '현재 연결에서 ' + unavailable.name + ' 지표를 사용할 수 없어 템플릿을 적용하지 않았어요.',
+      )
+      return
+    }
+    change(list)
+  }
+  return (
+    <>
+      {warning && <p role="alert">{warning}</p>}
+      <Presets<readonly Study[]>
+        label="지표 템플릿"
+        storageKey="orbit.studies.templates"
+        current={studies}
+        decode={readStudies}
+        defaults={studyTemplates(context)}
+        apply={apply}
+      />
+    </>
+  )
+}
+
 function StudyPicker({ studies, change, selectVwap }: PickerProps) {
   const [edit, setEdit] = useState<Study | null>(null)
   const [tab, setTab] = useState('지표 찾기')
@@ -253,13 +283,9 @@ function StudyPicker({ studies, change, selectVwap }: PickerProps) {
         </div>
       ) : (
         <div className="study-main">
-          <Presets<readonly Study[]>
-            label="지표 템플릿"
-            storageKey="orbit.studies.templates"
-            current={studies}
-            decode={readStudies}
-            defaults={studyTemplates({ live, hasToss })}
-            apply={(list) => {
+          <StudyTemplates
+            studies={studies}
+            change={(list) => {
               change(list)
               setTab('사용 중')
             }}

@@ -294,8 +294,26 @@ test('React에서 Rust 시세·공시·재무·비교·백테스트·패턴·채
   await button('사용 방법').click()
   await page.getByText(/토스증권 인증 정보를 설정하세요/).waitFor()
   await page.keyboard.press('Escape')
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'stockdeck.krx.studies.templates',
+      JSON.stringify([
+        { name: '저장한 수급', data: [{ key: 'foreigner', periods: [], color: '#123456' }] },
+      ]),
+    ),
+  )
   await button('보조지표').click()
   await button('템플릿').click()
+  await button('저장한 수급').click()
+  await page
+    .getByRole('alert')
+    .filter({ hasText: /외국인 누적 순매수 지표를 사용할 수 없어/ })
+    .waitFor()
+  assert.ok(
+    await page.evaluate(() =>
+      localStorage.getItem('stockdeck.krx.studies.templates')?.includes('foreigner'),
+    ),
+  )
   await button('거래대금과 거래량 균형').waitFor()
   assert.equal(await button('국내 수급').count(), 0)
   await page.keyboard.press('Escape')
