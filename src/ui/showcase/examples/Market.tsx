@@ -24,6 +24,7 @@ import {
   Trend,
   useSize,
 } from '@/ui'
+import '@/ui/showcase/examples/market.css'
 
 const options = ['일', '주', '월'] as const
 const chartTypes = ['캔들', '선', '영역'] as const
@@ -117,45 +118,47 @@ export default function MarketPreview() {
   const [stock, setStock] = useState(samsung)
   return (
     <div className="ds-market">
-      <Chart stock={stock} select={setStock} />
-      <div className="ds-watchlist">
-        <h3 className="row">
-          <Icon name="star" size={15} /> 관심 종목
-        </h3>
-        <Table aria-label="관심 종목">
-          <thead>
-            <tr>
-              <th>종목명</th>
-              <th>30일 추이</th>
-              <th>현재가</th>
-            </tr>
-          </thead>
-          <tbody>
-            {watchlist.map(({ stock: item, values }) => (
-              <tr key={item.code}>
-                <td>
-                  <Button aria-pressed={stock === item} onClick={() => setStock(item)}>
-                    {item.name}
-                  </Button>
-                </td>
-                <td>
-                  <div className="ds-spark">
-                    <Trend
-                      label={item.name + ' 최근 30거래일'}
-                      lines={[
-                        { values, color: values[0]! > item.price ? 'var(--blue)' : 'var(--red)' },
-                      ]}
-                    />
-                  </div>
-                </td>
-                <td>
-                  <b>{number(item.price)}</b>
-                  <PriceChange rate={change(item)} />
-                </td>
+      <div className="ds-market-layout">
+        <Chart stock={stock} select={setStock} />
+        <div className="ds-watchlist">
+          <h3 className="row">
+            <Icon name="star" size={15} /> 관심 종목
+          </h3>
+          <Table aria-label="관심 종목">
+            <thead>
+              <tr>
+                <th>종목명</th>
+                <th>30일 추이</th>
+                <th>현재가</th>
               </tr>
-            ))}
-          </tbody>
-        </Table>
+            </thead>
+            <tbody>
+              {watchlist.map(({ stock: item, values }) => (
+                <tr key={item.code}>
+                  <td>
+                    <Button aria-pressed={stock === item} onClick={() => setStock(item)}>
+                      {item.name}
+                    </Button>
+                  </td>
+                  <td>
+                    <div className="ds-spark">
+                      <Trend
+                        label={item.name + ' 최근 30거래일'}
+                        lines={[
+                          { values, color: values[0]! > item.price ? 'var(--blue)' : 'var(--red)' },
+                        ]}
+                      />
+                    </div>
+                  </td>
+                  <td>
+                    <b>{number(item.price)}</b>
+                    <PriceChange rate={change(item)} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        </div>
       </div>
     </div>
   )

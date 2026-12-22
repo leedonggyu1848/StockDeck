@@ -1,0 +1,22 @@
+.ds-fields {
+  container-type: inline-size;
+}
+.ds-fields > .stack {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: var(--space-16) var(--space-30);
+}
+.ds-fields textarea {
+  grid-column: 1 / -1;
+}
+.ds-fields label.row {
+  justify-self: start;
+}
+.ds-fields input:disabled,
+.ds-fields textarea:disabled {
+  opacity: 0.5;
+}
+@container (max-width: 550px) {
+  .ds-fields > .stack {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

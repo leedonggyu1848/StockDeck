@@ -78,7 +78,7 @@ export function ListName({ save }: { save: (name: string) => void }) {
 
 1. 여러 화면이 공유할 기본 요소는 [components](../src/ui/components)에, 종목이나 차트와 결합한 UI는 [patterns](../src/ui/patterns)에 둔다. 특정 기능에서만 필요한 배치는 해당 기능의 CSS에 둔다.
 2. CSS에 토큰을 사용하고 공통 스타일 파일은 [base.css](../src/ui/base.css)에 등록한다. 컴포넌트는 [index.ts](../src/ui/index.ts)에서 내보낸다. UI 내부의 모듈끼리는 상대 경로를 사용해 순환 참조를 피한다.
-3. [examples](../src/ui/showcase/examples)에 기본 내보내기(`export default`)로 동작하는 예제를 만들고 [Catalog.tsx](../src/ui/showcase/Catalog.tsx)의 `examples`에 항목을 추가한다. `id`는 고유한 링크, `file`은 확장자를 뺀 파일명이다. 미리보기와 **코드 복사**가 같은 파일을 읽는다.
+3. [examples](../src/ui/showcase/examples)에 기본 내보내기(`export default`)로 동작하는 예제를 만들고 [Catalog.tsx](../src/ui/showcase/Catalog.tsx)의 `examples`에 항목을 추가한다. `id`는 고유한 링크, `file`은 확장자를 뺀 파일명이다. 예제에만 필요한 스타일은 같은 폴더에 `{id}.css`로 저장하고 예제에서 불러온다. **코드 보기**에서 TSX와 CSS 원본을 각각 복사할 수 있다.
 4. 두 테마에서 키보드 조작, 비활성 상태, 긴 이름과 좁은 창을 확인하고 동작을 [브라우저 테스트](../tests/design.browser.mjs)에 추가한다.
 
 `npm run check`는 타입, 린트, 형식과 단위 테스트를 확인한다. CSS 검사에서 미정의 변수나 직접 지정한 색상·간격이 발견되면 기존 토큰을 찾거나 용도에 맞게 새 토큰을 추가한다. `node --test tests/design.browser.mjs`는 Chrome과 임시 Vite 서버로 디자인 시스템만 검증한다. 전체 작업공간은 [검증 환경](../README.md#검증)을 준비하고 `npm run test:ui`로 확인한다.

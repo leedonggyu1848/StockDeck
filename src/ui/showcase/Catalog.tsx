@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ComponentType } from 'react'
-import { Button, Icon, iconNames, Input, Stack, type IconName } from '@/ui'
+import { Button, Icon, iconNames, Input, Segmented, Stack, type IconName } from '@/ui'
 
 type Example = { id: string; title: string; icon: IconName; file: string }
 
@@ -16,7 +16,7 @@ const views = import.meta.glob<ComponentType>('./examples/*.tsx', {
   eager: true,
   import: 'default',
 })
-const sources = import.meta.glob<string>('./examples/*.tsx', {
+const sources = import.meta.glob<string>('./examples/*.{tsx,css}', {
   eager: true,
   query: '?raw',
   import: 'default',
@@ -41,12 +41,37 @@ function useCopy() {
   return { message, copy }
 }
 
-export function ExampleCard({ example: { id, title, file } }: { example: Example }) {
-  const [open, setOpen] = useState(false)
+function ExampleSource({ id, title, file }: Example) {
+  const entries = [file + '.tsx', id + '.css'].filter((name) =>
+    Object.hasOwn(sources, './examples/' + name),
+  )
+  const [entry, setEntry] = useState(file + '.tsx')
+  const code = sources['./examples/' + entry]!
   const { message, copy } = useCopy()
-  const path = './examples/' + file + '.tsx'
-  const View = views[path]!
-  const code = sources[path]!
+  return (
+    <div className="ds-code">
+      <div className="row">
+        {entries.length > 1 ? (
+          <Segmented label={title + ' 파일'} options={entries} value={entry} onChange={setEntry} />
+        ) : (
+          <code>{entry}</code>
+        )}
+        <span className="push" role="status">
+          {message}
+        </span>
+        <Button size="sm" icon="duplicate" onClick={() => void copy(code)}>
+          코드 복사
+        </Button>
+      </div>
+      <pre key={entry}>{code}</pre>
+    </div>
+  )
+}
+
+export function ExampleCard({ example }: { example: Example }) {
+  const { id, title, file } = example
+  const [open, setOpen] = useState(false)
+  const View = views['./examples/' + file + '.tsx']!
   const market = id === 'market'
   return (
     <section className="ds-section" id={id} aria-labelledby={id + '-title'}>
@@ -72,17 +97,8 @@ export function ExampleCard({ example: { id, title, file } }: { example: Example
       <div className={market ? 'ds-preview' : 'ds-card'}>
         <View />
       </div>
-      <div hidden={!open} id={id + '-code'} className="ds-code">
-        <div className="row">
-          <code>{file}.tsx</code>
-          <span className="push" role="status">
-            {message}
-          </span>
-          <Button size="sm" icon="duplicate" onClick={() => void copy(code)}>
-            코드 복사
-          </Button>
-        </div>
-        <pre>{code}</pre>
+      <div hidden={!open} id={id + '-code'}>
+        {open && <ExampleSource {...example} />}
       </div>
     </section>
   )
