@@ -10,6 +10,8 @@ import { annualResults, flows, flowTotal, fundamentals, reports } from '../marke
 import { change, day, eok, number, signed, tone, volume, won } from '../market/format.ts'
 import { Button, Table, Tabs, Mark, PriceChange, StockToolbar, Trend } from '@/ui'
 import type { ViewProps } from '../workspace/commands.tsx'
+import { chartState } from '../chart/model.ts'
+import { atDate } from '../chart/geometry.ts'
 import { createPanel } from '../workspace/state.ts'
 import { sections, type CompanyState } from './model.ts'
 import './company.css'
@@ -273,7 +275,16 @@ export function CompanyPanel({ state, update, open }: ViewProps<CompanyState>) {
   useLayoutEffect(() => {
     scroll.current?.scrollTo(0, 0)
   }, [section])
-  const openChart = (item: Listing) => open(createPanel('chart', item))
+  function openChart(item: Listing, filingTime?: number) {
+    if (filingTime === undefined) return open(createPanel('chart', item))
+    const chart = chartState(item)
+    open({
+      ...chart,
+      ...atDate(getBars(item), 60, filingTime),
+      display: { ...chart.display, adjusted: false, unified: false },
+      target: { kind: '공시 접수', time: filingTime },
+    })
+  }
   return (
     <div className="company-panel">
       <StockToolbar

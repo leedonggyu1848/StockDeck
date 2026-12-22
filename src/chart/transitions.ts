@@ -14,7 +14,9 @@ function resetSeriesView(display: Display) {
 // 사용자가 지정한 여백, 도형, 지표를 유지하고 시세 기준은 명시한 경우에만 바꾼다.
 export function changeSeries(state: ChartState, { basis, ...change }: SeriesChange): ChartState {
   const display = basis ? { ...state.display, ...toPricingParams(basis) } : state.display
-  return { ...state, ...change, ...resetSeriesView(display) }
+  const next = { ...state, ...change, ...resetSeriesView(display) }
+  delete next.target
+  return next
 }
 
 export function displayChange(state: ChartState, display: Display) {

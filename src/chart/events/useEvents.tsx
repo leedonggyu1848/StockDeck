@@ -1,5 +1,4 @@
-import { useResourceVersion, type StockData } from '../../market/useData.ts'
-import { filingArchives } from '../../market/data.ts'
+import { useFilingArchives, type StockData } from '../../market/useData.ts'
 import { useMemo, useState } from 'react'
 import type { Bar } from '../../market/series.ts'
 import type { ChartState } from '../model.ts'
@@ -30,25 +29,9 @@ export function useEvents(
   const first = bars[0]?.time
   const last = bars.at(-1)
   const through = last?.endTime ?? last?.time
-  const years = useMemo(
-    () =>
-      stock.quote && first != null && through != null
-        ? filingArchives(stock.code, first, through)
-        : [],
-    [stock, first, through],
-  )
-  const sources = useMemo(() => years.map(({ source }) => source), [years])
-  const version = useResourceVersion(sources)
+  const { years, archived } = useFilingArchives(stock, first, through)
   const items = useMemo(
-    () =>
-      eventsFor(
-        stock,
-        bars,
-        interval,
-        { adjusted, unified },
-        events,
-        sources.flatMap((s) => s.read().data?.data ?? []),
-      ),
+    () => eventsFor(stock, bars, interval, { adjusted, unified }, events, archived),
     // eventsFor가 공시·실적 캐시를 직접 읽는다. 과거 공시는 리소스 버전으로 변경을 감지한다.
     // oxlint-disable-next-line react/exhaustive-deps
     [
@@ -62,8 +45,7 @@ export function useEvents(
       reports,
       archive,
       interim,
-      sources,
-      version,
+      archived,
     ],
   )
   const visible = useMemo(

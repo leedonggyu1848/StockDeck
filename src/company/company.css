@@ -339,12 +339,20 @@
 .company-content a:hover {
   text-decoration: underline;
 }
+.filing-row {
+  padding: var(--space-10) 0;
+  border-bottom: 1px solid var(--line);
+}
+.filing-row .push {
+  flex: none;
+  white-space: nowrap;
+}
 .filing {
   display: grid;
   gap: var(--space-4);
-  padding: var(--space-10) 0;
+  min-width: 0;
   line-height: 1.5;
-  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
 }
 .filing span {
   color: var(--text);

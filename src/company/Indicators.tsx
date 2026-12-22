@@ -5,6 +5,7 @@ import { day } from '../market/format.ts'
 import type { StockData } from '../market/useData.ts'
 import { receiptUrl } from '../market/api.ts'
 import { useChartDate } from '../market/chartDate.ts'
+import { ArchivePicker } from '../market/ArchivePicker.tsx'
 import { Notice } from '../market/Notice.tsx'
 import { styles } from '../chart/events/events.ts'
 import { groups, presets, metrics, totals, type Key, type Basis } from './indicators.ts'
@@ -28,13 +29,8 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
   const compareMode = view === '비교'
   const { keys, all, initial, edit, move, selection, setSelection } =
     useIndicatorPreferences(compareMode)
-  const { rows, events, showFlows, flow, showRank, ranks } = useIndicatorData(
-    stock,
-    data,
-    basis,
-    years,
-    keys,
-  )
+  const values = useIndicatorData(stock, data, basis, years, keys)
+  const { rows, events } = values
   const normalized = useMemo(
     () => (compareMode ? comparisonRows(rows, keys, scale) : null),
     [compareMode, rows, keys, scale],
@@ -162,22 +158,7 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
           <Button onClick={() => edit(initial)}>기본값 복원</Button>
         </div>
       )}
-      {stock.quote && (
-        <>
-          <Notice state={data.candles} source="KRX" />
-          <Notice state={data.financials} />
-          {showRank && <Notice state={ranks} source="KRX 시총 순위" />}
-          {basis !== '연간' && <Notice state={data.quarters} />}
-          {showFlows && (
-            <>
-              <Notice state={flow} source="수급" />
-              {flow.data?.warnings.map((w) => (
-                <p key={w}>{w}</p>
-              ))}
-            </>
-          )}
-        </>
-      )}
+      {stock.quote && <IndicatorNotices data={data} basis={basis} values={values} />}
       {first && end ? (
         <>
           <div className="ind-date">
@@ -309,5 +290,53 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
         !data.candles.loading && <p>조회 가능한 거래일이 없습니다.</p>
       )}
     </section>
+  )
+}
+
+function IndicatorNotices({
+  data,
+  basis,
+  values,
+}: {
+  data: StockData
+  basis: Basis
+  values: ReturnType<typeof useIndicatorData>
+}) {
+  const { archives, full, showFlows, flow, showRank, ranks } = values
+  const pendingYears = archives.filter(({ source }) => !source.read().data).length
+  return (
+    <>
+      <Notice state={data.candles} source="KRX" />
+      <Notice state={data.financials} />
+      <Notice state={data.profile} source="OpenDART 공시" />
+      {full && (
+        <>
+          {!data.filings.data && (
+            <small>최근 1년 공시 일부만 반영됨 · {data.profile.data?.data.filings.length}건</small>
+          )}
+          <Notice state={data.filings} source="OpenDART 최근 1년 전체 공시" />
+        </>
+      )}
+      {archives.length > 0 && (
+        <details className="ind-archives">
+          <summary>
+            {pendingYears
+              ? '과거 공시 · ' + pendingYears + '개 연도 미반영'
+              : '과거 공시 · 모두 반영됨'}
+          </summary>
+          <ArchivePicker archives={archives} />
+        </details>
+      )}
+      {showRank && <Notice state={ranks} source="KRX 시총 순위" />}
+      {basis !== '연간' && <Notice state={data.quarters} />}
+      {showFlows && (
+        <>
+          <Notice state={flow} source="수급" />
+          {flow.data?.warnings.map((w) => (
+            <p key={w}>{w}</p>
+          ))}
+        </>
+      )}
+    </>
   )
 }

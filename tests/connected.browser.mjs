@@ -911,6 +911,10 @@ test('과거 분석 구간의 연도별 공시를 선택해 다시 조회하고 
   await page.getByLabel('공시 조회 기간').selectOption('2025')
   await page.locator('.filing').getByText('주식분할결정 ↗', { exact: true }).waitFor()
   await page.locator('.filing').getByText('구간 밖 공시 ↗', { exact: true }).waitFor()
+  await page.getByRole('tab', { name: '지표 추이', exact: true }).click()
+  await page.locator('.ind-events [title*="주식분할결정"]').waitFor()
+  await page.locator('.ind-archives summary').click()
+  await button('2025년 공시 반영됨').waitFor()
   assert.equal(requests, 2)
 })
 
@@ -1179,4 +1183,53 @@ test('일괄 검사는 기준 종목을 재사용하고 비교 종목들의 통�
   assert.equal(batches[0].warmup, null)
   assert.equal(batches[0].from, daily[120].time)
   assert.equal(batches[0].latest, latest)
+})
+
+test('지표가 첫 화면이어도 잘린 최근 공시를 채우고 휴장일 접수 공시를 다음 거래일로 연다', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  page.setDefaultTimeout(6000)
+  const pending = Promise.withResolvers()
+  t.after(async () => {
+    pending.resolve()
+    await page.close()
+  })
+  await page.clock.setFixedTime(new Date('2025-10-01T09:00:00+09:00'))
+  const rows = Array.from({ length: 101 }, (_, i) => ({
+    receipt: String(20250106000000 + i),
+    time: latest - i * dayMs,
+    title: i === 100 ? '휴일 제출 보고서' : '테스트' + i,
+    filer: '공시부',
+  }))
+  const filing = rows.at(-1)
+  const date = (time) => new Date(time).toISOString().slice(0, 10).replaceAll('-', '.')
+  await page.route('**/api/v1/stocks/005930/candles*', (r) =>
+    r.fulfill({ json: daily.filter((b) => b.time !== filing.time) }),
+  )
+  await page.route('**/api/v1/stocks/005930/company', async (r) => {
+    const json = await (await r.fetch()).json()
+    Object.assign(json.data, { filings: rows.slice(0, 100), filingCount: 101 })
+    await r.fulfill({ json })
+  })
+  let requests = 0
+  await page.route('**/api/v1/stocks/005930/filings', async (r) => {
+    requests++
+    await pending.promise
+    await r.fulfill({ json: { data: rows, warning: null, updated: 1 } })
+  })
+  await page.goto(root)
+  const tab = (name) => page.getByRole('tab', { name, exact: true })
+  await tab('지표 추이').click()
+  await page.getByText(/최근 1년 공시 일부만 반영됨/).waitFor()
+  pending.resolve()
+  await page.locator('.ind-events [title*="휴일 제출 보고서"]').waitFor()
+  await tab('공시').click()
+  await page.getByLabel('공시 검색').fill(filing.title)
+  const actual = date(filing.time + dayMs)
+  await page.getByRole('button', { name: filing.title + ' · ' + actual + ' KRX 일봉 열기' }).click()
+  await page
+    .locator('.target-caption')
+    .getByText('공시 접수 ' + date(filing.time) + ' → ' + actual + ' 거래일')
+    .waitFor()
+  await page.locator('.chart-target').waitFor()
+  assert.equal(requests, 1)
 })

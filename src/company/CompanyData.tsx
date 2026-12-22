@@ -188,7 +188,7 @@ export function CompanyData({
   data,
   openChart,
 }: {
-  openChart: (item: Listing) => void
+  openChart: (item: Listing, filingTime?: number) => void
   stock: Listing
   quote: Quote
   section: CompanyState['section']
@@ -207,7 +207,13 @@ export function CompanyData({
         (section === '기업정보' ? (
           <CompanyProfile profile={profile} />
         ) : (
-          <Disclosures key={stock.code} code={stock.code} profile={profile} />
+          <Disclosures
+            key={stock.code}
+            code={stock.code}
+            profile={profile}
+            bars={getBars(stock)}
+            openChart={(time) => openChart(stock, time)}
+          />
         ))}
     </>
   )

@@ -4,7 +4,8 @@ import { priceSource, resources, sourceLabel } from '../market/data.ts'
 import { isIntraday, usesToss, resolvePriceBasis } from '../market/series.ts'
 import { MinutePeriod } from './MinutePeriod.tsx'
 import { useResource, useStock, type StockData } from '../market/useData.ts'
-import { Button, MenuItem, Dialog, Icon, StockToolbar } from '@/ui'
+import { dateTime } from '../market/format.ts'
+import { Button, MenuItem, Dialog, Icon, IconButton, StockToolbar } from '@/ui'
 import type { Color } from '../workspace/links.ts'
 import { RuleDialog } from './analysis/RuleDialog.tsx'
 import { CompareDialog, useComparisons } from './analysis/CompareDialog.tsx'
@@ -225,6 +226,9 @@ function ChartContent({
     setSheet(null)
   }
   const last = bars[bars.length - view.offset - 1]
+  const target = state.target
+  const targetIndex = target ? indexForTime(bars, target.time, interval) : null
+  const targetBar = targetIndex !== null ? bars[targetIndex] : null
   return (
     // 자식 캔버스와 도형 도구가 보낸 단축키를 한 곳에서 처리한다.
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
@@ -389,10 +393,26 @@ function ChartContent({
           })
         }
       />
+      {target && targetBar && (
+        <div className="row target-caption">
+          <Button size="sm" title="이 날짜를 다시 가운데로 이동" onClick={() => jump(target.time)}>
+            {target.kind} {dateTime(target.time, interval)}
+            {target.time !== targetBar.time &&
+              ' → ' + dateTime(targetBar.time, interval) + ' 거래일'}
+          </Button>
+          <IconButton
+            size={14}
+            label="날짜 강조 해제"
+            icon="close"
+            onClick={() => update({ ...state, target: undefined })}
+          />
+        </div>
+      )}
       <div className="chart-body">
         <DrawingToolbar d={d} />
         <div className="chart-scroll">
           <ChartPlot
+            targetIndex={targetIndex}
             futureBars={pan?.count === view.count ? pan.futureBars : 0}
             crosshair={crosshair}
             comparison={comparison}

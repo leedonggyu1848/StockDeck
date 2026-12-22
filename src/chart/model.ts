@@ -28,8 +28,10 @@ const defaults: DrawingPrefs = { hidden: false, magnet: false }
 function isPrefs(value: unknown): value is DrawingPrefs {
   return isRecord(value) && typeof value.hidden === 'boolean' && typeof value.magnet === 'boolean'
 }
+const targetKinds = ['공시 접수'] as const
 export type ChartState = {
   kind: 'chart'
+  target?: { kind: (typeof targetKinds)[number]; time: number }
   stock: Listing
   interval: Interval
   minutePeriod?: Bounds
@@ -107,11 +109,19 @@ export function restoreChart(value: Record<string, unknown>, stock: Listing): Ch
       ? { ...saved, padding: standard.padding }
       : saved
   if (stock.quote) display = restorePricing(display, hasToss)
+  const { target } = value
   return {
     kind: 'chart',
     stock,
     interval: stock.quote && !hasToss && isIntraday(interval) ? '일' : interval,
     ...(selected ? { minutePeriod: selected } : {}),
+    ...(isRecord(target) &&
+    oneOf(target.kind, targetKinds) &&
+    typeof target.time === 'number' &&
+    target.time >= 0 &&
+    target.time < 8.64e15
+      ? { target: { kind: target.kind, time: target.time } }
+      : {}),
     count,
     offset,
     display,

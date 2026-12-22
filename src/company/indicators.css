@@ -248,3 +248,13 @@
   width: 6px;
   border-radius: var(--radius-round);
 }
+.indicators .ind-archives {
+  font-size: var(--font-xs);
+  color: var(--muted);
+}
+.ind-archives summary {
+  padding-block: var(--space-3);
+}
+.ind-archives[open] {
+  padding-bottom: var(--space-6);
+}

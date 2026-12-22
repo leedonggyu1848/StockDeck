@@ -1,5 +1,7 @@
 import { Select, Input, Button } from '@/ui'
 import { useState } from 'react'
+import { indexForTime } from '../chart/geometry.ts'
+import type { Bar } from '../market/series.ts'
 import { type Profile, receiptUrl } from '../market/api.ts'
 import { hasMoreFilings, resources, today } from '../market/data.ts'
 import { day, number } from '../market/format.ts'
@@ -10,7 +12,17 @@ const current = new Date(today).getUTCFullYear()
 const years = Array.from({ length: current - 1999 + 1 }, (_, i) => current - i)
 const size = 50
 
-export function Disclosures({ code, profile }: { code: string; profile: Profile }) {
+export function Disclosures({
+  code,
+  profile,
+  bars,
+  openChart,
+}: {
+  code: string
+  profile: Profile
+  bars: readonly Bar[]
+  openChart: (time: number) => void
+}) {
   const [query, setQuery] = useState('')
   const [year, setYear] = useState(0)
   const [limit, setLimit] = useState(size)
@@ -65,20 +77,39 @@ export function Disclosures({ code, profile }: { code: string; profile: Profile 
       {!loading && !filtered.length && (
         <p>{term ? '일치하는 공시가 없어요.' : '이 기간에 접수된 공시가 없어요.'}</p>
       )}
-      {filtered.slice(0, limit).map((f) => (
-        <a
-          key={f.receipt}
-          className="filing"
-          href={receiptUrl(f.receipt)}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <small>
-            {day(f.time)} · {f.filer}
-          </small>
-          <span>{f.title} ↗</span>
-        </a>
-      ))}
+      {filtered.slice(0, limit).map((f) => {
+        const index = indexForTime(bars, f.time, '일')
+        const target = index == null ? null : bars[index]
+        return (
+          <div className="filing-row row" key={f.receipt}>
+            <a
+              className="filing"
+              href={receiptUrl(f.receipt)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <small>
+                {day(f.time)} · {f.filer}
+              </small>
+              <span>{f.title} ↗</span>
+            </a>
+            {target ? (
+              <Button
+                className="push"
+                icon="chart"
+                size="sm"
+                aria-label={f.title + ' · ' + day(target.time) + ' KRX 일봉 열기'}
+                title={day(f.time) + ' 접수 · ' + day(target.time) + ' KRX 일봉 열기'}
+                onClick={() => openChart(f.time)}
+              >
+                {f.time === target.time ? '차트' : day(target.time) + ' 차트'}
+              </Button>
+            ) : (
+              <small className="push">{bars.length ? '시세 기간 밖' : '시세 없음'}</small>
+            )}
+          </div>
+        )
+      })}
       {filtered.length > limit && (
         <Button className="more-filings" onClick={() => setLimit((n) => n + size)}>
           공시 더 보기 · {number(filtered.length - limit)}건 남음

@@ -1,8 +1,8 @@
 import { useEffect, useMemo } from 'react'
 import type { Listing } from '../market/catalog.ts'
 import { dayMs, type Bar } from '../market/series.ts'
-import { getBars, hasToss, resources } from '../market/data.ts'
-import { useResource, type StockData } from '../market/useData.ts'
+import { getBars, hasMoreFilings, hasToss, recentFilingStart, resources } from '../market/data.ts'
+import { useFilingArchives, useResource, type StockData } from '../market/useData.ts'
 import { eventsFor } from '../chart/events/events.ts'
 import { defaultEvents } from '../chart/events/model.ts'
 import { history, indicatorFlowKinds, sampleHistory, type Basis, type Key } from './indicators.ts'
@@ -58,17 +58,24 @@ export function useIndicatorData(
       })
     return sampleHistory(stock, bars, basis, start)
   }, [bars, stock, annual, quarters, basis, start, records, showRank, ranks.data])
+  const { years: archives, archived } = useFilingArchives(stock, rows[0]?.time, rows.at(-1)?.time)
+  const full =
+    !!stock.quote && latest >= recentFilingStart && hasMoreFilings(data.profile.data?.data)
+  const loadRecent = full ? data.filings.load : undefined
+  useEffect(() => {
+    loadRecent?.()
+  }, [loadRecent])
   const events = useMemo(
     () =>
       !rows.length
         ? []
-        : eventsFor(stock, daily.slice(-rows.length), '일', false, defaultEvents).filter(
+        : eventsFor(stock, daily.slice(-rows.length), '일', false, defaultEvents, archived).filter(
             (e) => e.kind !== '뉴스' && e.time >= rows[0]!.time && e.time <= rows.at(-1)!.time,
           ),
     // eventsFor가 읽는 기업 개요와 공시 캐시도 변경을 구독한다.
     // oxlint-disable-next-line react/exhaustive-deps
-    [rows, stock, daily, data.profile.data, data.filings.data],
+    [rows, stock, daily, data.profile.data, data.filings.data, archived],
   )
 
-  return { rows, events, showFlows, flow, showRank, ranks }
+  return { rows, events, archives, full, showFlows, flow, showRank, ranks }
 }

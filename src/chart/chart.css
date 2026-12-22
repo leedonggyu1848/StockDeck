@@ -366,3 +366,14 @@
 .price-preview .chart-legend span {
   color: var(--muted);
 }
+.target-caption {
+  justify-content: center;
+  background: var(--tint);
+  color: var(--accent);
+  font-size: var(--font-xs);
+}
+.chart-target {
+  position: absolute;
+  border-left: 1px dashed var(--accent);
+  pointer-events: none;
+}

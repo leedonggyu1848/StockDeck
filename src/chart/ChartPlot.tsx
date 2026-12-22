@@ -41,6 +41,7 @@ type Props = {
   actions: StudyActions
   focus: string
   state: ChartState
+  targetIndex: number | null
   bars: readonly Bar[]
   raw: readonly Bar[]
   theme: Theme
@@ -61,6 +62,7 @@ export function ChartPlot({
   actions,
   focus,
   state,
+  targetIndex,
   bars,
   raw,
   theme,
@@ -226,6 +228,17 @@ export function ChartPlot({
             </>
           )}
         </div>
+      )}
+      {targetIndex !== null && targetIndex >= g.start && targetIndex < g.start + g.count && (
+        <span
+          className="chart-target"
+          aria-hidden="true"
+          style={{
+            left: g.x(targetIndex),
+            top: g.priceTop,
+            height: Math.max(0, g.priceBottom - g.priceTop),
+          }}
+        />
       )}
       {eventGroups(g, g.events).map(({ x, items, kind }) => {
         const many = items.length > 1

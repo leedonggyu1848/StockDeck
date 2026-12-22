@@ -1,7 +1,14 @@
 import { useEffect, useSyncExternalStore, useMemo, useCallback } from 'react'
 import { isSector, sectorLine } from './sectors.ts'
-import { findListing } from './catalog.ts'
-import { benchmarks, hasToss, priceSource, type Resource, resources } from './data.ts'
+import { findListing, type Listing } from './catalog.ts'
+import {
+  benchmarks,
+  filingArchives,
+  hasToss,
+  priceSource,
+  type Resource,
+  resources,
+} from './data.ts'
 import type { Bounds } from './api.ts'
 import type { Interval, Pricing } from './series.ts'
 import { live } from './mode.ts'
@@ -29,6 +36,25 @@ export function useStock(
   return { candles, profile, financials, quarters, filings }
 }
 export type StockData = ReturnType<typeof useStock>
+
+export function useFilingArchives(stock: Listing, first?: number, through?: number) {
+  const years = useMemo(
+    () =>
+      stock.quote && first != null && through != null
+        ? filingArchives(stock.code, first, through)
+        : [],
+    [stock, first, through],
+  )
+  const sources = useMemo(() => years.map(({ source }) => source), [years])
+  const version = useResourceVersion(sources)
+  const archived = useMemo(
+    () => sources.flatMap((source) => source.read().data?.data ?? []),
+    // 접수번호 목록은 같은 출처의 응답 버전이 바뀔 때 다시 읽는다.
+    // oxlint-disable-next-line react/exhaustive-deps
+    [sources, version],
+  )
+  return { years, archived }
+}
 
 export function usePrices(
   codes: readonly string[],
