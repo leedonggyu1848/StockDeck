@@ -7,7 +7,14 @@ import { dayMs, isIntraday, intervals, type Interval } from '../market/series.ts
 import { oneOf, isRecord } from '../validation.ts'
 
 import { isEvents, defaultEvents, type Events } from './events/model.ts'
-import { isDisplay, maxPanPadding, paddingStep, standard, type Display } from './options.ts'
+import {
+  restorePricing,
+  isDisplay,
+  maxPanPadding,
+  paddingStep,
+  standard,
+  type Display,
+} from './options.ts'
 import { definitions } from './studies/registry.ts'
 import { defaultStudy, readStudies, type Study } from './studies/config.ts'
 export { definitions, type Definition } from './studies/registry.ts'
@@ -98,13 +105,7 @@ export function restoreChart(value: Record<string, unknown>, stock: Listing): Ch
     saved.padding > maxPanPadding && Math.abs(steps - Math.round(steps)) > 1e-8
       ? { ...saved, padding: standard.padding }
       : saved
-  if (stock.quote) {
-    // 이전 기본값에는 unified가 없고, 원주가를 직접 고른 차트에는 true/false가 저장된다.
-    if (hasToss && !display.adjusted && display.unified === undefined)
-      display = { ...display, adjusted: true }
-    if (!hasToss && (display.adjusted || display.unified))
-      display = { ...display, adjusted: false, unified: undefined }
-  }
+  if (stock.quote) display = restorePricing(display, hasToss)
   return {
     kind: 'chart',
     stock,

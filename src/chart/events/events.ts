@@ -6,8 +6,7 @@ import type { Listing } from '../../market/catalog.ts'
 import { clock, day, eok, won } from '../../market/format.ts'
 import {
   isIntraday,
-  usesToss,
-  pricing,
+  resolvePriceBasis,
   type Pricing,
   type Bar,
   type Interval,
@@ -176,8 +175,7 @@ export function eventsFor(
   if (
     trades?.code === stock.code &&
     trades.interval === interval &&
-    trades.adjusted === pricing(choice).adjusted &&
-    usesToss(interval, trades) === usesToss(interval, choice)
+    resolvePriceBasis(interval, trades) === resolvePriceBasis(interval, choice)
   )
     for (const f of trades.fills) {
       const side = f.side === 'buy' ? '매수' : '매도'

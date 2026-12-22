@@ -1,7 +1,9 @@
+import { resolvePriceBasis, toPricingParams, intervals, isIntraday } from '../src/market/series.ts'
+import { priceOptionsFor } from '../src/chart/options.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chartState } from '../src/chart/model.ts'
-import { changeSeries } from '../src/chart/transitions.ts'
+import { changeSeries, displayChange } from '../src/chart/transitions.ts'
 import { samsung, findListing } from '../src/market/catalog.ts'
 
 test('종목과 조회 구간을 변경하면 가격축과 위치만 초기화하고 사용자 설정을 유지한다', () => {
@@ -33,4 +35,35 @@ test('종목과 조회 구간을 변경하면 가격축과 위치만 초기화�
     assert.equal(state.offset, 23)
     assert.equal(state.display.yZoom, 2)
   }
+})
+
+test('시세 기준은 주기에 맞게 변환하고 명시적 KRX 선택을 보존한다', () => {
+  for (const interval of intervals) {
+    const options = priceOptionsFor(interval).map((option) => option.basis)
+    assert.deepEqual(
+      options,
+      isIntraday(interval)
+        ? ['toss-adjusted', 'toss-raw']
+        : ['toss-adjusted', 'krx-raw', 'toss-raw'],
+    )
+    for (const basis of options) {
+      const saved = JSON.parse(JSON.stringify(toPricingParams(basis)))
+      assert.equal(resolvePriceBasis(interval, saved), basis)
+    }
+  }
+  const krx = toPricingParams('krx-raw')
+  assert.equal(krx.unified, false)
+  assert.equal(resolvePriceBasis('5분', krx), 'toss-raw')
+  assert.equal(resolvePriceBasis('주', krx), 'krx-raw')
+})
+test('실제 시세 기준 변경 시에만 위치와 가격축을 초기화한다', () => {
+  const chart = chartState(samsung)
+  chart.display = { ...chart.display, adjusted: true, unified: false, yZoom: 2 }
+  const same = { ...chart.display, ...toPricingParams('toss-adjusted'), grid: false }
+  assert.deepEqual(displayChange(chart, same), { display: same })
+  const raw = { ...same, ...toPricingParams('krx-raw') }
+  assert.deepEqual(displayChange(chart, raw), {
+    offset: 0,
+    display: { ...raw, yZoom: 1, yShift: 0 },
+  })
 })

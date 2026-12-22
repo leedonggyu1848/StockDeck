@@ -1,7 +1,7 @@
-import { changeSeries } from './transitions.ts'
+import { changeSeries, displayChange } from './transitions.ts'
 import { definition } from './studies/registry.ts'
 import { priceSource, resources, sourceLabel } from '../market/data.ts'
-import { isIntraday, usesToss } from '../market/series.ts'
+import { isIntraday, usesToss, resolvePriceBasis, toPricingParams } from '../market/series.ts'
 import { MinutePeriod } from './MinutePeriod.tsx'
 import { useResource, useStock, type StockData } from '../market/useData.ts'
 import { StockSearch } from '../ui/StockSearch.tsx'
@@ -105,7 +105,7 @@ export function ChartPanel(props: Props) {
                     ...props.state,
                     interval: '일',
                     offset: 0,
-                    display: { ...display, adjusted: false, unified: false, ...autoPrice },
+                    display: { ...display, ...toPricingParams('krx-raw'), ...autoPrice },
                   })
                 }
               >
@@ -133,8 +133,7 @@ export function ChartPanel(props: Props) {
           key={[
             stock.code,
             interval,
-            display.adjusted,
-            usesToss(interval, display),
+            resolvePriceBasis(interval, display),
             minutePeriod?.oldest,
             minutePeriod?.latest,
           ].join('.')}
@@ -275,10 +274,7 @@ function ChartContent({
       {sheet === 'display' && (
         <ChartSettings
           chart={state}
-          save={(display) => {
-            const changed = sourceLabel(interval, display) !== sourceLabel(interval, state.display)
-            changeView(changed ? { display: { ...display, ...autoPrice }, offset: 0 } : { display })
-          }}
+          save={(display) => changeView(displayChange(state, display))}
           close={closeSheet}
         />
       )}

@@ -1,4 +1,4 @@
-import type { Pricing } from '../market/series.ts'
+import { isIntraday, type PriceBasis, type Interval, type Pricing } from '../market/series.ts'
 import { isRecord, oneOf } from '../validation.ts'
 import { between, isColor } from './studies/config.ts'
 
@@ -50,4 +50,22 @@ export function isDisplay(v: unknown): v is Display {
     between(v.yZoom, 0.2, 8) &&
     between(v.yShift, -3, 3)
   )
+}
+
+const priceOptions = [
+  { basis: 'toss-adjusted', label: '토스 수정주가 (기본)' },
+  { basis: 'krx-raw', label: 'KRX 원주가' },
+  { basis: 'toss-raw', label: '토스 통합 원주가' },
+] as const satisfies readonly { basis: PriceBasis; label: string }[]
+
+export function priceOptionsFor(interval: Interval) {
+  return priceOptions.filter(({ basis }) => basis !== 'krx-raw' || !isIntraday(interval))
+}
+
+export function restorePricing(saved: Display, hasToss: boolean): Display {
+  // 이전 기본값에는 unified가 없고, 직접 고른 원주가에는 true/false가 있다.
+  if (hasToss && !saved.adjusted && saved.unified === undefined) return { ...saved, adjusted: true }
+  if (!hasToss && (saved.adjusted || saved.unified))
+    return { ...saved, adjusted: false, unified: undefined }
+  return saved
 }

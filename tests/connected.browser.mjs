@@ -655,7 +655,7 @@ test('토스증권 체결·호가를 창끼리 공유하고 수급 단위 및 �
   assert.equal(await page.getByRole('checkbox', { name: /수정주가/ }).count(), 0)
   await page.keyboard.press('Escape')
   await button('차트 설정').click()
-  assert.equal(await page.getByLabel('시세 기준').inputValue(), 'adjusted')
+  assert.equal(await page.getByLabel('시세 기준').inputValue(), 'toss-adjusted')
   assert.equal(await page.getByRole('checkbox', { name: /수정주가/ }).count(), 0)
   await page.keyboard.press('Escape')
   await page.locator('.live-price i[data-active="true"]').first().waitFor()

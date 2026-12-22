@@ -1,16 +1,22 @@
-import { changeSeries } from './transitions.ts'
+import { changeSeries, displayChange } from './transitions.ts'
 import { LivePrice } from '../market/LivePrice.tsx'
 import { MinutePeriod } from './MinutePeriod.tsx'
 import { hasToss } from '../market/data.ts'
 import { live } from '../market/mode.ts'
 import { useId, useRef, type ReactNode } from 'react'
 import { day, number, won } from '../market/format.ts'
-import { intervals as allIntervals, isIntraday, usesToss, type Bar } from '../market/series.ts'
+import {
+  intervals as allIntervals,
+  isIntraday,
+  resolvePriceBasis,
+  toPricingParams,
+  type Bar,
+} from '../market/series.ts'
 import { Icon, IconButton } from '../ui/Icon.tsx'
 import { StockSearch } from '../ui/StockSearch.tsx'
 import { Floating, Popover } from '../ui/Popover.tsx'
 import type { ChartState, Point, Study } from './model.ts'
-import { autoPrice, chartTypes, scales } from './options.ts'
+import { priceOptionsFor, autoPrice, chartTypes, scales } from './options.ts'
 import { Studies } from './Studies.tsx'
 import { viewport, zoom, type Location } from './geometry.ts'
 import { resetView, type ViewChange } from './navigation.ts'
@@ -58,27 +64,26 @@ function ChartTypes({
       {live && hasToss && (
         <>
           <div className="menu-label">원주가 보기 · 해제하면 수정주가</div>
-          {(isIntraday(state.interval) ? [true] : [false, true]).map((unified) => {
-            const active =
-              !state.display.adjusted && usesToss(state.interval, state.display) === unified
-            return (
-              <button
-                key={String(unified)}
-                className="menu-item"
-                aria-pressed={active}
-                onClick={() => {
-                  const price = active
-                    ? { adjusted: true, unified: undefined }
-                    : { adjusted: false, unified }
-                  changeView({ offset: 0, display: { ...price, ...autoPrice } })
-                  close()
-                }}
-              >
-                {unified ? '토스 통합 원주가' : 'KRX 원주가'}
-                {active && <Icon name="check" size={13} />}
-              </button>
-            )
-          })}
+          {priceOptionsFor(state.interval)
+            .filter(({ basis }) => basis !== 'toss-adjusted')
+            .map(({ basis, label }) => {
+              const active = resolvePriceBasis(state.interval, state.display) === basis
+              return (
+                <button
+                  key={basis}
+                  className="menu-item"
+                  aria-pressed={active}
+                  onClick={() => {
+                    const price = toPricingParams(active ? 'toss-adjusted' : basis)
+                    changeView(displayChange(state, { ...state.display, ...price }))
+                    close()
+                  }}
+                >
+                  {label}
+                  {active && <Icon name="check" size={13} />}
+                </button>
+              )
+            })}
         </>
       )}
       {live && !hasToss && <div className="menu-label">KRX 원주가 · 일봉 기준</div>}
@@ -88,7 +93,9 @@ function ChartTypes({
           role="checkbox"
           aria-checked={state.display.adjusted}
           onClick={() =>
-            changeView({ offset: 0, display: { adjusted: !state.display.adjusted, ...autoPrice } })
+            changeView(
+              displayChange(state, { ...state.display, adjusted: !state.display.adjusted }),
+            )
           }
         >
           <span className="tick">{state.display.adjusted && <Icon name="check" size={13} />}</span>

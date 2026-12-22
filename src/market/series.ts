@@ -20,9 +20,22 @@ export type Pricing = { adjusted: boolean; unified?: boolean }
 export function pricing(input: boolean | Pricing): Pricing {
   return typeof input === 'boolean' ? { adjusted: input } : input
 }
+export type PriceBasis = 'krx-raw' | 'toss-raw' | 'toss-adjusted'
+
+export function resolvePriceBasis(interval: Interval, choice: boolean | Pricing): PriceBasis {
+  const { adjusted, unified } = pricing(choice)
+  if (adjusted) return 'toss-adjusted'
+  return isIntraday(interval) || unified ? 'toss-raw' : 'krx-raw'
+}
+
+// 저장 형식과 서버 요청에는 기존 필드를 유지한다. 명시적 KRX 선택은 false로 저장한다.
+export function toPricingParams(basis: PriceBasis): Pricing {
+  if (basis === 'toss-adjusted') return { adjusted: true, unified: undefined }
+  return { adjusted: false, unified: basis === 'toss-raw' }
+}
+
 export function usesToss(interval: Interval, input: boolean | Pricing) {
-  const { adjusted, unified } = pricing(input)
-  return isIntraday(interval) || adjusted || !!unified
+  return resolvePriceBasis(interval, input) !== 'krx-raw'
 }
 export const dayMs = 86_400_000
 export const minuteMs = 60_000

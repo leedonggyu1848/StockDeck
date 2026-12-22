@@ -2,18 +2,26 @@ import { hasToss } from '../market/data.ts'
 import { live } from '../market/mode.ts'
 import { useState } from 'react'
 import { day } from '../market/format.ts'
-import { isIntraday, usesToss, type Bar } from '../market/series.ts'
+import { resolvePriceBasis, toPricingParams, type Bar } from '../market/series.ts'
 import { Dialog } from '../ui/Dialog.tsx'
 import { Presets } from '../ui/presets.tsx'
 import { findListing } from '../market/catalog.ts'
 import { isRecord } from '../validation.ts'
 import { palette } from './canvas.ts'
 import { defaultDisplay, restoreChart, type ChartState } from './model.ts'
-import { scales, chartTypes, maxPadding, paddingStep, type Display } from './options.ts'
+import {
+  priceOptionsFor,
+  scales,
+  chartTypes,
+  maxPadding,
+  paddingStep,
+  type Display,
+} from './options.ts'
 
 type SettingsProps = { chart: ChartState; save: (display: Display) => void; close: () => void }
 export function ChartSettings({ chart, save, close }: SettingsProps) {
   const [draft, set] = useState(chart.display)
+  const options = priceOptionsFor(chart.interval)
   const p = palette()
   return (
     <Dialog title="차트 설정" close={close}>
@@ -59,18 +67,17 @@ export function ChartSettings({ chart, save, close }: SettingsProps) {
           <label className="field">
             시세 기준
             <select
-              value={draft.adjusted ? 'adjusted' : usesToss(chart.interval, draft) ? 'toss' : 'krx'}
-              onChange={(e) =>
-                set({
-                  ...draft,
-                  adjusted: e.target.value === 'adjusted',
-                  unified: e.target.value === 'toss',
-                })
-              }
+              value={resolvePriceBasis(chart.interval, draft)}
+              onChange={(e) => {
+                const option = options.find(({ basis }) => basis === e.target.value)
+                if (option) set({ ...draft, ...toPricingParams(option.basis) })
+              }}
             >
-              <option value="adjusted">토스 수정주가 (기본)</option>
-              {!isIntraday(chart.interval) && <option value="krx">KRX 원주가</option>}
-              <option value="toss">토스 통합 원주가</option>
+              {options.map(({ basis, label }) => (
+                <option key={basis} value={basis}>
+                  {label}
+                </option>
+              ))}
             </select>
           </label>
         )}

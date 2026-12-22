@@ -1,5 +1,6 @@
+import { resolvePriceBasis } from '../market/series.ts'
 import type { ChartState } from './model.ts'
-import { autoPrice } from './options.ts'
+import { autoPrice, type Display } from './options.ts'
 
 type SeriesChange = Partial<Pick<ChartState, 'stock' | 'interval' | 'minutePeriod' | 'count'>>
 
@@ -12,4 +13,10 @@ export function changeSeries(state: ChartState, change: SeriesChange): ChartStat
     offset: 0,
     display: { ...state.display, ...autoPrice },
   }
+}
+
+export function displayChange(state: ChartState, display: Display) {
+  const current = resolvePriceBasis(state.interval, state.display)
+  if (current === resolvePriceBasis(state.interval, display)) return { display }
+  return { offset: 0, display: { ...display, ...autoPrice } }
 }
