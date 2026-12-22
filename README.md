@@ -2,7 +2,7 @@
 
 코스피·코스닥 시세와 공시를 한 화면에서 보고 매매 조건을 시험하는 개인용 로컬 앱입니다. React로 작업창과 차트를 그리며 Rust 서버가 KRX·OpenDART·토스증권 데이터를 수집하고 PostgreSQL에 저장합니다. 구간 백테스트와 유사 패턴 검색도 로컬에서 실행합니다.
 
-[차트 사용법](docs/chart.md) · [AI 채팅과 설정](docs/ai.md) · [서버와 API](docs/backend.md) · [프론트엔드 설계](docs/frontend.md) · [라이트 모드 예시](docs/screens/light.png)
+[차트 사용법](docs/chart.md) · [AI 채팅과 설정](docs/ai.md) · [서버와 API](docs/backend.md) · [프론트엔드 설계](docs/frontend.md) · [디자인 시스템](docs/design-system.md) · [라이트 모드 예시](docs/screens/light.png)
 
 ## 실행하기
 
@@ -51,6 +51,8 @@ npm run dev
 ```
 
 터미널의 Vite 주소를 엽니다. 기본값은 [127.0.0.1:5173](http://127.0.0.1:5173/)이며 `/api` 요청은 자동 실행한 Rust 개발 서버로 전달됩니다. 프론트엔드 변경은 즉시 반영됩니다. Rust 코드나 환경 변수를 바꾸면 재실행하세요. 앱 창을 열지 않고 릴리스 빌드를 실행하려면 `npm run build && npm run preview`를 사용합니다.
+
+**[디자인 시스템](docs/design-system.md)**만 확인할 때는 Node.js와 npm을 준비하고 `npm ci` 후 `npm run design`을 실행하세요. 이미 개발 서버가 실행 중이면 Vite 주소의 [`/design`](http://127.0.0.1:5173/design)을 엽니다. 예시 차트와 공통 UI에서 색상, 글자 크기, 간격을 바꿔 보고 CSS와 예제 코드를 가져올 수 있습니다.
 
 ## 처음 열었을 때
 
