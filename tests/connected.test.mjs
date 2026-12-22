@@ -16,6 +16,31 @@ import { defaultEvents } from '../src/chart/events/model.ts'
 import { initialWorkspace } from '../src/workspace/state.ts'
 import { serialize, deserialize } from '../src/workspace/storage.ts'
 import { chartState, defaultDisplay, restoreChart } from '../src/chart/model.ts'
+import { marketOverview, ranks } from '../src/market/rankings.ts'
+
+test('시장 상위 목록은 보관 종목과 미제공 등락률을 빼고 0과 동률을 보존한다', () => {
+  const stocks = [1, 0, null, -4, 1, 6].map((rate, i) => ({
+    code: String(i),
+    archived: i === 5,
+    market: i === 3 ? 'KOSDAQ' : 'KOSPI',
+    price: 100,
+    previous: 100,
+    quote: { rate, amount: 5 - i, volume: i },
+  }))
+  const { rows, counts } = marketOverview(stocks, '전체', '상승률')
+  assert.deepEqual(counts, { up: 2, flat: 1, down: 1, missing: 1 })
+  assert.deepEqual(
+    rows.map((s) => s.code),
+    ['0', '4', '1', '3'],
+  )
+  assert.deepEqual(ranks(rows, '상승률'), [1, 1, 3, 4])
+  assert.deepEqual(
+    marketOverview(stocks, 'KOSPI', '거래량').rows.map((s) => s.code),
+    ['4', '2', '1', '0'],
+  )
+  assert.equal(marketOverview(stocks, '전체', '하락률').rows[0].code, '3')
+  assert.equal(marketOverview(stocks, 'KOSDAQ', '거래대금').rows[0].code, '3')
+})
 
 test('실제 종목 검색과 일·주봉이 원주가를 공유하고 예시 이벤트는 섞이지 않는다', async (t) => {
   const start = Date.UTC(2025, 0, 6)

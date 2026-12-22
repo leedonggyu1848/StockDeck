@@ -1,8 +1,18 @@
-import { Input } from './components/Fields.tsx'
+import { Input, Select } from './components/Fields.tsx'
 import { Button } from './components/Button.tsx'
-import { useId, useRef, useState } from 'react'
-import { searchStocks, type Listing } from '../market/catalog.ts'
-import { change, number, percent, tone } from '../market/format.ts'
+import { useId, useMemo, useRef, useState } from 'react'
+import { listings, searchStocks, type Listing } from '../market/catalog.ts'
+import { day, eok, number, percent, tone, volume, won } from '../market/format.ts'
+import { sampleEnd } from '../market/mock.ts'
+import {
+  listedChange,
+  marketOverview,
+  ranks,
+  rankValue,
+  rankingKeys,
+  type Market,
+  type Ranking,
+} from '../market/rankings.ts'
 import { Icon } from './Icon.tsx'
 import { Floating } from './Popover.tsx'
 
@@ -15,19 +25,41 @@ export function Mark({ stock }: { stock: Listing }) {
 }
 
 type Props = { stock: Listing | null; onSelect: (stock: Listing) => void; label: string }
+type Order = Ranking | '기본'
+
+function RankValue({ stock, order }: { stock: Listing; order: Order }) {
+  if (order === '기본' || order === '상승률' || order === '하락률') return null
+  const value = rankValue(stock, order)
+  if (order === '거래량') return <small title={number(value) + '주'}>{volume(value)}주</small>
+  if (order === '시가총액') return <small title={number(value) + '억 원'}>{eok(value)} 원</small>
+  return <small title={won(value)}>{value < 1e8 ? won(value) : eok(value / 1e8) + ' 원'}</small>
+}
+
 export function StockSearch({ stock, onSelect, label }: Props) {
   const ref = useRef<HTMLInputElement>(null)
   const shell = useRef<HTMLLabelElement>(null)
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [index, setIndex] = useState(0)
+  const [market, setMarket] = useState<Market>('전체')
+  const [order, setOrder] = useState<Order>('기본')
+  const marketSelect = useRef<HTMLSelectElement>(null)
   const id = useId()
-  const matches = open ? searchStocks(query) : []
+  const term = query.trim()
+  const overview = useMemo(
+    () => (open && !term ? marketOverview(listings, market, order) : null),
+    [open, term, market, order],
+  )
+  const matches = overview?.rows ?? (open ? searchStocks(term) : [])
   const results = matches.slice(0, 40)
+  const positions = overview && order !== '기본' ? ranks(results, order) : null
+  const quote = listings[0]?.quote
   function close() {
     setOpen(false)
     setQuery('')
     setIndex(0)
+    setMarket('전체')
+    setOrder('기본')
   }
   function choose(s: Listing) {
     onSelect(s)
@@ -65,7 +97,10 @@ export function StockSearch({ stock, onSelect, label }: Props) {
         }}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing) return
-          if (e.key === 'Enter') {
+          if (e.key === 'Tab' && !e.shiftKey && overview) {
+            e.preventDefault()
+            marketSelect.current?.focus()
+          } else if (e.key === 'Enter') {
             if (!open) setOpen(true)
             else if (results[index]) choose(results[index])
           } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -78,11 +113,63 @@ export function StockSearch({ stock, onSelect, label }: Props) {
       {!open && stock && <span>{stock.code}</span>}
       {open && (
         <Floating id={id + '-popup'} anchor={shell} close={close} className="search-results">
-          <div className="menu-label">
-            {query ? '검색 결과' : '종목 선택'} · {matches.length}
-            {matches.length > results.length && ' (상위 40개)'}
+          <div className="row wrap search-source">
+            <b>
+              {quote ? 'KRX 종가' : '예시 종가'} · {day(quote?.time ?? sampleEnd)}
+            </b>
+            <span className="push" role="status">
+              {number(matches.length)}종목{matches.length > results.length && ' · 상위 40개'}
+            </span>
           </div>
-          <div role="listbox" id={id} aria-label={label}>
+          {overview && (
+            <>
+              <div className="row search-sorts">
+                <Select
+                  variant="compact"
+                  ref={marketSelect}
+                  aria-label="순위 시장"
+                  value={market}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Tab' && e.shiftKey) {
+                      e.preventDefault()
+                      ref.current?.focus()
+                    }
+                  }}
+                  onChange={(e) => {
+                    setMarket(e.target.value as Market)
+                    setIndex(0)
+                  }}
+                >
+                  <option value="전체">전체 시장</option>
+                  <option>KOSPI</option>
+                  <option>KOSDAQ</option>
+                </Select>
+                <Select
+                  variant="compact"
+                  aria-label="종목 순위 기준"
+                  value={order}
+                  onChange={(e) => {
+                    setOrder(e.target.value as Order)
+                    setIndex(0)
+                  }}
+                >
+                  <option value="기본">기본 순서</option>
+                  {rankingKeys.map((key) => (
+                    <option key={key} value={key} disabled={!quote && key === '거래대금'}>
+                      {key} 상위
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div className="row wrap search-counts">
+                <span className="up">상승 {number(overview.counts.up)}</span>
+                <span>보합 {number(overview.counts.flat)}</span>
+                <span className="down">하락 {number(overview.counts.down)}</span>
+                {!!overview.counts.missing && <span>미제공 {number(overview.counts.missing)}</span>}
+              </div>
+            </>
+          )}
+          <div role="listbox" id={id} aria-label={label} key={[term, market, order].join('-')}>
             {results.map((s, i) => (
               <Button
                 key={s.code}
@@ -97,21 +184,30 @@ export function StockSearch({ stock, onSelect, label }: Props) {
                   choose(s)
                 }}
               >
-                <Mark stock={s} />
-                <span>
-                  <b>{s.name}</b>
+                {positions ? (
+                  <span className="search-rank">{positions[i]}</span>
+                ) : (
+                  <Mark stock={s} />
+                )}
+                <span className="search-name">
+                  <b title={s.name}>{s.name}</b>
                   <small>
                     {s.code} · {s.market}
                   </small>
                 </span>
+                {overview && <RankValue stock={s} order={order} />}
                 <span className="push price">
                   {number(s.price)}
-                  <small className={tone(change(s))}>{percent(change(s))}</small>
+                  <small className={tone(listedChange(s))}>{percent(listedChange(s))}</small>
                 </span>
               </Button>
             ))}
           </div>
-          {!results.length && <p className="empty-message">일치하는 종목이 없어요.</p>}
+          {!results.length && (
+            <p className="empty-message">
+              {overview ? '해당 시장의 순위 자료가 없어요.' : '일치하는 종목이 없어요.'}
+            </p>
+          )}
         </Floating>
       )}
     </label>

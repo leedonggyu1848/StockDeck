@@ -483,6 +483,53 @@ test('시세가 하나도 없을 때 키 오류를 알리고 사용자가 선택
   await p.getByText('목데이터', { exact: false }).waitFor()
 })
 
+test('종목 검색의 KRX 기준일·시장별 순위는 저장된 목록에서 계산하고 키보드로 선택한다', async (t) => {
+  const p = await browser.newPage()
+  t.after(() => p.close())
+  p.setDefaultTimeout(4500)
+  await p.route('**/api/v1/market', async (route) => {
+    const json = await (await route.fetch()).json()
+    for (const s of json.listings)
+      s.rate = s.code === '005930' ? 1 : s.code === '01999K' ? -2 : null
+    json.archive = [{ ...json.listings[0], code: '000007', name: '보관 전용' }]
+    await route.fulfill({ json })
+  })
+  await p.goto(root)
+  await p.locator('canvas[tabindex]').waitFor()
+  await p.getByText('120원', { exact: true }).waitFor()
+  const requested = []
+  p.on('request', (r) => {
+    if (r.url().includes('/api/v1/')) requested.push(r.url())
+  })
+  const input = p.getByRole('combobox', { name: '차트 종목 검색', exact: true })
+  const results = p.locator('.search-results')
+  await input.click()
+  await results
+    .getByText('KRX 종가 · ' + new Date(latest).toISOString().slice(0, 10).replaceAll('-', '.'))
+    .waitFor()
+  assert.equal(await results.getByRole('listbox').getByRole('option').count(), 3)
+  await results.getByText('미제공 1').waitFor()
+  await input.press('Tab')
+  const market = results.getByLabel('순위 시장')
+  assert.ok(await market.evaluate((n) => n === document.activeElement))
+  await market.selectOption('KOSDAQ')
+  const order = results.getByLabel('종목 순위 기준')
+  await order.selectOption('거래량')
+  await results.getByText('0주', { exact: true }).waitFor()
+  await results.getByText('하락 1').waitFor()
+  await order.selectOption('상승률')
+  assert.equal(await results.getByRole('listbox').getByRole('option').count(), 1)
+  await order.press('Shift+Tab')
+  await market.press('Shift+Tab')
+  assert.ok(await input.evaluate((n) => n === document.activeElement))
+  await input.fill('보관 전용')
+  await results.getByText('일치하는 종목이 없어요.').waitFor()
+  await input.fill('')
+  assert.deepEqual(requested, [])
+  await input.press('Enter')
+  assert.equal(await input.inputValue(), '테스트기업')
+})
+
 async function connectToss(page) {
   await page.route('**/api/v1/market', async (route) => {
     const json = await (await route.fetch()).json()

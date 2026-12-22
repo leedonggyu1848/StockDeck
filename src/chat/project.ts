@@ -12,7 +12,7 @@ import {
 } from '../market/catalog.ts'
 import { reports } from '../market/company.ts'
 import { currentPeriod, getBars, hasToss, recentFilingStart, resources } from '../market/data.ts'
-import { change } from '../market/format.ts'
+import { listedChange, marketOverview, rankingKeys } from '../market/rankings.ts'
 import { dailyHistory, quarterReports } from '../market/history.ts'
 import { isRecord, oneOf } from '../validation.ts'
 import { sampleEnd } from '../market/mock.ts'
@@ -134,7 +134,7 @@ function quote(s: Listing) {
     date: stamp(s.quote?.time ?? sampleEnd),
     close: s.price,
     previous: s.previous,
-    changePct: change(s),
+    changePct: listedChange(s),
     capEok: s.capitalization,
     volume: s.quote?.volume ?? getBars(s).at(-1)?.volume,
     amountEok: s.quote && s.quote.amount / 1e8,
@@ -144,26 +144,14 @@ function quote(s: Listing) {
 }
 
 function ranking(subject: string, q: Query) {
-  const fields = {
-    시가총액: 'capEok',
-    거래대금: 'amountEok',
-    거래량: 'volume',
-    상승률: 'changePct',
-    하락률: 'changePct',
-  } as const
   const input = subject.toUpperCase().replace('코스피', 'KOSPI').replace('코스닥', 'KOSDAQ')
   const market = input.match(/^(KOSPI|KOSDAQ)/)?.[0]
   const key = input.slice(market?.length ?? 0).trim() || '시가총액'
-  if (!Object.hasOwn(fields, key) || q.until)
-    throw Error('최신 순위만 조회해요. 예시 KOSPI 거래대금')
-  const field = fields[key as keyof typeof fields]
-  const sign = key === '하락률' ? 1 : -1
-  const ranked = listings
-    .filter((s) => !market || s.market === market)
+  if (!oneOf(key, rankingKeys) || q.until) throw Error('최신 순위만 조회해요. 예시 KOSPI 거래대금')
+  const scope = market === 'KOSPI' || market === 'KOSDAQ' ? market : '전체'
+  const ranked = marketOverview(listings, scope, key)
+    .rows.slice(0, Math.min(q.count ?? 5, 20))
     .map(quote)
-    .filter((row) => Number.isFinite(row[field]))
-    .sort((a, b) => sign * (a[field]! - b[field]!))
-    .slice(0, Math.min(q.count ?? 5, 20))
   if (!ranked.length) throw Error('해당 시장 순위 자료가 없어요.')
   return { market: market ?? '전체', by: key, rows: ranked }
 }

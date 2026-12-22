@@ -45,7 +45,41 @@
   letter-spacing: var(--tracking-title);
 }
 .search-results {
-  width: 330px;
+  width: 368px;
+}
+.search-source,
+.search-counts {
+  padding: var(--space-8);
+  font-size: var(--font-data);
+  color: var(--muted);
+}
+.search-source b {
+  color: var(--text);
+}
+.search-sorts {
+  padding-inline: var(--space-8);
+}
+.search-sorts select {
+  flex: 1;
+  min-width: 0;
+}
+.search-counts {
+  column-gap: var(--space-12);
+  border-bottom: 1px solid var(--line);
+}
+.search-results .search-name {
+  min-width: 0;
+  flex: 1;
+}
+.search-name b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.search-rank {
+  color: var(--muted);
+  text-align: center;
+  min-width: 2ch;
 }
 .search-results [role='listbox'] {
   max-height: 330px;
