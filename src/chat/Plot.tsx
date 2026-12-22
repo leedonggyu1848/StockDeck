@@ -75,6 +75,11 @@ function Axis({ plot, index }: { plot: Plot; index: number }) {
   const x = (i: number) =>
     left + (bar || labels.length === 1 ? (i + 0.5) * slot : (i * width) / (labels.length - 1))
   const y = (n: number) => 14 + (height * (max - n)) / (max - min)
+  const short = labels.map((label) => (label.length <= 9 ? label : label.slice(0, 8) + '…'))
+  const fits = labels.length <= 6 && short.every((label) => label.length * 14 + 8 <= slot)
+  const ticks = fits
+    ? labels.map((_, i) => i)
+    : [...new Set([0, Math.floor((labels.length - 1) / 2), labels.length - 1])]
   return (
     <>
       {[0, 1, 2, 3, 4].map((t) => {
@@ -140,13 +145,13 @@ function Axis({ plot, index }: { plot: Plot; index: number }) {
           </g>
         )
       })}
-      {[...new Set([0, Math.floor((labels.length - 1) / 2), labels.length - 1])].map((i) => (
+      {ticks.map((i) => (
         <text
           key={i}
           x={x(i)}
           y={199}
           textAnchor={
-            labels.length === 1
+            (bar && fits) || labels.length === 1
               ? 'middle'
               : !i
                 ? 'start'
@@ -155,7 +160,7 @@ function Axis({ plot, index }: { plot: Plot; index: number }) {
                   : 'middle'
           }
         >
-          {labels[i]?.slice(0, 12)}
+          {short[i]}
         </text>
       ))}
     </>

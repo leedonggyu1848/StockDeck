@@ -136,6 +136,7 @@ test('AI 표, 그래프, 종목 카드, 안전한 링크, 후속 질문과 다�
   assert.match(csv.split('\r\n')[1], /000660/)
   const plots = chat(p).locator('.ai-plot')
   assert.equal(await plots.count(), 3)
+  for (const label of figure.labels) await plots.first().locator('svg').getByText(label).waitFor()
   const [image] = await Promise.all([
     p.waitForEvent('download'),
     button(plots.first(), '그래프 PNG 저장').click(),
