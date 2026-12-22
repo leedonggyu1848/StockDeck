@@ -36,7 +36,7 @@ export const lookup = {
   type: 'function',
   name: 'stockdeck_query',
   description:
-    'StockDeck 읽기 전용 조회. subject는 검색어 또는 6자리 코드(빈 문자열은 선택 종목). chart는 화면 구간, candles는 최근 봉. count는 요청 행/봉 수, until은 마지막 날짜. 생략 값은 null. help는 기능과 단위, studies는 지표 key와 인수, workspace는 열린 창. valuation은 거래일별 PER·PBR·ROE 등. ranking의 subject는 선택적 KOSPI/KOSDAQ 뒤에 시가총액·거래대금·거래량·상승률·하락률 중 하나.',
+    'StockDeck 읽기 전용 조회. subject는 검색어 또는 6자리 코드(빈 문자열은 선택 종목). chart는 화면 구간, candles는 최근 봉. count는 요청 행/봉 수, until은 마지막 날짜. 생략 값은 null. help는 기능과 단위, status는 KRX 화면·저장 기준일과 수집 상태, studies는 지표 key와 인수, workspace는 열린 창. valuation은 거래일별 PER·PBR·ROE 등. ranking의 subject는 선택적 KOSPI/KOSDAQ 뒤에 시가총액·거래대금·거래량·상승률·하락률 중 하나.',
   inputSchema: jsonSchema(querySchema),
 }
 

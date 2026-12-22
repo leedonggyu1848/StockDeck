@@ -385,6 +385,9 @@ test('React에서 Rust 시세·공시·재무·비교·백테스트·패턴·채
       .postDataJSON().session,
     /^[a-f0-9]{64}$/,
   )
+  const sources = page.locator('.chat-sources').last()
+  await sources.locator('summary').click()
+  await sources.getByText(/일봉 시세 · KRX 일봉 · \d{4}-\d{2}-\d{2}/).waitFor()
   await input.fill('중지')
   await input.press('Enter')
   await page.locator('.chat-panel').getByRole('button', { name: '중지', exact: true }).click()

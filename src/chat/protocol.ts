@@ -110,6 +110,7 @@ export type Table = z.infer<typeof table>
 export const querySchema = z.strictObject({
   kind: z.enum([
     'help',
+    'status',
     'workspace',
     'studies',
     'search',

@@ -46,7 +46,8 @@ async function* events(body: ReadableStream<Uint8Array>) {
 }
 
 type Lookup = (request: Query, signal: AbortSignal) => Promise<unknown>
-type Progress = Extract<StreamEvent, { type: 'delta' | 'query' }>
+type Progress =
+  Extract<StreamEvent, { type: 'delta' }> | { type: 'query'; query: Query; data: unknown }
 export async function reply(
   input: ChatRequest,
   query: Lookup,
@@ -83,18 +84,20 @@ export async function reply(
         break
       case 'query': {
         if (++count > 16) throw Error('조회 한도를 초과했어요.')
-        progress(event)
         const data = await query(event.query, signal).catch((error) => ({
-          error: error instanceof Error ? error.message : '조회 실패',
+          error:
+            error instanceof Error && error.name === 'Error'
+              ? error.message.slice(0, 300)
+              : '조회 실패',
         }))
         const payload = JSON.stringify({ id: event.id, data }, (_, v: unknown) =>
           typeof v === 'number' && !Number.isInteger(v) ? Number(v.toFixed(5)) : v,
         )
-        const body =
-          new TextEncoder().encode(payload).length < 65000
-            ? payload
-            : JSON.stringify({ id: event.id, data: { error: '조회 범위를 줄이세요.' } })
+        const overflow = new TextEncoder().encode(payload).length >= 65000
+        const result = overflow ? { error: '조회 범위를 줄이세요.' } : data
+        const body = overflow ? JSON.stringify({ id: event.id, data: result }) : payload
         await api('chat/query', { method: 'POST', headers, signal, body })
+        progress({ type: 'query', query: event.query, data: result })
         break
       }
       case 'session':

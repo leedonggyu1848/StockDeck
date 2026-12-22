@@ -10,7 +10,7 @@ import {
 import { useCommands } from '../workspace/commands.tsx'
 import { tabIds, type TabId } from '../workspace/layout.ts'
 import { newTab, patchWorkspace, type Workspace } from '../workspace/state.ts'
-import { project, queryNames } from './project.ts'
+import { project, sourceLabel } from './project.ts'
 import { reply } from './reply.ts'
 import { saveChat } from './history.ts'
 import type { ChatState, ReplyUpdate, ReportState } from './model.ts'
@@ -141,8 +141,7 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
         (event) => {
           if (event.type === 'delta') update(event)
           else {
-            const source =
-              (event.query.subject || stock.name) + ' · ' + queryNames[event.query.kind]
+            const source = sourceLabel(event.query, event.data, stock)
             sources.add(source)
             update({ type: 'lookup', source })
           }

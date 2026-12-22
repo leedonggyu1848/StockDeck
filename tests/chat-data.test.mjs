@@ -151,3 +151,52 @@ test('시장 순위는 해당 시장의 최신 종목만 정렬하며 없는 데
   const help = await query(q('help'), signal)
   assert.ok(help.features.some((name) => name.includes('전략 실험실')))
 })
+
+test('자료 기준일은 화면과 최신 저장일을 구분하고 원본 오류와 인증 정보를 전달하지 않는다', async (t) => {
+  const { setPeriod } = await import('../src/market/data.ts')
+  const demo = await project(initialWorkspace(), samsung).query(q('status'), signal)
+  assert.equal(demo.mode, 'demo')
+  assert.equal(demo.latest, '2026-11-30')
+  const oldest = Date.UTC(2025, 0, 1)
+  const latest = Date.UTC(2026, 11, 18)
+  setPeriod({ oldest, latest })
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    assert.equal(url, '/api/v1/status')
+    return Response.json({
+      oldest,
+      latest: Date.UTC(2026, 11, 21),
+      sessions: 428,
+      sync: { running: false, error: 'private' },
+      bytes: 1234,
+      secret: 'private',
+    })
+  })
+  const live = { ...samsung, quote: { time: latest } }
+  const { query } = project(initialWorkspace(), live)
+  const result = await query(q('status'), signal)
+  assert.equal(result.screen.through, '2026-12-18')
+  assert.equal(result.database.through, '2026-12-21')
+  assert.equal(result.refreshNeeded, true)
+  assert.equal(result.sync, '오류로 중단')
+  assert.doesNotMatch(JSON.stringify(result), /private|bytes/)
+})
+test('과거 수급·공시 조회는 기준일을 지키고 실패와 자료 없음을 따로 표시한다', async () => {
+  const { sourceLabel } = await import('../src/chat/project.ts')
+  const { query } = project(initialWorkspace(), samsung)
+  const until = '2026-10-30'
+  const stocks = await query({ ...q('flows'), until }, signal)
+  assert.equal(stocks.result.rows[0].date, until)
+  const filings = await query({ ...q('filings'), until }, signal)
+  assert.deepEqual(
+    filings.result.rows.map((item) => item.date),
+    ['2026-02-28'],
+  )
+  const empty = await query({ ...q('filings'), until: '2026-02-27' }, signal)
+  assert.match(sourceLabel(q('filings'), empty, samsung), /자료 없음/)
+  assert.match(sourceLabel(q('price'), { error: 'private' }, samsung), /조회 실패/)
+  assert.equal(sourceLabel(q('help'), {}, samsung), '기능 안내')
+  assert.match(
+    sourceLabel(q('quote'), await query(q('quote'), signal), samsung),
+    /예시 데이터 · 2026-11-30/,
+  )
+})

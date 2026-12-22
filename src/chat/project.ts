@@ -1,7 +1,7 @@
 import { definitions, type ChartState } from '../chart/model.ts'
 import { history, sampleHistory } from '../company/indicators.ts'
 import { sections } from '../company/model.ts'
-import { api, type Cached } from '../market/api.ts'
+import { api, type Cached, type Status } from '../market/api.ts'
 import {
   findListing,
   listings,
@@ -9,10 +9,11 @@ import {
   sampleDetails,
   type Listing,
 } from '../market/catalog.ts'
-import { flows, reports } from '../market/company.ts'
-import { getBars, hasToss, resources } from '../market/data.ts'
+import { reports } from '../market/company.ts'
+import { currentPeriod, getBars, hasToss, recentFilingStart, resources } from '../market/data.ts'
 import { change } from '../market/format.ts'
-import { quarterReports } from '../market/history.ts'
+import { dailyHistory, quarterReports } from '../market/history.ts'
+import { isRecord } from '../validation.ts'
 import { sampleEnd } from '../market/mock.ts'
 import { groups, type TabId } from '../workspace/layout.ts'
 import type { Workspace } from '../workspace/state.ts'
@@ -21,6 +22,7 @@ import type { ChatRequest, Query } from './protocol.ts'
 
 export const queryNames: Record<Query['kind'], string> = {
   help: '기능 안내',
+  status: '자료 기준일과 수집 상태',
   workspace: '열린 창',
   studies: '지표 목록',
   search: '종목 검색',
@@ -37,6 +39,58 @@ export const queryNames: Record<Query['kind'], string> = {
   filings: '공시',
   flows: '수급',
   backtest: '전략 비교',
+}
+
+export function sourceLabel(q: Query, data: unknown, selected: Listing) {
+  const result = isRecord(data) ? (isRecord(data.result) ? data.result : data) : null
+  const title = isRecord(data) && typeof data.name === 'string' ? data.name : q.subject.trim()
+  const global = ['help', 'status', 'studies', 'workspace', 'ranking', 'search'].includes(q.kind)
+  const label = [title || (global ? '' : selected.name), queryNames[q.kind]]
+  if (isRecord(data) && typeof data.error === 'string') label.push('조회 실패')
+  else if (result) {
+    if (typeof result.source === 'string') label.push(result.source)
+    const when =
+      result.through ??
+      result.date ??
+      result.latest ??
+      (isRecord(result.screen) ? result.screen.through : null)
+    if (typeof when === 'string') label.push(when)
+    if (typeof result.sync === 'string') label.push(result.sync)
+    if (Array.isArray(result.rows) && !result.rows.length) label.push('자료 없음')
+    if (result.warning || (Array.isArray(result.warnings) && result.warnings.length))
+      label.push('일부 자료 주의')
+  }
+  return label.filter(Boolean).join(' · ')
+}
+
+async function freshness(stock: Listing, signal: AbortSignal) {
+  if (!stock.quote) {
+    const bars = getBars(stock)
+    return { mode: 'demo', source: '예시 데이터', latest: stamp(sampleEnd), sessions: bars.length }
+  }
+  const state = await api<Status>('status', { signal })
+  const { oldest, latest } = currentPeriod()
+  return {
+    mode: 'live',
+    source: 'KRX 일봉',
+    checked: stamp(Date.now(), '1분'),
+    screen: { from: stamp(oldest), through: stamp(latest) },
+    database: {
+      from: state.oldest === null ? null : stamp(state.oldest),
+      through: state.latest === null ? null : stamp(state.latest),
+      sessions: state.sessions,
+    },
+    refreshNeeded: state.oldest !== oldest || state.latest !== latest,
+    sync: state.sync.running
+      ? '수집 중'
+      : state.sync.error
+        ? '오류로 중단'
+        : state.sync.stopped
+          ? '수집 중지'
+          : '대기',
+    dartConfigured: state.dartConfigured,
+    tossConfigured: state.tossConfigured,
+  }
 }
 
 export function chartTabs(workspace: Workspace, preferred?: TabId, staged: readonly TabId[] = []) {
@@ -179,15 +233,36 @@ async function lookup(s: Listing, chart: ChartState | undefined, q: Query, signa
       const { name, english, ceo, established, industryCode, fiscalMonth } = data
       return { name, english, ceo, established, industryCode, fiscalMonth, warning, updated }
     }
-    case 'filings':
-      if (sample) return { rows: reports(s).filter((x) => x.label === '공시') }
-      return dated(await readResource(source.filings, signal), q)
+    case 'filings': {
+      if (sample) {
+        const data = reports(s)
+          .filter((r) => r.label === '공시')
+          .map(({ date, ...r }) => ({ ...r, time: parseStamp(date.replaceAll('.', '-')) }))
+        return { source: '예시 데이터', rows: rows(data, q) }
+      }
+      const through = q.until ? parseStamp(q.until) : Infinity
+      const year = through < recentFilingStart ? Number(stamp(through).slice(0, 4)) : null
+      if (year !== null && year < 1999) throw Error('공시는 1999년부터 조회할 수 있어요.')
+      const data = await readResource(year === null ? source.filings : source.archive(year), signal)
+      return { source: 'OpenDART', range: year ?? '최근 1년', ...dated(data, q) }
+    }
     case 'flows':
-      if (sample) return { unit: '억 원', rows: flows(s).slice(0, Math.min(q.count ?? 5, 20)) }
+      if (sample)
+        return {
+          source: '예시 데이터',
+          unit: '순매수 억 원',
+          rows: rows(dailyHistory(s), { ...q, count: q.count ?? 5 }, 20),
+        }
       if (!hasToss) throw Error('토스증권 수급 자료가 없어요.')
       {
         const data = await readResource(source.recentFlows, signal)
-        return { unit: '순매수 주', warnings: data.warnings, rows: rows(data.records, q, 20) }
+        return {
+          source: '토스증권',
+          range: '최근 45일',
+          unit: '순매수 주',
+          warnings: data.warnings,
+          rows: rows(data.records, q, 20),
+        }
       }
     case 'financials':
     case 'quarters': {
@@ -201,7 +276,11 @@ async function lookup(s: Listing, chart: ChartState | undefined, q: Query, signa
         : q.kind === 'financials'
           ? dated(await readResource(source.financials, signal), q)
           : dated(await readResource(source.quarters, signal), q)
-      return { unit: '매출·이익·자산 억원, 주당 원, 이익률·ROE %, date=공개일', ...data }
+      return {
+        source: sample ? '예시 데이터' : 'OpenDART',
+        unit: '매출·이익·자산 억원, 주당 원, 이익률·ROE %, date=공개일',
+        ...data,
+      }
     }
   }
   throw Error('등록되지 않은 자료예요.')
@@ -222,6 +301,8 @@ export function project(workspace: Workspace, stock: Listing, preferred?: TabId)
     signal.throwIfAborted()
     const subject = q.subject.trim()
     switch (q.kind) {
+      case 'status':
+        return freshness(stock, signal)
       case 'help':
         return {
           app: 'StockDeck 국내 주식 분석. 주문·계좌 조회 불가',
