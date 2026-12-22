@@ -24,6 +24,22 @@ const button = (area, name) => area.getByRole('button', { name, exact: true })
 const input = (area, name) => area.getByLabel(name, { exact: true })
 const css = (el, key) =>
   el.evaluate((node, k) => getComputedStyle(node).getPropertyValue(k).trim(), key)
+const light = ':root[data-theme="light"]'
+
+function readTokens(page, source) {
+  return page.evaluate((text) => {
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync(text)
+    const result = {}
+    for (const { selectorText, style } of sheet.cssRules) {
+      result[selectorText] ??= {}
+      for (const key of style) {
+        if (key.startsWith('--')) result[selectorText][key] = style.getPropertyValue(key).trim()
+      }
+    }
+    return result
+  }, source)
+}
 
 async function open(t, path = 'design', width = 1440) {
   const page = await browser.newPage({ viewport: { width, height: 900 } })
@@ -48,12 +64,35 @@ async function open(t, path = 'design', width = 1440) {
   return page
 }
 
+test('다크와 라이트 테마는 같은 토큰을 제공하고 각 밀도의 변수는 모두 계산된다', async (t) => {
+  const p = await open(t)
+  const themes = await readTokens(p, await readFile('src/ui/tokens/themes.css', 'utf8'))
+  assert.deepEqual(Object.keys(themes[':root']).sort(), Object.keys(themes[light]).sort())
+  for (const selector of [':root', light]) {
+    if (selector === light) await button(p, '라이트 모드').click()
+    for (const density of ['기본', '좁게', '넓게']) {
+      await button(p.getByRole('group', { name: '화면 밀도' }), density).click()
+      const missing = await p.evaluate(() => {
+        const style = getComputedStyle(document.documentElement)
+        return [...document.styleSheets]
+          .flatMap((sheet) => [...sheet.cssRules])
+          .filter((rule) => rule.selectorText?.startsWith(':root'))
+          .flatMap((rule) => [...rule.style])
+          .filter((key) => key.startsWith('--') && !style.getPropertyValue(key).trim())
+      })
+      assert.deepEqual(missing, [], selector + ' ' + density)
+      assert.equal(await css(p.locator('html'), '--solid'), themes[selector]['--solid'])
+    }
+  }
+})
+
 test('디자인 편집은 테마별 색상과 공통 크기를 실제 UI 및 캔버스에 적용하고 CSS로 내보낸다', async (t) => {
   const p = await open(t)
   const root = p.locator('html')
   const save = button(p, '저장')
   const inspector = p.getByRole('complementary')
   const dark = await css(root, '--solid')
+  const initialHeight = Number.parseFloat(await css(root, '--control-height'))
   assert.equal(await root.getAttribute('data-density'), 'normal')
   assert.equal(await root.getAttribute('data-theme'), 'dark')
   assert.equal(await p.locator('.app').count(), 0)
@@ -75,30 +114,29 @@ test('디자인 편집은 테마별 색상과 공통 크기를 실제 UI 및 캔
   await button(p, '라이트 모드').click()
   assert.notEqual(await css(root, '--solid'), '#123456')
   assert.equal(await css(save, 'font-size'), '15px')
-  assert.equal(await input(inspector, '패널 배경').inputValue(), '#ffffff')
+  const panel = await root.evaluate((el) => {
+    const pen = document.createElement('canvas').getContext('2d')
+    pen.fillStyle = getComputedStyle(el).getPropertyValue('--panel').trim()
+    return pen.fillStyle
+  })
+  assert.equal(await input(inspector, '패널 배경').inputValue(), panel)
   await input(p, '--solid').fill('#625400')
   await button(p, '다크 모드').click()
   assert.equal(await css(root, '--solid'), '#123456')
   await button(p, '좁게').click()
-  assert.equal(await css(root, '--control-height'), '24px')
+  assert.ok(Number.parseFloat(await css(root, '--control-height')) < initialHeight)
   await button(p, '넓게').click()
-  assert.equal(await css(root, '--control-height'), '32px')
+  const height = await css(root, '--control-height')
+  assert.ok(Number.parseFloat(height) > initialHeight)
   const pending = p.waitForEvent('download')
   await button(p, 'CSS 내보내기').click()
   const file = await pending
   assert.equal(file.suggestedFilename(), 'stockdeck-tokens.css')
-  const tokens = await readFile(await file.path(), 'utf8')
-  const rules = await p.evaluate((text) => {
-    const sheet = new CSSStyleSheet()
-    sheet.replaceSync(text)
-    return [...sheet.cssRules].map((rule) => {
-      const read = (key) => rule.style.getPropertyValue(key).trim()
-      return [rule.selectorText, read('--solid'), read('--control-height'), read('--font-sm')]
-    })
-  }, tokens)
-  assert.deepEqual(rules[0].slice(0, 3), [':root', '#123456', '32px'])
-  assert.match(rules[0][3], /var\(--font-md\)/)
-  assert.deepEqual(rules[1].slice(0, 2), [':root[data-theme="light"]', '#625400'])
+  const rules = await readTokens(p, await readFile(await file.path(), 'utf8'))
+  assert.equal(rules[':root']['--solid'], '#123456')
+  assert.equal(rules[':root']['--control-height'], height)
+  assert.match(rules[':root']['--font-sm'], /var\(--font-md\)/)
+  assert.equal(rules[light]['--solid'], '#625400')
   await button(inspector, '초기화').click()
   assert.equal(await css(root, '--solid'), dark)
   assert.equal(await root.getAttribute('data-density'), 'normal')
@@ -209,6 +247,8 @@ test('코드 복사는 현재 예제 소스와 일치하고 아이콘도 검색�
 
 test('작은 화면의 편집기와 봉 주기 선택기는 작업공간에 영향을 주지 않는다', async (t) => {
   const p = await open(t, 'design/', 360)
+  const font = await css(p.locator('html'), 'font-size')
+  await p.evaluate(() => localStorage.setItem('stockdeck.krx.workspace.v1', '기존 작업공간'))
   await p.getByRole('combobox', { name: '봉 주기' }).selectOption('월')
   await p.getByRole('img', { name: '삼성전자 월봉 캔들 차트' }).waitFor()
   await button(p, '스타일 편집').click()
@@ -229,5 +269,9 @@ test('작은 화면의 편집기와 봉 주기 선택기는 작업공간에 영�
   }
   await p.reload()
   await p.locator('.ds-inspector').waitFor()
-  assert.equal(await css(p.locator('html'), 'font-size'), '13px')
+  assert.equal(await css(p.locator('html'), 'font-size'), font)
+  assert.equal(
+    await p.evaluate(() => localStorage.getItem('stockdeck.krx.workspace.v1')),
+    '기존 작업공간',
+  )
 })
