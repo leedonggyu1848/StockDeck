@@ -1,3 +1,8 @@
+import {
+  profitMilestones,
+  comparisonRows,
+  indicatorIndex,
+} from '../src/company/indicatorAnalysis.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { history, normalize, changeAt } from '../src/company/indicators.ts'
@@ -73,4 +78,35 @@ test('TTM은 네 분기가 공개된 날부터 표시하며 기준일을 통일�
   assert.equal(indexed[2].values.price, 100)
   assert.equal(indexed[2].values.sales, 100)
   assert.equal(normalize([{ values: { profit: -1 } }], ['profit']), null)
+})
+
+test('동일 보고서는 한 번만 표시하고 연결 기준이 바뀌면 실적 전환을 비교하지 않는다', () => {
+  const loss = { profit: -1, consolidated: true }
+  const rows = [
+    loss,
+    loss,
+    { ...report, profit: 3 },
+    { ...report, profit: 4 },
+    loss,
+    { ...report, consolidated: false },
+  ].map((report) => ({ report }))
+  assert.deepEqual(
+    [...profitMilestones(rows)],
+    [
+      [2, '영업이익 흑자 전환'],
+      [3, '조회 기간 영업이익 최고치 경신'],
+      [4, '영업이익 적자 전환'],
+    ],
+  )
+})
+test('지표 날짜 선택은 거래 사이에서 직전 값을 사용하고 기간 밖에서는 선택을 해제한다', () => {
+  assert.equal(indicatorIndex([], null), -1)
+  assert.equal(indicatorIndex(bars, null), 3)
+  assert.equal(indicatorIndex(bars, time + 1), 2)
+  assert.equal(indicatorIndex(bars, time - 400 * day), -1)
+  assert.equal(indicatorIndex(bars, time + 2 * day), -1)
+  const rows = history({ bars, annual: [report], basis: '연간' })
+  assert.equal(comparisonRows(rows, ['price'], '실제 수치'), null)
+  assert.equal(comparisonRows(rows, ['price'], '시작점 100')[0].values.price, 100)
+  assert.equal(comparisonRows(rows, ['price'], '전년 대비')[2].values.price, 2)
 })
