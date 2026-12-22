@@ -189,3 +189,30 @@ test('부분 복구는 유효 탭과 초안, 테마, 배치를 보존하고 선�
   assert.deepEqual(tabIds(recover({}).layout), ['tab-chart', 'tab-chat'])
   assert.deepEqual(planRecovery('broken').recover({}), initialWorkspace())
 })
+
+test('같은 주기의 통합 원주가·수정주가·KRX와 동일 설정을 복제한 탭을 구분한다', async () => {
+  const { tabTitles } = await import('../src/workspace/tabTitles.ts')
+  const chart = initialWorkspace().panels['tab-chart']
+  const variant = (adjusted, unified) => ({
+    ...chart,
+    stock: { ...chart.stock, quote: {} },
+    display: { ...chart.display, adjusted, unified },
+  })
+  const panels = {
+    'tab-a': variant(false, false),
+    'tab-b': variant(false, true),
+    'tab-c': variant(true, false),
+    'tab-d': variant(true, false),
+  }
+  const titles = tabTitles(Object.keys(panels), panels)
+  assert.deepEqual(
+    [...titles.values()].map((entry) => entry.title),
+    [
+      '삼성전자 · 일봉 · KRX 원주가',
+      '삼성전자 · 일봉 · 토스 통합 · 원주가',
+      '삼성전자 · 일봉 · 토스 통합 · 수정주가 1',
+      '삼성전자 · 일봉 · 토스 통합 · 수정주가 2',
+    ],
+  )
+  assert.equal(tabTitles(['tab-b'], panels).get('tab-b').title, '삼성전자 · 일봉')
+})

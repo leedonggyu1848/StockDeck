@@ -303,7 +303,7 @@ test('복합 동작을 선택하거나 질문 한 건에 바로 적용하고 기
   await chat(p).locator('.ai-answer').nth(1).waitFor()
   assert.equal(await chat(p).locator('.ai-answer').count(), 2)
   await p.setViewportSize({ width: 375, height: 750 })
-  await p.getByRole('tab', { name: 'AI 채팅', exact: true }).click()
+  await p.getByRole('tab', { name: '삼성전자 · AI 채팅', exact: true }).click()
   await chat(p).locator('.messages').waitFor()
   assert.ok(
     await chat(p)
@@ -415,7 +415,7 @@ test('질문별로 고른 모델을 표시하고 같은 대화에서 모델을 �
   await picker.getByText('test-pro').waitFor()
   assert.equal(await chat(p).locator('.exchange').count(), 0)
   await p.setViewportSize({ width: 375, height: 750 })
-  await p.getByRole('tab', { name: 'AI 채팅', exact: true }).last().click()
+  await p.getByRole('tab', { name: '삼성전자 · AI 채팅 2', exact: true }).click()
   assert.ok(
     await chat(p)
       .locator('.chat-tools')

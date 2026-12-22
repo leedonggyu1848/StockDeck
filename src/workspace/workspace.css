@@ -159,10 +159,19 @@
   border-radius: 0;
   cursor: grab;
 }
-.tab-main span {
-  max-width: 154px;
+.tab-title {
+  display: flex;
+  gap: var(--space-3);
+  max-width: clamp(184px, 48cqw, 240px);
+}
+.tab-title > span {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.tab-list-popup .menu-item span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
 }
 .tab.is-active .tab-main svg {
   color: var(--accent);

@@ -100,7 +100,7 @@ test('앱 상단에 통합 검색이 없고 각 종목 선택, 복제 및 테마
   assert.equal(await p.locator('html').getAttribute('data-theme'), 'light')
   assert.equal(await firstChart(p).inputValue(), 'SK하이닉스')
   assert.equal(await companySearch.inputValue(), 'NAVER')
-  await chart(p).getByRole('tab', { name: '삼성전자 · 차트' }).click()
+  await chart(p).getByRole('tab', { name: '삼성전자 · 일봉', exact: true }).click()
   assert.equal(await firstChart(p).inputValue(), '삼성전자')
   await firstChart(p).click()
   await firstChart(p).fill('없는종목')
@@ -1369,4 +1369,84 @@ test('비교 범례와 표의 이름은 본문색을 쓰고 두 테마에서 같
     )
     await button(dialog, '차트 보기').click()
   }
+})
+
+test('같은 종목 차트의 주기·시세 기준과 대화 탭 이름이 좁은 화면의 목록과 키보드에서도 일치한다', async (t) => {
+  const p = await openPage(t)
+  const { initialWorkspace } = await import('../src/workspace/state.ts')
+  const { serialize } = await import('../src/workspace/storage.ts')
+  const state = JSON.parse(serialize(initialWorkspace()))
+  const source = state.panels['tab-chart']
+  state.panels['tab-month'] = { ...source, interval: '월' }
+  state.panels['tab-raw'] = { ...source, display: { ...source.display, adjusted: false } }
+  state.panels['tab-chat-2'] = { ...state.panels['tab-chat'], draft: '개인 초안' }
+  state.panels['tab-chat-3'] = { ...state.panels['tab-chat'], stock: '000660' }
+  state.layout = {
+    kind: 'group',
+    active: 'tab-chart',
+    tabs: [
+      'tab-chart',
+      'tab-raw',
+      'tab-month',
+      'tab-company',
+      'tab-chat',
+      'tab-chat-2',
+      'tab-chat-3',
+    ],
+  }
+  await p.addInitScript(
+    ([key, state]) => localStorage.setItem(key, JSON.stringify(state)),
+    [storageKey, state],
+  )
+  await p.reload()
+  const expected = [
+    '삼성전자 · 일봉 · 예시 수정주가',
+    '삼성전자 · 일봉 · 예시 원주가',
+    '삼성전자 · 월봉',
+    '삼성전자 · 회사정보',
+    '삼성전자 · AI 채팅 1',
+    '삼성전자 · AI 채팅 2',
+    'SK하이닉스 · AI 채팅',
+  ]
+  const tabs = p.getByRole('tablist', { name: '열린 탭', exact: true })
+  for (const width of [1440, 320]) {
+    await p.setViewportSize({ width, height: 780 })
+    await tabs.getByRole('tab', { name: expected[0], exact: true }).waitFor()
+    assert.deepEqual(
+      await tabs.getByRole('tab').evaluateAll((all) => all.map((tab) => tab.title)),
+      expected,
+    )
+    assert.deepEqual(await tabs.getByRole('tab').allTextContents(), expected)
+    assert.deepEqual(
+      await tabs.locator('.tab-close').evaluateAll((all) => all.map((tab) => tab.title)),
+      expected.map((name) => name + ' 닫기'),
+    )
+  }
+  await tabs.getByRole('tab', { name: expected[0], exact: true }).focus()
+  for (const title of expected.slice(1)) {
+    await p.keyboard.press('ArrowRight')
+    const current = tabs.getByRole('tab', { name: title, exact: true, selected: true })
+    assert.ok(await current.evaluate((el) => el === document.activeElement))
+    assert.equal(await p.locator('.pane').getAttribute('aria-label'), title)
+  }
+  await button(p, '열린 탭 목록').click()
+  const list = p.locator('.tab-list-popup')
+  assert.deepEqual(
+    await list
+      .getByRole('button')
+      .evaluateAll((all) => all.map((button) => button.getAttribute('aria-label'))),
+    expected,
+  )
+  assert.ok(
+    await list.evaluate(
+      (el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth,
+    ),
+  )
+  await button(list, expected[5]).click()
+  assert.equal(await p.getByLabel('AI 메시지').inputValue(), '개인 초안')
+  await button(p, '열린 탭 목록').click()
+  await button(list, expected[2]).click()
+  await p.locator('.chart-panel').waitFor()
+  await button(p, expected[1] + ' 닫기').click()
+  await tabs.getByRole('tab', { name: '삼성전자 · 일봉', exact: true }).waitFor()
 })

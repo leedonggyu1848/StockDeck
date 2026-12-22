@@ -3,7 +3,8 @@ import { defaults } from './links.ts'
 import { useRef, useState, useLayoutEffect, type DragEvent } from 'react'
 import { Button, IconButton, MenuItem, Icon, Popover } from '@/ui'
 import { isTabId, type Group, type Destination, type TabId } from './layout.ts'
-import { labels, type Panel, type Workspace } from './state.ts'
+import type { Workspace } from './state.ts'
+import { tabTitles } from './tabTitles.ts'
 import { AddButton, TabOptions } from './Menus.tsx'
 import { useCommands } from './commands.tsx'
 import { PanelView } from './PanelView.tsx'
@@ -32,10 +33,6 @@ function dropArea(e: DragEvent<HTMLElement>): Area {
   return 'center'
 }
 
-function tabTitle(panel: Panel) {
-  return panel.kind === 'chat' ? labels.chat : panel.stock.name + ' · ' + labels[panel.kind]
-}
-
 type Props = { group: Group; state: Workspace; compact: boolean }
 export function TabGroup({ group, state, compact }: Props) {
   const dispatch = useCommands()
@@ -48,6 +45,7 @@ export function TabGroup({ group, state, compact }: Props) {
   const crosshair =
     color && (state.links.groups[color] ?? defaults).includes('십자선') ? color : undefined
 
+  const titles = tabTitles(group.tabs, state.panels)
   const tabCount = group.tabs.length
   useLayoutEffect(() => {
     const container = strip.current
@@ -86,7 +84,7 @@ export function TabGroup({ group, state, compact }: Props) {
     <section
       data-kind={panel.kind}
       className={'pane' + (selected ? ' focused' : '')}
-      aria-label={tabTitle(panel)}
+      aria-label={titles.get(id)?.title}
       onDragOver={(e) => {
         if (!canDrag || !e.dataTransfer.types.includes(dragType)) return
         e.preventDefault()
@@ -112,7 +110,7 @@ export function TabGroup({ group, state, compact }: Props) {
           {group.tabs.map((tab, index) => {
             const doc = state.panels[tab]
             if (!doc) return null
-            const title = tabTitle(doc)
+            const { title, detail } = titles.get(tab)!
             return (
               <div
                 className={'tab' + (id === tab ? ' is-active' : '')}
@@ -164,9 +162,12 @@ export function TabGroup({ group, state, compact }: Props) {
                     }
                   }}
                   title={title}
+                  aria-label={title}
                 >
                   <Icon name={doc.kind} size={15} />
-                  <span>{title}</span>
+                  <span className="tab-title">
+                    <span>{doc.stock.name}</span> · {detail}
+                  </span>
                 </Button>
                 <IconButton
                   className="tab-close"
@@ -182,16 +183,24 @@ export function TabGroup({ group, state, compact }: Props) {
         <AddButton anchor={id} active={panel} />
         <div className="push row pane-actions">
           {tabCount > 1 && (
-            <Popover label="열린 탭 목록" align="right" trigger={<Icon name="chevron" size={14} />}>
+            <Popover
+              label="열린 탭 목록"
+              popupClass="tab-list-popup"
+              align="right"
+              trigger={<Icon name="chevron" size={14} />}
+            >
               {(close) => (
                 <>
                   <div className="menu-label">열린 탭 · {tabCount}</div>
                   {group.tabs.map((item, index) => {
                     const doc = state.panels[item]
                     if (!doc) return null
+                    const { title } = titles.get(item)!
                     return (
                       <MenuItem
                         key={item}
+                        aria-label={title}
+                        title={title}
                         onClick={() => {
                           dispatch({ type: 'select', id: item })
                           close()
@@ -199,7 +208,7 @@ export function TabGroup({ group, state, compact }: Props) {
                       >
                         <small>{index + 1}</small>
                         <Icon name={doc.kind} />
-                        {tabTitle(doc)}
+                        <span>{title}</span>
                         {item === id && <Icon name="check" />}
                       </MenuItem>
                     )
