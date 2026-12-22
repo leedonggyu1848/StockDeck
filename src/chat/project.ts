@@ -168,7 +168,7 @@ async function valuation(s: Listing, q: Query, signal: AbortSignal) {
     .slice(-Math.min(q.count ?? 1, 20))
   if (!bars.length) throw Error('해당 날짜의 일봉이 없어요.')
   const points = annual
-    ? history(bars, annual.data, [], [], '연간')
+    ? history({ bars, annual: annual.data, basis: '연간' })
     : sampleHistory(s, bars, '연간')
   return {
     source: annual ? 'KRX 일봉과 OpenDART 연간 재무' : '예시 데이터',

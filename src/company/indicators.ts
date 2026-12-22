@@ -167,27 +167,37 @@ export function sampleHistory(
     consolidated: true,
     net: (r.eps * shares) / 1e8,
   }))
-  return history(
-    bars.map((b) => ({ ...b, cap: b.close * shares, amount: b.volume * b.close, shares })),
-    reports.filter((r) => r.quarter === 4),
-    [],
-    dailyHistory(stock),
+  return history({
+    bars: bars.map((b) => ({ ...b, cap: b.close * shares, amount: b.volume * b.close, shares })),
+    annual: reports.filter((r) => r.quarter === 4),
+    flows: dailyHistory(stock),
     basis,
-    reports,
+    demoTTM: reports,
     start,
-  )
+  })
 }
 
-export function history(
-  bars: readonly Bar[],
-  annual: Annual[],
-  quarters: Quarter[],
-  flows: StockFlow[],
-  basis: Basis,
-  demoTTM?: Quarter[],
+type HistoryInput = {
+  bars: readonly Bar[]
+  annual: Annual[]
+  quarters?: Quarter[]
+  flows?: StockFlow[]
+  basis: Basis
+  demoTTM?: Quarter[]
+  start?: number
+  ranks?: Map<number, number>
+}
+
+export function history({
+  bars,
+  annual,
+  quarters = [],
+  flows = [],
+  basis,
+  demoTTM,
   start = -Infinity,
-  ranks?: Map<number, number>,
-): Point[] {
+  ranks,
+}: HistoryInput): Point[] {
   const trailing = demoTTM ?? trailingEarnings(quarters)
   const reports: Report[] = basis === '연간' ? annual : basis === '분기' ? quarters : trailing
   const byDay = new Map(flows.map((f) => [f.time, f]))

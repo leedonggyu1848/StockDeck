@@ -52,31 +52,30 @@ function source(
   const start = years ? end.getTime() : -Infinity
   const bars = daily.filter((b) => b.time >= start - 374 * dayMs)
   if (stock.quote)
-    return history(
+    return history({
       bars,
-      data.financials.data?.data ?? [],
-      data.quarters.data?.data ?? [],
+      annual: data.financials.data?.data ?? [],
+      quarters: data.quarters.data?.data ?? [],
       flows,
       basis,
-      undefined,
       start,
-      new Map(ranks),
-    )
+      ranks: new Map(ranks),
+    })
   return sampleHistory(stock, bars, basis, start)
 }
 
 export function Indicators({ stock, data }: { stock: Listing; data: StockData }) {
-  const [years, range] = useState(3)
-  const [basis, choose] = useState<Basis>('TTM')
-  const [view, show] = useState('추이')
-  const [custom, save] = useState(saved)
-  const [group, select] = useState(custom === initial ? '핵심 지표' : '직접 선택')
-  const [comparison, compare] = useState('주가와 실적')
-  const [scale, index] = useState('시작점 100')
+  const [years, setYears] = useState(3)
+  const [basis, setBasis] = useState<Basis>('TTM')
+  const [view, setView] = useState('추이')
+  const [custom, setCustom] = useState(saved)
+  const [group, setGroup] = useState(custom === initial ? '핵심 지표' : '직접 선택')
+  const [comparison, setComparison] = useState('주가와 실적')
+  const [scale, setScale] = useState('시작점 100')
   const indexed = scale === '시작점 100'
-  const [editing, editMode] = useState(false)
-  const [pinned, pin] = useState<number | null>(null)
-  const [hover, point] = useState<number | null>(null)
+  const [editing, setEditing] = useState(false)
+  const [pinned, setPinned] = useState<number | null>(null)
+  const [hover, setHover] = useState<number | null>(null)
   const remote = useChartDate(stock.code)
   const active = !!stock.quote && hasToss && !stock.archived
   const compareMode = view === '비교'
@@ -131,9 +130,9 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
     end = rows[last]
   function edit(next: Key[]) {
     if (!next.length) return
-    save(next)
-    if (compareMode) compare('직접 선택')
-    else select('직접 선택')
+    setCustom(next)
+    if (compareMode) setComparison('직접 선택')
+    else setGroup('직접 선택')
     try {
       localStorage.setItem(storage, JSON.stringify(next))
     } catch {
@@ -149,7 +148,11 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
   }
   const unit = (k: Key) => (!stock.quote && totals.some((t) => t === k) ? '억' : metrics[k][1])
   const date = (n: number) => rows[n]?.time ?? null
-  const cursor = { i, hover: (n: number) => point(date(n)), pin: (n: number) => pin(date(n)) }
+  const cursor = {
+    i,
+    hover: (n: number) => setHover(date(n)),
+    pin: (n: number) => setPinned(date(n)),
+  }
   const report = current?.report
   const milestones = useMemo(() => {
     const notes = new Map<number, string>()
@@ -172,7 +175,7 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
       <div className="ind-toolbar">
         <div>
           {['추이', '비교', '표'].map((v) => (
-            <button key={v} aria-pressed={view === v} onClick={() => show(v)}>
+            <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>
               {v}
             </button>
           ))}
@@ -183,8 +186,8 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
               key={n}
               aria-pressed={years === n}
               onClick={() => {
-                range(n)
-                pin(null)
+                setYears(n)
+                setPinned(null)
               }}
             >
               {n ? n + '년' : '전체'}
@@ -196,7 +199,7 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
         <select
           aria-label="지표 묶음"
           value={compareMode ? comparison : group}
-          onChange={(e) => (compareMode ? compare : select)(e.target.value)}
+          onChange={(e) => (compareMode ? setComparison : setGroup)(e.target.value)}
         >
           {[...Object.keys(compareMode ? presets : groups), '직접 선택'].map((k) => (
             <option key={k}>{k}</option>
@@ -205,20 +208,20 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
         <select
           aria-label="손익 기준"
           value={basis}
-          onChange={(e) => choose(e.target.value as Basis)}
+          onChange={(e) => setBasis(e.target.value as Basis)}
         >
           <option value="TTM">최근 4분기</option>
           {stock.quote && <option>분기</option>}
           <option>연간</option>
         </select>
         {compareMode && (
-          <select aria-label="비교 기준" value={scale} onChange={(e) => index(e.target.value)}>
+          <select aria-label="비교 기준" value={scale} onChange={(e) => setScale(e.target.value)}>
             <option>시작점 100</option>
             <option>실제 수치</option>
             <option>전년 대비</option>
           </select>
         )}
-        <button aria-expanded={editing} onClick={() => editMode(!editing)}>
+        <button aria-expanded={editing} onClick={() => setEditing(!editing)}>
           지표 편집
         </button>
       </div>
@@ -287,11 +290,19 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
       {first && end ? (
         <>
           <div className="ind-date">
-            <button aria-label="이전 거래일" disabled={i <= 0} onClick={() => pin(date(i - 1))}>
+            <button
+              aria-label="이전 거래일"
+              disabled={i <= 0}
+              onClick={() => setPinned(date(i - 1))}
+            >
               ‹
             </button>
             <b>{current ? day(current.time) : '기간 밖'}</b>
-            <button aria-label="다음 거래일" disabled={i >= last} onClick={() => pin(date(i + 1))}>
+            <button
+              aria-label="다음 거래일"
+              disabled={i >= last}
+              onClick={() => setPinned(date(i + 1))}
+            >
               ›
             </button>
             <input
@@ -300,12 +311,12 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
               value={Math.max(i, 0)}
               max={last}
               min={0}
-              onChange={(e) => pin(date(+e.target.value))}
+              onChange={(e) => setPinned(date(+e.target.value))}
             />
             <button
               onClick={() => {
-                pin(null)
-                point(null)
+                setPinned(null)
+                setHover(null)
               }}
             >
               {pinned != null ? '고정 해제' : '현재'}
@@ -340,7 +351,7 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
                       left: position(e.index, last) + '%',
                       background: styles[e.kind].color,
                     }}
-                    onClick={() => pin(date(e.index))}
+                    onClick={() => setPinned(date(e.index))}
                   />
                 ))}
                 {[...milestones].map(([n, title]) => (
@@ -350,7 +361,7 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
                     title={day(rows[n]!.time) + ' ' + title}
                     aria-label={day(rows[n]!.time) + ' ' + title}
                     style={{ left: position(n, last) + '%' }}
-                    onClick={() => pin(date(n))}
+                    onClick={() => setPinned(date(n))}
                   />
                 ))}
               </div>
@@ -542,7 +553,7 @@ function Metric({
   cursor: Cursor
   unit: string
 }) {
-  const [expanded, toggle] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   const fields = useMemo(() => [field], [field])
   const stats = useMemo(() => bounds(rows.flatMap((r) => r.values[field] ?? [])), [field, rows])
   const row = rows[cursor.i],
@@ -556,7 +567,7 @@ function Metric({
   return (
     <div className="ind-metric">
       <div className="ind-grid">
-        <button aria-expanded={expanded} onClick={() => toggle(!expanded)}>
+        <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
           {metrics[field][0]}
           <strong>{format(v, unit)}</strong>
         </button>

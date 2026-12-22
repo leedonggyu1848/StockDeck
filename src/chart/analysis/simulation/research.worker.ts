@@ -166,7 +166,15 @@ async function run(job: Job): Promise<Output> {
           warnings.push(...flow.warnings.map((w) => symbol + ' ' + w))
         }
       }
-      const rows = history(daily, annual, quarters, records, job.basis, ttm, -Infinity, ranks)
+      const rows = history({
+        bars: daily,
+        annual,
+        quarters,
+        flows: records,
+        basis: job.basis,
+        demoTTM: ttm,
+        ranks,
+      })
       let j = -1
       const aligned = series.map((b) => {
         const cutoff = tradingDay(b.endTime ?? b.time) - (isIntraday(interval) ? dayMs : 0)

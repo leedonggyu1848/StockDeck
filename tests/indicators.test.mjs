@@ -26,13 +26,11 @@ const report = {
   details: { operating: 3, capex: 4, equity: 5, liabilities: 10 },
 }
 test('지표는 공시일 이전에 노출되지 않고 늦은 정정이 최신 연도를 덮지 않는다', () => {
-  const rows = history(
+  const rows = history({
     bars,
-    [report, { ...report, time: time + day, year: 2023, eps: -1 }],
-    [],
-    [],
-    '연간',
-  )
+    annual: [report, { ...report, time: time + day, year: 2023, eps: -1 }],
+    basis: '연간',
+  })
   assert.equal(rows[1].values.per, null)
   assert.equal(rows[2].values.per, 10.2)
   assert.equal(rows[3].values.per, 10.3)
@@ -41,19 +39,20 @@ test('지표는 공시일 이전에 노출되지 않고 늦은 정정이 최신 
   assert.equal(rows[2].values.fcf, -1)
   assert.equal(rows[2].values.cap, 200)
   assert.equal(rows[2].values.amount, 1)
-  assert.equal(history(bars, [{ ...report, eps: -1 }], [], [], '연간')[2].values.per, null)
+  assert.equal(
+    history({ bars, annual: [{ ...report, eps: -1 }], basis: '연간' })[2].values.per,
+    null,
+  )
 })
 test('1년 전 종가와 전년 동기 실적을 비교하고 누적 수급은 표시 기간에서 시작한다', () => {
   const flows = bars.map(({ time }) => ({ time, institute: 7 }))
-  const rows = history(
+  const rows = history({
     bars,
-    [{ ...report, time: time - day, year: 2023, sales: 40 }, report],
-    [],
-    flows.slice(0, 3),
-    '연간',
-    undefined,
-    time,
-  )
+    annual: [{ ...report, time: time - day, year: 2023, sales: 40 }, report],
+    flows: flows.slice(0, 3),
+    basis: '연간',
+    start: time,
+  })
   assert.equal(rows.length, 2)
   assert.equal(changeAt(rows[0], 'price'), 2)
   assert.equal(changeAt(rows[0], 'sales'), 25)
@@ -66,7 +65,7 @@ test('TTM은 네 분기가 공개된 날부터 표시하며 기준일을 통일�
     quarter,
     time: time + (quarter - 4) * day,
   }))
-  const rows = history(bars, [], quarters, [], 'TTM')
+  const rows = history({ bars, annual: [], quarters, basis: 'TTM' })
   assert.equal(rows[1].values.sales, undefined)
   assert.equal(rows[2].values.sales, 200)
   const indexed = normalize(rows, ['sales', 'price'])
