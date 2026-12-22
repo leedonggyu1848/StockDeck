@@ -84,15 +84,12 @@ function synchronize(
   const before = prev?.display,
     after = source.display
   const zoom =
-    fields.includes('확대') &&
-    (source.count !== prev?.count ||
-      after.yZoom !== before?.yZoom ||
-      after.padding !== before?.padding)
+    fields.includes('확대') && (source.count !== prev?.count || after.yZoom !== before?.yZoom)
   if (zoom) {
     next = {
       ...next,
       count: source.count,
-      display: { ...next.display, yZoom: after.yZoom, padding: after.padding },
+      display: { ...next.display, yZoom: after.yZoom },
     }
   }
   if (

@@ -63,14 +63,14 @@ fn fourth(annual: &Annual, third: &Quarter, cumulative: Income) -> Option<Quarte
 
 impl Dart {
     pub async fn quarters(&self, code: &str) -> Result<Cached<Vec<Quarter>>> {
-        self.cached(code, "quarters", 86400, &self.interim, async |corp| {
-            let annual = self.financials(code).await?;
+        self.cached(code, "quarters.full", 86400, &self.interim, async |corp| {
+            let annual = self.statements(code).await?;
             if annual.warning.is_some() {
                 return Err(Error::Unavailable);
             }
             let current = dates::today().year();
             let mut result = Vec::new();
-            for year in current - 5..=current {
+            for year in super::FIRST_STATEMENT_YEAR..=current {
                 let yearly = annual.data.iter().find(|r| r.year == year);
                 for (quarter, report) in [(1, "11013"), (2, "11012"), (3, "11014")] {
                     let Some((consolidated, rows)) = self.statement(&corp, year, report).await?

@@ -58,11 +58,7 @@ export function paintStudies(c: Pen, g: Geometry, s: StudyValues, project: (n: n
   const style = s.def.display
   const end = g.start + g.count
   if (style === 'profile') return drawProfile(c, g, s)
-  const projected =
-    style === 'cloud' && g.offset === 0
-      ? end + Math.ceil((g.plotWidth - g.innerWidth) / g.step)
-      : end
-  if (style === 'cloud') drawCloud(c, g, s, projected)
+  if (style === 'cloud') drawCloud(c, g, s, end)
   if (style === 'volume' || style === 'macd') {
     c.save()
     const volume = style === 'volume'
@@ -87,7 +83,7 @@ export function paintStudies(c: Pen, g: Geometry, s: StudyValues, project: (n: n
   s.lines.forEach((series, i) => {
     const stroke = s.strokes[i]
     if (!stroke || (style === 'macd' && i === 2)) return
-    path(c, g, series, stroke, project, i === 2 || i === 3 ? projected : end, style === 'dots')
+    path(c, g, series, stroke, project, end, style === 'dots')
   })
 }
 

@@ -184,8 +184,8 @@ test('토스 연결 뒤 새 차트와 이전 기본 차트는 수정주가로 �
   assert.equal(restored.display.adjusted, true)
   assert.equal(restoreChart({ ...chart, display: undefined }, stock).display.adjusted, true)
   for (const interval of intervals) {
-    assert.equal(sourceLabel(interval, restored.display), '토스 통합 · 수정주가')
-    assert.match(chartSummary({ ...restored, interval }).source, /토스 통합 · 수정주가/)
+    assert.equal(sourceLabel(interval, restored.display), '수정주가')
+    assert.match(chartSummary({ ...restored, interval }).source, /수정주가/)
   }
   for (const { state } of workspacePresets(stock, 'dark')) {
     for (const panel of Object.values(state.panels)) {
@@ -194,7 +194,12 @@ test('토스 연결 뒤 새 차트와 이전 기본 차트는 수정주가로 �
   }
   for (const unified of [false, true]) {
     const display = { ...chart.display, adjusted: false, unified }
-    assert.deepEqual(restoreChart({ ...chart, display }, stock).display, display)
+    const raw = restoreChart({ ...chart, display }, stock).display
+    assert.deepEqual(raw, { ...display, unified: true })
+    assert.equal(
+      priceSource(stock.code, '일', raw),
+      priceSource(stock.code, '일', { adjusted: false, unified: true }),
+    )
   }
   const source = priceSource(stock.code, '일', true)
   t.mock.method(globalThis, 'fetch', async (path) => {
@@ -208,7 +213,7 @@ test('토스 연결 뒤 새 차트와 이전 기본 차트는 수정주가로 �
   initializeMarket({ period: range, hasToss: false })
   const disconnected = restoreChart({ ...restored, interval: '5분' }, stock)
   assert.equal(disconnected.interval, '일')
-  assert.equal(sourceLabel(disconnected.interval, disconnected.display), 'KRX 원주가')
+  assert.equal(sourceLabel(disconnected.interval, disconnected.display), '원주가')
   initializeMarket({ period: range, hasToss: true })
   assert.equal(restoreChart(disconnected, stock).display.adjusted, true)
 })

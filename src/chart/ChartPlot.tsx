@@ -33,7 +33,6 @@ import type { ChartState } from './model.ts'
 import type { Theme } from '../workspace/state.ts'
 
 type Props = {
-  futureBars: number
   crosshair?: Color
   comparison: ReturnType<typeof useComparisons>
   events: readonly ChartEvent[]
@@ -52,7 +51,6 @@ type Props = {
   changeView: (v: ViewChange) => void
 }
 export function ChartPlot({
-  futureBars,
   crosshair,
   comparison,
   events,
@@ -97,7 +95,7 @@ export function ChartPlot({
         size,
         bars,
         calculated,
-        { offset, count, futureBars },
+        { offset, count },
         {
           display: state.display,
           focus,
@@ -116,7 +114,6 @@ export function ChartPlot({
       calculated,
       offset,
       count,
-      futureBars,
       state.display,
       focus,
       events,
@@ -168,7 +165,7 @@ export function ChartPlot({
       e.preventDefault()
       const anchor = Math.min(
         1,
-        Math.max(0, (e.clientX - target.getBoundingClientRect().left) / g.innerWidth),
+        Math.max(0, (e.clientX - target.getBoundingClientRect().left) / g.plotWidth),
       )
       if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
         if (e.deltaY > 0 && g.count === bars.length) return

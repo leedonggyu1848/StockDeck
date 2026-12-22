@@ -38,7 +38,7 @@ export function useIndicatorData(
   years: number,
   keys: Key[],
 ) {
-  const daily = getBars(stock)
+  const daily = data.candles.data?.get('일') ?? getBars(stock)
   const { bars, start, oldest, latest } = useMemo(
     () => indicatorPeriod(daily, years),
     [daily, years],

@@ -9,7 +9,6 @@ import {
   barEnd,
   intervals as allIntervals,
   isIntraday,
-  resolvePriceBasis,
   toPricingParams,
   usesToss,
   type Bar,
@@ -26,7 +25,7 @@ import {
   Timeframes,
 } from '@/ui'
 import type { ChartState, Point, Study } from './model.ts'
-import { priceOptionsFor, autoPrice, chartTypes, scales, comparisonScaleNote } from './options.ts'
+import { priceOptions, autoPrice, chartTypes, scales, comparisonScaleNote } from './options.ts'
 import { Studies } from './Studies.tsx'
 import { viewport, zoom, type Location } from './geometry.ts'
 import { resetView, type ViewChange } from './navigation.ts'
@@ -74,30 +73,28 @@ function ChartTypes({
       <hr />
       {live && hasToss && (
         <>
-          <div className="menu-label">원주가 보기 · 해제하면 수정주가</div>
-          {priceOptionsFor(state.interval)
-            .filter(({ basis }) => basis !== 'toss-adjusted')
-            .map(({ basis, label }) => {
-              const active = resolvePriceBasis(state.interval, state.display) === basis
-              return (
-                <MenuItem
-                  key={basis}
+          <div className="menu-label">시세 기준</div>
+          {priceOptions.map(({ basis, label }) => {
+            const active = state.display.adjusted === (basis === 'toss-adjusted')
+            return (
+              <MenuItem
+                key={basis}
 
-                  aria-pressed={active}
-                  onClick={() => {
-                    const price = toPricingParams(active ? 'toss-adjusted' : basis)
-                    changeView(displayChange(state, { ...state.display, ...price }))
-                    close()
-                  }}
-                >
-                  {label}
-                  {active && <Icon name="check" size={13} />}
-                </MenuItem>
-              )
-            })}
+                aria-pressed={active}
+                onClick={() => {
+                  const price = toPricingParams(basis)
+                  changeView(displayChange(state, { ...state.display, ...price }))
+                  close()
+                }}
+              >
+                {label}
+                {active && <Icon name="check" size={13} />}
+              </MenuItem>
+            )
+          })}
         </>
       )}
-      {live && !hasToss && <div className="menu-label">KRX 원주가 · 일봉 기준</div>}
+      {live && !hasToss && <div className="menu-label">원주가 · 일봉 기준</div>}
       {!live && (
         <CheckItem
           menu

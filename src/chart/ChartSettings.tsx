@@ -2,9 +2,8 @@ import { hasToss } from '../market/data.ts'
 import { live } from '../market/mode.ts'
 import { useState } from 'react'
 import { day } from '../market/format.ts'
-import { resolvePriceBasis, toPricingParams, type Bar } from '../market/series.ts'
+import { toPricingParams, type Bar } from '../market/series.ts'
 import {
-  Slider,
   Button,
   Checkbox,
   Input,
@@ -19,15 +18,7 @@ import { findListing } from '../market/catalog.ts'
 import { isRecord } from '../validation.ts'
 import { palette } from './canvas.ts'
 import { defaultDisplay, restoreChart, type ChartState } from './model.ts'
-import {
-  priceOptionsFor,
-  scales,
-  comparisonScaleNote,
-  chartTypes,
-  maxPadding,
-  paddingStep,
-  type Display,
-} from './options.ts'
+import { priceOptions, scales, comparisonScaleNote, chartTypes, type Display } from './options.ts'
 
 type SettingsProps = {
   chart: ChartState
@@ -37,7 +28,6 @@ type SettingsProps = {
 }
 export function ChartSettings({ chart, comparing, save, close }: SettingsProps) {
   const [draft, setDraft] = useState(chart.display)
-  const options = priceOptionsFor(chart.interval)
   const p = palette()
   return (
     <Dialog title="차트 설정" close={close}>
@@ -71,20 +61,20 @@ export function ChartSettings({ chart, comparing, save, close }: SettingsProps) 
         {live && hasToss && (
           <Select
             label="시세 기준"
-            value={resolvePriceBasis(chart.interval, draft)}
+            value={draft.adjusted ? 'toss-adjusted' : 'toss-raw'}
             onChange={(e) => {
-              const option = options.find(({ basis }) => basis === e.target.value)
+              const option = priceOptions.find(({ basis }) => basis === e.target.value)
               if (option) setDraft({ ...draft, ...toPricingParams(option.basis) })
             }}
           >
-            {options.map(({ basis, label }) => (
+            {priceOptions.map(({ basis, label }) => (
               <option key={basis} value={basis}>
                 {label}
               </option>
             ))}
           </Select>
         )}
-        {live && !hasToss && <small>KRX 비수정 주가예요. 분할·배당락이 그대로 반영돼요.</small>}
+        {live && !hasToss && <small>원주가로 표시해요. 분할·배당락이 그대로 반영돼요.</small>}
         {!live && (
           <label className="field">
             분할·배당 반영 수정주가
@@ -123,17 +113,6 @@ export function ChartSettings({ chart, comparing, save, close }: SettingsProps) 
             테마 색상
           </Button>
         </div>
-        <label className="field">
-          오른쪽 여백 {Math.round(draft.padding * 100)}%
-          <Slider
-            aria-label="오른쪽 여백"
-            min={0}
-            max={maxPadding * 100}
-            step={paddingStep}
-            value={draft.padding * 100}
-            onChange={(e) => setDraft({ ...draft, padding: Number(e.target.value) / 100 })}
-          />
-        </label>
         <div className="row wrap">
           {(
             [

@@ -18,7 +18,12 @@ const label = (row: Row) =>
 
 function Results({ rows }: { rows: Row[] }) {
   const [metric, setMetric] = useVisitState('metric', 'sales')
-  const recent = rows.slice(-4)
+  const scroll = useRef<HTMLDivElement>(null)
+  const lastTime = rows.at(-1)?.time
+  useLayoutEffect(() => {
+    const area = scroll.current
+    if (area) area.scrollLeft = area.scrollWidth
+  }, [rows.length, lastTime])
   return (
     <>
       <div className="row period-switch">
@@ -28,7 +33,14 @@ function Results({ rows }: { rows: Row[] }) {
           </Button>
         ))}
       </div>
-      <FinancialBars entries={recent.map((row) => ({ label: label(row), value: row[metric] }))} />
+      <div
+        className="income-history"
+        ref={scroll}
+        role="region"
+        aria-label={labels[metric] + ' 추이'}
+      >
+        <FinancialBars entries={rows.map((row) => ({ label: label(row), value: row[metric] }))} />
+      </div>
       <IncomeTable rows={rows} />
     </>
   )
@@ -130,7 +142,10 @@ export function Statements({ data }: { data: StockData }) {
       {source.data &&
         (rows.length ? <Results rows={rows} /> : <p>표시할 {period} 실적이 없어요.</p>)}
       <p>
-        연결 우선, 미공시 값은 —로 표시해요.{' '}
+        {annual &&
+          rows.some((r) => r.year < 2015) &&
+          '2015년 이전은 사업보고서의 요약재무정보에서 확인한 실적이에요. '}
+        미공시 값은 —로 표시해요.{' '}
         {annual
           ? 'ROE는 순이익을 기초·기말 평균 자본으로, BPS는 기말 자본을 자기주식 제외 유통주식 총수로 나눠요. 지배주주 지분이 있으면 해당 지분과 순이익을 사용해요.'
           : '사업연도 기준이에요. 4분기는 연간 금액에서 같은 기준의 3분기 누적 금액을 차감해요.'}

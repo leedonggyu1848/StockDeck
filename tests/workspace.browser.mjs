@@ -453,7 +453,7 @@ test('노트북에서 차트를 위아래로 나눠도 지표와 하단 도구�
   }
 })
 
-test('최신 봉을 지나 끌어도 큰 공백이 남지 않고 기간 전환과 복원 시 설정한 여백을 쓴다', async (t) => {
+test('최신 봉을 지나 반복해서 끌어도 마지막 봉과 배율을 유지한다', async (t) => {
   const p = await openPage(t)
   const plot = p.locator('canvas[tabindex]')
   const { width } = await plot.boundingBox()
@@ -463,8 +463,12 @@ test('최신 봉을 지나 끌어도 큰 공백이 남지 않고 기간 전환�
     return Number(await p.locator('.price-plot').getAttribute('data-cursor-time'))
   }
   const beyond = () => drag(p, plot, [inner * 0.85, 180], [inner * 0.1, 180])
+  const latest = await time(0.999)
+  const near = await time(0.95)
   await beyond()
   await beyond()
+  assert.equal(await time(0.999), latest)
+  assert.equal(await time(0.95), near)
   assert.ok((await time(0.88)) < (await time(0.99)))
   await button(p, '전체 기간 보기').click()
   assert.ok((await time(0.95)) < (await time(0.99)))
@@ -476,7 +480,7 @@ test('최신 봉을 지나 끌어도 큰 공백이 남지 않고 기간 전환�
   await p.reload()
   await plot.waitFor()
   assert.ok((await time(0.95)) < (await time(0.99)))
-  assert.equal((await readState(p)).panels['tab-chart'].display.padding, 0.035)
+  assert.equal((await readState(p)).panels['tab-chart'].display.padding, undefined)
 })
 
 test('버튼·휠·시간 축으로 끝까지 축소하고 새로고침과 구간 분석에서도 전체 이력을 유지한다', async (t) => {
@@ -666,7 +670,7 @@ test('그리기 도구 전체를 마우스로 사용하고 새로고침 후 레�
   }
 })
 
-test('Anchored VWAP 검색, 연속 배치와 기준일 편집, 종목별 복원 및 우측 여백 차단', async (t) => {
+test('Anchored VWAP 검색, 연속 배치와 기준일 편집, 종목별 복원 및 마지막 봉 선택', async (t) => {
   const p = await openPage(t)
   const plot = p.locator('canvas[tabindex]')
   const labels = p.locator('.avwap-label')
@@ -676,7 +680,7 @@ test('Anchored VWAP 검색, 연속 배치와 기준일 편집, 종목별 복원 
   assert.equal(await button(p, 'Anchored VWAP').getAttribute('aria-pressed'), 'true')
   const { width } = await plot.boundingBox()
   const margin = { x: width - 84, y: 155 }
-  await plot.click({ position: margin })
+  await plot.click({ position: { x: width - 36, y: 155 } })
   assert.equal(await labels.count(), 0)
   for (const x of [250, 416]) await plot.click({ position: { x, y: 235 } })
   assert.equal(await labels.count(), 2)
@@ -707,7 +711,7 @@ test('Anchored VWAP 검색, 연속 배치와 기준일 편집, 종목별 복원 
   await button(p, '30봉').click()
   await labels.first().getByText(value).waitFor()
   await plot.click({ position: margin, button: 'right' })
-  assert.ok(await button(p, '여기서 Anchored VWAP 시작').isDisabled())
+  assert.ok(await button(p, '여기서 Anchored VWAP 시작').isEnabled())
   await p.keyboard.press('Escape')
   await button(p, '주').click()
   assert.equal(await labels.count(), 1)
@@ -855,7 +859,8 @@ test('선택 구간의 CSV·조건 백테스트와 체결 마커 및 리서치 �
   await button(p, 'CSV 저장').click()
   const { readFile } = await import('node:fs/promises')
   const csv = await readFile(await (await pending).path(), 'utf8')
-  assert.equal(csv.split('\r\n').length, 114)
+  const step = ((await plot.boundingBox()).width - 78) / 120
+  assert.equal(csv.split('\r\n').length, Math.floor(766 / step) - Math.floor(25 / step) + 2)
   await button(dialog, '백테스트').click()
   await dialog.getByLabel('매수 조건').fill('1')
   await dialog.getByLabel('매도 조건').fill('0')

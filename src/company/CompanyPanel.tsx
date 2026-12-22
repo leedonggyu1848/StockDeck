@@ -3,11 +3,11 @@ import { Indicators } from './Indicators.tsx'
 import { LivePrice } from '../market/LivePrice.tsx'
 import { Metrics } from './Metrics.tsx'
 import { CompanyData } from './CompanyData.tsx'
-import { useStock } from '../market/useData.ts'
+import { useResource, useStock } from '../market/useData.ts'
 import { sampleDetails, type Listing } from '../market/catalog.ts'
 import { CurrentVisit, useCompanyVisit, useVisitState } from './visits.tsx'
 import type { TabId } from '../workspace/layout.ts'
-import { getBars, hasToss } from '../market/data.ts'
+import { getBars, hasToss, priceSource } from '../market/data.ts'
 import { annualResults, flows, flowTotal, fundamentals, reports } from '../market/company.ts'
 import { change, day, eok, number, signed, tone, volume, won } from '../market/format.ts'
 import { Button, Table, Tabs, Mark, PriceChange, StockToolbar, Trend } from '@/ui'
@@ -266,15 +266,23 @@ export function CompanyPanel({
   )
   const section = available.includes(state.section) ? state.section : '개요'
   const Content = section === '호가' || section === '지표 추이' ? Overview : views[section]
-  const data = useStock(stock.code)
+  const base = useStock(stock.code)
+  const preferToss = showToss && (section === '지표 추이' || section === '뉴스·공시')
+  const unified = useResource(
+    priceSource(stock.code, '일', { adjusted: false, unified: preferToss }),
+    preferToss,
+  )
+  const usingToss =
+    preferToss && !unified.error && (!unified.data || !!unified.data.get('일')?.length)
+  const data = usingToss ? { ...base, candles: unified } : base
   const { scroll, visit } = useCompanyVisit(id, stock.code, section)
   function openChart(item: Listing, filingTime?: number) {
     if (filingTime === undefined) return open(createPanel('chart', item))
     const chart = chartState(item)
     open({
       ...chart,
-      ...atDate(getBars(item), 60, filingTime),
-      display: { ...chart.display, adjusted: false, unified: false },
+      ...atDate(data.candles.data?.get('일') ?? [], 60, filingTime),
+      display: { ...chart.display, adjusted: false, unified: usingToss },
       target: { kind: '공시 접수', time: filingTime },
     })
   }
@@ -305,6 +313,12 @@ export function CompanyPanel({
           renderLabel={(name) => (stock.quote && name === '뉴스·공시' ? '공시' : name)}
         >
           <CurrentVisit.Provider key={section} value={visit}>
+            {preferToss && !usingToss && (
+              <small>
+                토스 일봉을 가져오지 못해 저장된 KRX 일봉을 사용해요.{' '}
+                <Button onClick={unified.retry}>다시 시도</Button>
+              </small>
+            )}
             {section === '지표 추이' ? (
               <Indicators stock={stock} data={data} maximize={maximize} />
             ) : stock.quote ? (

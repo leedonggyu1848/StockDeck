@@ -378,7 +378,7 @@ function IndicatorNotices({
 
   return (
     <>
-      <Notice state={data.candles} source="KRX" />
+      <Notice state={data.candles} source="일봉" />
       <Notice state={data.financials} />
       <Notice state={data.profile} source="OpenDART 공시" />
       {full && (

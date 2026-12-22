@@ -7,14 +7,7 @@ import { dayMs, isIntraday, intervals, type Interval } from '../market/series.ts
 import { oneOf, isRecord } from '../validation.ts'
 
 import { isEvents, defaultEvents, type Events } from './events/model.ts'
-import {
-  restorePricing,
-  isDisplay,
-  maxPanPadding,
-  paddingStep,
-  standard,
-  type Display,
-} from './options.ts'
+import { restorePricing, isDisplay, standard, type Display } from './options.ts'
 import { definitions } from './studies/registry.ts'
 import { defaultStudy, readStudies, type Study } from './studies/config.ts'
 import { readDrawings, type Drawing } from './drawings/model.ts'
@@ -102,12 +95,9 @@ export function restoreChart(value: Record<string, unknown>, stock: Listing): Ch
     !isPrefs(drawingPrefs)
   )
     return null
-  // 이전 버전은 드래그한 여백도 저장했다. 설정 슬라이더로 고를 수 있던 값은 유지한다.
-  const steps = (saved.padding * 100) / paddingStep
-  let display =
-    saved.padding > maxPanPadding && Math.abs(steps - Math.round(steps)) > 1e-8
-      ? { ...saved, padding: standard.padding }
-      : saved
+  // 이전 차트의 오른쪽 여백 설정은 더 이상 적용하지 않는다.
+  const { padding: _padding, ...settings } = saved as Display & { padding?: unknown }
+  let display = settings
   if (stock.quote) display = restorePricing(display, hasToss)
   const { target } = value
   return {

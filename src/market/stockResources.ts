@@ -81,8 +81,12 @@ function stockResources(code: string) {
       }
       return value
     },
-    financials: resource(() => api<Cached<Annual[]>>(path + 'financials')),
-    quarters: resource(() => api<Cached<Quarter[]>>(path + 'quarters')),
+    financials: resource(() =>
+      api<Cached<Annual[]>>(path + 'financials', { signal: AbortSignal.timeout(180_000) }),
+    ),
+    quarters: resource(() =>
+      api<Cached<Quarter[]>>(path + 'quarters', { signal: AbortSignal.timeout(180_000) }),
+    ),
   }
 }
 

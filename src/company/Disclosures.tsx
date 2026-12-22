@@ -17,11 +17,13 @@ export function Disclosures({
   code,
   profile,
   bars,
+  loading: pricesLoading,
   openChart,
 }: {
   code: string
   profile: Profile
   bars: readonly Bar[]
+  loading: boolean
   openChart: (time: number) => void
 }) {
   const [query, setQuery] = useVisitState('query', '')
@@ -138,8 +140,8 @@ export function Disclosures({
                 className="push"
                 icon="chart"
                 size="sm"
-                aria-label={f.title + ' · ' + day(target.time) + ' KRX 일봉 열기'}
-                title={day(f.time) + ' 접수 · ' + day(target.time) + ' KRX 일봉 열기'}
+                aria-label={f.title + ' · ' + day(target.time) + ' 일봉 열기'}
+                title={day(f.time) + ' 접수 · ' + day(target.time) + ' 일봉 열기'}
                 data-receipt={f.receipt}
                 onClick={() => {
                   visit?.set('filing', f.receipt)
@@ -149,7 +151,9 @@ export function Disclosures({
                 {f.time === target.time ? '차트' : day(target.time) + ' 차트'}
               </Button>
             ) : (
-              <small className="push">{bars.length ? '시세 기간 밖' : '시세 없음'}</small>
+              <small className="push">
+                {pricesLoading ? '시세 조회 중' : bars.length ? '시세 기간 밖' : '시세 없음'}
+              </small>
             )}
           </div>
         )

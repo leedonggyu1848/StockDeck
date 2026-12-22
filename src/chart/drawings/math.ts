@@ -107,7 +107,7 @@ export function moveDrawing(
     const steps = Math.round((position.x - origin.x) / g.step)
     const price = Math.round(g.priceAt(position.y) - g.priceAt(origin.y))
     return translate(
-      g.stamps,
+      g.bars,
       d,
       steps,
       snap && anchorCount(d.kind) === 1 ? p.price - d.start.price : price,

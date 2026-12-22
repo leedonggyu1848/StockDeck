@@ -11,7 +11,7 @@ function resetSeriesView(display: Display) {
 }
 
 // 종목·주기·조회 범위가 바뀌면 최신 봉과 자동 가격축으로 돌아간다.
-// 사용자가 지정한 여백, 도형, 지표를 유지하고 시세 기준은 명시한 경우에만 바꾼다.
+// 도형, 지표를 유지하고 시세 기준은 명시한 경우에만 바꾼다.
 export function changeSeries(state: ChartState, { basis, ...change }: SeriesChange): ChartState {
   const display = basis ? { ...state.display, ...toPricingParams(basis) } : state.display
   const next = { ...state, ...change, ...resetSeriesView(display) }

@@ -74,7 +74,7 @@ export function usePlotPointer({ g, d, menu, changeView, analyze }: Props) {
     if (tool !== 'cursor' && !multiSelect) {
       if (origin.y > g.priceBottom) return
       if (tool === 'avwap') {
-        if (origin.x < g.innerWidth) d.addVwap(g.indexAt(origin.x))
+        if (origin.x < g.plotWidth) d.addVwap(g.indexAt(origin.x))
         return
       }
       const n = anchorCount(tool)
@@ -218,7 +218,7 @@ export function usePlotPointer({ g, d, menu, changeView, analyze }: Props) {
     }
     const pos = location(e)
     if (pos.y > g.priceBottom || pos.x > g.plotWidth) return
-    menu({ x: e.clientX, y: e.clientY, point: g.unproject(pos, snap), index: g.timeIndexAt(pos.x) })
+    menu({ x: e.clientX, y: e.clientY, point: g.unproject(pos, snap), index: g.indexAt(pos.x) })
   }
   const movable =
     tool === 'cursor' &&
@@ -229,7 +229,7 @@ export function usePlotPointer({ g, d, menu, changeView, analyze }: Props) {
       ? 'ew-resize'
       : cursor && cursor.x > g.plotWidth
         ? 'ns-resize'
-        : tool === 'avwap' && cursor && (cursor.x >= g.innerWidth || cursor.y > g.priceBottom)
+        : tool === 'avwap' && cursor && (cursor.x >= g.plotWidth || cursor.y > g.priceBottom)
           ? 'not-allowed'
           : movable
             ? 'move'

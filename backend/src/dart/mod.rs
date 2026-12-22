@@ -1,3 +1,4 @@
+mod archive;
 mod directory;
 pub mod filings;
 pub mod financials;
@@ -18,6 +19,8 @@ use serde_json::Value;
 use std::{sync::Arc, time::Instant};
 use tokio::sync::Mutex;
 use tracing::{debug, info, warn};
+
+const FIRST_STATEMENT_YEAR: i32 = 2015;
 
 #[derive(Clone)]
 pub struct Dart {
@@ -186,7 +189,16 @@ impl Dart {
             }
             Err(error) => {
                 warn!(kind, ?error, "OpenDART refresh failed");
-                let mut cached = stored.ok_or(error)?;
+                // 조회 기간 확장 후 첫 갱신이 실패해도 이전 버전에서 저장한 실적은 유지한다.
+                let mut cached = match (stored, kind.strip_suffix(".full")) {
+                    (Some(entry), _) => entry,
+                    (None, Some(old)) => self
+                        .db
+                        .cached(format!("dart.{old}.{code}"), i64::MAX)
+                        .await?
+                        .ok_or(error)?,
+                    (None, None) => return Err(error),
+                };
                 cached.warning = Some(error.message().to_owned());
                 Ok(cached)
             }
@@ -259,11 +271,11 @@ impl Dart {
         financials::summarize(year, consolidated, &rows, &shares, &dividend).map(Some)
     }
 
-    pub async fn financials(&self, code: &str) -> Result<Cached<Vec<Annual>>> {
-        self.cached(code, "annual", 86_400, &self.reports, async |corp| {
+    async fn statements(&self, code: &str) -> Result<Cached<Vec<Annual>>> {
+        self.cached(code, "annual.full", 86_400, &self.reports, async |corp| {
             let year = dates::today().year();
             let mut annual = Vec::new();
-            for y in year - 6..year {
+            for y in FIRST_STATEMENT_YEAR..year {
                 if let Some(report) = self.annual(&corp, y).await? {
                     annual.push(report)
                 }
@@ -271,5 +283,24 @@ impl Dart {
             Ok(annual)
         })
         .await
+    }
+
+    pub async fn financials(&self, code: &str) -> Result<Cached<Vec<Annual>>> {
+        let (recent, archive) = tokio::join!(self.statements(code), self.archived_annuals(code));
+        let mut recent = recent?;
+        match archive {
+            Ok(mut older) => {
+                older.data.append(&mut recent.data);
+                recent.data = older.data;
+                recent.warning = recent.warning.or(older.warning);
+            }
+            Err(error) => {
+                warn!(?error, "OpenDART historical annuals unavailable");
+                recent.warning.get_or_insert_with(|| {
+                    format!("과거 사업보고서 조회 실패. {}", error.message())
+                });
+            }
+        }
+        Ok(recent)
     }
 }

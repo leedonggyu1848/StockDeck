@@ -136,6 +136,12 @@
   border: 2px solid var(--text);
   border-radius: var(--radius-round);
 }
+.income-history {
+  overflow-x: auto;
+}
+.income-history .financial-column {
+  min-width: 10ch;
+}
 .financial-bars {
   display: flex;
   margin: var(--space-10) 0;

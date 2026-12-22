@@ -1,5 +1,5 @@
-import { resolvePriceBasis, toPricingParams, intervals, isIntraday } from '../src/market/series.ts'
-import { priceOptionsFor } from '../src/chart/options.ts'
+import { resolvePriceBasis, toPricingParams, intervals } from '../src/market/series.ts'
+import { priceOptions } from '../src/chart/options.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chartState } from '../src/chart/model.ts'
@@ -13,7 +13,6 @@ test('종목과 조회 구간을 변경하면 가격축과 위치만 초기화�
     ...state.display,
     yZoom: 2,
     yShift: -1,
-    padding: 0.3,
     adjusted: false,
     unified: true,
   }
@@ -37,12 +36,12 @@ test('종목과 조회 구간을 변경하면 가격축과 위치만 초기화�
   }
 })
 
-test('분봉에서 KRX 일봉으로 돌아가면 원주가를 명시하고 이전 분봉 범위와 여백은 유지한다', () => {
+test('분봉에서 KRX 일봉으로 돌아가면 원주가를 명시하고 이전 분봉 범위는 유지한다', () => {
   const state = chartState(samsung)
   state.interval = '5분'
   state.minutePeriod = { oldest: 0, latest: 86400000 }
   state.offset = 20
-  state.display = { ...state.display, adjusted: true, yZoom: 2, yShift: -1, padding: 0.2 }
+  state.display = { ...state.display, adjusted: true, yZoom: 2, yShift: -1 }
   assert.deepEqual(changeSeries(state, { interval: '일', basis: 'krx-raw' }), {
     ...state,
     interval: '일',
@@ -53,12 +52,11 @@ test('분봉에서 KRX 일봉으로 돌아가면 원주가를 명시하고 이�
 
 test('시세 기준은 주기에 맞게 변환하고 명시적 KRX 선택을 보존한다', () => {
   for (const interval of intervals) {
-    const options = priceOptionsFor(interval).map((option) => option.basis)
+    const options = priceOptions.map((option) => option.basis)
+    assert.deepEqual(options, ['toss-adjusted', 'toss-raw'])
     assert.deepEqual(
-      options,
-      isIntraday(interval)
-        ? ['toss-adjusted', 'toss-raw']
-        : ['toss-adjusted', 'krx-raw', 'toss-raw'],
+      priceOptions.map((o) => o.label),
+      ['수정주가', '원주가'],
     )
     for (const basis of options) {
       const saved = JSON.parse(JSON.stringify(toPricingParams(basis)))

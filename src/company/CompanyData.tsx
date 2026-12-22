@@ -211,7 +211,8 @@ export function CompanyData({
             key={stock.code}
             code={stock.code}
             profile={profile}
-            bars={getBars(stock)}
+            bars={data.candles.data?.get('일') ?? []}
+            loading={data.candles.loading}
             openChart={(time) => openChart(stock, time)}
           />
         ))}

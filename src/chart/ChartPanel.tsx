@@ -98,7 +98,7 @@ export function ChartPanel(props: Props) {
             onSelect={(next) => props.update(changeSeries(props.state, { stock: next }))}
           >
             {isIntraday(interval) && <MinutePeriod period={minutePeriod} select={changePeriod} />}
-            {tossSeries && (
+            {tossSeries && (candles.error || (candles.data && !candles.loading)) && (
               <Button
                 onClick={() =>
                   props.update(changeSeries(props.state, { interval: '일', basis: 'krx-raw' }))
@@ -181,18 +181,9 @@ function ChartContent({
     setRange([Math.min(a, b), Math.max(a, b)])
   }
   const image = useRef<() => void>(null)
-  const [pan, setPan] = useState<{ count: number; futureBars: number } | null>(null)
   const [sheet, setSheet] = useState<ChartSheet | null>(null)
   const [context, setContext] = useState<ChartTarget | null>(null)
   function changeView(next: ViewChange, target = state.target) {
-    if (
-      next.count !== undefined ||
-      next.offset !== undefined ||
-      next.display?.padding !== undefined
-    )
-      setPan(
-        next.futureBars && next.count ? { count: next.count, futureBars: next.futureBars } : null,
-      )
     const display = next.display ? { ...state.display, ...next.display } : state.display
     update({
       ...state,
@@ -428,7 +419,6 @@ function ChartContent({
         <div className="chart-scroll">
           <ChartPlot
             targetIndex={targetIndex}
-            futureBars={pan?.count === view.count ? pan.futureBars : 0}
             crosshair={crosshair}
             comparison={comparison}
             events={events.visible}

@@ -1,5 +1,4 @@
 import { drawingColors } from '../../ui/tokens/chart.ts'
-import { timeline } from '../timeline.ts'
 import { useMemo, useState, type KeyboardEvent } from 'react'
 import type { Bar } from '../../market/series.ts'
 import { marketBars } from '../../market/history.ts'
@@ -136,7 +135,7 @@ export function useDrawings(
       const bar = bars[i + 3] ?? bars[Math.max(0, i - 3)]
       return bar ? withAnchors(d, [anchorPoint(bar)]) : d
     }
-    return translate(timeline(bars, interval), d, 3, Math.max(1, Math.round(d.start.price * 0.01)))
+    return translate(bars, d, 3, Math.max(1, Math.round(d.start.price * 0.01)))
   }
   function duplicate(source: Lines = selected) {
     if (!source.length) return

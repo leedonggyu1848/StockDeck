@@ -1,4 +1,3 @@
-import { timeline } from './timeline.ts'
 import type { Rule } from './analysis/rules.ts'
 import type { ChartEvent } from './events/events.ts'
 import { standard, type Display } from './options.ts'
@@ -84,7 +83,7 @@ export function geometry(
   size: Size,
   bars: readonly Bar[],
   studies: StudyValues[],
-  view: Viewport & { futureBars?: number },
+  view: Viewport,
   options: Options = {},
 ) {
   const { display = standard, focus, comparisons = [] } = options
@@ -96,9 +95,7 @@ export function geometry(
   const side = display.axis ? (width > 520 ? 78 : 63) : 0
   const plotWidth = Math.max(1, width - side),
     plotHeight = Math.max(1, height - (display.axis ? 25 : 0))
-  const futureBars = offset === 0 ? (view.futureBars ?? 0) : 0
-  const step = (plotWidth * (1 - display.padding)) / Math.max(1, count + futureBars)
-  const innerWidth = step * count
+  const step = plotWidth / Math.max(1, count)
   const { priceBottom, bands, maximized } = studyLayout(studies, plotHeight, focus)
   const overlays = studies.filter((s) => s.lane === 'price')
   const basePrice = options.basePrice ?? visible[0]?.close ?? 1
@@ -159,25 +156,16 @@ export function geometry(
   const priceAt = (pixel: number) => inverse(upper - ((pixel - priceTop) * span) / plotPixels)
   const indexAt = (pixel: number) =>
     clamp(start + Math.floor(pixel / step), start, start + count - 1)
-  const stamps = options.interval
-    ? timeline(
-        bars,
-        options.interval,
-        Math.max(0, Math.ceil(plotWidth / step) - count - offset + 1),
-      )
-    : bars
-  const timeIndexAt = (pixel: number) =>
-    clamp(start + Math.floor(pixel / step), start, stamps.length - 1)
   const project = (point: Point) => ({
     x: x(
-      (options.interval ? indexForTime(stamps, point.time, options.interval) : null) ??
-        barIndex(stamps, point.time),
+      (options.interval ? indexForTime(bars, point.time, options.interval) : null) ??
+        barIndex(bars, point.time),
     ),
     y: y(point.price),
   })
   function unproject({ x, y }: Location, snap = false): Point {
-    const i = timeIndexAt(clamp(x, 0, plotWidth))
-    const bar = i < start + count ? bars[i] : undefined
+    const i = indexAt(x)
+    const bar = bars[i]
     const price = priceAt(clamp(y, 0, priceBottom))
     const nearest =
       bar && snap
@@ -185,7 +173,7 @@ export function geometry(
             Math.abs(next - price) < Math.abs(best - price) ? next : best,
           )
         : price
-    return { time: stamps[i]?.time ?? 0, price: Math.max(1, Math.round(nearest)) }
+    return { time: bars[i]?.time ?? 0, price: Math.max(1, Math.round(nearest)) }
   }
   return {
     width,
@@ -197,7 +185,6 @@ export function geometry(
     signals: options.signals,
     plotWidth,
     plotHeight,
-    innerWidth,
     priceBottom,
     priceTop,
     plotPixels,
@@ -211,8 +198,6 @@ export function geometry(
     y,
     priceAt,
     indexAt,
-    timeIndexAt,
-    stamps,
     project,
     unproject,
     min,
@@ -220,7 +205,6 @@ export function geometry(
     range: max - min,
     count,
     offset,
-    futureBars,
     display,
     basePrice,
     formatPrice,

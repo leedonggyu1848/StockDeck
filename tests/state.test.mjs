@@ -59,7 +59,7 @@ test('전체 구간이나 긴 과거 이력을 보고 저장한 차트의 봉 �
   }
 })
 
-test('예전 드래그로 남은 과도한 여백을 정리하고 직접 설정한 여백은 복원한다', () => {
+test('저장된 오른쪽 여백은 설정값에 관계없이 제거한다', () => {
   const state = initialWorkspace()
   const original = state.panels['tab-chart']
   const restore = (padding) => {
@@ -68,7 +68,7 @@ test('예전 드래그로 남은 과도한 여백을 정리하고 직접 설정�
   }
   assert.deepEqual(restore(0.5979166666666667), original)
   for (const padding of [0, 0.035, 0.125, 0.355, 0.6]) {
-    assert.equal(restore(padding).display.padding, padding)
+    assert.deepEqual(restore(padding), original)
   }
 })
 
@@ -190,7 +190,7 @@ test('부분 복구는 유효 탭과 초안, 테마, 배치를 보존하고 선�
   assert.deepEqual(planRecovery('broken').recover({}), initialWorkspace())
 })
 
-test('같은 주기의 통합 원주가·수정주가·KRX와 동일 설정을 복제한 탭을 구분한다', async () => {
+test('같은 주기의 원주가·수정주가 탭은 시세 기준별로 번호를 붙인다', async () => {
   const { tabTitles } = await import('../src/workspace/tabTitles.ts')
   const chart = initialWorkspace().panels['tab-chart']
   const variant = (adjusted, unified) => ({
@@ -208,10 +208,10 @@ test('같은 주기의 통합 원주가·수정주가·KRX와 동일 설정을 �
   assert.deepEqual(
     [...titles.values()].map((entry) => entry.title),
     [
-      '삼성전자 · 일봉 · KRX 원주가',
-      '삼성전자 · 일봉 · 토스 통합 · 원주가',
-      '삼성전자 · 일봉 · 토스 통합 · 수정주가 1',
-      '삼성전자 · 일봉 · 토스 통합 · 수정주가 2',
+      '삼성전자 · 일봉 · 원주가 1',
+      '삼성전자 · 일봉 · 원주가 2',
+      '삼성전자 · 일봉 · 수정주가 1',
+      '삼성전자 · 일봉 · 수정주가 2',
     ],
   )
   assert.equal(tabTitles(['tab-b'], panels).get('tab-b').title, '삼성전자 · 일봉')

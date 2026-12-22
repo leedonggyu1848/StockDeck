@@ -72,7 +72,9 @@ docker exec stockdeck-postgres pg_dump -U stockdeck -Fc -n stockdeck stockdeck >
 
 [기업 조회](../backend/src/dart/mod.rs)는 `corpCode.xml`을 통해 종목코드를 고유번호로 변환합니다. 기업 개요는 `company.json`에서 가져옵니다. [공시검색](https://opendart.fss.or.kr/guide/detail.do?apiGrpCd=DS001&apiId=2019001)은 `list.json`의 첫 100건을 먼저 보여 줍니다. 전체 목록이 필요하면 페이지를 이어서 요청하고 총 건수와 접수번호 중복을 검사합니다.
 
-[단일회사 전체 재무제표](https://opendart.fss.or.kr/guide/detail.do?apiGrpCd=DS003&apiId=2019020)는 `fnlttSinglAcntAll.json`의 연결재무제표를 먼저 조회하고, 없으면 별도재무제표를 조회합니다. 직전 4개 사업연도의 사업보고서(`11011`)에 주식 수(`stockTotqySttus.json`)와 배당금(`alotMatter.json`)을 결합합니다. [분기 조회](../backend/src/dart/quarters.rs)는 올해와 앞선 3개 연도의 1분기·반기·3분기 보고서(`11013`, `11012`, `11014`)에서 각각 3개월 금액을 읽습니다. 4분기는 같은 연도와 연결·별도 기준의 연간 금액에서 3분기 누적 금액을 차감합니다.
+[단일회사 전체 재무제표](https://opendart.fss.or.kr/guide/detail.do?apiGrpCd=DS003&apiId=2019020)는 `fnlttSinglAcntAll.json`의 연결재무제표를 먼저 조회하고, 없으면 별도재무제표를 조회합니다. 2015년부터 전년도까지의 사업보고서(`11011`)에 주식 수(`stockTotqySttus.json`)와 배당금(`alotMatter.json`)을 결합합니다. [분기 조회](../backend/src/dart/quarters.rs)는 2015년부터 올해까지의 1분기·반기·3분기 보고서(`11013`, `11012`, `11014`)에서 각각 3개월 금액을 읽습니다. 4분기는 같은 연도와 연결·별도 기준의 연간 금액에서 3분기 누적 금액을 차감합니다.
+
+2015년 이전의 [연간 손익](../backend/src/dart/archive.rs)은 1999년 이후 접수된 최종 사업보고서 목록에서 원문(`document.xml`)을 조회합니다. 표지의 사업연도·기수와 요약재무정보 첫 열의 기수, 원화 단위를 확인한 경우에만 매출액·영업이익·순이익·영업이익률을 표시합니다. 원문이 손상됐거나 형식이 다른 보고서는 빠질 수 있습니다. 당시 공시 기준과 정정 접수일을 따르며, 이전 연도의 비교 수치를 당기 실적으로 대체하지 않습니다. 추출 결과는 30일간 캐시합니다.
 
 [재무 지표](../backend/src/dart/financials.rs)의 매출·영업이익·순이익은 억 원, 주당 값은 원, 이익률은 % 단위입니다. PER과 PBR은 기준일 종가와 당시 접수된 최근 연간 EPS·BPS로 계산합니다. BPS는 기말 자본을 자기주식을 제외한 유통주식 총수로 나눕니다. ROE는 순이익을 기초·기말 평균 자본으로 나눕니다. 지배기업 소유주 지분이 있으면 해당 지분과 순이익을 사용합니다. 누락된 값과 원화 이외의 계정은 비웁니다. 정정 전 공시의 모든 과거 버전을 보관하지는 않습니다.
 

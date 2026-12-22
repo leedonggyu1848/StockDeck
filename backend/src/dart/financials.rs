@@ -75,7 +75,15 @@ fn account<'a>(
     let matches =
         |row: &&Value| row["currency"] == "KRW" && statements.iter().any(|s| row["sj_div"] == *s);
     ids.iter()
-        .find_map(|id| rows.iter().filter(matches).find(|r| r["account_id"] == *id))
+        .find_map(|id| {
+            rows.iter().filter(matches).find(|r| {
+                let actual = r["account_id"].as_str().unwrap_or_default();
+                actual == *id
+                    || actual
+                        .strip_prefix("ifrs_")
+                        .is_some_and(|old| Some(old) == id.strip_prefix("ifrs-full_"))
+            })
+        })
         .or_else(|| {
             names
                 .iter()

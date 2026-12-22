@@ -79,20 +79,21 @@ test('축소하면 모든 주기에서 과거 위치와 무관하게 첫 봉부�
   assert.deepEqual(viewport({ count: 50000, offset: 1000 }, 48000), { count: 48000, offset: 0 })
 })
 
-test('전체 구간을 표시해도 오른쪽 최대 여백 끝까지 도형의 시간 좌표를 구분한다', () => {
+test('전체 구간의 오른쪽 경계와 도형의 시간 좌표가 마지막 실제 봉에 고정된다', () => {
   const bars = getBars(samsung, '5분')
   const g = geometry(
     { width: 820, height: 480 },
     bars,
     [],
     { count: bars.length, offset: 0 },
-    { interval: '5분', display: { ...standard, padding: 0.6 } },
+    { interval: '5분' },
   )
   const x = g.plotWidth - g.step / 2
   const point = g.unproject({ x, y: 180 })
-  assert.ok(point.time > bars.at(-1).time)
+  assert.equal(point.time, bars.at(-1).time)
+  assert.equal(g.unproject({ x: g.plotWidth, y: 180 }).time, point.time)
   assert.ok(Math.abs(g.project(point).x - x) < 1e-6)
-  assert.equal(g.timeIndexAt(x) - g.timeIndexAt(x - g.step), 1)
+  assert.equal(g.indexAt(x) - g.indexAt(x - g.step), 1)
   assert.equal(g.visible.length, bars.length)
 })
 
@@ -107,7 +108,7 @@ test('도형 좌표는 너비와 보조지표 영역이 바뀌어도 같은 시�
   }
 })
 
-test('로그·백분율 축과 여백, 가격 및 시간 축 드래그, 자석과 날짜 이동', async () => {
+test('로그·백분율 축, 가격 및 시간 축 드래그, 자석과 날짜 이동', async () => {
   const { atDate } = await import('../src/chart/geometry.ts')
   const { dragView } = await import('../src/chart/navigation.ts')
   const data = getBars(samsung)
@@ -127,40 +128,10 @@ test('로그·백분율 축과 여백, 가격 및 시간 축 드래그, 자석�
   const drag = (kind, x, y) => dragView({ ...from, kind }, { x, y }, data.length)
   assert.ok(drag('price', 200, 110).display.yZoom > 1)
   assert.ok(drag('time', 160, 220).count < 120)
-  assert.ok(drag('pan', 100, 250).futureBars > 0)
-  assert.equal(drag('pan', 100, 250).display.padding, undefined)
+  assert.equal(drag('pan', 100, 250).count, 120)
+  assert.equal(drag('pan', 100, 250).offset, 0)
   assert.ok(drag('pan', 200, 250).display.yShift > 0)
   assert.equal(atDate(data, 101, data.at(-200).time).offset, 149)
-})
-
-test('오른쪽 여백에 그린 도형은 실제 시세와 분리되고 드래그를 되돌리면 배율이 유지된다', async () => {
-  const { nextTime } = await import('../src/chart/timeline.ts')
-  const { dragView } = await import('../src/chart/navigation.ts')
-  const data = getBars(samsung)
-  const size = { width: 800, height: 600 },
-    view = { count: 120, offset: 0 }
-  const initial = geometry(size, data, [], view, { interval: '일' })
-  const pan = (g, by) =>
-    dragView(
-      { origin: { x: 220, y: 180 }, geometry: g, kind: 'pan' },
-      { x: 220 + by * g.step, y: 180 },
-      data.length,
-    )
-  const moved = pan(initial, -8)
-  const g = geometry(size, data, [], moved, {
-    interval: '일',
-    display: { ...standard, ...moved.display },
-  })
-  const point = g.unproject({ x: g.x(data.length + 5), y: 227 })
-  assert.equal(point.time, Date.UTC(2026, 11, 8))
-  assert.equal(g.bars.length, data.length)
-  assert.ok(Math.abs(g.project(point).x - g.x(data.length + 5)) < 0.00001)
-  const restored = pan(g, 8)
-  assert.equal(restored.count, view.count)
-  assert.equal(restored.offset, 0)
-  assert.equal(restored.futureBars, 0)
-  assert.equal(nextTime(Date.UTC(2026, 10, 27, 6, 25), '5분'), Date.UTC(2026, 10, 30))
-  assert.equal(nextTime(Date.UTC(2026, 10, 30), '주'), Date.UTC(2026, 11, 7))
 })
 
 test('양 끝을 넘어 끌어도 봉 간격과 첫 봉의 왼쪽 여백은 일정하다', async () => {
@@ -180,8 +151,10 @@ test('양 끝을 넘어 끌어도 봉 간격과 첫 봉의 왼쪽 여백은 일�
         )
         assert.ok(Math.abs(next.step - initial.step) < 1e-8)
         assert.ok(Math.abs(next.x(next.start) - initial.step / 2) < 1e-8)
-        assert.equal(next.display.padding, standard.padding)
-        assert.ok(next.innerWidth >= 0.9 * next.plotWidth - 1e-8)
+        assert.ok(
+          Math.abs(next.x(next.start + next.count - 1) + next.step / 2 - next.plotWidth) < 1e-8,
+        )
+        assert.equal(next.count, initial.count)
         return next
       }
       const right = pan(initial, -2000)
@@ -191,33 +164,7 @@ test('양 끝을 넘어 끌어도 봉 간격과 첫 봉의 왼쪽 여백은 일�
       assert.equal(left.start, 0)
       assert.equal(left.count, initial.count)
       assert.equal(pan(left, 2000).start, 0)
+      assert.equal(pan(left, -1000000).offset, 0)
     }
-  }
-})
-
-test('여백을 직접 지정하면 끝을 넘어 반복해서 끌어도 설정을 침범하지 않는다', async () => {
-  const { dragView } = await import('../src/chart/navigation.ts')
-  const data = getBars(samsung)
-  for (const padding of [0, 0.035, 0.08, 0.1, 0.35, 0.6]) {
-    const make = (view) =>
-      geometry({ width: 1078, height: 520 }, data, [], view, {
-        display: { ...standard, padding, ...view.display },
-      })
-    const initial = make({ count: 120, offset: 0 })
-    const pan = (g, x) =>
-      make(
-        dragView(
-          { kind: 'pan', origin: { x: 0, y: 160 }, geometry: g },
-          { x, y: 160 },
-          data.length,
-        ),
-      )
-    let g = initial
-    for (let i = 0; i < 5; i++) g = pan(g, -620)
-    assert.equal(g.display.padding, padding)
-    assert.equal(g.step, initial.step)
-    assert.ok(g.innerWidth >= g.plotWidth * (1 - Math.max(0.1, padding)) - 1e-8)
-    assert.equal(pan(g, 300).innerWidth, initial.innerWidth)
-    assert.equal(make(zoom(g, data.length, 0.75, 0.5)).futureBars, 0)
   }
 })
