@@ -69,7 +69,7 @@ export function Tabs<T extends string>({
               onChange(options[next])
             }}
           >
-            {renderLabel?.(option) ?? option}
+            <span>{renderLabel?.(option) ?? option}</span>
           </Button>
         ))}
       </div>
