@@ -95,7 +95,9 @@ export function geometry(
   const side = display.axis ? (width > 520 ? 78 : 63) : 0
   const plotWidth = Math.max(1, width - side),
     plotHeight = Math.max(1, height - (display.axis ? 25 : 0))
-  const step = plotWidth / Math.max(1, count)
+  // 오른쪽 여백은 화면 너비로만 정해 드래그해도 봉 간격이 바뀌지 않는다.
+  const dataWidth = plotWidth - Math.min(40, plotWidth * 0.035)
+  const step = dataWidth / Math.max(1, count)
   const { priceBottom, bands, maximized } = studyLayout(studies, plotHeight, focus)
   const overlays = studies.filter((s) => s.lane === 'price')
   const basePrice = options.basePrice ?? visible[0]?.close ?? 1
@@ -184,6 +186,7 @@ export function geometry(
     events,
     signals: options.signals,
     plotWidth,
+    dataWidth,
     plotHeight,
     priceBottom,
     priceTop,

@@ -165,7 +165,7 @@ export function ChartPlot({
       e.preventDefault()
       const anchor = Math.min(
         1,
-        Math.max(0, (e.clientX - target.getBoundingClientRect().left) / g.plotWidth),
+        Math.max(0, (e.clientX - target.getBoundingClientRect().left) / g.dataWidth),
       )
       if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
         if (e.deltaY > 0 && g.count === bars.length) return

@@ -50,7 +50,7 @@ export function useLinkedCursor(
   }, [g, local, group, id, code])
   if (local || !remote || !group) return local
   const i = indexForTime(g.bars, remote.time, interval)
-  if (i === null || i < g.start || g.x(i) > g.plotWidth) return null
+  if (i === null || i < g.start || i >= g.start + g.count) return null
   const y =
     remote.code === code && remote.price !== null
       ? g.y(remote.price)

@@ -88,7 +88,7 @@ test('전체 구간의 오른쪽 경계와 도형의 시간 좌표가 마지막 
     { count: bars.length, offset: 0 },
     { interval: '5분' },
   )
-  const x = g.plotWidth - g.step / 2
+  const x = g.dataWidth - g.step / 2
   const point = g.unproject({ x, y: 180 })
   assert.equal(point.time, bars.at(-1).time)
   assert.equal(g.unproject({ x: g.plotWidth, y: 180 }).time, point.time)
@@ -134,7 +134,19 @@ test('로그·백분율 축, 가격 및 시간 축 드래그, 자석과 날짜 �
   assert.equal(atDate(data, 101, data.at(-200).time).offset, 149)
 })
 
-test('양 끝을 넘어 끌어도 봉 간격과 첫 봉의 왼쪽 여백은 일정하다', async () => {
+test('작은 차트부터 넓은 차트까지 오른쪽 여백을 두고 여백에서는 마지막 표시 봉을 선택한다', () => {
+  const bars = getBars(samsung)
+  for (const width of [320, 878, 1920]) {
+    const g = geometry({ width, height: 480 }, bars, [], { count: 120, offset: 15 })
+    const last = g.start + g.count - 1
+    const gap = g.plotWidth - (g.x(last) + g.step / 2)
+    assert.ok(Math.abs(gap - Math.min(40, g.plotWidth * 0.035)) < 1e-8)
+    assert.equal(g.indexAt(g.plotWidth - gap / 2), last)
+    assert.equal(g.unproject({ x: g.plotWidth, y: 180 }).time, bars[last].time)
+  }
+})
+
+test('양 끝을 넘어 끌어도 봉 간격과 좌우 여백은 일정하다', async () => {
   const { dragView } = await import('../src/chart/navigation.ts')
   const data = getBars(samsung)
   for (const total of [8, 24, data.length]) {
@@ -152,7 +164,7 @@ test('양 끝을 넘어 끌어도 봉 간격과 첫 봉의 왼쪽 여백은 일�
         assert.ok(Math.abs(next.step - initial.step) < 1e-8)
         assert.ok(Math.abs(next.x(next.start) - initial.step / 2) < 1e-8)
         assert.ok(
-          Math.abs(next.x(next.start + next.count - 1) + next.step / 2 - next.plotWidth) < 1e-8,
+          Math.abs(next.x(next.start + next.count - 1) + next.step / 2 - next.dataWidth) < 1e-8,
         )
         assert.equal(next.count, initial.count)
         return next

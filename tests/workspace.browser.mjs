@@ -464,7 +464,9 @@ test('최신 봉을 지나 반복해서 끌어도 마지막 봉과 배율을 유
   }
   const beyond = () => drag(p, plot, [inner * 0.85, 180], [inner * 0.1, 180])
   const latest = await time(0.999)
+  assert.equal(await time(0.975), latest)
   const near = await time(0.95)
+  assert.ok(near < latest)
   await beyond()
   await beyond()
   assert.equal(await time(0.999), latest)
@@ -859,7 +861,8 @@ test('선택 구간의 CSV·조건 백테스트와 체결 마커 및 리서치 �
   await button(p, 'CSV 저장').click()
   const { readFile } = await import('node:fs/promises')
   const csv = await readFile(await (await pending).path(), 'utf8')
-  const step = ((await plot.boundingBox()).width - 78) / 120
+  const plotWidth = (await plot.boundingBox()).width - 78
+  const step = (plotWidth - Math.min(40, plotWidth * 0.035)) / 120
   assert.equal(csv.split('\r\n').length, Math.floor(766 / step) - Math.floor(25 / step) + 2)
   await button(dialog, '백테스트').click()
   await dialog.getByLabel('매수 조건').fill('1')

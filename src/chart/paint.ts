@@ -8,7 +8,7 @@ import { stroke } from './studies/config.ts'
 import { paintBands, paintStudies } from './studies/paintStudies.ts'
 
 function drawDates(c: Pen, g: Geometry, p: Palette, interval: Interval) {
-  const n = Math.max(2, Math.floor(g.plotWidth / (isIntraday(interval) ? 112 : 94)))
+  const n = Math.max(2, Math.floor(g.dataWidth / (isIntraday(interval) ? 112 : 94)))
   const span = (g.visible.at(-1)?.time ?? 0) - (g.visible[0]?.time ?? 0)
   const showMonth = interval === '월' || interval === '주' || span >= 365 * dayMs
   c.textAlign = 'center'
