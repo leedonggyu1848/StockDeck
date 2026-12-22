@@ -177,6 +177,39 @@ export function sampleHistory(
   })
 }
 
+// 주당 지표와 배당은 선택한 분기·TTM 기준과 무관하게 공개된 연간 실적을 사용한다.
+function annualMetrics(
+  annual: Annual | undefined,
+  lastYear: Annual | undefined,
+  close: number,
+  marketCap: number | null,
+): Values {
+  const details = annual?.details
+  return {
+    eps: annual?.eps,
+    bps: annual?.bps,
+    roe: annual?.roe,
+    per: ratio(close, annual?.eps),
+    pbr: ratio(close, annual?.bps),
+    psr: ratio(marketCap, annual?.sales),
+    yieldE: ratio(annual?.eps, close, 100),
+    dividend: annual?.dividend,
+    yieldD: ratio(annual?.dividend, close, 100),
+    payout: ratio(annual?.dividend, annual?.eps, 100),
+    divGrowth: growth(annual?.dividend, lastYear?.dividend),
+    ...details,
+    enterprise: ratio(
+      marketCap != null && details?.netDebt != null ? marketCap + details.netDebt : null,
+      details?.ebitda,
+    ),
+    debtRatio: ratio(details?.liabilities, details?.equity, 100),
+    fcf:
+      details?.operating != null && details.capex != null
+        ? details.operating - details.capex
+        : null,
+  }
+}
+
 type HistoryInput = {
   bars: readonly Bar[]
   annual: Annual[]
@@ -206,8 +239,8 @@ export function history({
   let priorIndex = -1
   for (const { time, close, cap, volume, amount, shares } of bars) {
     const a = latest(annual, time),
-      r = latest(reports, time),
-      d = a?.details
+      r = latest(reports, time)
+    const marketCap = cap == null ? null : cap / 1e8
     const prev =
       r &&
       reports.find(
@@ -222,7 +255,7 @@ export function history({
     const values: Point['values'] = {
       price: close,
       rank: ranks?.get(time),
-      cap: cap == null ? null : cap / 1e8,
+      cap: marketCap,
       volume,
       shares,
       amount: amount == null ? null : amount / 1e8,
@@ -234,24 +267,7 @@ export function history({
       netMargin: ratio(r?.net, r?.sales, 100),
       salesGrowth: growth(r?.sales, prev?.sales),
       profitGrowth: growth(r?.profit, prev?.profit),
-      eps: a?.eps,
-      bps: a?.bps,
-      roe: a?.roe,
-      per: ratio(close, a?.eps),
-      pbr: ratio(close, a?.bps),
-      psr: ratio(cap == null ? null : cap / 1e8, a?.sales),
-      yieldE: ratio(a?.eps, close, 100),
-      dividend: a?.dividend,
-      yieldD: ratio(a?.dividend, close, 100),
-      payout: ratio(a?.dividend, a?.eps, 100),
-      divGrowth: growth(a?.dividend, lastYear?.dividend),
-      ...d,
-      enterprise: ratio(
-        cap != null && d?.netDebt != null ? cap / 1e8 + d.netDebt : null,
-        d?.ebitda,
-      ),
-      debtRatio: ratio(d?.liabilities, d?.equity, 100),
-      fcf: d?.operating != null && d.capex != null ? d.operating - d.capex : null,
+      ...annualMetrics(a, lastYear, close, marketCap),
       foreignRate: f?.foreignRate,
       creditRate: f?.creditRate,
       shortRatio: f?.shortRatio,
