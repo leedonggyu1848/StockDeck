@@ -94,14 +94,27 @@ npm run dev
 
 ## 검증
 
+의존성을 설치한 뒤 `npm run check`로 타입 검사, 전체 린트와 Node 단위 테스트를 실행합니다. Rust 검사에는 rustfmt와 Clippy가 필요합니다. rustup을 쓴다면 `rustup component add rustfmt clippy`로 설치하세요.
+
+| 명령 | 검사 범위 |
+|---|---|
+| `npm run lint` | 아래 정적 검사와 포맷 확인을 모두 실행합니다. 경고와 사용하지 않는 린트 예외도 실패로 처리합니다. |
+| `npm run lint:ts` | Oxlint로 TypeScript 타입, React 훅, 접근성, 의존성, 함수 복잡도를 검사합니다. |
+| `npm run lint:js` | 실행 스크립트, 테스트와 Vite 설정을 검사합니다. |
+| `npm run lint:css` | Stylelint로 잘못된 속성·값, 중복 선택자와 선언을 찾습니다. |
+| `npm run lint:rust` | rustfmt 확인 후 전체 타깃에 Clippy를 실행합니다. |
+| `npm run format:check` | Prettier로 프론트엔드, 테스트, 스크립트와 설정 파일의 형식을 확인합니다. |
+
+`npm run format`은 Prettier와 rustfmt로 파일을 직접 정리합니다. [린트 적용 기준](docs/frontend.md#린트-적용-기준)을 참고하세요.
+
+독립적으로 실행하는 단위·통합 테스트와 성능 측정 명령입니다.
+
 ```sh
 npm test
 npm run test:rust
 npm run test:ui
 npm run test:ai:docker
 node scripts/benchmark.mjs
-cargo fmt --manifest-path backend/Cargo.toml --check
-cargo clippy --manifest-path backend/Cargo.toml --locked --all-targets -- -D warnings
 ```
 
 UI 테스트는 타입 검사와 프로덕션 빌드 후 Chrome에서 실행됩니다. Rust와 브라우저 통합 테스트는 임시 PostgreSQL 컨테이너를 사용합니다. 이관 테스트는 임시 SQLite 파일을 생성합니다. 테스트는 실제 API 키와 시세 DB를 사용하지 않습니다. 다른 Chromium 실행 파일은 `CHROME_PATH=/경로/chromium npm run test:ui`로 지정합니다.

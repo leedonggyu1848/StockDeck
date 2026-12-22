@@ -38,7 +38,6 @@
 
 - 종목과 조회 범위 변경은 `chart/transitions.ts`의 `changeSeries`, 표시 설정 변경은 `displayChange`를 사용한다. `market/series.ts`의 `resolvePriceBasis`가 주기별 실제 시세 기준을 정한다. 저장값을 만들 때는 `toPricingParams`를 사용한다.
 - 기업 지표의 선택과 저장은 `company/useIndicatorPreferences.ts`, 자료 조회는 `useIndicatorData.ts`, 비교와 실적 전환점 계산은 `indicatorAnalysis.ts`, 그래프는 `IndicatorCharts.tsx`가 담당한다.
-
 - 지표는 `chart/studies/registry.ts`에 키, 분류, 매개변수, 초기값, 선 이름과 계산 함수를 등록한다. 수급 조회가 필요한 지표에는 `flowKind`를 지정한다. 메뉴와 AI가 공유하는 사용 조건은 `chart/studies/availability.ts`에서 관리한다. 지표별 계산은 `averages.ts`와 `technical.ts`에 둔다. 이력이 부족한 지점은 `null`로 둔다. 선·점·히스토그램 등 기존 표시 방식은 공용 렌더러를 사용한다. 새 표시 방식은 `paintStudies.ts`에 추가한다.
 - 지표 종류는 `key`, 한 차트에 추가한 개별 지표는 `id`, 겹쳐 그릴 창은 `lane`으로 구별한다. 저장·복원 검사는 `studies/config.ts`에서 하고, 화면 크기에 따른 높이 계산은 `studies/lanes.ts`에서 한다.
 - 도형은 `chart/drawings/model.ts`에서 이름, 기준점 수, 저장 형식을 정의한다. `shapes.ts`에서 화면 좌표로 바꾼 선과 영역은 렌더링과 클릭 판정에 공용으로 사용한다. `usePlotPointer.ts`는 미완성 도형을 보관하며 편집이 끝난 뒤에만 기록을 남긴다.
@@ -48,3 +47,11 @@
 - `market/Connection.tsx`가 거래일 범위와 종목을 설정한 뒤 작업공간을 복원한다. `market/data.ts`는 화면에서 사용하는 공통 진입점이다. 시장 범위와 토스 연결은 `connectionState.ts`, 요청 상태는 `resource.ts`, 장중 갱신은 `session.ts`, 수급은 `flows.ts`가 관리한다. `priceSource.ts`의 `priceSource`가 종목·지수, 기간, 분봉 여부와 수정 여부별로 조회 결과를 공유한다. `stockResources.ts`의 `resources`는 종목별로 회사정보·재무·공시·수급을 공유한다. 분기와 과거 공시처럼 요청 수가 많은 자료는 해당 항목을 열 때 불러온다. `market/useData.ts`의 구독으로 로딩·오류·빈 결과를 구분한다. `market/mock.ts`의 예시 시세는 데모에서만 사용한다. 여백의 미래 시점은 `chart/timeline.ts`에만 존재한다. 통계와 매매에는 기초 봉을 사용한다.
 - `market/realtime.ts`가 보이는 창만 구독한다. `useSyncExternalStore`로 체결과 호가를 공유하고 마지막 구독이 사라지면 스트림을 정리한다. 이전 응답이 늦게 도착해도 더 최근의 체결을 덮지 않는다. 스트림과 분석용 캔들의 갱신 주기는 별도로 관리한다.
 - 시세 레이어는 데이터, 표시 범위, 테마, 크기가 변할 때 그린다. 커서와 편집 중인 선은 별도의 투명 캔버스에 그린다. 저장하는 좌표는 시각과 가격이므로 화면 비율이 달라져도 같은 캔들을 가리킨다.
+
+## 린트 적용 기준
+
+- [Oxlint 설정](../.oxlintrc.json)은 순환 참조, 누락된 분기, 처리하지 않은 Promise, 안전하지 않은 타입 사용과 React 훅 오류를 검사한다. TypeScript 타입을 조회하는 검사는 `src`에 적용한다. 시세 구현 모듈이 `./data.ts`를 다시 가져오면 검사에 실패한다.
+- 소스 함수는 주석과 빈 줄을 제외하고 300줄, 매개변수 6개, 블록 중첩 4단계, 수정 순환 복잡도 50을 상한으로 둔다. 기존 그래픽 함수는 좌표 인자가 많아 `canvas.ts`에서 7개, 지표 등록 함수는 `studies/registry.ts`에서 8개까지 허용한다. 여러 선택 인자의 의미가 불명확하면 객체 인자로 묶는다.
+- 시장 초기화 시 교체하는 공유 값은 `catalog.ts`와 `connectionState.ts`에서만 내보낼 수 있다. 키보드로 크기를 조절하는 구분선은 포커스를 받을 수 있다. 입력을 바로 시작하는 도형·노트 편집과 대화 기록 검색에서만 자동 포커스를 허용한다.
+- 캐시를 간접적으로 읽는 계산은 캐시 응답이 바뀔 때도 갱신해야 한다. 린트가 감지할 수 없는 의존성이 있다면 해당 줄에 이유와 규칙 이름을 남기고 예외 범위를 좁힌다.
+- [Stylelint 설정](../.stylelintrc.json)은 추천 규칙을 기반으로 한다. 컴포넌트별 선택자가 같은 태그로 끝나는 경우 문서 순서만으로 우선순위 충돌을 판단하기 어려워 `no-descending-specificity`는 적용하지 않는다.
