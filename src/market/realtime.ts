@@ -1,3 +1,4 @@
+import { isRecord } from '../validation.ts'
 import { useSyncExternalStore } from 'react'
 import { api, message } from './api.ts'
 import { day, clock } from './format.ts'
@@ -14,6 +15,41 @@ type Update =
   | { kind: 'retry' }
 type Status = 'pending' | 'ready' | 'unavailable' | 'retry'
 type Snapshot<T> = { data?: T; state: Status; error?: string }
+
+function isLevel(value: unknown): value is Level {
+  return isRecord(value) && typeof value.price === 'string' && typeof value.volume === 'string'
+}
+
+export function readUpdate(raw: string): Update {
+  let value: unknown
+  try {
+    value = JSON.parse(raw)
+  } catch {
+    return { kind: 'retry' }
+  }
+  if (!isRecord(value)) return { kind: 'retry' }
+  const { kind, code, book, price, timestamp, subscribed } = value
+  if (
+    kind === 'state' &&
+    Array.isArray(subscribed) &&
+    subscribed.every((key: unknown) => typeof key === 'string')
+  )
+    return { kind, subscribed }
+  if (typeof code !== 'string') return { kind: 'retry' }
+  if (kind === 'trade' && typeof price === 'string' && typeof timestamp === 'string')
+    return { kind, code, price, timestamp }
+  if (
+    kind === 'book' &&
+    isRecord(book) &&
+    (typeof book.timestamp === 'string' || book.timestamp === null) &&
+    Array.isArray(book.asks) &&
+    book.asks.every(isLevel) &&
+    Array.isArray(book.bids) &&
+    book.bids.every(isLevel)
+  )
+    return { kind, code, book: { timestamp: book.timestamp, asks: book.asks, bids: book.bids } }
+  return { kind: 'retry' }
+}
 
 export function quotedAt(timestamp: string | null) {
   const instant = timestamp ? Date.parse(timestamp) : NaN
@@ -64,7 +100,7 @@ function channel<T extends Stamp>(key: string, path: string) {
     accept,
     reload,
     read: () => snapshot,
-    subscribe(notify: () => void) {
+    subscribe: (notify: () => void) => {
       listeners.add(notify)
       if (listeners.size === 1) {
         active.set(key, { status, reload })
@@ -132,8 +168,8 @@ function connect() {
     }
   }
   source.onerror = lost
-  source.onmessage = (event) => {
-    const update: Update = JSON.parse(event.data)
+  source.onmessage = (event: MessageEvent<string>) => {
+    const update = readUpdate(event.data)
     if (update.kind === 'trade') {
       trades.get(update.code)?.accept({ timestamp: update.timestamp, lastPrice: update.price })
     } else if (update.kind === 'book') {
