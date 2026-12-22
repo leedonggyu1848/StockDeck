@@ -7,7 +7,11 @@
   background: var(--line);
   border: 1px solid var(--line);
 }
+.analysis-totals {
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+}
 .analysis-grid div {
+  align-content: start;
   padding: var(--space-13) var(--space-12);
   background: var(--field);
   display: grid;
@@ -20,6 +24,14 @@
 .analysis-grid dd {
   font-size: var(--font-xl);
   font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+.analysis-grid .extreme-period {
+  display: flex;
+  margin-top: var(--space-6);
+  max-width: 100%;
+  white-space: normal;
+  font-size: var(--font-data);
 }
 .analysis-trend {
   height: 120px;

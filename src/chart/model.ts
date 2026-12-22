@@ -28,7 +28,7 @@ const defaults: DrawingPrefs = { hidden: false, magnet: false }
 function isPrefs(value: unknown): value is DrawingPrefs {
   return isRecord(value) && typeof value.hidden === 'boolean' && typeof value.magnet === 'boolean'
 }
-const targetKinds = ['공시 접수'] as const
+const targetKinds = ['공시 접수', '구간 고가', '구간 저가'] as const
 export type ChartState = {
   kind: 'chart'
   target?: { kind: (typeof targetKinds)[number]; time: number }

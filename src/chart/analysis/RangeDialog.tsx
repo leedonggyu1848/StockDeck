@@ -10,16 +10,57 @@ import { dateTime, number, percent, tone, won } from '../../market/format.ts'
 import { filingArchives, sourceLabel } from '../../market/data.ts'
 import { marketBars } from '../../market/history.ts'
 import type { StockData } from '../../market/useData.ts'
-import { isIntraday, type Bar } from '../../market/series.ts'
-import { Button, FormStack, Segmented, Dialog, Icon, download } from '@/ui'
+import { barEnd, isIntraday, usesToss, type Bar } from '../../market/series.ts'
+import { Button, Checkbox, FormStack, Segmented, Dialog, Icon, download } from '@/ui'
 import type { ChartState } from '../model.ts'
-import { statistics, csvBlob, tradingSpan, type Period } from './stats.ts'
+import { statistics, csvBlob, rangeDetails, tradingSpan, type Period } from './stats.ts'
 import './analysis.css'
 
 import { Metrics } from './Metrics.tsx'
-export function Summary({ bars }: { bars: readonly Bar[] }) {
-  const info = statistics(bars)
-  if (!info) return null
+function exchange({ stock, interval, display }: ChartState) {
+  if (!stock.quote) return '예시'
+  return usesToss(interval, display) ? '토스 통합' : 'KRX'
+}
+function Summary({
+  bars,
+  chart,
+  highlight,
+  close,
+}: Pick<Props, 'bars' | 'chart' | 'highlight' | 'close'>) {
+  const { interval, stock, display, minutePeriod } = chart
+  const raw = marketBars(stock, isIntraday(interval) ? '1분' : '일', display, minutePeriod)
+  const info = useMemo(() => statistics(bars), [bars])
+  const extra = useMemo(() => rangeDetails(bars, raw), [bars, raw])
+  if (!info || !extra) return null
+  function extreme(key: 'high' | 'low', { bar, time }: { bar: Bar; time: number | undefined }) {
+    const kind = key === 'high' ? '구간 고가' : '구간 저가'
+    const format = (t: number) => dateTime(t, interval)
+    return (
+      <>
+        {won(bar[key])}
+        {time === undefined ? (
+          <small className="extreme-period">
+            {format(bar.time)}
+            {bar.endTime ? ' – ' + format(barEnd(bar)) : ' 시작 봉'}
+          </small>
+        ) : (
+          <Button
+            className="extreme-period"
+            variant="secondary"
+            size="sm"
+            icon="chart"
+            aria-label={kind + ' ' + format(time) + ' 차트로 이동'}
+            onClick={() => {
+              highlight(time, kind)
+              close()
+            }}
+          >
+            {format(time)}
+          </Button>
+        )}
+      </>
+    )
+  }
   return (
     <FormStack>
       <Metrics
@@ -30,23 +71,32 @@ export function Summary({ bars }: { bars: readonly Bar[] }) {
           ['봉별 변동성', info.volatility.toFixed(2) + '%'],
           ['첫 시가', won(info.open)],
           ['마지막 종가', won(info.close)],
-          ['최고가', won(info.high)],
-          ['최저가', won(info.low)],
+          ['최고가', extreme('high', extra.high)],
+          ['최저가', extreme('low', extra.low)],
           ['상승 / 하락 / 보합', info.up + ' / ' + info.down + ' / ' + info.flat],
           ['평균 상승률', info.up ? percent(info.meanUp) : '—', 'up'],
           ['평균 하락률', info.down ? percent(info.meanDown) : '—', 'down'],
           ['평균 거래량', number(info.volume) + '주'],
         ]}
       />
+      <Metrics
+        className="analysis-totals"
+        rows={[
+          ['누적 거래량 · ' + exchange(chart), number(extra.volume) + '주'],
+          ['누적 거래대금 · KRX', extra.amount == null ? '—' : won(extra.amount)],
+        ]}
+      />
       <small>
         첫 봉 시가부터 종가를 차례로 비교해요. 최대 상승폭과 낙폭은 이전 저점과 고점 대비 종가
-        변화이고, 변동성은 봉별 수익률의 표준편차예요.
+        변화이고, 변동성은 봉별 수익률의 표준편차예요. 같은 고가·저가는 처음 기록한 날로 이동해요.
+        {extra.amount == null && ' KRX 거래대금은 모든 봉에 자료가 있을 때만 표시해요.'}
       </small>
     </FormStack>
   )
 }
 
 type Props = {
+  highlight: (time: number, kind: '구간 고가' | '구간 저가') => void
   testFirst: boolean
   locate: (m: Match) => void
   events: readonly ChartEvent[]
@@ -59,6 +109,7 @@ type Props = {
   close: () => void
 }
 export function RangeDialog({
+  highlight,
   testFirst,
   chart,
   bars,
@@ -71,6 +122,7 @@ export function RangeDialog({
   locate,
 }: Props) {
   const [exportFailed, setExportFailed] = useState(false)
+  const [extended, setExtended] = useState(false)
   const [tab, setTab] = useState(testFirst ? '백테스트' : '통계')
   const [range, setRange] = useState(initial)
   const [a, b] = range
@@ -85,6 +137,7 @@ export function RangeDialog({
     isIntraday(chart.interval) ? selected : marketBars(chart.stock, '일', chart.display),
   )
   const format = (time: number) => dateTime(time, chart.interval)
+  const basis = sourceLabel(chart.interval, chart.display, chart.stock)
   return (
     <Dialog title={chart.stock.name + ' 구간 분석'} close={close} wide>
       <FormStack>
@@ -93,8 +146,7 @@ export function RangeDialog({
             {format(first.time)} – {format(through)}
           </b>
           <small>
-            {chart.interval}봉 {selected.length}개 · {number(days)}거래일 ·{' '}
-            {sourceLabel(chart.interval, chart.display, chart.stock)}
+            {chart.interval}봉 {selected.length}개 · {number(days)}거래일 · {basis}
           </small>
           <PeriodPicker
             key={a + '-' + b}
@@ -103,23 +155,50 @@ export function RangeDialog({
             bars={bars}
             apply={setRange}
           />
-          <Button
-            className="push"
-            onClick={() => {
-              setExportFailed(false)
-              const filename =
-                [chart.stock.name, chart.interval + '봉', format(first.time), format(through)]
-                  .join('_')
-                  .replaceAll(':', '-') + '.csv'
-              void csvBlob(selected)
-                .then((blob) => download(blob, filename))
-                .catch(() => setExportFailed(true))
-            }}
-          >
-            <Icon name="down" />
-            CSV 저장
-          </Button>
+          <div className="row push">
+            <Checkbox
+              label="확장 CSV"
+              checked={extended}
+              onChange={(e) => setExtended(e.target.checked)}
+            />
+            <Button
+              onClick={() => {
+                setExportFailed(false)
+                const filename =
+                  [
+                    chart.stock.name,
+                    chart.interval + '봉',
+                    basis,
+                    format(first.time),
+                    format(through),
+                  ]
+                    .join('_')
+                    .replaceAll(':', '-') + '.csv'
+                void csvBlob(
+                  selected,
+                  extended
+                    ? {
+                        interval: chart.interval,
+                        source: exchange(chart),
+                        adjusted: chart.display.adjusted,
+                      }
+                    : undefined,
+                )
+                  .then((blob) => download(blob, filename))
+                  .catch(() => setExportFailed(true))
+              }}
+            >
+              <Icon name="down" />
+              CSV 저장
+            </Button>
+          </div>
         </div>
+        {extended && (
+          <small>
+            주기·시세 출처·수정 여부·마지막 포함 일시와 KRX 거래대금·시가총액·상장주식 수를
+            추가해요. 없는 값은 비워 둬요.
+          </small>
+        )}
         {exportFailed && <small role="alert">CSV를 저장하지 못했어요. 다시 시도하세요.</small>}
         {chart.display.type === '하이킨 아시' && (
           <small>분석과 CSV에는 하이킨 아시로 변환하기 전의 시세를 사용해요.</small>
@@ -145,7 +224,9 @@ export function RangeDialog({
             리서치 노트
           </Button>
         </Segmented>
-        {tab === '통계' && <Summary bars={selected} />}
+        {tab === '통계' && (
+          <Summary bars={selected} chart={chart} highlight={highlight} close={close} />
+        )}
         <div hidden={tab !== '백테스트'}>
           <Backtest
             code={chart.stock.code}

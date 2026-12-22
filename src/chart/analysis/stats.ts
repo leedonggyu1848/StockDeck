@@ -1,4 +1,4 @@
-import { clock, day } from '../../market/format.ts'
+import { clock, dateTime, day } from '../../market/format.ts'
 import { barEnd, bucket, isIntraday, type Interval, type Bar } from '../../market/series.ts'
 
 export type Period = readonly [number, number]
@@ -79,19 +79,69 @@ export function statistics(bars: readonly Bar[]) {
     volume: mean(bars.map((b) => b.volume)),
   }
 }
-const header = '\uFEFF봉 시작(KST),시가,고가,저가,종가,거래량\r\n'
-function csvRows(bars: readonly Bar[]) {
+// 집계 봉의 시작일을 고저점으로 간주하지 않는다. 동률이면 첫 발생 시각으로 이동한다.
+export function rangeDetails(bars: readonly Bar[], raw: readonly Bar[]) {
+  let high = bars[0],
+    low = bars[0]
+  if (!high || !low) return null
+  let volume = 0,
+    amount: number | null = 0
+  for (const bar of bars) {
+    if (bar.high > high.high) high = bar
+    if (bar.low < low.low) low = bar
+    volume += bar.volume
+    if (amount != null && bar.amount != null) amount += bar.amount
+    else amount = null
+  }
+  function locate(bar: Bar, key: 'high' | 'low') {
+    const end = barEnd(bar)
+    const match = raw.find((b) => b.time >= bar.time && b.time <= end && b[key] === bar[key])
+    return { bar, time: match?.time }
+  }
+  return { high: locate(high, 'high'), low: locate(low, 'low'), volume, amount }
+}
+
+type CsvDetails = { interval: Interval; source: '토스 통합' | 'KRX' | '예시'; adjusted: boolean }
+function header(extra?: CsvDetails) {
+  return (
+    '\uFEFF봉 시작(KST),시가,고가,저가,종가,거래량' +
+    (extra
+      ? ',주기,시세 출처,수정주가 여부,마지막 포함 일시(KST),KRX 거래대금(원),KRX 시가총액(원),KRX 상장주식 수(주)'
+      : '') +
+    '\r\n'
+  )
+}
+const stamp = (time: number) => day(time) + ' ' + clock(time)
+function csvRows(bars: readonly Bar[], extra?: CsvDetails) {
   return bars
-    .map((b) =>
-      [day(b.time) + ' ' + clock(b.time), b.open, b.high, b.low, b.close, b.volume].join(','),
-    )
+    .map((b) => {
+      const fields: (string | number | undefined)[] = [
+        stamp(b.time),
+        b.open,
+        b.high,
+        b.low,
+        b.close,
+        b.volume,
+      ]
+      if (extra)
+        fields.push(
+          extra.interval + '봉',
+          extra.source,
+          extra.adjusted ? 'Y' : 'N',
+          dateTime(barEnd(b), extra.interval),
+          b.amount,
+          b.cap,
+          b.shares,
+        )
+      return fields.join(',')
+    })
     .join('\r\n')
 }
-export function priceCsv(bars: readonly Bar[]) {
-  return header + csvRows(bars)
+export function priceCsv(bars: readonly Bar[], extra?: CsvDetails) {
+  return header(extra) + csvRows(bars, extra)
 }
-export async function csvBlob(bars: readonly Bar[]) {
-  const parts: BlobPart[] = [header]
+export async function csvBlob(bars: readonly Bar[], extra?: CsvDetails) {
+  const parts: BlobPart[] = [header(extra)]
   for (let i = 0; i < bars.length; i += 5000) {
     if (i) {
       parts.push('\r\n')
@@ -99,7 +149,7 @@ export async function csvBlob(bars: readonly Bar[]) {
         setTimeout(resolve, 0)
       })
     }
-    parts.push(new Blob([csvRows(bars.slice(i, i + 5000))]))
+    parts.push(new Blob([csvRows(bars.slice(i, i + 5000), extra)]))
   }
   return new Blob(parts, { type: 'text/csv;charset=utf-8' })
 }

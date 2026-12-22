@@ -181,7 +181,7 @@ function ChartContent({
   const [pan, setPan] = useState<{ count: number; futureBars: number } | null>(null)
   const [sheet, setSheet] = useState<ChartSheet | null>(null)
   const [context, setContext] = useState<ChartTarget | null>(null)
-  function changeView(next: ViewChange) {
+  function changeView(next: ViewChange, target = state.target) {
     if (
       next.count !== undefined ||
       next.offset !== undefined ||
@@ -190,11 +190,16 @@ function ChartContent({
       setPan(
         next.futureBars && next.count ? { count: next.count, futureBars: next.futureBars } : null,
       )
+    const display = next.display ? { ...state.display, ...next.display } : state.display
     update({
       ...state,
       count: next.count ?? state.count,
       offset: next.offset ?? state.offset,
-      display: next.display ? { ...state.display, ...next.display } : state.display,
+      display,
+      target:
+        resolvePriceBasis(interval, display) === resolvePriceBasis(interval, state.display)
+          ? target
+          : undefined,
     })
   }
   const comparison = useComparisons(state, bars)
@@ -215,12 +220,15 @@ function ChartContent({
     full,
     snapshot: () => image.current?.(),
   }
-  function jump(time: number) {
+  function jump(time: number, kind?: '구간 고가' | '구간 저가') {
     const i = indexForTime(bars, time, interval)
-    changeView({
-      ...atDate(bars, view.count, i === null ? time : (bars[i]?.time ?? time)),
-      display: autoPrice,
-    })
+    changeView(
+      {
+        ...atDate(bars, view.count, i === null ? time : (bars[i]?.time ?? time)),
+        display: autoPrice,
+      },
+      kind ? { kind, time } : undefined,
+    )
   }
   function closeSheet() {
     setSheet(null)
@@ -253,6 +261,7 @@ function ChartContent({
       )}
       {range && (
         <RangeDialog
+          highlight={jump}
           testFirst={testFirst}
           locate={(match) => {
             const result = findListing(match.code)
@@ -397,7 +406,8 @@ function ChartContent({
         <div className="row target-caption">
           <Button size="sm" title="이 날짜를 다시 가운데로 이동" onClick={() => jump(target.time)}>
             {target.kind} {dateTime(target.time, interval)}
-            {target.time !== targetBar.time &&
+            {target.kind === '공시 접수' &&
+              target.time !== targetBar.time &&
               ' → ' + dateTime(targetBar.time, interval) + ' 거래일'}
           </Button>
           <IconButton

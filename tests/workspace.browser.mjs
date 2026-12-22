@@ -1113,6 +1113,38 @@ test('월봉·분봉의 하단, 비교와 저장 파일은 마지막으로 포�
   assert.match((await csv).suggestedFilename(), /2026\.11\.30 15-29\.csv$/)
 })
 
+test('주봉 고가를 기록한 일봉의 날짜로 이동하고 확장 CSV에서 출처와 기간을 확인한다', async (t) => {
+  const { samsung } = await import('../src/market/catalog.ts')
+  const { getBars } = await import('../src/market/mock.ts')
+  const { day } = await import('../src/market/format.ts')
+  const p = await openPage(t)
+  await button(p, '주').click()
+  await button(p, '현재 구간 백테스트').click()
+  const dialog = p.locator('dialog')
+  await button(dialog, '통계').click()
+  await dialog.getByText('누적 거래량 · 예시').waitFor()
+  await dialog.getByLabel('확장 CSV').check()
+  const pending = p.waitForEvent('download')
+  await button(dialog, 'CSV 저장').click()
+  const file = await pending
+  assert.match(file.suggestedFilename(), /주봉_예시 수정주가/)
+  const { readFile } = await import('node:fs/promises')
+  const csv = await readFile(await file.path(), 'utf8')
+  assert.match(csv.split('\r\n').at(-1), /,주봉,예시,Y,2026\.11\.30,,,$/)
+  const first = csv.split('\r\n')[1].slice(0, 10)
+  const peak = getBars(samsung)
+    .filter((b) => day(b.time) >= first)
+    .reduce((a, b) => (a.high >= b.high ? a : b))
+  await button(dialog, '구간 고가 ' + day(peak.time) + ' 차트로 이동').click()
+  await p
+    .locator('.target-caption')
+    .getByText('구간 고가 ' + day(peak.time), { exact: true })
+    .waitFor()
+  await p.locator('.chart-target').waitFor()
+  await button(p, '날짜 강조 해제').click()
+  assert.equal(await p.locator('.chart-target').count(), 0)
+})
+
 test('주봉 구간 분석은 마지막 주의 거래일을 모두 포함해 통계와 노트에 표시한다', async (t) => {
   const p = await openPage(t)
   await button(p, '주').click()

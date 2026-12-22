@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { statistics, priceCsv, tradingSpan } from '../src/chart/analysis/stats.ts'
+import {
+  statistics,
+  csvBlob,
+  priceCsv,
+  rangeDetails,
+  tradingSpan,
+} from '../src/chart/analysis/stats.ts'
+import { aggregate } from '../src/market/series.ts'
 import { backtest } from '../src/chart/analysis/backtest.ts'
 import { defaultEvents, isEvents } from '../src/chart/events/model.ts'
 import { eventsFor, eventGroups } from '../src/chart/events/events.ts'
@@ -27,6 +34,50 @@ test('구간 통계는 시가를 기준으로 이전 고점 낙폭과 저점 상
   assert.ok(priceCsv(data).startsWith('\uFEFF봉 시작(KST),'))
   assert.equal(priceCsv(data).split('\r\n').length, 5)
   assert.equal(statistics([]), null)
+})
+
+test('구간 고저점은 원본의 첫 발생일로 찾고 거래대금은 자료가 온전할 때만 합산한다', () => {
+  const days = data.map((v, i) => ({
+    ...v,
+    time: Date.UTC(2026, 10, 23 + i),
+    amount: i * 1200,
+    high: i === 1 || i === 3 ? 150 : v.high,
+    low: i === 2 ? 70 : v.low,
+  }))
+  for (const unit of ['일', '주', '월']) {
+    const selected = aggregate(days, unit)
+    const result = rangeDetails(selected, days)
+    assert.equal(result.high.time, days[1].time)
+    assert.equal(result.low.time, days[2].time)
+    assert.equal(result.volume, 10)
+    assert.equal(result.amount, 7200)
+    assert.equal(rangeDetails(selected, []).high.time, undefined)
+    assert.equal(rangeDetails(selected, days.slice(0, 1)).low.time, undefined)
+    const missing = aggregate([days[0], { ...days[1], amount: undefined }, days[2]], unit)
+    assert.equal(rangeDetails(missing, days).amount, null)
+  }
+  assert.equal(rangeDetails(days.slice(0, 1), days).amount, 0)
+  assert.equal(rangeDetails([], days), null)
+})
+
+test('확장 CSV는 시세 기준·마지막 시각과 KRX 집계값을 구분하고 결측 열은 비워 둔다', async () => {
+  const extra = { interval: '월', source: '토스 통합', adjusted: true }
+  const bars = aggregate(
+    data.map((b, i) => ({ ...b, cap: 300 + i, shares: 22 })),
+    '월',
+  )
+  const text = priceCsv(bars, extra)
+  assert.deepEqual(text.split('\r\n')[1].split(',').slice(6), [
+    '월봉',
+    '토스 통합',
+    'Y',
+    '2025.11.04',
+    '',
+    '303',
+    '22',
+  ])
+  assert.equal(priceCsv(bars).split('\r\n')[0].split(',').length, 6)
+  assert.deepEqual(Buffer.from(await (await csvBlob(bars, extra)).arrayBuffer()), Buffer.from(text))
 })
 
 test('16만 봉 전체 구간에서도 가격·거래량 범위와 비교 종목의 낙폭을 계산한다', async () => {
