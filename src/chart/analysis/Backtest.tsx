@@ -12,7 +12,9 @@ import { backtest, strategies, type Fill } from './backtest.ts'
 import type { Period } from './stats.ts'
 import { Metrics } from './Metrics.tsx'
 
-type Props = {
+import { Lab } from './simulation/Lab.tsx'
+
+export type Props = {
   code: string
   pricing: Pricing
   minutePeriod?: Bounds
@@ -32,18 +34,20 @@ export function Backtest({
   interval,
   mark,
 }: Props) {
+  const [advanced, expand] = useState(false)
   const [shown, show] = useState(0)
   const [rules, set] = useState(strategies.RSI)
   const [cost, setCost] = useState('0')
-  const error =
-    formulaError(rules.buy) ||
-    formulaError(rules.sell) ||
-    (!cost || !Number.isFinite(Number(cost)) || Number(cost) < 0 || Number(cost) >= 100
-      ? '거래 비용을 0% 이상 100% 미만으로 지정하세요.'
-      : '')
+  const error = advanced
+    ? ''
+    : formulaError(rules.buy) ||
+      formulaError(rules.sell) ||
+      (!cost || !Number.isFinite(Number(cost)) || Number(cost) < 0 || Number(cost) >= 100
+        ? '거래 비용을 0% 이상 100% 미만으로 지정하세요.'
+        : '')
   const payload = useMemo(
     () =>
-      live && active && !error
+      live && active && !advanced && !error
         ? {
             selection: selection(code, interval, range, { adjusted, unified }, minutePeriod, bars),
             costPercent: Number(cost),
@@ -52,16 +56,44 @@ export function Backtest({
             sell: parseFormula(rules.sell),
           }
         : null,
-    [active, error, range, code, interval, cost, rules, adjusted, unified, minutePeriod, bars],
+    [
+      active,
+      advanced,
+      error,
+      range,
+      code,
+      interval,
+      cost,
+      rules,
+      adjusted,
+      unified,
+      minutePeriod,
+      bars,
+    ],
   )
   const response = useAnalysis<NonNullable<ReturnType<typeof backtest>>>('backtest', payload)
   const result = useMemo(
     () =>
-      live ? response?.data : error || !active ? null : backtest(bars, range, rules, Number(cost)),
-    [active, response, error, bars, range, rules, cost],
+      advanced
+        ? null
+        : live
+          ? response?.data
+          : error || !active
+            ? null
+            : backtest(bars, range, rules, Number(cost)),
+    [active, advanced, response, error, bars, range, rules, cost],
   )
   return (
     <div className="form-stack">
+      <div className="row wrap">
+        <button aria-pressed={!advanced} onClick={() => expand(false)}>
+          빠른 계산
+        </button>
+        <button aria-pressed={advanced} onClick={() => expand(true)}>
+          전략 실험실
+        </button>
+        <small>자금 관리 · 재무와 수급 · 다종목 · 최적화</small>
+      </div>
       <div className="row wrap">
         <b>매매 조건</b>
         {(['RSI', '이동평균'] as const).map((id) => (
@@ -97,6 +129,24 @@ export function Backtest({
         </label>
       ))}
       <FormulaHelp />
+      <div hidden={!advanced}>
+        <Lab
+          active={advanced && active}
+          code={code}
+          interval={interval}
+          range={range}
+          bars={bars}
+          minutePeriod={minutePeriod}
+          pricing={{ adjusted, unified }}
+          mark={mark}
+          rules={rules}
+          cost={cost}
+          apply={(p) => {
+            set({ buy: p.buy, sell: p.sell })
+            setCost(String(p.cost))
+          }}
+        />
+      </div>
       {error && (
         <small role="alert" className="up">
           {error}
@@ -165,11 +215,13 @@ export function Backtest({
           </details>
         </>
       )}
-      <small>
-        직전 봉 신호에 따라 다음 시가에 전액 매매해요. 두 조건이 동시에 참이면 대기해요. 단순 보유는
-        첫 시가에 매수하고 둘 다 마지막 종가로 평가해요. 소수점 수량을 허용하며 입력한 비용 외
-        세금·슬리피지는 제외해요.
-      </small>
+      {!advanced && (
+        <small>
+          직전 봉 신호에 따라 다음 시가에 전액 매매해요. 두 조건이 동시에 참이면 대기해요. 단순
+          보유는 첫 시가에 매수하고 둘 다 마지막 종가로 평가해요. 소수점 수량을 허용하며 입력한 비용
+          외 세금·슬리피지는 제외해요.
+        </small>
+      )}
     </div>
   )
 }

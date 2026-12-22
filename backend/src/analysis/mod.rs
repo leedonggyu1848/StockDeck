@@ -94,7 +94,7 @@ impl Selection {
         self.adjusted || self.unified || self.interval.intraday()
     }
 
-    fn load(&self, db: &mut Client, cache: &Cache) -> Result<Arc<Vec<Candle>>> {
+    pub fn load(&self, db: &mut Client, cache: &Cache) -> Result<Arc<Vec<Candle>>> {
         let key = SeriesKey(
             self.code.clone(),
             self.bounds,

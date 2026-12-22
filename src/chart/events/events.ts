@@ -181,7 +181,7 @@ export function eventsFor(
   )
     for (const f of trades.fills) {
       const side = f.side === 'buy' ? '매수' : '매도'
-      add(f.time, side, '백테스트 ' + side, interval + '봉 시가 ' + won(f.price) + ' 모의 체결')
+      add(f.time, side, '백테스트 ' + side, interval + '봉 체결가 ' + won(f.price) + ' 모의 체결')
     }
   return list.sort((a, b) => b.time - a.time)
 }

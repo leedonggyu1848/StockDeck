@@ -1,4 +1,4 @@
-import type { Bar } from '../../market/series.ts'
+import { aggregate, bucket, type Interval, type Bar } from '../../market/series.ts'
 import { ema, rsi, type Series } from './averages.ts'
 import { extrema, lag, pair, smooth } from './technical.ts'
 
@@ -32,6 +32,8 @@ const rank: Record<string, number> = {
 }
 type Field = 'open' | 'high' | 'low' | 'close' | 'volume'
 type Expr =
+  | { kind: 'extra'; name: string }
+  | { kind: 'frame'; interval: Interval; input: Expr }
   | { kind: 'number'; value: number }
   | { kind: 'field'; field: Field }
   | { kind: 'op'; symbol: string; left: Expr; right: Expr }
@@ -51,9 +53,9 @@ const fields = new Map<string, Field>([
 const functions = ['SMA', 'MA', 'EMA', 'WMA', 'LAG', 'MAX', 'MIN', 'RSI', 'ABS']
 
 // 숫자와 OHLCV 시계열만 해석한다. 함수 호출, 연산자, 참조 범위는 여기서 제한한다.
-export function parseFormula(text: string): Expr {
+export function parseFormula(text: string, extra?: ReadonlySet<string>): Expr {
   if (!text.trim() || text.length > 300) throw Error('수식을 1~300자로 입력하세요.')
-  const tokens = text.toUpperCase().match(/\d+(?:\.\d+)?|[A-Z]+|>=|<=|!=|[^\s]/g) ?? []
+  const tokens = text.toUpperCase().match(/\d+(?:\.\d+)?|[A-Z_][A-Z_0-9]*|>=|<=|!=|[^\s]/g) ?? []
   if (tokens.length > 100) throw Error('수식이 너무 복잡해요.')
   let pos = 0
   function expect(symbol: string) {
@@ -72,6 +74,17 @@ export function parseFormula(text: string): Expr {
     if (Number.isFinite(Number(token))) return { kind: 'number', value: Number(token) }
     const field = fields.get(token)
     if (field) return { kind: 'field', field }
+    if (extra?.has(token)) return { kind: 'extra', name: token }
+    if (extra && ['DAY', 'WEEK', 'MONTH'].includes(token)) {
+      expect('(')
+      const input = expression(0)
+      expect(')')
+      return {
+        kind: 'frame',
+        interval: token === 'DAY' ? '일' : token === 'WEEK' ? '주' : '월',
+        input,
+      }
+    }
     if (!functions.includes(token)) throw Error('사용할 수 없는 항목 · ' + token)
     expect('(')
     let input = expression(0),
@@ -112,20 +125,43 @@ export function formulaError(text: string) {
     return e instanceof Error ? e.message : '올바른 수식이 필요해요.'
   }
 }
-export function formula(text: string, bars: readonly Bar[]): Series {
-  function evaluate(node: Expr): Series {
+export function formula(
+  text: string,
+  bars: readonly Bar[],
+  extra?: ReadonlyMap<string, Series>,
+): Series {
+  function evaluate(node: Expr, source: readonly Bar[] = bars): Series {
+    const run = (expr: Expr) => evaluate(expr, source)
     switch (node.kind) {
+      case 'extra': {
+        if (source !== bars) throw Error('상위 주기에는 OHLCV 수식만 사용할 수 있습니다.')
+        return extra!.get(node.name)!
+      }
+      case 'frame': {
+        if (source !== bars) throw Error('주기 함수는 중첩할 수 없습니다.')
+        const higher = aggregate(bars, node.interval)
+        const values = evaluate(node.input, higher)
+        let completed = -1
+        return bars.map((b) => {
+          while (
+            higher[completed + 1] &&
+            bucket(higher[completed + 1]!.time, node.interval) < bucket(b.time, node.interval)
+          )
+            completed++
+          return values[completed] ?? null
+        })
+      }
       case 'number':
-        return bars.map(() => node.value)
+        return source.map(() => node.value)
       case 'field':
-        return bars.map((b) => b[node.field])
+        return source.map((b) => b[node.field])
       case 'op': {
         const fn = operators[node.symbol]
         if (!fn) throw Error('연산자를 확인하세요.')
-        return pair(evaluate(node.left), evaluate(node.right), fn)
+        return pair(run(node.left), run(node.right), fn)
       }
       case 'function': {
-        const input = evaluate(node.input),
+        const input = run(node.input),
           n = node.period
         switch (node.name) {
           case 'RSI':
@@ -151,7 +187,7 @@ export function formula(text: string, bars: readonly Bar[]): Series {
       }
     }
   }
-  return evaluate(parseFormula(text)).map((x) =>
+  return evaluate(parseFormula(text, extra && new Set(extra.keys()))).map((x) =>
     x !== null && Number.isFinite(x) && Math.abs(x) < 1e18 ? x : null,
   )
 }

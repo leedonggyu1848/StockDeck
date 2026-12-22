@@ -35,6 +35,7 @@ pub fn router(app: App) -> Router {
         .route("/market", get(catalog))
         .route("/benchmarks", get(benchmarks))
         .route("/backtest", post(simulate))
+        .route("/backtest/verify", post(verify_selection))
         .route("/patterns", post(search))
         .route("/sync", post(refresh))
         .route("/sync/stop", post(stop))
@@ -166,6 +167,16 @@ async fn search(
         })
         .await
         .map(Json)
+}
+
+async fn verify_selection(
+    State(app): State<App>,
+    Json(selection): Json<crate::analysis::Selection>,
+) -> Result<StatusCode> {
+    app.db
+        .run(move |db| selection.load(db, &app.cache).map(|_| ()))
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn simulate(
