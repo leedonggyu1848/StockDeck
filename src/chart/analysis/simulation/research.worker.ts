@@ -10,7 +10,6 @@ import {
 } from '../../../market/api.ts'
 import { findListing } from '../../../market/catalog.ts'
 import {
-  bucket,
   aggregate,
   dayMs,
   isIntraday,
@@ -24,6 +23,7 @@ import { history, indicatorFlowKinds } from '../../../company/indicators.ts'
 import { fetchFlows } from '../../../market/flowHistory.ts'
 import {
   tokens,
+  dailyWarmup,
   market,
   flows,
   grid,
@@ -35,6 +35,9 @@ import {
 } from './research.ts'
 import { simulate, prepare, type Asset } from './simulate.ts'
 import { day } from '../../../market/format.ts'
+
+type BatchRow = { code: string; bars: Bar[] } | { code: string; error: string }
+const batchSize = 12
 
 function send(message: ResearchMessage) {
   self.postMessage(message)
@@ -69,6 +72,38 @@ async function run(job: Job): Promise<Output> {
       dividends.get(symbol)!.set(t, Number(value))
     }
   }
+  const batch = new Map<string, BatchRow>()
+  async function loadBatch(i: number) {
+    if (!selection || isIntraday(interval) || !usesToss(interval, pricing)) return
+    batch.clear()
+    const codes = job.codes.slice(i, i + batchSize).filter((s) => s !== code)
+    if (!codes.length) return
+    const daily = interval === '일' && !dividends.size
+    const warmup = daily ? dailyWarmup(plan) : null
+    const latest = daily ? tradingDay(end) : selection.bounds.latest
+    send({
+      progress:
+        i +
+        1 +
+        '–' +
+        Math.min(i + batchSize, job.codes.length) +
+        ' / ' +
+        job.codes.length +
+        ' · 일봉 조회 · ' +
+        (warmup === null ? '전체 선행 이력' : '선행 ' + warmup + '봉'),
+    })
+    try {
+      const rows = await post<BatchRow[]>(
+        'series/daily',
+        { codes, adjusted: pricing.adjusted, from: tradingDay(start), latest, warmup },
+        AbortSignal.timeout(600_000),
+      )
+      for (const row of rows) batch.set(row.code, row)
+    } catch (error) {
+      for (const symbol of codes) batch.set(symbol, { code: symbol, error: message(error) })
+    }
+  }
+
   async function asset(symbol: string): Promise<Asset> {
     const path = 'stocks/' + symbol + '/'
     const sample = !selection ? findListing(symbol) : null
@@ -82,18 +117,21 @@ async function run(job: Job): Promise<Output> {
     let daily: readonly Bar[] | undefined
     if (symbol !== code) {
       if (sample) series = marketBars(sample, interval, pricing)
-      else if (selection && usesToss(interval, pricing)) {
+      else if (selection && usesToss(interval, pricing) && !isIntraday(interval)) {
+        const row = batch.get(symbol)
+        if (!row) throw Error('일봉 응답에 종목이 없어요.')
+        if ('error' in row) throw Error(row.error)
+        const raw = row.bars.map((b) => ({ ...b, endTime: b.time }))
+        series = interval === '일' ? raw : aggregate(raw, interval)
+      } else if (selection && isIntraday(interval)) {
         const { oldest, latest } = selection.bounds
-        const minute = isIntraday(interval)
         const raw: Bar[] = []
         for (let a = oldest; a <= latest;) {
-          const last = Math.min(latest, a + (minute ? 6 : 3659) * dayMs)
+          const last = Math.min(latest, a + 6 * dayMs)
           const page = await api<Bar[]>(
             'series/' +
               symbol +
-              '?minute=' +
-              minute +
-              '&adjusted=' +
+              '?minute=true&adjusted=' +
               pricing.adjusted +
               '&oldest=' +
               a +
@@ -108,10 +146,6 @@ async function run(job: Job): Promise<Output> {
         daily = await krx()
         series = aggregate(daily, interval)
       }
-    }
-    if (sample && (interval === '주' || interval === '월')) {
-      const ends = new Map(getBars(sample).map((b) => [bucket(b.time, interval), b.time]))
-      series = series.map((b) => ({ ...b, endTime: ends.get(bucket(b.time, interval)) }))
     }
     if (!series.some((b) => b.time >= start && b.time <= end)) throw Error('구간 내 시세 없음')
     if (used.size) {
@@ -210,6 +244,7 @@ async function run(job: Job): Promise<Output> {
   if (task === '일괄 검사' || task === '포트폴리오') {
     const assets: Asset[] = []
     for (const [i, symbol] of job.codes.entries()) {
+      if (i % batchSize === 0) await loadBatch(i)
       if (i % 10 === 0 || selection)
         send({ progress: i + 1 + ' / ' + job.codes.length + ' · ' + symbol })
       try {

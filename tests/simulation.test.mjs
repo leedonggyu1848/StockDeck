@@ -149,3 +149,27 @@ test('다종목 준비 구간을 압축해도 직전 신호와 결과가 유지�
   assert.equal(compressed.bars.length, 3)
   assert.deepEqual(simulate([compressed], from, through, p), simulate([a], from, through, p))
 })
+
+test('전략의 첫 주문까지 필요한 준비 봉 수와 전체 누적식을 구분해 실행 결과를 보존한다', async () => {
+  const { dailyWarmup } = await import('../src/chart/analysis/simulation/research.ts')
+  const a = data(Array.from({ length: 680 }, (_, i) => 100 + Math.round(Math.cos(i / 3) * 13)))
+  const first = 480,
+    last = 655
+  for (const [buy, sell, n] of [
+    ['1', '0', 1],
+    ['SMA(C,20)>SMA(C,60)', 'LAG(C,3)<C', 60],
+    ['LAG(MAX(C,20),7)>C', 'ABS(C-LAG(C,3))>3', 27],
+    ['WMA(C,10)>C', 'MIN(L,8)<90', 10],
+    ['RSI(14)<30', '0', null],
+    ['EMA(C,25)>C', '0', null],
+    ['WEEK(C)>C', '0', null],
+    ['FOREIGN>0', '0', null],
+  ]) {
+    const p = plan({}, buy, sell)
+    assert.equal(dailyWarmup(p), n)
+    if (n === null) continue
+    const simulateRange = (bars) =>
+      simulate([{ ...a, bars }], a.bars[first].time, a.bars[last].time, p)
+    assert.deepEqual(simulateRange(a.bars.slice(first - n, last + 1)), simulateRange(a.bars))
+  }
+})

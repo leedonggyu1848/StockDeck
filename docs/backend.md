@@ -101,6 +101,7 @@ docker exec stockdeck-postgres pg_dump -U stockdeck -Fc -n stockdeck stockdeck >
 | `GET /benchmarks` | 동일한 범위의 코스피·코스닥 자체 동일가중선. 첫날은 각각 1,000입니다. |
 | `GET /calendar` | 오늘의 KRX·NXT 통합 거래 시간, 이전·다음 영업일과 휴장 여부 |
 | `GET /series/{symbol}` | 종목코드 또는 `KOSPI`, `KOSDAQ`. `oldest`, `latest`, `minute`, `adjusted`로 조회합니다. `cached=true`일 때만 최대 28일의 분봉을 캐시에서 조회하고 미스 시 JSON `null`을 반환합니다. 일반 요청당 1분봉은 7일, 일봉은 3,660일 이내입니다. 일봉에 `oldest=0&history=true`를 지정하면 `latest`까지 확인한 전체 이력을 반환합니다. 서버는 처음 체결하기 전까지 확인한 빈 기간과 거래일별 캐시를 재사용합니다. 지수에는 수정주가를 적용하지 않습니다. |
+| `POST /series/daily` | 일괄 검사와 포트폴리오용 통합 일봉입니다. `codes`에 서로 다른 종목을 최대 12개, `adjusted`, `from`, `latest`와 실제 선행 봉 수 `warmup`을 지정합니다. `warmup`이 `null`이면 과거 전체를 포함합니다. 종목별로 `bars` 또는 `error`를 돌려줍니다. |
 | `GET /stream?trade=005930,000660&book=005930` | SSE 체결·호가 구독. `trade`와 `book` 중 하나만 지정할 수도 있습니다. |
 | `GET /stocks/{code}/price`, `GET /stocks/{code}/orderbook` | 종목별 최근 체결가와 체결 시각, 매수·매도 단계별 호가 및 잔량을 각각 조회합니다. |
 | `GET /stocks/{code}/info`, `GET /stocks/{code}/limits`, `GET /stocks/{code}/warnings` | 종목별 상장 정보·거래 상태, 가격 상하한, 조회 시점의 유의사항을 각각 반환합니다. |

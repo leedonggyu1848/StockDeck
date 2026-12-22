@@ -3,7 +3,7 @@ import type { Bar, Interval, Pricing } from '../../../market/series.ts'
 import type { Bounds } from '../../../market/api.ts'
 import type { selection } from '../selection.ts'
 import { simulate, validate, type Plan, type Simulation, type Asset } from './simulate.ts'
-import { parseFormula } from '../../studies/formula.ts'
+import { formulaLookback, parseFormula } from '../../studies/formula.ts'
 import type { Stats } from './performance.ts'
 
 export const tokens = new Map(
@@ -34,6 +34,15 @@ export type Job = {
 export type Row = { label: string; stats: Stats; plan?: Plan; code?: string }
 export type ResearchMessage = { progress: string } | { error: string } | { output: Output }
 export type Output = { result?: Simulation; rows: Row[]; warnings: string[]; title: string }
+export function dailyWarmup(plan: Plan) {
+  const extra = new Set(tokens.keys())
+  const prior = Math.max(
+    ...[plan.buy, plan.sell].map((rule) => formulaLookback(parseFormula(rule, extra))),
+  )
+  // 구간 첫 시가의 주문 신호는 직전 봉에서 결정한다.
+  return Number.isFinite(prior) && prior < 10000 ? prior + 1 : null
+}
+
 export function requested(plans: Plan[], interval: Interval) {
   const used = new Set<Key>()
   for (const p of plans) {

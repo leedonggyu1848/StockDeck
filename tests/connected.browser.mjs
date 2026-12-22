@@ -1118,3 +1118,65 @@ test('과거 이력을 기다리는 동안 최근 봉을 먼저 보여주고 저
   assert.equal(chart.offset, 25)
   assert.equal(chart.compare.anchor, start)
 })
+
+test('통합 일봉 묶음은 종목별 캐시와 오류를 구분하고 필요한 선행 봉을 포함한다', async () => {
+  const query = (payload) =>
+    fetch(root + 'api/v1/series/daily', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+  const request = {
+    codes: ['005930', '000003'],
+    adjusted: true,
+    from: daily[120].time,
+    latest,
+    warmup: 60,
+  }
+  const [stock, missing] = await (await query(request)).json()
+  assert.deepEqual(
+    stock.bars.map((b) => b.time),
+    daily.slice(60).map((b) => b.time),
+  )
+  assert.equal(missing.code, '000003')
+  assert.match(missing.error, /인증키/)
+  const [all] = await (await query({ ...request, codes: ['005930'], warmup: null })).json()
+  assert.equal(seriesChecksum(all.bars), seriesChecksum(daily))
+  assert.equal((await query({ ...request, codes: ['005930', '005930'] })).status, 400)
+})
+
+test('일괄 검사는 기준 종목을 재사용하고 비교 종목들의 통합 일봉을 한 묶음으로 조회한다', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  t.after(() => page.close())
+  page.setDefaultTimeout(8000)
+  await connectToss(page)
+  await page.addInitScript(() => {
+    window.EventSource = class {
+      close() {}
+    }
+  })
+  const batches = [],
+    extra = []
+  await page.route('**/api/v1/series/daily', (route) => {
+    const payload = route.request().postDataJSON()
+    batches.push(payload)
+    return route.fulfill({ json: payload.codes.map((code) => ({ code, bars: daily })) })
+  })
+  await page.goto(root)
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  await button('현재 구간 백테스트').click()
+  await button('전략 실험실').click()
+  await button('일괄 검사').click()
+  page.on('request', (r) => {
+    if (r.url().includes('/series/')) extra.push(r.url())
+  })
+  await button('일괄 검사 실행').click()
+  await page.locator('.lab-results tbody tr').first().waitFor()
+  assert.equal(await page.locator('.lab-results tbody tr').count(), 3)
+  assert.equal(extra.length, 1)
+  assert.equal(batches.length, 1)
+  assert.deepEqual(batches[0].codes.toSorted(), ['000003', '01999K'])
+  assert.equal(batches[0].warmup, null)
+  assert.equal(batches[0].from, daily[120].time)
+  assert.equal(batches[0].latest, latest)
+})

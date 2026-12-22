@@ -1,5 +1,6 @@
 //! 토스증권은 분봉의 종료 시각과 일봉의 한국 자정을 반환한다.
 //! 차트에서는 분봉의 시작 시각과 KST 09시를 사용한다.
+pub(super) mod batch;
 use super::{Group, Toss, check_stock};
 use crate::{
     api::App,

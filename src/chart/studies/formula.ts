@@ -117,6 +117,23 @@ export function parseFormula(text: string, extra?: ReadonlySet<string>): Expr {
   if (pos !== tokens.length) throw Error('수식을 확인하세요 · ' + tokens[pos])
   return tree
 }
+// 현재 봉을 계산하는 데 필요한 이전 봉 수다. 재귀식과 외부·상위 주기 자료는 잘라내지 않는다.
+export function formulaLookback(expr: Expr): number {
+  switch (expr.kind) {
+    case 'field':
+    case 'number':
+      return 0
+    case 'frame':
+    case 'extra':
+      return Infinity
+    case 'op':
+      return Math.max(formulaLookback(expr.left), formulaLookback(expr.right))
+    case 'function':
+      if (expr.name === 'EMA' || expr.name === 'RSI') return Infinity
+      return formulaLookback(expr.input) + expr.period - (expr.name === 'LAG' ? 0 : 1)
+  }
+}
+
 export function formulaError(text: string) {
   try {
     parseFormula(text)

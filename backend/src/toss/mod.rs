@@ -14,7 +14,10 @@ use crate::{
     db::{Db, valid_code},
     error::{Error, Result},
 };
-use axum::{Router, routing::get};
+use axum::{
+    Router,
+    routing::{get, post},
+};
 use client::{Group, Transport};
 use std::sync::Arc;
 
@@ -66,5 +69,6 @@ pub fn routes() -> Router<App> {
         .route("/stocks/{code}/orderbook", get(quotes::orderbook))
         .route("/stocks/{code}/info", get(quotes::info))
         .route("/stocks/{code}/flows", get(flows::history))
+        .route("/series/daily", post(series::batch::daily_batch))
         .route("/series/{symbol}", get(series::chart))
 }
