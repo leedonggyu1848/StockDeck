@@ -1,3 +1,4 @@
+import { comparisonColors as colors } from '../../ui/tokens/chart.ts'
 import type { Bounds } from '../../market/api.ts'
 import { isSector, sectorLine } from '../../market/sectors.ts'
 import { benchmarks, hasToss, priceSource } from '../../market/data.ts'
@@ -23,7 +24,6 @@ export function isCompare(v: unknown): v is Compare {
     (v.anchor === null || (typeof v.anchor === 'number' && v.anchor >= 0 && v.anchor <= 8.64e15))
   )
 }
-const colors = ['#28b6b1', '#e79d32', '#e872c7', '#7497fb', '#b4a4fc', '#8bb867']
 type Source = {
   stock: Listing
   interval: Interval
@@ -110,7 +110,7 @@ export function comparisons(
   return data.map(({ code, name, closes }, i) => ({
     code,
     name,
-    color: colors[i % colors.length] ?? '#8560d9',
+    color: colors[i % colors.length] ?? colors[0],
     factor: defer && closes[anchor] ? basePrice / closes[anchor] : 1,
     prices: defer
       ? closes[anchor]

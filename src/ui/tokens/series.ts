@@ -1,10 +1,11 @@
 // 보고서 SVG와 PNG 내보내기에서 같은 계열 색을 사용한다.
+export const reportChange = { up: '#ef627a', down: '#5499f5' } as const
 export const reportColors = [
   '#9171f7',
   '#18b9a7',
   '#e9a43a',
-  '#ef627a',
-  '#5499f5',
+  reportChange.up,
+  reportChange.down,
   '#cb76d4',
   '#79b846',
   '#e58447',
@@ -18,4 +19,4 @@ export const indicatorColors = [
   '#9a75df',
   '#db6288',
   '#588de4',
-]
+] as const

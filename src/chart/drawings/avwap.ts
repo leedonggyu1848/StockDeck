@@ -1,3 +1,4 @@
+import { anchorColors as palette } from '../../ui/tokens/chart.ts'
 import { clock, day } from '../../market/format.ts'
 import { isIntraday, type Bar, type Interval } from '../../market/series.ts'
 import { indexForTime } from '../geometry.ts'
@@ -7,7 +8,6 @@ import type { Drawing, Point } from './model.ts'
 
 export type AnchoredLine = { first: number; values: Series }
 
-const palette = ['#e264a9', '#359ad9', '#86aa39', '#ed7e46', '#8b79e8']
 export function nextAnchorColor(drawings: readonly Drawing[]) {
   const used = drawings.filter((d) => d.kind === 'avwap').map((d) => d.color)
   return palette.find((color) => !used.includes(color)) ?? palette[used.length % palette.length]

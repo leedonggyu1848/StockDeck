@@ -1,3 +1,4 @@
+import { linkColors } from '../ui/tokens/marks.ts'
 import type { ChartState } from '../chart/model.ts'
 import { atDate, indexForTime, viewport } from '../chart/geometry.ts'
 import { changeSeries } from '../chart/transitions.ts'
@@ -8,13 +9,7 @@ import type { Panel, Workspace } from './state.ts'
 
 export const colors = ['빨강', '파랑', '초록', '노랑', '보라'] as const
 export type Color = (typeof colors)[number]
-export const colorHex: Record<Color, string> = {
-  빨강: '#ec5975',
-  파랑: '#448af5',
-  초록: '#1db994',
-  노랑: '#e9ad3f',
-  보라: '#9675ef',
-}
+export const colorHex: Record<Color, string> = linkColors
 export const properties = ['종목', '봉 주기', '십자선', '날짜', '지표', '도형', '확대'] as const
 export type Property = (typeof properties)[number]
 export type Links = {

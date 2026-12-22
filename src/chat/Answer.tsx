@@ -1,4 +1,4 @@
-import { reportColors } from '../ui/tokens/series.ts'
+import { reportChange } from '../ui/tokens/series.ts'
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -153,7 +153,7 @@ function Stock({ stock, run }: { stock: Listing; run: Run }) {
               lines={[
                 {
                   values: bars.map((b) => b.close),
-                  color: delta >= 0 ? reportColors[3] : reportColors[4],
+                  color: delta >= 0 ? reportChange.up : reportChange.down,
                 },
               ]}
               fill

@@ -1,3 +1,4 @@
+import { strokeColors } from '../../ui/tokens/chart.ts'
 import { isRecord, oneOf } from '../../validation.ts'
 import { definition, definitions, type Definition, type StudyId } from './registry.ts'
 import { formulaError } from './formula.ts'
@@ -38,16 +39,12 @@ export const stroke = (color: string): Stroke => ({ color, width: 1.5, opacity: 
 export function defaultStudy(def: Definition): Study {
   const colors =
     def.key === 'ma'
-      ? [def.color, '#9a78f8', '#13ada0']
+      ? [def.color, ...strokeColors.ma]
       : def.key === 'vol'
-        ? ['#f55d76', '#5290fb']
-        : [
-            def.color,
-            def.key === 'supertrend' ? '#ef5267' : '#e7a332',
-            '#12b795',
-            '#ee6170',
-            '#51a9eb',
-          ]
+        ? strokeColors.volume
+        : def.key === 'supertrend'
+          ? [def.color, strokeColors.supertrendDown]
+          : [def.color, ...strokeColors.extra]
   return {
     key: def.key,
     id: def.key,

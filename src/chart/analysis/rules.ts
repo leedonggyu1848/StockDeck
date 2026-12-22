@@ -1,3 +1,4 @@
+import { ruleColors } from '../../ui/tokens/chart.ts'
 import type { Bar } from '../../market/series.ts'
 import { isRecord, oneOf } from '../../validation.ts'
 import type { Pen } from '../canvas.ts'
@@ -19,7 +20,7 @@ export const samples: Rule[] = [
     id: 'rsi',
     name: 'RSI 과매도',
     expression: 'RSI(14) < 30',
-    color: '#9776ff',
+    color: ruleColors.rsi,
     style: '배경',
     enabled: true,
   },
@@ -27,7 +28,7 @@ export const samples: Rule[] = [
     id: 'vol',
     name: '거래량 급증',
     expression: 'V > SMA(V, 20) * 2',
-    color: '#e6a23c',
+    color: ruleColors.vol,
     style: '상승 화살표',
     enabled: true,
   },
@@ -35,7 +36,7 @@ export const samples: Rule[] = [
     id: 'ma',
     name: '20봉선 돌파',
     expression: 'C > SMA(C, 20) AND LAG(C, 1) <= LAG(SMA(C, 20), 1)',
-    color: '#22bea8',
+    color: ruleColors.ma,
     style: '텍스트',
     enabled: true,
   },

@@ -1,3 +1,4 @@
+import { eventColors } from '../../ui/tokens/chart.ts'
 import type { Filing } from '../../market/api.ts'
 import { getBars, resources } from '../../market/data.ts'
 import { reports } from '../../market/company.ts'
@@ -24,14 +25,14 @@ export type ChartEvent = {
   index: number
 }
 export const styles: Record<EventKind, { symbol: string; color: string }> = {
-  실적: { symbol: 'E', color: '#9374ec' },
-  배당: { symbol: 'D', color: '#19a58d' },
-  분할: { symbol: 'S', color: '#e29a36' },
-  공시: { symbol: '공', color: '#648ed9' },
-  뉴스: { symbol: 'N', color: '#599cbb' },
-  매수: { symbol: 'B', color: '#e55571' },
-  매도: { symbol: 'S', color: '#437de5' },
-  노트: { symbol: '✎', color: '#d49846' },
+  실적: { symbol: 'E', color: eventColors.실적 },
+  배당: { symbol: 'D', color: eventColors.배당 },
+  분할: { symbol: 'S', color: eventColors.분할 },
+  공시: { symbol: '공', color: eventColors.공시 },
+  뉴스: { symbol: 'N', color: eventColors.뉴스 },
+  매수: { symbol: 'B', color: eventColors.매수 },
+  매도: { symbol: 'S', color: eventColors.매도 },
+  노트: { symbol: '✎', color: eventColors.노트 },
 }
 export function dateTime(time: number, interval: Interval) {
   return day(time) + (isIntraday(interval) ? ' ' + clock(time) : '')

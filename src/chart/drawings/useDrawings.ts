@@ -1,3 +1,4 @@
+import { drawingColors } from '../../ui/tokens/chart.ts'
 import { timeline } from '../timeline.ts'
 import { useMemo, useState, type KeyboardEvent } from 'react'
 import type { Bar } from '../../market/series.ts'
@@ -85,7 +86,9 @@ export function useDrawings(
     setEditor(null)
   }
   function colorFor(kind: Tool) {
-    return chosenColor ?? (kind === 'avwap' ? nextAnchorColor(current) : null) ?? '#17b6aa'
+    return (
+      chosenColor ?? (kind === 'avwap' ? nextAnchorColor(current) : null) ?? drawingColors.default
+    )
   }
   function create(kind: DrawingKind, point: Point) {
     return newDrawing(kind, stock.code, interval, colorFor(kind), point)

@@ -1,3 +1,4 @@
+import { studyColors } from '../../ui/tokens/chart.ts'
 import type { StockFlow } from '../../market/api.ts'
 import { resources } from '../../market/data.ts'
 import { benchmark, rollingComparison, type Benchmark } from '../analysis/compare.ts'
@@ -86,7 +87,7 @@ function study<K extends string>(
     fields: Object.keys(args),
     defaults: Object.values(args),
     compute,
-    color: spec.color ?? '#9771fa',
+    color: spec.color ?? studyColors.default,
     lines: spec.lines ?? [symbol],
     levels: spec.levels ?? [],
     domain: spec.domain,
@@ -97,7 +98,7 @@ function study<K extends string>(
 }
 const bounded: Spec = { domain: [0, 100], levels: [30, 70] }
 const oscillator: Spec = { ...bounded, levels: [20, 80], lines: ['%K', '%D'] }
-const bounds = { lines: ['상단', '중심', '하단'], color: '#509bec' }
+const bounds = { lines: ['상단', '중심', '하단'], color: studyColors.bands }
 const mean = { 기간: 20 }
 const n14 = { 기간: 14 }
 const average = (ctx: PriceContext, n: number) => sma(ctx.close, n)
@@ -169,7 +170,7 @@ export const definitions = [
     'price',
     { 단기: 5, 중기: 20, 장기: 60 },
     (ctx, a, b, c) => [a, b, c].map((n) => average(ctx, n)),
-    { color: '#ecaa38', lines: ['단기', '중기', '장기'] },
+    { color: studyColors.ma, lines: ['단기', '중기', '장기'] },
   ),
   study('sma', '단순이동평균선', 'SMA', '이동평균', 'price', mean, (ctx, n) => [average(ctx, n)]),
   study(
@@ -180,7 +181,7 @@ export const definitions = [
     'price',
     { 기간: 12 },
     ({ close }, n) => [ema(close, n)],
-    { color: '#e075c2' },
+    { color: studyColors.ema },
   ),
   study('wma', '가중이동평균선', 'WMA', '이동평균', 'price', mean, ({ close }, n) => [
     smooth(close, n, 'weighted'),
@@ -209,7 +210,7 @@ export const definitions = [
     bounds,
   ),
   study('vol', '거래량', 'VOL', '거래량', 'strip', {}, (ctx) => [ctx.volume], {
-    color: '#469bdb',
+    color: studyColors.vol,
     unit: '주',
     display: 'volume',
     lines: ['상승', '하락'],
@@ -232,7 +233,7 @@ export const definitions = [
     'strip',
     { 단기: 12, 장기: 26, 시그널: 9 },
     ({ close }, a, b, c) => macd(close, a, b, c),
-    { color: '#459ee4', lines: ['MACD', '시그널', '히스토그램'], display: 'macd' },
+    { color: studyColors.macd, lines: ['MACD', '시그널', '히스토그램'], display: 'macd' },
   ),
   study(
     'adx',
@@ -265,7 +266,7 @@ export const definitions = [
     'price',
     { 기간: 10, 배수: 3 },
     ({ bars }, n, k) => supertrend(bars, n, k),
-    { lines: ['상승', '하락'], color: '#19b79e' },
+    { lines: ['상승', '하락'], color: studyColors.supertrend },
   ),
   study(
     'sar',
@@ -374,7 +375,7 @@ export const definitions = [
     'price',
     {},
     ({ bars, interval }) => [vwap(bars, isIntraday(interval))],
-    { color: '#eb9840' },
+    { color: studyColors.vwap },
   ),
   study('mfi', '자금흐름지수', 'MFI', '거래량', 'strip', n14, ({ bars }, n) => [mfi(bars, n)], {
     domain: [0, 100],
@@ -388,7 +389,7 @@ export const definitions = [
     'price',
     { 구간: 24 },
     (ctx) => [ctx.volume],
-    { display: 'profile', color: '#5089da' },
+    { display: 'profile', color: studyColors.profile },
   ),
   study(
     'ichimoku',

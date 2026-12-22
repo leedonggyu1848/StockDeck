@@ -1,3 +1,4 @@
+import { drawingColors } from '../ui/tokens/chart.ts'
 import { isChatStudy, type StudyContext } from '../chart/studies/availability.ts'
 import { anchorPoint } from '../chart/drawings/avwap.ts'
 import { newDrawing, withAnchors, type Drawing } from '../chart/drawings/model.ts'
@@ -94,10 +95,10 @@ function draw(
   }
   const start = point(spec.start)
   const color = spec.text.includes('저항')
-    ? '#f55d76'
+    ? drawingColors.resistance
     : spec.text.includes('지지')
-      ? '#12b795'
-      : '#9879f7'
+      ? drawingColors.support
+      : drawingColors.ai
   const base = newDrawing(spec.kind, stock.code, interval, color, start)
   const points = [start]
   if (['trend', 'ray', 'square', 'fib'].includes(spec.kind)) {
