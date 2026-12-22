@@ -18,16 +18,23 @@ const color = (i: number) => palette[i] ?? 'hsl(' + ((i * 137) % 360) + ' 60% 53
 const number = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 4 })
 const axis = new Intl.NumberFormat('ko-KR', { notation: 'compact', maximumFractionDigits: 2 })
 
+function pieSlices(data: readonly (number | null)[], sum: number) {
+  let offset = 0
+  return data.map((value) => {
+    const width = sum ? (100 * (value ?? 0)) / sum : 0
+    const start = offset
+    offset += width
+    return { width, start }
+  })
+}
+
 function Pie({ plot, index, select }: { plot: Plot; index: number; select: (i: number) => void }) {
   const data = plot.series[0]!.values
   const sum = data.reduce<number>((v, n) => v + (n ?? 0), 0)
-  let offset = 0
+  const slices = pieSlices(data, sum)
   return (
     <>
-      {data.map((n, i) => {
-        const width = (100 * (n ?? 0)) / sum
-        const start = offset
-        offset += width
+      {slices.map(({ width, start }, i) => {
         return (
           width > 0 && (
             <circle
@@ -196,7 +203,7 @@ export function PlotView({ plot, showTable }: { plot: Plot; showTable: () => voi
         <button className="push" onClick={showTable}>
           표
         </button>
-        <IconButton label="그래프 PNG 저장" icon="camera" size={15} onClick={save} />
+        <IconButton label="그래프 PNG 저장" icon="camera" size={15} onClick={() => void save()} />
       </div>
       <svg
         ref={svg}

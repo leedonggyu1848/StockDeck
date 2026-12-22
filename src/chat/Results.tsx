@@ -28,7 +28,7 @@ export const Result = memo(function Result({
     <Suspense fallback={<div className="stream">{item.answer.markdown}</div>}>
       <AnswerView
         report={report}
-        run={(steps) => runtime.apply(id, steps, report)}
+        run={(steps) => void runtime.apply(id, steps, report)}
         compose={standalone ? undefined : (text) => runtime.compose(id, text)}
       />
     </Suspense>

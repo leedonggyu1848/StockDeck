@@ -20,7 +20,7 @@ import { IconButton } from '../ui/Icon.tsx'
 
 type Pending = { request: string; controller: AbortController }
 type Runtime = {
-  apply: (id: TabId, steps: Step[], report: ReportState) => void
+  apply: (id: TabId, steps: Step[], report: ReportState) => Promise<void>
   compose: (id: TabId, text: string) => void
   resume: (id: TabId, state: ChatState) => void
   send: (id: TabId, text: string, auto: boolean, provider: string) => void
@@ -44,7 +44,7 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
     return () => clearTimeout(timer)
   }, [notice])
   const snapshot = useRef(state)
-  const turns = useRef(new Map<TabId, Pending>()).current
+  const [turns] = useState(() => new Map<TabId, Pending>())
   useLayoutEffect(() => {
     snapshot.current = state
     for (const [id, turn] of turns) {
@@ -60,7 +60,44 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
     },
     [turns],
   )
-  const runtime = useRef<Runtime>({
+  async function apply(id: TabId, steps: Step[], report: ReportState) {
+    operation.current?.abort()
+    const controller = new AbortController()
+    operation.current = controller
+    const before = snapshot.current
+    show({ text: '화면 변경 준비 중…' })
+    try {
+      const after = await plan(
+        before,
+        id,
+        steps,
+        report,
+        AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]),
+      )
+      if (controller.signal.aborted) return
+      const current = snapshot.current
+      if (!patchWorkspace(current, before, after))
+        throw Error('작업공간이 변경됐어요. 다시 적용하세요.')
+      dispatch({ type: 'patch', from: before, to: after })
+      show({
+        text: '화면에 적용했어요.',
+        undo: () => {
+          if (!patchWorkspace(snapshot.current, after, before)) {
+            show({ text: '추가로 편집한 내용이 있어 되돌릴 수 없어요.' })
+            return
+          }
+          dispatch({ type: 'patch', from: after, to: before })
+          show(null)
+        },
+      })
+    } catch (error) {
+      if (!controller.signal.aborted)
+        show({ text: error instanceof Error ? error.message : '변경을 적용하지 못했어요.' })
+    } finally {
+      if (operation.current === controller) operation.current = null
+    }
+  }
+  const [runtime] = useState<Runtime>(() => ({
     resume(id, panel) {
       const state = snapshot.current
       const found = tabIds(state.layout).find((tab) => {
@@ -74,43 +111,7 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
       const panel = snapshot.current.panels[id]
       if (panel?.kind === 'chat') dispatch({ type: 'edit', id, panel: { ...panel, draft: text } })
     },
-    async apply(id, steps, report) {
-      operation.current?.abort()
-      const controller = new AbortController()
-      operation.current = controller
-      const before = snapshot.current
-      show({ text: '화면 변경 준비 중…' })
-      try {
-        const after = await plan(
-          before,
-          id,
-          steps,
-          report,
-          AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]),
-        )
-        if (controller.signal.aborted) return
-        const current = snapshot.current
-        if (!patchWorkspace(current, before, after))
-          throw Error('작업공간이 변경됐어요. 다시 적용하세요.')
-        dispatch({ type: 'patch', from: before, to: after })
-        show({
-          text: '화면에 적용했어요.',
-          undo: () => {
-            if (!patchWorkspace(snapshot.current, after, before)) {
-              show({ text: '추가로 편집한 내용이 있어 되돌릴 수 없어요.' })
-              return
-            }
-            dispatch({ type: 'patch', from: after, to: before })
-            show(null)
-          },
-        })
-      } catch (error) {
-        if (!controller.signal.aborted)
-          show({ text: error instanceof Error ? error.message : '변경을 적용하지 못했어요.' })
-      } finally {
-        if (operation.current === controller) operation.current = null
-      }
-    },
+    apply,
     stop: (id) => turns.get(id)?.controller.abort(),
     send(id, raw, auto, provider) {
       const workspace = snapshot.current
@@ -175,7 +176,7 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
             }
             const current = snapshot.current.panels[id]
             if (current?.kind === 'chat' && current.stock.code === stock.code)
-              runtime.current.apply(id, action.steps, {
+              void apply(id, action.steps, {
                 kind: 'report',
                 stock,
                 title: text,
@@ -197,9 +198,9 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
         )
         .finally(() => turns.delete(id))
     },
-  })
+  }))
   return (
-    <RuntimeContext.Provider value={runtime.current}>
+    <RuntimeContext.Provider value={runtime}>
       {children}
       {notice && (
         <div className="ai-notice row" role="status">

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { createContext, useContext, useState, type ReactNode } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { download } from '../chart/export.ts'
@@ -180,10 +180,12 @@ function Figure({ plot, run }: { plot: Extract<Block, { type: 'plot' }>; run: Ru
   )
 }
 
-function Link({ href, children, run }: { href?: string; children?: ReactNode; run: Run }) {
+const MarkdownActions = createContext<Run | null>(null)
+function Link({ href, children }: { href?: string; children?: ReactNode }) {
+  const run = useContext(MarkdownActions)
   const match = href?.match(/^\/(chart|company)\/([A-Z0-9]{6})$/)
   const stock = findListing(match?.[2])
-  if (stock)
+  if (stock && run)
     return (
       <button
         className="ai-link"
@@ -198,9 +200,17 @@ function Link({ href, children, run }: { href?: string; children?: ReactNode; ru
         {children}
       </a>
     )
-  return <>{children}</>
+  return children
 }
 
+function MarkdownTable({ children }: { children?: ReactNode }) {
+  return (
+    <div className="ai-scroll">
+      <table>{children}</table>
+    </div>
+  )
+}
+const components = { a: Link, table: MarkdownTable }
 const allowed = [
   'p',
   'h1',
@@ -242,25 +252,16 @@ export default function AnswerView({
     <div className="ai-answer">
       {markdown && (
         <div className="ai-markdown">
-          <Markdown
-            remarkPlugins={[remarkGfm]}
-            skipHtml
-            allowedElements={allowed}
-            components={{
-              a: ({ href, children }) => (
-                <Link href={href} run={run}>
-                  {children}
-                </Link>
-              ),
-              table: ({ children }) => (
-                <div className="ai-scroll">
-                  <table>{children}</table>
-                </div>
-              ),
-            }}
-          >
-            {markdown}
-          </Markdown>
+          <MarkdownActions.Provider value={run}>
+            <Markdown
+              remarkPlugins={[remarkGfm]}
+              skipHtml
+              allowedElements={allowed}
+              components={components}
+            >
+              {markdown}
+            </Markdown>
+          </MarkdownActions.Provider>
         </div>
       )}
       {blocks.map((block, i) => {
@@ -302,6 +303,8 @@ export default function AnswerView({
                 </button>
               )
             )
+          default:
+            return null
         }
       })}
       {compose && (

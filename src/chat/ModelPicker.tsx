@@ -17,8 +17,6 @@ function Options({ provider, selected, choose }: Props) {
   const [attempt, retry] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
-    setModels(undefined)
-    setError('')
     void listModels(provider, controller.signal).then(
       (items) => {
         if (!controller.signal.aborted) setModels(items)
@@ -38,7 +36,11 @@ function Options({ provider, selected, choose }: Props) {
           icon="reset"
           size={14}
           label="모델 목록 새로고침"
-          onClick={() => retry(attempt + 1)}
+          onClick={() => {
+            setModels(undefined)
+            setError('')
+            retry(attempt + 1)
+          }}
         />
       </div>
       {error ? (
@@ -85,6 +87,7 @@ export function ModelPicker({ disabled, ...props }: Props & { disabled: boolean 
     >
       {(close) => (
         <Options
+          key={props.provider}
           {...props}
           choose={(model) => {
             props.choose(model)
