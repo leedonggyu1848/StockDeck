@@ -28,3 +28,19 @@ zip = { version = "8", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_qualifications = "warn"
+
+[lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
+implicit_clone = "warn"
+manual_let_else = "warn"
+if_not_else = "warn"
+redundant_else = "warn"
+lossy_float_literal = "warn"
+await_holding_lock = "warn"
+large_futures = "warn"
