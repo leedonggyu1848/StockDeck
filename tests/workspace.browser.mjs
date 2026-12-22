@@ -1,6 +1,7 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
+import { chartPng } from './fixtures/chart-png.mjs'
 import { preview } from 'vite'
 import { anchorCount, drawingKinds, hasText, tools } from '../src/chart/drawings/model.ts'
 import { storageKey } from '../src/workspace/storage.ts'
@@ -1115,20 +1116,9 @@ test('하이킨 아시 합성값과 변환 전 종가를 좁은 차트와 PNG에
     assert.ok(details.includes('합성 종가 ' + synthetic))
     await p.keyboard.press('Escape')
   }
-  await p.evaluate(() => {
-    const proto = CanvasRenderingContext2D.prototype
-    const draw = proto.fillText
-    window.labels = []
-    proto.fillText = function (...args) {
-      if (!this.canvas.isConnected) window.labels.push(args[0])
-      return draw.apply(this, args)
-    }
-  })
-  await button(p, '차트 메뉴').click()
-  const file = p.waitForEvent('download')
-  await button(p, 'PNG로 저장').click()
-  assert.match((await file).suggestedFilename(), /하이킨 아시 · 예시 수정주가/)
-  const labels = await p.evaluate(() => window.labels.join(' '))
+  const png = await chartPng(p)
+  assert.match(png.name, /하이킨 아시 · 예시 수정주가/)
+  const labels = png.labels.join(' ')
   assert.ok(labels.includes('합성 종가 ' + synthetic) && labels.includes('변환 전 ' + original))
   await p.setViewportSize({ width: 1440, height: 900 })
   await button(p, '차트 유형').click()

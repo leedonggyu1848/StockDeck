@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { chromium } from 'playwright-core'
+import { chartPng } from './fixtures/chart-png.mjs'
 import { backtest, strategies } from '../src/chart/analysis/backtest.ts'
 import { seriesChecksum } from '../src/chart/analysis/selection.ts'
 import { parseFormula } from '../src/chart/studies/formula.ts'
@@ -465,6 +466,41 @@ test('OpenDART 조회 실패를 공시가 없는 상태와 구별하고 같은 �
   await list.getByRole('button', { name: '다시 시도' }).click()
   await list.getByText('사업보고서', { exact: true }).waitFor()
   assert.equal(await list.getByRole('alert').count(), 0)
+})
+
+test('비교 종목의 시세 누락과 실제 0%를 화면 범례와 PNG에 똑같이 표시한다', async (t) => {
+  const constant = daily.map((b) => ({ ...b, open: 100, high: 100, low: 100, close: 100 }))
+  const late = constant.slice(-5)
+  late[4] = { ...late[4], high: 110, close: 110 }
+  for (const [name, rows, expected] of [
+    ['마지막 봉 누락', daily.slice(0, -1), '—'],
+    ['기준 봉 누락 후 최초 공통 봉부터 비교', late, '+10.00%'],
+    ['전 구간 누락', [], '—'],
+    ['실제 0%', constant, '0.00%'],
+  ]) {
+    await t.test(name, async (t) => {
+      const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+      t.after(() => page.close())
+      page.setDefaultTimeout(5000)
+      await page.route('**/api/v1/stocks/01999K/candles*', (r) => r.fulfill({ json: rows }))
+      await page.goto(root)
+      const button = (name) => page.getByRole('button', { name, exact: true })
+      await button('종목 비교').click()
+      await button('테스트기업').click()
+      const table = page.locator('.compare-table')
+      if (rows.length) await button('테스트기업 비교 해제').waitFor()
+      else await table.getByText('비교할 공통 거래일이 부족해요.').waitFor()
+      await button('차트 보기').click()
+      const legend = await page.locator('.compare-legend .series-label').textContent()
+      assert.equal(legend, '테스트기업 ' + expected)
+      const png = await chartPng(page)
+      assert.match(png.name, /\.png$/)
+      assert.deepEqual(
+        png.labels.filter((s) => s.includes('테스트기업')),
+        [legend],
+      )
+    })
+  }
 })
 
 test('비교 시세가 도착한 동안에만 백분율 축을 고정하고 메뉴와 설정에서 이전 축을 보존한다', async (t) => {

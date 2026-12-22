@@ -9,7 +9,8 @@ import { intervals } from '../src/market/series.ts'
 import { definitions, defaultStudy } from '../src/chart/model.ts'
 
 test('화면과 PNG가 공통으로 쓰는 비교 범례는 결측과 실제 수익률 0%를 구별한다', () => {
-  const series = { code: 'test', name: '비교', color: '', prices: [50, 55, null], factor: 2 }
+  // (803 / 50) * 50은 802.9999999999999가 된다. 같은 가격에 음수 부호가 붙지 않아야 한다.
+  const series = { code: 'test', name: '비교', color: '', prices: [50, 55, null], factor: 803 / 50 }
   const g = geometry(
     { width: 800, height: 500 },
     getBars(samsung),
@@ -17,7 +18,7 @@ test('화면과 PNG가 공통으로 쓰는 비교 범례는 결측과 실제 수
     { count: 30, offset: 0 },
     {
       comparisons: [series],
-      basePrice: 100,
+      basePrice: 803,
     },
   )
   assert.equal(g.formatComparison(series, 0), '0.00%')

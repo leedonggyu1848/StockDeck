@@ -103,8 +103,11 @@ export function geometry(
   const overlays = studies.filter((s) => s.lane === 'price')
   const basePrice = options.basePrice ?? visible[0]?.close ?? 1
   const scale = hasComparison(comparisons) ? '백분율' : display.scale
-  const formatPrice = (price: number) =>
-    scale === '백분율' ? percent((price / basePrice - 1) * 100) : number(price)
+  function formatPrice(price: number) {
+    if (scale !== '백분율') return number(price)
+    const change = price / basePrice - 1
+    return percent(Math.abs(change) <= Number.EPSILON ? 0 : change * 100)
+  }
   function formatComparison(series: Comparison, index: number) {
     const price = series.prices[index]
     return price == null ? '—' : formatPrice(price * (series.factor ?? 1))
