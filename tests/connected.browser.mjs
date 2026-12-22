@@ -1710,3 +1710,39 @@ test('손익 막대는 공통 0선에서 부호대로 뻗고 0과 미공시는 �
   assert.equal(zero.barHeight, undefined)
   assert.equal(missing.barHeight, undefined)
 })
+
+test('좁은 재무 표에서 영업이익률을 유지하고 넘칠 때만 보고서 열 고정과 가로 이동을 안내한다', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+  t.after(() => page.close())
+  page.setDefaultTimeout(5000)
+  await page.route('**/api/v1/stocks/005930/financials', async (r) => {
+    const json = await (await r.fetch()).json()
+    Object.assign(json.data[0], { sales: 3208100, profit: -114900, net: -104600, margin: -3.96 })
+    await r.fulfill({ json })
+  })
+  await page.goto(root)
+  await page.getByRole('tab', { name: '재무', exact: true }).click()
+  const area = page.getByRole('region', { name: '보고서별 실적' })
+  await area.waitFor()
+  for (const width of [346, 390, 410, 411]) {
+    await page.setViewportSize({ width, height: 840 })
+    await area.getByRole('columnheader', { name: '영업이익률' }).waitFor()
+    await area.getByText('-3.96%').waitFor()
+    assert.equal(await area.getByRole('columnheader').count(), 5)
+    assert.equal(await area.getByRole('cell').count(), 5)
+    assert.ok(await area.evaluate((el) => el.clientWidth >= el.scrollWidth))
+    assert.equal(await page.locator('.income-hint').count(), 0)
+  }
+  await page.setViewportSize({ width: 240, height: 840 })
+  await page.locator('.income-hint').waitFor()
+  assert.equal(await area.getAttribute('tabindex'), '0')
+  const before = await area.getByRole('link').boundingBox()
+  await area.evaluate((el) => {
+    el.scrollLeft = el.scrollWidth
+  })
+  assert.ok(await area.evaluate((el) => el.scrollLeft > 0))
+  const after = await area.getByRole('link').boundingBox()
+  assert.ok(Math.abs(before.x - after.x) < 1)
+  await page.setViewportSize({ width: 411, height: 840 })
+  await page.locator('.income-hint').waitFor({ state: 'detached' })
+})

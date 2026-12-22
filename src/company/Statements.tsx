@@ -1,6 +1,6 @@
 import { FinancialBars } from './FinancialBars.tsx'
 import { Button, Table } from '@/ui'
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useVisitState } from './visits.tsx'
 import { receiptUrl, type Earnings } from '../market/api.ts'
 import { day, number, tone } from '../market/format.ts'
@@ -29,39 +29,73 @@ function Results({ rows }: { rows: Row[] }) {
         ))}
       </div>
       <FinancialBars entries={recent.map((row) => ({ label: label(row), value: row[metric] }))} />
-      <Table className="income-table">
-        <thead>
-          <tr>
-            <th>보고서</th>
-            {metrics.map((key) => (
-              <th key={key}>{labels[key]}</th>
-            ))}
-            <th>영업이익률</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.toReversed().map((r) => (
-            <tr key={label(r)}>
-              <td>
-                <a
-                  title={day(r.time) + ' 기준 · 보고서 열기'}
-                  href={receiptUrl(r.receipt)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {label(r)} {r.consolidated ? '연결' : '별도'} ↗
-                </a>
-              </td>
+      <IncomeTable rows={rows} />
+    </>
+  )
+}
+
+function IncomeTable({ rows }: { rows: Row[] }) {
+  const area = useRef<HTMLDivElement>(null)
+  const [overflow, setOverflow] = useState(false)
+  useLayoutEffect(() => {
+    const container = area.current
+    const table = container?.querySelector('table')
+    if (!container || !table) return
+    const measure = () => setOverflow(container.scrollWidth > container.clientWidth)
+    const observer = new ResizeObserver(measure)
+    observer.observe(table)
+    observer.observe(container)
+    measure()
+    return () => observer.disconnect()
+  }, [])
+  return (
+    <>
+      {overflow && (
+        <small className="income-hint">영업이익률까지 보려면 표를 가로로 스크롤하세요.</small>
+      )}
+      <div
+        className="income-scroll"
+        ref={area}
+        role="region"
+        aria-label="보고서별 실적"
+        // 좌우 방향키로 표를 가로 스크롤할 때만 영역을 탭 순서에 포함한다.
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        tabIndex={overflow ? 0 : undefined}
+      >
+        <Table className="income-table">
+          <thead>
+            <tr>
+              <th>보고서</th>
               {metrics.map((key) => (
-                <td key={key} className={tone(Math.min(0, r[key] ?? 0))}>
-                  {amount(r[key])}
-                </td>
+                <th key={key}>{labels[key]}</th>
               ))}
-              <td>{r.margin === null ? '—' : r.margin.toFixed(2) + '%'}</td>
+              <th>영업이익률</th>
             </tr>
-          ))}
-        </tbody>
-      </Table>
+          </thead>
+          <tbody>
+            {rows.toReversed().map((r) => (
+              <tr key={label(r)}>
+                <td>
+                  <a
+                    title={day(r.time) + ' 기준 · 보고서 열기'}
+                    href={receiptUrl(r.receipt)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {label(r)} {r.consolidated ? '연결' : '별도'} ↗
+                  </a>
+                </td>
+                {metrics.map((key) => (
+                  <td key={key} className={tone(Math.min(0, r[key] ?? 0))}>
+                    {amount(r[key])}
+                  </td>
+                ))}
+                <td>{r.margin === null ? '—' : r.margin.toFixed(2) + '%'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      </div>
     </>
   )
 }

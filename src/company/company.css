@@ -498,15 +498,29 @@
   }
 }
 
+.income-hint {
+  display: block;
+  margin-top: var(--space-8);
+}
+.income-scroll {
+  overflow-x: auto;
+}
 .income-table {
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.income-table :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  background: var(--panel);
+  padding-right: var(--space-4);
+}
+.income-table :is(th, td) + :is(th, td) {
+  padding-left: var(--space-6);
 }
 @container (max-width:410px) {
   .company-content .income-table {
     font-size: var(--font-xs);
-  }
-  .company-content .income-table :is(th, td):last-child {
-    display: none;
   }
 }
 
