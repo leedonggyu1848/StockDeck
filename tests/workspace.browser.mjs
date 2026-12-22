@@ -831,6 +831,10 @@ test('사용자 수식과 조건 강조를 저장하고 잘못된 수식은 적�
   await button(p, '보조지표').click()
   await button(p, '사용자 정의 추가').click()
   await p.getByLabel('표시 이름').fill('고저 차이')
+  assert.equal(
+    await p.getByLabel('표시 이름').evaluate((el) => getComputedStyle(el).outlineOffset),
+    '0px',
+  )
   await p.getByLabel('지표 수식').fill('window()')
   assert.ok(await button(p, '적용').isDisabled())
   await p.getByLabel('지표 수식').fill('H - L')

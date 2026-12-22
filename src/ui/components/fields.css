@@ -28,8 +28,10 @@
   padding: var(--space-7) var(--space-9);
   max-width: 100%;
   min-width: 0;
-  outline-offset: 0;
   color: var(--text);
+}
+.form-stack .input {
+  outline-offset: 0;
 }
 input.input[type='number'] {
   width: 85px;
