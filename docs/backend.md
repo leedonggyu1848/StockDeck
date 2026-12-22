@@ -66,7 +66,7 @@ docker exec stockdeck-postgres pg_dump -U stockdeck -Fc -n stockdeck stockdeck >
 - [인증 처리](../backend/src/toss/client.rs)는 `client_credentials`로 토큰을 받아 서버 메모리에만 보관합니다. HTTP와 웹소켓이 토큰을 공유합니다. 401 응답을 받으면 같은 토큰을 무효화하고 한 번만 재발급을 시도합니다. GET 요청은 API 그룹별로 간격을 두고, 일시적인 통신 장애와 한도 초과에 최대 3회 시도합니다. [공식 REST 명세](https://openapi.tossinvest.com/openapi-docs/latest/openapi.json)와 [인증·시세 FAQ](https://openapi.tossinvest.com/openapi-docs/faq.md)를 참고하세요.
 - [실시간 시세](../backend/src/toss/stream.rs)는 [웹소켓 명세](https://openapi.tossinvest.com/openapi-docs/latest/asyncapi.json)에 따라 서버에서 연결 하나를 공유합니다. 중복을 제외한 종목별 체결·호가 주제 합계는 최대 100개입니다. 브라우저에는 구독한 시세와 연결 상태를 SSE로 전송하고 마지막 구독이 사라지면 연결을 닫습니다. 브라우저는 처음에 REST로 조회하고 실시간 구독이 끊기면 화면이 보이는 동안 15초 간격으로 다시 조회합니다.
 - [시세 저장](../backend/src/toss/series.rs)은 종목·날짜·분봉 여부·수정 여부로 구분합니다. 한국 날짜 경계로 페이지를 이어 붙입니다. 1분봉의 종료 시각을 시작 시각으로 변환하고 미체결 채움 봉과 진행 중인 1분봉을 제외합니다. 통합 시세에는 NXT 거래가 포함될 수 있습니다. KRX 거래대금과 시가총액은 같은 날짜의 종목 일봉에만 별도 필드로 붙입니다.
-- [수급](../backend/src/toss/flows.rs)은 투자자, 프로그램, 공매도, 신용, 대차 데이터를 기준일별로 합칩니다. 일부 조회에 실패하면 나머지 자료와 `warnings`를 반환합니다. 종목 매매는 주, 시장 매매는 원, `shortAmount`와 `loan`은 억 원 단위입니다. 자료별 발표 시각이 다르므로 비어 있는 값은 0으로 채우지 않습니다.
+- [수급](../backend/src/toss/flows.rs)은 투자자, 프로그램, 공매도, 신용, 대차 데이터를 기준일별로 합칩니다. 일부 조회에 실패하면 나머지 자료와 함께 `warnings`와 실패한 종류를 담은 `failedKinds`를 반환합니다. 종목 매매는 주, 시장 매매는 원, `shortAmount`와 `loan`은 억 원 단위입니다. 자료별 발표 시각이 다르므로 비어 있는 값은 0으로 채우지 않습니다.
 
 ### OpenDART 기업 자료
 
@@ -105,7 +105,7 @@ docker exec stockdeck-postgres pg_dump -U stockdeck -Fc -n stockdeck stockdeck >
 | `GET /stream?trade=005930,000660&book=005930` | SSE 체결·호가 구독. `trade`와 `book` 중 하나만 지정할 수도 있습니다. |
 | `GET /stocks/{code}/price`, `GET /stocks/{code}/orderbook` | 종목별 최근 체결가와 체결 시각, 매수·매도 단계별 호가 및 잔량을 각각 조회합니다. |
 | `GET /stocks/{code}/info`, `GET /stocks/{code}/limits`, `GET /stocks/{code}/warnings` | 종목별 상장 정보·거래 상태, 가격 상하한, 조회 시점의 유의사항을 각각 반환합니다. |
-| `GET /stocks/{code}/flows` | `oldest`, `latest` 범위의 일별 `records`, 최근 종목 매매 `investors`, 부분 오류 `warnings`를 반환합니다. 선택적 `kinds`는 investor, program, short, credit, lending 중 원하는 값을 쉼표로 구분합니다. |
+| `GET /stocks/{code}/flows` | 양 끝을 포함해 최대 3,660일인 `oldest`, `latest` 범위의 일별 `records`, 최근 종목 매매 `investors`, 부분 오류 `warnings`와 `failedKinds`를 반환합니다. 선택적 `kinds`는 investor, program, short, credit, lending 중 원하는 값을 쉼표로 구분합니다. |
 | `GET /markets/{market}/investors` | `KOSPI` 또는 `KOSDAQ`의 최근 최대 20거래일 투자자별 매수·매도·순매수 금액 |
 | `GET /rankings/investors` | 국내 투자자별 최신 순매수·순매도 각각 상위 최대 100개를 기준 시각 `rankedAt`과 함께 조회합니다. 양쪽 모두 `amount`는 원 단위의 양수 문자열입니다. |
 | `GET /sectors`, `GET /sectors/{id}/benchmark` | 섹터 목록과 선택한 섹터의 현재 국내 종목 목록 및 `oldest`~`latest` 구간의 KRX 자체 동일가중선 |
