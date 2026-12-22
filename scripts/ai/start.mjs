@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path'
 import { connect } from 'node:net'
 import { once } from 'node:events'
 import { bridge } from './bridge.mjs'
-import { codexProvider } from './codex.mjs'
+import { selectProvider } from './select.mjs'
 
 process.umask(0o077)
 const directory = resolve('.stockdeck-ai')
@@ -30,11 +30,16 @@ if (current) {
     client.destroy()
   }
 }
-const server = await bridge(codexProvider(cwd), join(state, 'sessions'))
+const provider = await selectProvider(cwd)
+const server = await bridge(provider, join(state, 'sessions'))
 server.listen(socket)
 await once(server, 'listening')
 await chmod(socket, 0o600)
-console.log('StockDeck AI · Codex 연결 대기 중')
+console.log(
+  'StockDeck AI · ' +
+    (provider.name === 'codex' ? 'Codex' : 'OpenAI API (별도 과금)') +
+    ' 연결 대기 중',
+)
 function stop() {
   server.close()
   server.closeAllConnections()

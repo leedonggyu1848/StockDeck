@@ -144,10 +144,12 @@ test('제공자 전환 시 대화 접근을 격리하고 회전하는 제공자 
     },
   }
   await restart(adapter)
-  assert.equal((await post({ ...input, session: first.token })).status, 404)
+  assert.equal((await post(input)).status, 409)
+  const switched = { ...input, provider: adapter.name }
+  assert.equal((await post({ ...switched, session: first.token })).status, 404)
   assert.equal((await post({ session: first.token }, '/forget')).status, 404)
-  const { token } = await post(input)
-  const next = await post({ ...input, session: token })
+  const { token } = await post(switched)
+  const next = await post({ ...switched, session: token })
   assert.equal(next.token, token)
   assert.ok(!JSON.stringify(next).includes('private'))
   assert.equal((await stat(join(path, token + '.json'))).mode & 0o777, 0o600)

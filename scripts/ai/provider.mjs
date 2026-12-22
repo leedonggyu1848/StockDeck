@@ -8,7 +8,7 @@ import { answerSchema, querySchema } from '../../src/chat/protocol.ts'
  * @typedef {{
  *   name: string,
  *   run: (turn: {
- *     thread: T | null, input: Omit<ChatRequest, 'session'>, signal: AbortSignal,
+ *     thread: T | null, input: Pick<ChatRequest, 'question' | 'context'>, signal: AbortSignal,
  *     query: (args: unknown) => Promise<string>, delta: (text: string) => void
  *   }) => Promise<{ thread: T, answer: Answer }>,
  *   forget: (thread: T, signal: AbortSignal) => Promise<void>

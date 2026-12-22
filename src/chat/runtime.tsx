@@ -23,7 +23,7 @@ type Runtime = {
   apply: (id: TabId, steps: Step[], report: ReportState) => void
   compose: (id: TabId, text: string) => void
   resume: (id: TabId, state: ChatState) => void
-  send: (id: TabId, text: string, auto: boolean) => void
+  send: (id: TabId, text: string, auto: boolean, provider: string) => void
   stop: (id: TabId) => void
 }
 const RuntimeContext = createContext<Runtime | null>(null)
@@ -112,7 +112,7 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
       }
     },
     stop: (id) => turns.get(id)?.controller.abort(),
-    send(id, raw, auto) {
+    send(id, raw, auto, provider) {
       const workspace = snapshot.current
       const panel = workspace.panels[id]
       const text = raw.trim()
@@ -136,7 +136,7 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
         dispatch({ type: 'reply', id, request, result })
       const sources = new Set<string>()
       void reply(
-        { session: session ?? null, question: text, context },
+        { provider, session: session ?? null, question: text, context },
         query,
         (event) => {
           if (event.type === 'delta') update(event)

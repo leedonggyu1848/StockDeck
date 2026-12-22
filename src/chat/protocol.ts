@@ -134,6 +134,10 @@ export type Query = z.infer<typeof querySchema>
 
 export const sessionSchema = z.string().regex(/^[a-f0-9]{64}$/)
 export const requestSchema = z.strictObject({
+  provider: z
+    .string()
+    .regex(/^[a-z][a-z0-9-]{0,31}$/)
+    .optional(),
   session: sessionSchema.nullable(),
   question: z.string().trim().min(1).max(4000),
   context: z.strictObject({

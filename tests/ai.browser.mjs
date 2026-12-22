@@ -265,3 +265,13 @@ test('서버 연결이 끊긴 상태에서는 사용자가 명시한 경우에�
   await button(chat(p), '대화 기록').click()
   await p.getByText('저장된 대화가 없어요.').waitFor()
 })
+
+test('호스트의 선택이 바뀌면 유료 API 표시와 전송할 제공자를 함께 갱신한다', async (t) => {
+  const p = await open(t)
+  await p.route('**/api/v1/chat/status', (route) => route.fulfill({ json: { provider: 'openai' } }))
+  await button(chat(p), 'Codex').click()
+  await button(chat(p), 'OpenAI API · 유료').waitFor()
+  const [request] = await Promise.all([p.waitForRequest((r) => r.url().endsWith('/chat')), ask(p)])
+  assert.equal(request.postDataJSON().provider, 'openai')
+  await chat(p).locator('.ai-answer').waitFor()
+})

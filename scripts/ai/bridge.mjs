@@ -69,6 +69,11 @@ export async function bridge(provider, directory, timeoutMs = 180000) {
     const forget = req.url === '/forget'
     const input = forget ? sessionSchema.safeParse(body?.session) : requestSchema.safeParse(body)
     if ((!forget && req.url !== '/turn') || !input.success) return invalid()
+    // A stale page showing Codex must not send a billable API turn after a host restart.
+    if (!forget && (input.data.provider ?? 'codex') !== provider.name)
+      return json(res, 409, {
+        message: 'AI 제공자가 변경됐어요. 연결 상태를 확인하고 다시 보내세요.',
+      })
     const session = body.session ?? token()
     if (active.has(session) || active.size >= 3)
       return json(res, 409, { message: '이미 응답을 생성하고 있어요. 잠시 후 다시 시도하세요.' })

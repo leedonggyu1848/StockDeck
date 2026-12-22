@@ -99,7 +99,7 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
   function send() {
     if (pending || !draft.trim()) return
     stick.current = true
-    runtime.send(id, draft, auto)
+    runtime.send(id, draft, auto, provider ?? 'codex')
     setAuto(false)
     input.current?.focus()
   }
@@ -124,7 +124,9 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
           <span className={provider ? 'online' : ''} />
           {provider === 'codex'
             ? 'Codex'
-            : (provider ?? (provider === null ? '연결 확인' : '연결 중'))}
+            : provider === 'openai'
+              ? 'OpenAI API · 유료'
+              : (provider ?? (provider === null ? '연결 확인' : '연결 중'))}
         </button>
         {!stock.quote && <small>예시 데이터</small>}
         <button
