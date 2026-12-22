@@ -1312,3 +1312,61 @@ test('전략 실험실에서 재무·수급, 저장 전략, 다종목과 구간 
   await run('최적화')
   await result.getByText(/구간 외 검증/).waitFor()
 })
+
+test('비교 범례와 표의 이름은 본문색을 쓰고 두 테마에서 같은 색 표식으로 선을 구분한다', async (t) => {
+  const p = await openPage(t)
+  const dialog = p.locator('dialog')
+  await button(p, '종목 비교').click()
+  await button(dialog, 'KOSPI').click()
+  await button(dialog, 'SK하이닉스').click()
+  await dialog.getByLabel('비교 종목 검색').fill('NAVER')
+  await button(dialog, 'NAVER').click()
+  const colors = async (parent) =>
+    parent
+      .locator('.series-label i')
+      .evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor))
+  const expected = await colors(dialog)
+  assert.equal(new Set(expected).size, 3)
+  await button(dialog, '차트 보기').click()
+  const legend = p.locator('.compare-legend')
+  await legend.waitFor()
+  for (const theme of ['dark', 'light']) {
+    if (theme === 'light') await button(p, '라이트 모드').click()
+    assert.deepEqual(await colors(legend), expected)
+    const contrast = await legend.evaluate((legend) => {
+      const background = getComputedStyle(legend).backgroundColor
+      const luminance = (color) =>
+        color
+          .match(/\d+/g)
+          .map(Number)
+          .reduce((total, n, i) => {
+            const value = n / 255
+            return (
+              total +
+              [0.2126, 0.7152, 0.0722][i] *
+                (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+            )
+          }, 0)
+      const bg = luminance(background)
+      return Array.from(legend.querySelectorAll('.series-label'), (label) => {
+        const fg = luminance(getComputedStyle(label).color)
+        return (Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05)
+      })
+    })
+    assert.equal(contrast.length, 3)
+    assert.ok(contrast.every((value) => value >= 4.5))
+    await button(p, '종목 비교').click()
+    assert.deepEqual(await colors(dialog), expected)
+    assert.equal(
+      await dialog
+        .locator('.compare-table .series-label')
+        .first()
+        .evaluate((el) => getComputedStyle(el).color),
+      await legend
+        .locator('.series-label')
+        .first()
+        .evaluate((el) => getComputedStyle(el).color),
+    )
+    await button(dialog, '차트 보기').click()
+  }
+})

@@ -6,7 +6,17 @@ import { useMemo, useState } from 'react'
 import { findListing, searchStocks } from '../../market/catalog.ts'
 import { clock, dateTime, number, percent, tone } from '../../market/format.ts'
 import { barEnd, isIntraday, kstOffset, type Bar } from '../../market/series.ts'
-import { Button, IconButton, Input, Select, FormStack, FormActions, Table, Dialog } from '@/ui'
+import {
+  Button,
+  IconButton,
+  Input,
+  Select,
+  FormStack,
+  FormActions,
+  Table,
+  Dialog,
+  SeriesLabel,
+} from '@/ui'
 import { barIndex, viewport } from '../geometry.ts'
 import { isoDay } from '../ChartSettings.tsx'
 import type { ChartState } from '../model.ts'
@@ -218,7 +228,9 @@ export function CompareDialog({ chart, bars, value, change, close }: Props) {
                     values
                   return (
                     <tr key={row.code}>
-                      <td style={{ color: lines[i]?.color }}>{row.name}</td>
+                      <td>
+                        <SeriesLabel color={lines[i]?.color}>{row.name}</SeriesLabel>
+                      </td>
                       <td>{percent(other)}</td>
                       <td className={tone(excess)}>{excess.toFixed(2)}%p</td>
                       <td>{strength.toFixed(2)}</td>

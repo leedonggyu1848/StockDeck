@@ -4,7 +4,7 @@ import { barEnd, type Bar, type Interval } from '../market/series.ts'
 import type { Listing } from '../market/catalog.ts'
 import { dateTime, day, number, tone, won } from '../market/format.ts'
 import { sourceLabel } from '../market/data.ts'
-import { Button, IconButton, Mark, Popover, PriceChange } from '@/ui'
+import { Button, IconButton, Mark, Popover, PriceChange, SeriesLabel } from '@/ui'
 import { resizeStudies } from './studies/lanes.ts'
 import { label } from './studies/paintStudies.ts'
 import { studyCaption, type Study } from './studies/config.ts'
@@ -218,9 +218,9 @@ export function Legend({ g, stock, bars, raw, index, interval, actions, editDraw
           {!!g.comparisons.length && (
             <LegendStrip className="compare-legend">
               {g.comparisons.map((s) => (
-                <span key={s.code} style={{ color: s.color }}>
+                <SeriesLabel key={s.code} color={s.color}>
                   {s.name} {g.formatComparison(s, index)}
-                </span>
+                </SeriesLabel>
               ))}
             </LegendStrip>
           )}

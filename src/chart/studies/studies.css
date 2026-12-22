@@ -144,6 +144,9 @@
 }
 .chart-legend .compare-legend {
   gap: var(--space-14);
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-chip);
+  background: var(--panel);
   font-size: var(--font-xs);
 }
 .chart-legend .row {
@@ -193,7 +196,7 @@
   display: none;
 }
 :root[data-theme='light'] .legend-content :is(b, span[style]),
-:root[data-theme='light'] :is(.compare-table, .event-list, .rule-item) [style*='color'] {
+:root[data-theme='light'] :is(.event-list, .rule-item) [style*='color'] {
   filter: brightness(0.72);
 }
 :root[data-theme='light'] .event-mark {

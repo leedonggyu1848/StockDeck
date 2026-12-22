@@ -1,6 +1,6 @@
 import { indicatorColors as colors } from '../ui/tokens/series.ts'
 import { position } from './indicatorAnalysis.ts'
-import { Button, Table } from '@/ui'
+import { Button, Table, SeriesLabel } from '@/ui'
 import { memo, useState, useMemo } from 'react'
 import { day, eok, number, tone } from '../market/format.ts'
 import { metrics, changeAt, type Key, type Point } from './indicators.ts'
@@ -226,7 +226,7 @@ export function Combined({ rows, fields, cursor, indexed }: ChartProps & { index
       <Plot rows={rows} fields={fields} cursor={cursor} {...stats} median={indexed ? 100 : 0} />
       <div className="ind-stats">
         {fields.map((k, i) => (
-          <span key={k} style={{ color: colors[i % colors.length] }}>
+          <SeriesLabel key={k} color={colors[i % colors.length]}>
             {metrics[k][0]}{' '}
             {format(
               rows[cursor.i]?.values[k],
@@ -238,7 +238,7 @@ export function Combined({ rows, fields, cursor, indexed }: ChartProps & { index
                     ? metrics[k][1]
                     : '%',
             )}
-          </span>
+          </SeriesLabel>
         ))}
       </div>
     </div>

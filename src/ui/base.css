@@ -52,3 +52,15 @@ hr {
   border-radius: var(--radius-md);
   pointer-events: none;
 }
+.series-label {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.series-label > i {
+  display: inline-block;
+  width: var(--space-12);
+  height: var(--space-4);
+  margin-right: var(--space-5);
+  vertical-align: middle;
+  border-radius: var(--radius-pill);
+}
