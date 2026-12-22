@@ -15,7 +15,9 @@ function companies(text: string, names: Map<string, string>) {
   return codes
 }
 
-function timing(text: string) {
+function timing(raw: string) {
+  // "11월 24~30일" and "11월 24일~11월 30일" share the same end date.
+  const text = raw.replaceAll(/(\d{1,2}월)\s*\d{1,2}일?\s*[~–—∼]\s*(\d{1,2}일)/g, '$1 $2')
   const dates = [
     ...text.matchAll(/((?:19|20)\d\d)[./년-]\s*(\d{1,2})[./월-]\s*(\d{1,2})(?:[T ](\d\d:\d\d))?/g),
   ]
@@ -31,14 +33,23 @@ function timing(text: string) {
       '-' +
       (end?.[2] ?? last[3]!).padStart(2, '0') +
       (last[4] ? 'T' + last[4] : '')
-  const short = [...text.matchAll(/(\d{1,2})월\s*(\d{1,2})일/g)].at(-1)
+  const short = [
+    ...text.matchAll(/(?<!\d)(0?[1-9]|1[0-2])(?:월\s*|[-/])(0?[1-9]|[12]\d|3[01])(?!\d)일?/g),
+  ].at(-1)
   const shortDay =
     short && !date ? '-' + short[1]!.padStart(2, '0') + '-' + short[2]!.padStart(2, '0') : null
   const year = !date && text.match(/(?:^|\s|FY)((?:19|20)\d\d)(?:년|회계연도|[.\s]?[Qq]|$|\s)/)?.[1]
   const quarter = text.match(/([1-4])\s*분기|[Qq]([1-4])|([1-4])[Qq]/)
-  const span =
-    text.match(/(\d+)\s*(?:거래일|일간|일\s*누적|일\s*합계)/)?.[1] ??
-    (!date && !shortDay ? text.match(/(?:^|\s)(\d{1,2})일(?:\s|$)/)?.[1] : undefined)
+  const window = [
+    ...text.matchAll(
+      /(\d+)\s*(?:거래일|일간|일\s*누적|일\s*합계)|당일|오늘|하루|같은 날|마지막 (?:거래일|날)/g,
+    ),
+  ].at(-1)
+  const span = window
+    ? (window[1] ?? '1')
+    : !date && !shortDay
+      ? text.match(/(?:^|\s)(\d{1,2})일(?:\s|$)/)?.[1]
+      : undefined
   const interval = text.match(/(1시간|15분|5분|1분|일|주|월)봉/)?.[1]
   return {
     date,
@@ -47,7 +58,7 @@ function timing(text: string) {
     year: year ? Number(year) : undefined,
     quarter: quarter ? Number(quarter[1] ?? quarter[2] ?? quarter[3]) : undefined,
     annual: text.includes('연간'),
-    span: span ? Number(span) : /당일|오늘|같은 날|마지막 거래일/.test(text) ? 1 : undefined,
+    span: span ? Number(span) : undefined,
     interval,
   }
 }
@@ -91,6 +102,7 @@ function relevant(items: Fact[], claim: Claim, names: Map<string, string>) {
   // An incomplete sum must not silently inherit the last day’s value.
   if (candidates[0]?.flowWindow && !period.date && !period.shortDay && !period.span) {
     if (new Set(candidates.map((f) => f.flowWindow)).size !== 1) return []
+    if (candidates[0].flowWindow > 1 && !/합계|누적|기간/.test(text)) return []
     return candidates.filter((f) => f.span === f.flowWindow)
   }
   return candidates

@@ -516,7 +516,7 @@ test('본문과 표의 수치를 조회 자료와 대조하고 불일치 시 자
         type: 'answer',
         answer: {
           markdown:
-            '예시 데이터. 일봉 RSI(14)는 70.63입니다. [근거 1](/source/1)\n\n[거짓 근거](/source/16)',
+            '예시 데이터. 일봉 RSI(14)는 70.63입니다. [근거 1](/source/1)\n\n5거래일 외국인 2,183억 원 순매수. 11-30 하루만 보면 외국인 373억 원 순매도. [근거 2](/source/2)\n\n[거짓 근거](/source/16)',
           blocks: [
             {
               type: 'table',
@@ -535,17 +535,23 @@ test('본문과 표의 수치를 조회 자료와 대조하고 불일치 시 자
     })
   })
   await chat(p).getByLabel('바로 적용').check()
-  await ask(p, '삼성전자 최근 일봉 RSI와 종가')
+  await ask(p, '삼성전자 최근 60거래일 일봉 RSI와 종가, 최근 5거래일 외국인 수급')
   await p
     .locator('.ai-notice')
     .getByText(/조회값과 다른 수치/)
     .waitFor()
-  assert.equal(prefetch.length, 1)
-  assert.equal(prefetch[0].kind, 'candles')
-  assert.equal(data[0].result.metrics.close, 75300)
+  assert.deepEqual(
+    prefetch.map((q) => [q.kind, q.count]),
+    [
+      ['candles', 60],
+      ['flows', 5],
+    ],
+  )
+  assert.equal(data.find((d) => d.kind === 'candles').result.metrics.close, 75300)
+  assert.equal(data.find((d) => d.kind === 'flows').result.totals.foreign, 2183)
   assert.equal(await p.locator('.pane[data-kind=chart]').count(), 1)
   const details = chat(p).locator('.ai-checks')
-  assert.match(await details.locator('summary').innerText(), /일치 2 · 불일치 1 · 확인 필요 1/)
+  assert.match(await details.locator('summary').innerText(), /일치 4 · 불일치 1 · 확인 필요 1/)
   await details.locator('summary').click()
   assert.match(await details.locator('.mismatch').innerText(), /RSI\(14\) 71.63[\s\S]*70.63338/)
   await button(details.locator('.mismatch'), '근거 1 보기').click()
@@ -571,6 +577,11 @@ test('본문과 표의 수치를 조회 자료와 대조하고 불일치 시 자
   const report = p.locator('.ai-report')
   await report.locator('.ai-checks.conflict').waitFor()
   await p.reload()
+  await button(report.locator('.ai-markdown'), '근거 2 보기').click()
+  const flow = p.getByRole('dialog', { name: '근거 2' })
+  await flow.getByText(/5거래일 · 순매수 억 원/).waitFor()
+  await flow.getByText(/1거래일 · -373억 원/).waitFor()
+  await p.keyboard.press('Escape')
   await button(report.locator('.ai-markdown'), '근거 1 보기').click()
   await dialog.getByText(/답변과 대조한 항목/).waitFor()
   await p.keyboard.press('Escape')
