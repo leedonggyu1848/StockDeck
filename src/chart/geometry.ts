@@ -99,6 +99,10 @@ export function geometry(
   const scale = comparisons.length ? '백분율' : display.scale
   const formatPrice = (price: number) =>
     scale === '백분율' ? percent((price / basePrice - 1) * 100) : number(price)
+  function formatComparison(series: Comparison, index: number) {
+    const price = series.prices[index]
+    return price == null ? '—' : formatPrice(price * (series.factor ?? 1))
+  }
   const transform =
     scale === '로그' ? (v: number) => Math.log(Math.max(0.001, v)) : (v: number) => v
   const inverse = scale === '로그' ? (v: number) => Math.exp(clamp(v, -12, 40)) : (v: number) => v
@@ -211,6 +215,7 @@ export function geometry(
     display,
     basePrice,
     formatPrice,
+    formatComparison,
     comparisons,
     scale,
   }
