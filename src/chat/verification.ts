@@ -36,7 +36,9 @@ function timing(text: string) {
     short && !date ? '-' + short[1]!.padStart(2, '0') + '-' + short[2]!.padStart(2, '0') : null
   const year = !date && text.match(/(?:^|\s|FY)((?:19|20)\d\d)(?:년|회계연도|[.\s]?[Qq]|$|\s)/)?.[1]
   const quarter = text.match(/([1-4])\s*분기|[Qq]([1-4])|([1-4])[Qq]/)
-  const span = text.match(/(\d+)\s*(?:거래일|일간|일\s*누적|일\s*합계)/)?.[1]
+  const span =
+    text.match(/(\d+)\s*(?:거래일|일간|일\s*누적|일\s*합계)/)?.[1] ??
+    (!date && !shortDay ? text.match(/(?:^|\s)(\d{1,2})일(?:\s|$)/)?.[1] : undefined)
   const interval = text.match(/(1시간|15분|5분|1분|일|주|월)봉/)?.[1]
   return {
     date,
@@ -78,7 +80,7 @@ function relevant(items: Fact[], claim: Claim, names: Map<string, string>) {
       ? 'KOSDAQ'
       : null
   const strategy = /RSI/i.test(text) ? 'RSI' : text.includes('이동평균') ? '이동평균' : null
-  return items.filter((f) => {
+  const candidates = items.filter((f) => {
     if (refs?.length && !refs.includes(f.ref)) return false
     if (codes.size && (!f.code || !codes.has(f.code))) return false
     if (params && params !== f.params) return false
@@ -86,6 +88,12 @@ function relevant(items: Fact[], claim: Claim, names: Map<string, string>) {
     if (f.benchmark && market && !f.benchmark.includes(market)) return false
     return matchesPeriod(f, period, claim.drawing)
   })
+  // An incomplete sum must not silently inherit the last day’s value.
+  if (candidates[0]?.flowWindow && !period.date && !period.shortDay && !period.span) {
+    if (new Set(candidates.map((f) => f.flowWindow)).size !== 1) return []
+    return candidates.filter((f) => f.span === f.flowWindow)
+  }
+  return candidates
 }
 
 function agrees(fact: Fact, claim: Claim) {
@@ -165,6 +173,8 @@ export function verifyAnswer(answer: Answer, evidence: Evidence[]): Review | und
   }
   const refs = new Set(referencesIn(answer.markdown))
   for (const block of answer.blocks) {
+    if (block.type === 'plot' || block.type === 'table')
+      for (const ref of referencesIn(block.title)) refs.add(ref)
     if (block.type !== 'table') continue
     for (const row of block.rows) for (const ref of referencesIn(row.join(' '))) refs.add(ref)
   }

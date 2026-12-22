@@ -1,3 +1,4 @@
+import { withoutCitations } from './review.ts'
 import { reportChange } from '../ui/tokens/series.ts'
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import Markdown from 'react-markdown'
@@ -48,7 +49,9 @@ function TableView({ table, run, back }: { table: TableData; run: Run; back?: ()
   return (
     <div className="ai-data">
       <div className="row ai-caption">
-        <strong>{table.title}</strong>
+        <strong>
+          <CellText text={table.title} />
+        </strong>
         <span className="push" />
         {back && <Button onClick={back}>그래프</Button>}
         <Button
@@ -63,7 +66,7 @@ function TableView({ table, run, back }: { table: TableData; run: Run; back?: ()
         </Button>
       </div>
       <div className="ai-scroll">
-        <Table variant="report" aria-label={table.title}>
+        <Table variant="report" aria-label={withoutCitations(table.title)}>
           <thead>
             <tr>
               {table.columns.map((name, i) => (

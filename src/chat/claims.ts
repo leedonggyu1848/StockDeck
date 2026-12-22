@@ -1,3 +1,4 @@
+import { citationPattern, withoutCitations } from './review.ts'
 import { plotTable } from './export.ts'
 import { measurements, readAmount } from './measurements.ts'
 import type { Answer, Table, ChartStep } from './protocol.ts'
@@ -17,11 +18,10 @@ export type Claim = {
 }
 
 export function referencesIn(text: string) {
-  return [...text.matchAll(/\]\(\/source\/(\d+)\)/g)].map((m) => Number(m[1]))
+  return [...text.matchAll(citationPattern)].map((m) => Number(m[1]))
 }
 function plain(text: string) {
-  return text
-    .replaceAll(/\[[^\]\n]*\]\(\/source\/\d+\)/g, '')
+  return withoutCitations(text)
     .replaceAll(/\[([^\]\n]*)\]\([^)]+\)/g, '$1')
     .replaceAll(/[*_]/g, '')
 }
@@ -90,7 +90,8 @@ function metricOf(metric: string | undefined, heading: string, reading: Reading)
 function* cells(table: Table, where: string): Generator<Claim> {
   const columns = table.columns.map(plain)
   const headings = columns.map((c) => measurements(c).next().value)
-  const fallback = measurements(table.title).next().value
+  const title = plain(table.title)
+  const fallback = measurements(title).next().value
   for (const [i, row] of table.rows.entries()) {
     const labels = row.map((cell, j) =>
       typeof cell === 'number' && /연도|회계년/.test(columns[j]!)
@@ -131,18 +132,13 @@ function* cells(table: Table, where: string): Generator<Claim> {
         const metric = metricOf(name?.metric, column + ' ' + key + ' ' + table.title, reading)
         const sell = (name?.label ?? '').includes('순매도')
         yield {
-          where:
-            (where + ' ' + table.title).slice(0, 58) +
-            ' · ' +
-            (i + 1) +
-            '행 ' +
-            column.slice(0, 24),
+          where: (where + ' ' + title).slice(0, 58) + ' · ' + (i + 1) + '행 ' + column.slice(0, 24),
           metric,
           label: metric.endsWith('증가율') ? metric : (name?.label ?? column),
           params: name?.params,
           reading: signed(reading, sell, metric),
           context: context + ' ' + column,
-          title: table.title,
+          title,
           refs,
         }
       }

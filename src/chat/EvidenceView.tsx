@@ -5,7 +5,7 @@ import { findListing } from '../market/catalog.ts'
 import { openChart } from './chartActions.ts'
 import type { ReportState } from './model.ts'
 import type { Step } from './protocol.ts'
-import type { Check, Review, Source } from './review.ts'
+import { citationPattern, type Check, type Review, type Source } from './review.ts'
 
 type OpenSource = (source: Source) => void
 const Citations = createContext<{ sources: Source[]; open: OpenSource } | null>(null)
@@ -31,7 +31,7 @@ export function Citation({ number }: { number: number }) {
 // references there, never arbitrary Markdown or an externally supplied URL.
 export function CellText({ text }: { text: string }) {
   return text
-    .split(/\[[^\]\n]*\]\(\/source\/([1-9]\d{0,2})\)/g)
+    .split(citationPattern)
     .map((token, i) => (i % 2 === 1 ? <Citation key={i} number={Number(token)} /> : token))
 }
 

@@ -2,6 +2,10 @@ import { z } from 'zod'
 import { maxQueries } from './protocol.ts'
 
 // A review is computed in the browser. It is never accepted from a model.
+export const citationPattern = /\[[^\]\n]*\]\(\/source\/([1-9]\d{0,2})\)/g
+export function withoutCitations(text: string) {
+  return text.replaceAll(citationPattern, '').trim()
+}
 const ref = z.int().min(1).max(maxQueries)
 const total = z.int().nonnegative()
 const source = z.strictObject({

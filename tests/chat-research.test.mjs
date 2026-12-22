@@ -134,3 +134,46 @@ test('자동 조회는 독립적으로 진행하고 일부 실패를 자료로 �
   )
   assert.deepEqual(results.map((e) => e.ref).sort(), [1, 2])
 })
+
+test('날짜와 이동평균 설정은 기간에서 제외하고 시세·수급·회계 기간을 따로 해석한다', () => {
+  const sizes = (s) => plan(s).map((q) => [q.kind, q.count])
+  for (const text of [
+    '삼성전자 최근 60거래일 차트, 최근 5거래일 외국인 수급 분석',
+    '최근 5거래일 수급과 최근 60거래일 추세',
+    '차트 60거래일 수급 5거래일',
+  ]) {
+    assert.deepEqual(sizes(text), [
+      ['candles', 60],
+      ['flows', 5],
+    ])
+  }
+  assert.deepEqual(sizes('최근 1일, 5일, 20일 수급 비교'), [
+    ['flows', 1],
+    ['flows', 5],
+    ['flows', 20],
+  ])
+  assert.deepEqual(sizes('1·5·20거래일 외국인 순매수'), [
+    ['flows', 1],
+    ['flows', 5],
+    ['flows', 20],
+  ])
+  assert.deepEqual(sizes('2026년 10월 15일 수급'), [['flows', 1]])
+  assert.deepEqual(sizes('삼성전자 2026-10-15 기준 20일선 차트 분석'), [
+    ['candles', 60],
+    ['candles', 52],
+  ])
+  assert.deepEqual(sizes('삼성전자 매출 5개년'), [['financials', 5]])
+  assert.deepEqual(sizes('삼성전자 2025년 3분기 영업이익'), [['quarters', 12]])
+  assert.deepEqual(sizes('삼성전자 최근 8개 분기 실적'), [['quarters', 8]])
+  assert.deepEqual(
+    sizes('상승 이유를 분석해 줘').map(([kind]) => kind),
+    ['quote', 'candles', 'flows', 'filings'],
+  )
+  for (const text of [
+    '2026년 10월 종가',
+    '삼성전자 2025년 종가',
+    '11월 30일 종가',
+    '2026-11-05~11-26 주가',
+  ])
+    assert.deepEqual(plan(text), [])
+})

@@ -3,6 +3,8 @@ import { useRef, useState } from 'react'
 import { Slider, Button, IconButton, download } from '@/ui'
 import type { Plot } from './protocol.ts'
 import { png } from './export.ts'
+import { CellText } from './EvidenceView.tsx'
+import { withoutCitations } from './review.ts'
 
 const number = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 4 })
 const axis = new Intl.NumberFormat('ko-KR', { notation: 'compact', maximumFractionDigits: 2 })
@@ -194,7 +196,9 @@ export function PlotView({ plot, showTable }: { plot: Plot; showTable: () => voi
   return (
     <div className="ai-data ai-plot">
       <div className="row ai-caption">
-        <strong>{plot.title}</strong>
+        <strong>
+          <CellText text={plot.title} />
+        </strong>
         <small>{plot.unit}</small>
         <Button className="push" onClick={showTable}>
           표
@@ -205,7 +209,7 @@ export function PlotView({ plot, showTable }: { plot: Plot; showTable: () => voi
         ref={svg}
         viewBox="0 0 500 210"
         role="img"
-        aria-label={plot.title}
+        aria-label={withoutCitations(plot.title)}
         fill="currentColor"
         fontFamily={reportTypography.family}
         fontSize={reportTypography.axis}
@@ -230,7 +234,7 @@ export function PlotView({ plot, showTable }: { plot: Plot; showTable: () => voi
         <strong>{plot.labels[index]}</strong>
         {plot.labels.length > 1 && (
           <Slider
-            aria-label={plot.title + ' 항목'}
+            aria-label={withoutCitations(plot.title) + ' 항목'}
             min={0}
             max={plot.labels.length - 1}
             value={index}

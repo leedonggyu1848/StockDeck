@@ -520,7 +520,7 @@ test('본문과 표의 수치를 조회 자료와 대조하고 불일치 시 자
           blocks: [
             {
               type: 'table',
-              title: '지표',
+              title: '지표 [근거 1](/source/1)',
               columns: ['종목', '종가(원)', 'RSI(14)', '근거'],
               rows: [['삼성전자', 75300, 71.63, '[근거 1](/source/1)']],
             },
@@ -557,7 +557,10 @@ test('본문과 표의 수치를 조회 자료와 대조하고 불일치 시 자
     .locator('.ai-missing')
     .getByText(/근거 16 미확인/)
     .waitFor()
-  await button(chat(p).getByRole('table'), '근거 1 보기').click()
+  await button(chat(p).locator('.ai-caption'), '근거 1 보기').click()
+  await dialog.waitFor()
+  await p.keyboard.press('Escape')
+  await button(chat(p).getByRole('table', { name: '지표' }), '근거 1 보기').click()
   await dialog.waitFor()
   await p.keyboard.press('Escape')
   const sources = chat(p).locator('.chat-sources')

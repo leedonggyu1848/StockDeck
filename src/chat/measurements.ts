@@ -4,7 +4,7 @@ import type { Unit } from './facts.ts'
 // codes and parameter lists in a study name are not measurements.
 const patterns: Record<string, RegExp> = {
   '직전 20봉 평균 거래량': /직전\s*20(?:거래일|일|봉)\s*평균\s*거래량/,
-  '거래량 배수': /거래량\s*(?:배수|비율)|직전\s*20(?:거래일|일|봉)\s*평균의/,
+  '거래량 배수': /거래량\s*(?:배수|비율)|직전\s*20(?:거래일|일|봉)\s*평균(?:의|\s*대비)/,
   '평균 거래량': /평균\s*거래량|거래량\s*평균/,
   거래량: /거래량/,
   시가총액: /시가총액|시총/,
@@ -14,8 +14,8 @@ const patterns: Record<string, RegExp> = {
   현재가: /현재가|최근\s*체결가/,
   '구간 고가': /(?:구간|기간)\s*(?:최)?고가|최고가/,
   '구간 저가': /(?:구간|기간)\s*(?:최)?저가|최저가/,
-  고가: /고가/,
-  저가: /저가/,
+  고가: /고가|고점/,
+  저가: /저가|저점/,
   시가: /시가/,
   등락률: /등락률|전일\s*대비|전일비/,
   지지: /지지(?:선|가|점)?/,
@@ -108,7 +108,7 @@ export function readAmount(input: string, hint = '') {
   if (!first) return
   const tail = text.slice(first.length).trimStart()
   // Reject a date or a lookback such as "20일선" in place of a value.
-  if (/^(?:년|월|일|거래일|분기|개월|분봉|봉|:\d|[-./·]\d|,\d)/.test(tail)) return
+  if (/^(?:년|월|일|거래일|분기|개월|분봉|봉|차|번째|위|번|:\d|[-./·]\d|,\d)/.test(tail)) return
   const suffix = unitPattern.exec(tail)?.[0]
   const descriptor = hint.match(
     /(?:^|[(/\s])((?:조|억|천만|백만|십만|만|천)?\s*[원주]|조|억|%[pP]?|배|회)(?:\)|$|\s)/,

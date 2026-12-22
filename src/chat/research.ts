@@ -42,8 +42,9 @@ function mentioned(text: string) {
   return [...codes]
 }
 
+const calendarDate = /(20\d\d|19\d\d)\s*[./년-]\s*(\d{1,2})\s*[./월-]\s*(\d{1,2})일?/
 function dateLimit(question: string) {
-  const match = question.match(/(20\d\d|19\d\d)[./년-]\s*(\d{1,2})[./월-]\s*(\d{1,2})일?/)
+  const match = question.match(calendarDate)
   if (!match) return null
   const date = [match[1], match[2]!.padStart(2, '0'), match[3]!.padStart(2, '0')].join('-')
   return Number.isFinite(Date.parse(date)) && new Date(date).toISOString().startsWith(date)
@@ -111,7 +112,7 @@ function targets(
   if (
     !explicit.length &&
     target &&
-    !/^(?:지금|현재|실시간|오늘|최근|직전|최신|이전|선택|화면|해당|보유|방금|앞서|위의|우리|외국인|기관|연간|분기|시장|일봉|주봉|월봉|기업|주가|종목|가치|기본|기술|심층|종합|전반|재무|추세|수급|이평|실적|차트|지표|저평가|고평가|지지|저항|rsi|macd|per|pbr)/.test(
+    !/^(?:지금|현재|실시간|오늘|최근|직전|최신|이전|선택|화면|해당|보유|방금|앞서|위의|우리|외국인|기관|연간|분기|시장|일봉|주봉|월봉|기업|주가|종목|가치|기본|이유|원인|배경|등락|상승|하락|기준|동안|올해|지난|작년|기술|심층|종합|전반|재무|추세|수급|이평|실적|차트|지표|저평가|고평가|지지|저항|rsi|macd|per|pbr)/.test(
       target,
     )
   )
@@ -172,6 +173,49 @@ function chartQueries(
     add('candles', 52, '주')
 }
 
+// A date, a moving-average period and a lookback are different. Keep the
+// scope of each explicit lookback, e.g. "60거래일 차트와 5거래일 수급".
+function lookbacks(words: string, goal: ReturnType<typeof intent>, until: string | null) {
+  const clean = words.replace(calendarDate, '')
+  const periods = [
+    ...clean.matchAll(
+      /(?<!\d)((?:\d{1,4}[,·/]){0,3}\d{1,4})(?:거래일|일간|개봉|봉|일동안|일치|일(?!선|이평|이동|평균|봉|째|정))/g,
+    ),
+  ]
+  const flowCounts = new Set<number>()
+  let count: number | null = null
+  const prefix = clean.slice(0, periods[0]?.index ?? 0)
+  const preceding =
+    periods.length > 1 && /(?:차트|캔들|수급|추세|거래량|순매수|순매도)$/.test(prefix)
+  for (const [i, period] of periods.entries()) {
+    const before = periods[i - 1]
+    const part = preceding
+      ? clean.slice(before ? before.index + before[0].length : 0, period.index)
+      : clean.slice(period.index + period[0].length, periods[i + 1]?.index)
+    const scope = intent(part)
+    const candles = scope.chart || scope.backtest || scope.movement || scope.quote
+    for (const size of period[1]!.split(/[,·/]/).map(Number)) {
+      if (!size) continue
+      if (candles || !scope.flows || !goal.flows) count = Math.max(count ?? 0, Math.min(size, 5000))
+      if (scope.flows || !candles || !goal.flows) flowCounts.add(Math.min(size, 20))
+    }
+  }
+  if (!flowCounts.size)
+    flowCounts.add((until || /오늘|하루|당일/.test(clean)) && goal.flows && !goal.movement ? 1 : 5)
+  return { count, flowCounts }
+}
+
+function earningsQueries(add: (kind: Kind, size: number) => void, words: string) {
+  const years = words.match(/(\d{1,2})(?:개년|년간)/)?.[1]
+  const quarters = words.match(/(?:최근|지난)(\d{1,2})개?분기/)?.[1]
+  const historical = /(?:19|20)\d\d년/.test(words.replace(calendarDate, ''))
+  const annual = !!years || /연간|연도별/.test(words) || historical
+  if (!/분기/.test(words) || /연간|연도|종합/.test(words))
+    add('financials', years ? Math.min(Number(years) || 3, 12) : historical ? 12 : 3)
+  if (!annual || /분기/.test(words))
+    add('quarters', quarters ? Math.min(Number(quarters) || 5, 12) : historical ? 12 : 5)
+}
+
 function skipPrefetch(text: string, words: string) {
   if (
     /조회하지|조회없이|검색하지|검색없이|조회금지|조회제외|사용법|어떻게사용|무슨뜻|무엇인가|알려진정보만/.test(
@@ -186,6 +230,15 @@ function skipPrefetch(text: string, words: string) {
   )
     return true
   // Relative dates and date ranges need interpretation, don't mix in today's quote.
+  const rest = words.replace(calendarDate, '')
+  if (
+    /\d{1,2}월(?:\d|초|중|말|기준|까지|주가|종가|시세|수급)|(?:19|20)\d\d(?:[./-]\d{1,2}|년\d{1,2}월)|[~∼–]\d{1,2}[-./]\d/.test(
+      rest,
+    )
+  )
+    return true
+  if (/(?:19|20)\d\d년/.test(rest) && /종가|주가|차트|현재가|수급|시세|per|pbr/.test(rest))
+    return true
   if (
     /어제|그제|지난주|지난달|작년말|당시|기준일이전/.test(words) ||
     (text.match(/(?:19|20)\d\d[./년-]\s*\d{1,2}[./월-]/g)?.length ?? 0) > 1
@@ -223,14 +276,18 @@ export function researchPlan(question: string, context: Context, previous?: stri
       new RegExp('(?:^|[^0-9])' + i + '봉').test(words) ||
       (i.endsWith('분') && new RegExp('(?:^|[^0-9])' + i + '차트').test(words)),
   )
-  const n = words.match(/(\d{1,4})(?:거래일|일간|개봉|봉|일동안|일수급|일치)/)
-  const count = n && Number(n[1]) > 0 ? Math.min(5000, Number(n[1])) : null
+  const { count, flowCounts } = lookbacks(words, goal, until)
   const plans: Query[] = []
   function add(kind: Kind, size: number | null = null, interval: Query['interval'] = null) {
     // Keep coverage symmetric across companies even at the lookup limit.
     if (plans.length + codes.length > maxPrefetch) return
     for (const subject of codes) {
-      if (plans.some((q) => q.kind === kind && q.subject === subject && q.interval === interval))
+      if (
+        plans.some(
+          (q) =>
+            q.kind === kind && q.subject === subject && q.interval === interval && q.count === size,
+        )
+      )
         continue
       plans.push({ kind, subject, interval, count: size, until: until ?? null })
     }
@@ -244,8 +301,7 @@ export function researchPlan(question: string, context: Context, previous?: stri
   }
   if (value || comprehensive) add('valuation', 1)
   if (finance || comprehensive || /저평가|고평가|가치평가|밸류/.test(words)) {
-    if (!/분기/.test(words) || /연간|연도|종합/.test(words)) add('financials', 3)
-    if (!/연간|연도별/.test(words) || /분기/.test(words)) add('quarters', 5)
+    earningsQueries(add, words)
   }
   if ((chart && !backtest) || movement || comprehensive) {
     chartQueries(add, context, {
@@ -259,7 +315,7 @@ export function researchPlan(question: string, context: Context, previous?: stri
       code: codes[0]!,
     })
   }
-  if (flows || movement || comprehensive) add('flows', Math.min(count ?? 5, 20))
+  if (flows || movement || comprehensive) for (const size of flowCounts) add('flows', size)
   if (filing || movement || comprehensive) add('filings', 5)
   if (/기업개요|회사소개|기업소개/.test(words) && !until) add('profile')
   return plans

@@ -14,6 +14,7 @@ type Scope = {
   year?: number
   quarter?: number
   span?: number
+  flowWindow?: number
   benchmark?: string
   params?: string
   strategy?: string
@@ -101,9 +102,10 @@ function valuations(rows: Row[], add: Add) {
 function flows(result: Row, rows: Row[], add: Add) {
   const unit = result.unit === '순매수 주' ? '주' : '억 원'
   function record(row: Row, scope: Scope) {
-    add('외국인', row.foreign, unit, scope)
-    add('기관', row.institute, unit, scope)
-    add('개인', row.retail, unit, scope)
+    const coverage = { ...scope, flowWindow: rows.length }
+    add('외국인', row.foreign, unit, coverage)
+    add('기관', row.institute, unit, coverage)
+    add('개인', row.retail, unit, coverage)
   }
   if (isRecord(result.totals))
     record(result.totals, { date: text(result.totals.through), span: number(result.totals.count) })

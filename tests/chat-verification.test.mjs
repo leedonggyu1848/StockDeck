@@ -280,3 +280,16 @@ test('시장과 업종의 비교 기준일, 순매도·실적 감소의 부호, 
   )
   statuses(wrong, 0, 3, 1)
 })
+
+test('표 제목의 근거를 값과 연결하고 순번을 가격으로 해석하지 않는다', () => {
+  const reviewed = verify(
+    '지지·저항은 1차 지지 11월 26일 저점 71,700원과 11월 23일 고점 77,100원입니다.',
+    [chart],
+    [
+      table('최근 일봉 [근거 1](/source/1)', ['지표', '직전 20봉 평균 대비'], ['거래량', '1.11배']),
+      table('예시 [근거 16](/source/16)', ['항목', '값'], ['종가', '75,300원']),
+    ],
+  )
+  statuses(reviewed, 3, 0, 2)
+  assert.doesNotMatch(JSON.stringify(reviewed.checks), /\/source\/|저항 1차?"/)
+})
