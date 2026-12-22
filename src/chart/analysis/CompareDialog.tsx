@@ -91,7 +91,6 @@ type Props = {
   close: () => void
 }
 export function CompareDialog({ chart, bars, value, change, close }: Props) {
-  const [query, setQuery] = useState('')
   const { compare, stock } = chart
   const { anchor, end, lines, data, active } = value
   const first = bars[anchor]?.time ?? 0,
@@ -99,7 +98,11 @@ export function CompareDialog({ chart, bars, value, change, close }: Props) {
   const intraday = isIntraday(chart.interval)
   const inputTime = (t: number) => isoDay(t) + (intraday ? 'T' + clock(t) : '')
   const prices = useMemo(() => bars.map((b) => b.close), [bars])
-  const main = compareMetrics(bars, prices, anchor, end)
+  const main = useMemo(() => compareMetrics(bars, prices, anchor, end), [bars, prices, anchor, end])
+  const metrics = useMemo(
+    () => data.map((row) => compareMetrics(bars, row.closes, anchor, end)),
+    [bars, data, anchor, end],
+  )
   function toggle(code: string) {
     change({
       ...compare,
@@ -128,27 +131,7 @@ export function CompareDialog({ chart, bars, value, change, close }: Props) {
         {live && hasToss && !intraday && (
           <SectorPicker active={active} toggle={toggle} stock={stock.code} />
         )}
-        <Input
-          aria-label="비교 종목 검색"
-          type="search"
-          placeholder="이름, 초성 또는 코드 검색"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <div className="compare-picks">
-          {searchStocks(query)
-            .filter((s) => s !== stock)
-            .slice(0, 40)
-            .map((s) => (
-              <Button
-                key={s.code}
-                aria-pressed={active.includes(s.code)}
-                onClick={() => toggle(s.code)}
-              >
-                {s.name}
-              </Button>
-            ))}
-        </div>
+        <ComparisonSearch active={active} toggle={toggle} stock={stock.code} />
         {live && (
           <div className="row wrap">
             {active.map(
@@ -219,7 +202,7 @@ export function CompareDialog({ chart, bars, value, change, close }: Props) {
               </thead>
               <tbody>
                 {data.map((row, i) => {
-                  const values = compareMetrics(bars, row.closes, anchor, end)
+                  const values = metrics[i]
                   if (!values)
                     return (
                       <tr key={row.code}>
@@ -290,15 +273,38 @@ export function CompareDialog({ chart, bars, value, change, close }: Props) {
   )
 }
 
-function SectorPicker({
-  active,
-  stock,
-  toggle,
-}: {
-  active: string[]
-  stock: string
-  toggle: (code: string) => void
-}) {
+type PickerProps = { active: readonly string[]; toggle: (code: string) => void; stock: string }
+
+function ComparisonSearch({ active, toggle, stock }: PickerProps) {
+  const [query, setQuery] = useState('')
+  return (
+    <>
+      <Input
+        aria-label="비교 종목 검색"
+        type="search"
+        placeholder="이름, 초성 또는 코드 검색"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      <div className="compare-picks">
+        {searchStocks(query)
+          .filter((s) => s.code !== stock)
+          .slice(0, 40)
+          .map((s) => (
+            <Button
+              key={s.code}
+              aria-pressed={active.includes(s.code)}
+              onClick={() => toggle(s.code)}
+            >
+              {s.name}
+            </Button>
+          ))}
+      </div>
+    </>
+  )
+}
+
+function SectorPicker({ active, stock, toggle }: PickerProps) {
   const { data, error, retry } = useResource(sectorList, true)
   const chosen = active.filter(isSector)
   return (
