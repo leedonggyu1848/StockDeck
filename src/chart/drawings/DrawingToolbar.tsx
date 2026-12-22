@@ -34,6 +34,15 @@ function Layers({ d }: { d: DrawingController }) {
     <Dialog title="도형 레이어" close={() => d.showLayers(false)}>
       <div className="form-stack">
         <small>현재 차트의 도형이에요. 목록 위쪽 도형이 앞에 표시돼요.</small>
+        {current.some((s) => s.origin === 'ai' && !s.locked) && (
+          <button
+            className="menu-item"
+            onClick={() => d.remove(current.filter((s) => s.origin === 'ai'))}
+          >
+            <Icon name="trash" />
+            잠금 해제된 AI 도형 삭제
+          </button>
+        )}
         {!current.length && <div className="empty-message">그려진 도형이 없어요.</div>}
         {current.toReversed().map((s, i) => {
           const title = tools[s.kind] + ' ' + (current.length - i)
@@ -48,6 +57,7 @@ function Layers({ d }: { d: DrawingController }) {
                 }}
               >
                 <i style={{ background: s.color }} />
+                {s.origin === 'ai' && <small>AI</small>}
                 {s.kind === 'avwap' ? (
                   anchorCaption(s)
                 ) : (

@@ -111,6 +111,7 @@ export function toolHelp(tool: Tool) {
 }
 
 export type Drawing = Stroke & {
+  origin?: 'ai'
   id: string
   code: string
   interval: Interval
@@ -192,6 +193,7 @@ function isPoint(p: unknown): p is Point {
 function isDrawing(d: unknown): d is Drawing {
   if (
     !isRecord(d) ||
+    (d.origin !== undefined && d.origin !== 'ai') ||
     !oneOf(d.kind, drawingKinds) ||
     typeof d.code !== 'string' ||
     !oneOf(d.interval, intervals) ||

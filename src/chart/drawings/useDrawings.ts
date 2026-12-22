@@ -139,6 +139,7 @@ export function useDrawings(
     if (!source.length) return
     const copy = source.map((d) => ({
       ...offsetCopy(d),
+      origin: undefined,
       id: crypto.randomUUID(),
       code: stock.code,
       interval,

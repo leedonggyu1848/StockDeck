@@ -90,7 +90,11 @@ function project(g: Geometry, d: Drawing) {
       break
     case 'horizontal':
       segment({ x: 0, y: a.y }, { x: g.plotWidth, y: a.y })
-      caption(g.plotWidth, a.y, number(d.start.price))
+      caption(
+        g.plotWidth,
+        a.y,
+        (d.origin === 'ai' ? 'AI ' + d.text.slice(0, 16) + ' · ' : '') + number(d.start.price),
+      )
       break
     case 'parallel':
       channel(a, at, pts.length > 2 ? channelShift(a, at, b) : -34)
