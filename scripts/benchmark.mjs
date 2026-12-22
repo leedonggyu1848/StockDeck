@@ -36,7 +36,7 @@ try {
       }))
       const x = bars.map((b) => b.close)
       const row = (result[n] = {})
-      function run(name, f) {
+      const run = (name, f) => {
         const times = []
         for (let i = 0; i < 6; i++) {
           const t = performance.now()

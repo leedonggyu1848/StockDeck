@@ -1,7 +1,6 @@
-import { sampleDetails } from './catalog.ts'
+import { sampleDetails, type Listing } from './catalog.ts'
 import { defaultAdjusted, getBars, priceSource } from './data.ts'
 import type { Bounds } from './api.ts'
-import type { Listing } from './catalog.ts'
 import { sampleEnd } from './mock.ts'
 import {
   aggregate,

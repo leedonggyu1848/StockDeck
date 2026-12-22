@@ -1,6 +1,5 @@
-import { sampleDetails } from './catalog.ts'
+import { sampleDetails, type Listing } from './catalog.ts'
 import { investorDay, quarterReports } from './history.ts'
-import type { Listing } from './catalog.ts'
 import { day, percent, won, number } from './format.ts'
 import { getBars, sampleEnd } from './mock.ts'
 

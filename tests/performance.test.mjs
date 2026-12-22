@@ -14,7 +14,7 @@ test('긴 상관계수와 비교선의 표시 값이 직접 계산 결과와 일
   const b = a.map((_, i) => (i === 300 ? null : 10 + Math.cos(i / 3)))
   for (const n of [2, 20, 250]) {
     const results = rollingComparison(a, b, n, 'correlation')
-    function returns(data, i) {
+    const returns = (data, i) => {
       return data.slice(i - n + 1, i + 1).map((v, j) => rate(data[i - n + j], v))
     }
     results.forEach((v, i) => {

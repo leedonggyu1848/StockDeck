@@ -2,8 +2,7 @@ import { metrics, groups, type Key, type Basis } from '../../../company/indicato
 import type { Bar, Interval, Pricing } from '../../../market/series.ts'
 import type { Bounds } from '../../../market/api.ts'
 import type { selection } from '../selection.ts'
-import type { Plan, Simulation, Asset } from './simulate.ts'
-import { simulate, validate } from './simulate.ts'
+import { simulate, validate, type Plan, type Simulation, type Asset } from './simulate.ts'
 import { parseFormula } from '../../studies/formula.ts'
 import type { Stats } from './performance.ts'
 
