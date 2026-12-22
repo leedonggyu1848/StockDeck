@@ -59,6 +59,19 @@ test('전체 구간이나 긴 과거 이력을 보고 저장한 차트의 봉 �
   }
 })
 
+test('예전 드래그로 남은 과도한 여백을 정리하고 직접 설정한 여백은 복원한다', () => {
+  const state = initialWorkspace()
+  const original = state.panels['tab-chart']
+  const restore = (padding) => {
+    state.panels['tab-chart'] = { ...original, display: { ...original.display, padding } }
+    return deserialize(serialize(state)).panels['tab-chart']
+  }
+  assert.deepEqual(restore(0.5979166666666667), original)
+  for (const padding of [0, 0.035, 0.125, 0.355, 0.6]) {
+    assert.equal(restore(padding).display.padding, padding)
+  }
+})
+
 test('비정상 저장 데이터는 거부한다', () => {
   const snapshot = serialize(initialWorkspace())
   for (const raw of [

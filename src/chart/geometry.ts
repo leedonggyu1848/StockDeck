@@ -78,7 +78,7 @@ export function geometry(
   size: Size,
   bars: readonly Bar[],
   studies: StudyValues[],
-  view: Viewport,
+  view: Viewport & { futureBars?: number },
   options: Options = {},
 ) {
   const { display = standard, focus, comparisons = [] } = options
@@ -90,8 +90,9 @@ export function geometry(
   const side = display.axis ? (width > 520 ? 78 : 63) : 0
   const plotWidth = Math.max(1, width - side),
     plotHeight = Math.max(1, height - (display.axis ? 25 : 0))
-  const innerWidth = plotWidth * (1 - display.padding)
-  const step = innerWidth / Math.max(1, count)
+  const futureBars = offset === 0 ? (view.futureBars ?? 0) : 0
+  const step = (plotWidth * (1 - display.padding)) / Math.max(1, count + futureBars)
+  const innerWidth = step * count
   const { priceBottom, bands, maximized } = studyLayout(studies, plotHeight, focus)
   const overlays = studies.filter((s) => s.lane === 'price')
   const basePrice = options.basePrice ?? visible[0]?.close ?? 1
@@ -206,6 +207,7 @@ export function geometry(
     range: max - min,
     count,
     offset,
+    futureBars,
     display,
     basePrice,
     formatPrice,

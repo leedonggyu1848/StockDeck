@@ -185,9 +185,14 @@ function ChartContent({
     setRange([Math.min(a, b), Math.max(a, b)])
   }
   const image = useRef<() => void>(null)
+  const [pan, setPan] = useState<{ count: number; futureBars: number } | null>(null)
   const [sheet, show] = useState<ChartSheet | null>(null)
   const [context, menu] = useState<ChartTarget | null>(null)
   function changeView(next: ViewChange) {
+    if (next.count !== undefined || next.offset !== undefined || next.display?.padding !== undefined)
+      setPan(
+        next.futureBars && next.count ? { count: next.count, futureBars: next.futureBars } : null,
+      )
     update({
       ...state,
       count: next.count ?? state.count,
@@ -401,6 +406,7 @@ function ChartContent({
         <DrawingToolbar d={d} />
         <div className="chart-scroll">
           <ChartPlot
+            futureBars={pan?.count === view.count ? pan.futureBars : 0}
             crosshair={crosshair}
             comparison={comparison}
             events={events.visible}

@@ -6,6 +6,9 @@ import { between, isColor } from './studies/config.ts'
 export const chartTypes = ['캔들', '선', '영역', '하이킨 아시'] as const
 export const scales = ['일반', '로그', '백분율'] as const
 export const maxPadding = 0.6
+// 드래그로 확보하는 일시적인 여백과 설정에서 지정한 여백을 구분한다.
+export const maxPanPadding = 0.1
+export const paddingStep = 0.5
 export type Display = Pricing & {
   type: (typeof chartTypes)[number]
   scale: (typeof scales)[number]

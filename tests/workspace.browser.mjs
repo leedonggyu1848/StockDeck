@@ -319,6 +319,32 @@ test('노트북에서 차트를 위아래로 나눠도 지표와 하단 도구�
   }
 })
 
+test('최신 봉을 지나 끌어도 큰 공백이 남지 않고 기간 전환과 복원 시 설정한 여백을 쓴다', async (t) => {
+  const p = await openPage(t)
+  const plot = p.locator('canvas[tabindex]')
+  const { width } = await plot.boundingBox()
+  const inner = width - 78
+  const time = async (x) => {
+    await plot.hover({ position: { x: inner * x, y: 170 } })
+    return Number(await p.locator('.price-plot').getAttribute('data-cursor-time'))
+  }
+  const beyond = () => drag(p, plot, [inner * 0.85, 180], [inner * 0.1, 180])
+  await beyond()
+  await beyond()
+  assert.ok((await time(0.88)) < (await time(0.99)))
+  await button(p, '전체 기간 보기').click()
+  assert.ok((await time(0.95)) < (await time(0.99)))
+  await beyond()
+  await button(p, '차트 확대').click()
+  assert.ok((await time(0.95)) < (await time(0.99)))
+  await button(p, '최신 봉으로 초기화').click()
+  await beyond()
+  await p.reload()
+  await plot.waitFor()
+  assert.ok((await time(0.95)) < (await time(0.99)))
+  assert.equal((await readState(p)).panels['tab-chart'].display.padding, 0.035)
+})
+
 test('버튼·휠·시간 축으로 끝까지 축소하고 새로고침과 구간 분석에서도 전체 이력을 유지한다', async (t) => {
   const p = await openPage(t)
   const plot = p.locator('canvas[tabindex]')

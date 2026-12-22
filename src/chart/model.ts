@@ -7,7 +7,7 @@ import { dayMs, isIntraday, intervals, type Interval } from '../market/series.ts
 import { oneOf, isRecord } from '../validation.ts'
 
 import { isEvents, defaultEvents, type Events } from './events/model.ts'
-import { isDisplay, standard, type Display } from './options.ts'
+import { isDisplay, maxPanPadding, paddingStep, standard, type Display } from './options.ts'
 import { definitions } from './studies/registry.ts'
 import { defaultStudy, readStudies, type Study } from './studies/config.ts'
 export { definitions, type Definition } from './studies/registry.ts'
@@ -68,7 +68,7 @@ export function restoreChart(value: Record<string, unknown>, stock: Listing): Ch
       ? { oldest: minutePeriod.oldest, latest: minutePeriod.latest }
       : undefined
   const drawings = readDrawings(value.drawings)
-  const display = value.display === undefined ? standard : value.display
+  const saved = value.display === undefined ? standard : value.display
   const studies = readStudies(value.studies)
   if (
     !oneOf(interval, intervals) ||
@@ -82,12 +82,18 @@ export function restoreChart(value: Record<string, unknown>, stock: Listing): Ch
     !rules.every(isRule) ||
     !isCompare(compare) ||
     !isEvents(events) ||
-    !isDisplay(display) ||
+    !isDisplay(saved) ||
     !studies ||
     !drawings ||
     !isPrefs(drawingPrefs)
   )
     return null
+  // 이전 버전은 드래그한 여백도 저장했다. 설정 슬라이더로 고를 수 있던 값은 유지한다.
+  const steps = (saved.padding * 100) / paddingStep
+  const display =
+    saved.padding > maxPanPadding && Math.abs(steps - Math.round(steps)) > 1e-8
+      ? { ...saved, padding: standard.padding }
+      : saved
   return {
     kind: 'chart',
     stock,
