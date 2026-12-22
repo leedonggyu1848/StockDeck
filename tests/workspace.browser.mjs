@@ -789,7 +789,10 @@ test('비교 종목과 기준일, 보조지표 중복·병합·최대화·높이
   const dialog = p.locator('dialog')
   await button(dialog, 'KOSPI').click()
   await button(dialog, 'SK하이닉스').click()
+  await dialog.getByLabel('기준일').fill('2026-11-30')
+  assert.equal(await dialog.getByText('표본 부족 · 0쌍').count(), 2)
   await dialog.getByLabel('기준일').fill('2026-10-01')
+  assert.equal(await dialog.getByText(/표본 부족/).count(), 0)
   assert.equal(await dialog.locator('tbody tr').count(), 2)
   await button(dialog, '차트 보기').click()
   await p

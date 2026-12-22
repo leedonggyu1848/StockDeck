@@ -4,7 +4,7 @@ import { hasToss } from '../../market/data.ts'
 import { live } from '../../market/mode.ts'
 import { useMemo, useState } from 'react'
 import { findListing, searchStocks } from '../../market/catalog.ts'
-import { clock, dateTime, percent, tone } from '../../market/format.ts'
+import { clock, dateTime, number, percent, tone } from '../../market/format.ts'
 import { barEnd, isIntraday, kstOffset, type Bar } from '../../market/series.ts'
 import { Button, IconButton, Input, Select, FormStack, FormActions, Table, Dialog } from '@/ui'
 import { barIndex, viewport } from '../geometry.ts'
@@ -231,14 +231,22 @@ export function CompareDialog({ chart, bars, value, change, close }: Props) {
                         </td>
                       </tr>
                     )
-                  const { other, strength, excess, correlation, drawdown, deviation } = values
+                  const { other, strength, excess, correlation, pairs, drawdown, deviation } =
+                    values
                   return (
                     <tr key={row.code}>
                       <td style={{ color: lines[i]?.color }}>{row.name}</td>
                       <td>{percent(other)}</td>
                       <td className={tone(excess)}>{excess.toFixed(2)}%p</td>
                       <td>{strength.toFixed(2)}</td>
-                      <td>{end - anchor < 2 ? '—' : correlation.toFixed(2)}</td>
+                      <td>
+                        {correlation === null ? '—' : correlation.toFixed(2)}
+                        <br />
+                        <small>
+                          {correlation === null && (pairs < 2 ? '표본 부족 · ' : '분산 0 · ')}
+                          {number(pairs)}쌍
+                        </small>
+                      </td>
                       <td>{percent(drawdown)}</td>
                       <td>{deviation === null ? '—' : percent(deviation)}</td>
                       <td>
@@ -258,8 +266,9 @@ export function CompareDialog({ chart, bars, value, change, close }: Props) {
         )}
         <small>
           비교 중에는 기준일 종가를 0%로 맞춰요. 초과수익은 {stock.name} 수익률에서 비교 대상
-          수익률을 뺀 값이고 상대강도는 두 누적 성장률의 비율에 100을 곱한 값이에요. 상관계수는 봉별
-          수익률 기준이에요.
+          수익률을 뺀 값이고 상대강도는 두 누적 성장률의 비율에 100을 곱한 값이에요. 상관계수는 두
+          종목 모두 연속한 봉에 종가가 있을 때만 수익률을 짝지어 계산해요. 표본이 2쌍 미만이거나
+          한쪽 수익률이 일정하면 계산할 수 없어요.
         </small>
         <small>
           {live

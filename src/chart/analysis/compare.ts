@@ -7,7 +7,6 @@ import { heikinAshi, marketBars } from '../../market/history.ts'
 import { bucket, type Bar, type Interval } from '../../market/series.ts'
 import { isRecord } from '../../validation.ts'
 import type { Comparison } from '../geometry.ts'
-import { pearson } from './patterns.ts'
 import { mean, rate } from './stats.ts'
 
 export const markets = ['KOSPI', 'KOSDAQ', 'sector'] as const
@@ -122,32 +121,57 @@ export function comparisons(
   }))
 }
 
-function returns(values: readonly number[]) {
-  return values.slice(1).map((value, i) => rate(values[i] ?? value, value))
+function positive(value: number | null | undefined): value is number {
+  return value != null && Number.isFinite(value) && value > 0
 }
 export function compareMetrics(main: readonly Bar[], closes: Closes, start: number, end: number) {
   const base = main[start]?.close,
     latest = main[end]?.close,
     first = closes[start],
     last = closes[end]
-  if (!base || !latest || !first || !last) return null
+  if (!positive(base) || !positive(latest) || !positive(first) || !positive(last)) return null
   const profit = rate(base, latest),
     other = rate(first, last)
-  const sessions = main
-    .slice(start, end + 1)
-    .map(({ close: value }, i) => ({ value, peer: closes[start + i] }))
-    .filter((s) => s.peer != null)
-  const changes = returns(sessions.map((s) => s.value))
-  const compared = sessions.map((s) => s.peer!)
-  const co = pearson(changes, returns(compared))
-  const peak = compared.reduce((high, price) => Math.max(high, price), first)
+  // 양쪽 종가가 연속으로 있는 봉만 한 쌍으로 센다. 공백 전후의 수익률을 잇지 않는다.
+  let peak = first,
+    pairs = 0,
+    meanX = 0,
+    meanY = 0,
+    xx = 0,
+    yy = 0,
+    xy = 0
+  for (let i = start + 1; i <= end; i++) {
+    const peer = closes[i]
+    if (!positive(peer)) continue
+    peak = Math.max(peak, peer)
+    const prior = closes[i - 1],
+      previous = main[i - 1]?.close,
+      current = main[i]?.close
+    if (!positive(prior) || !positive(previous) || !positive(current)) continue
+    const x = rate(previous, current),
+      y = rate(prior, peer)
+    const dx = x - meanX,
+      dy = y - meanY
+    pairs++
+    meanX += dx / pairs
+    meanY += dy / pairs
+    xx += dx * (x - meanX)
+    yy += dy * (y - meanY)
+    xy += dx * (y - meanY)
+  }
+  const varianceFloor = pairs * (100 * Number.EPSILON) ** 2
+  const correlation =
+    pairs < 2 || xx <= varianceFloor || yy <= varianceFloor
+      ? null
+      : Math.max(-1, Math.min(1, xy / Math.sqrt(xx * yy)))
   const recent = closes.slice(Math.max(0, end - 19), end + 1).filter((v) => v !== null)
   return {
     profit,
     other,
     strength: (100 * (latest / base)) / (last / first),
     excess: profit - other,
-    correlation: co,
+    correlation,
+    pairs,
     drawdown: rate(peak, last),
     deviation: recent.length < 20 ? null : rate(mean(recent), last),
   }
@@ -171,6 +195,7 @@ export function rollingComparison(
     })
   // Rebase periodically so eviction errors do not accumulate over long histories.
   const out: (number | null)[] = Array.from({ length: values.length }, () => null)
+  if (n < 2) return out
   let sx = 0,
     sy = 0,
     xx = 0,
@@ -187,7 +212,12 @@ export function rollingComparison(
     xy += sign * x * y
   }
   for (let i = 1; i < values.length; i++) {
-    if (!index[i] || !index[i - 1] || !values[i - 1] || !values[i]) {
+    if (
+      !positive(index[i]) ||
+      !positive(index[i - 1]) ||
+      !positive(values[i - 1]) ||
+      !positive(values[i])
+    ) {
       valid = sx = sy = xx = yy = xy = 0
       continue
     }
@@ -202,7 +232,7 @@ export function rollingComparison(
       vy = yy - (sy * sy) / n
     out[i] =
       vx <= 1e-12 * xx || vy <= 1e-12 * yy || vx <= 0 || vy <= 0
-        ? 0
+        ? null
         : Math.max(-1, Math.min(1, (xy - (sx * sy) / n) / Math.sqrt(vx * vy)))
   }
   return out

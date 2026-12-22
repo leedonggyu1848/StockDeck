@@ -140,6 +140,29 @@ test('유사 패턴은 선택 시작 전 확정된 사례만 점수순으로 수
   assert.deepEqual(searchPatterns({ ...query, range: [0, 20] }), [])
 })
 
+test('상관계수는 거래 공백을 건너뛰지 않고 부족한 표본과 상수, 실제 0을 구분한다', async () => {
+  const { compareMetrics, rollingComparison } = await import('../src/chart/analysis/compare.ts')
+  const main = [4, 2, 2, 3, 6].map((close) => ({ close }))
+  const result = (prices) => compareMetrics(main, prices, 0, prices.length - 1)
+  const zero = result([4, 4, 6, 6])
+  assert.equal(zero.pairs, 3)
+  assert.ok(zero.correlation !== null && Math.abs(zero.correlation) < 1e-12)
+  for (const [prices, pairs] of [
+    [[4, null, null, 7], 0],
+    [[4, 5, null, 7], 1],
+    [[4, 4, 4, 4], 3],
+    [[4, 8, 16, 32], 3],
+  ]) {
+    assert.equal(result(prices).pairs, pairs)
+    assert.equal(result(prices).correlation, null)
+  }
+  const afterGap = result([4, 8, null, 6, 3])
+  assert.equal(afterGap.pairs, 2)
+  assert.equal(afterGap.correlation, -1)
+  assert.equal(afterGap.drawdown, -62.5)
+  assert.equal(rollingComparison([4, 4, 4, 4], [4, 4, 6, 6], 3, 'correlation').at(-1), null)
+})
+
 test('모의 지수와 주식의 비교 기준 종가는 일치하고 자기 상관과 상대강도는 각각 1과 100이다', async () => {
   const { benchmark, comparisons, compareMetrics, rollingComparison } =
     await import('../src/chart/analysis/compare.ts')

@@ -29,7 +29,7 @@ test('긴 상관계수와 비교선의 표시 값이 직접 계산 결과와 일
         'correlation',
       )
         .slice(n)
-        .every((v) => v === 0),
+        .every((v) => v === null),
     )
   }
   const data = [{ code: 'a', name: 'a', closes: b }]
