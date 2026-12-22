@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
-import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, open, readFile, rename, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { answerSchema, querySchema, requestSchema, sessionSchema } from '../../src/chat/protocol.ts'
 import { ChatError } from './provider.mjs'
@@ -26,7 +26,28 @@ async function read(req) {
   }
 }
 
+// A provider can rotate its server-side ID or return a replacement local transcript.
+// Never truncate a previous conversation if a write is interrupted.
+async function save(path, record, replace) {
+  const temp = replace ? path + '.' + token() + '.tmp' : path
+  const file = await open(temp, 'wx', 0o600)
+  try {
+    try {
+      await file.writeFile(JSON.stringify(record))
+    } finally {
+      await file.close()
+    }
+    if (replace) await rename(temp, path)
+  } catch (error) {
+    await unlink(temp).catch(() => {})
+    throw error
+  }
+}
+
 // The mounted directory contains the socket only. Provider IDs stay in the host's private state.
+/** @template T
+ * @param {import('./provider.mjs').Provider<T>} provider
+ */
 export async function bridge(provider, directory, timeoutMs = 180000) {
   await mkdir(directory, { mode: 0o700, recursive: true })
   const active = new Set()
@@ -100,7 +121,7 @@ export async function bridge(provider, directory, timeoutMs = 180000) {
       res.flushHeaders()
       const response = await provider.run({
         thread,
-        input: input.data,
+        input: { question: input.data.question, context: input.data.context },
         signal,
         query,
         delta: (text) => send({ type: 'delta', text }),
@@ -114,8 +135,7 @@ export async function bridge(provider, directory, timeoutMs = 180000) {
         thread: response.thread,
         mode: input.data.context.mode,
       }
-      if (thread !== response.thread)
-        await writeFile(path, JSON.stringify(record), { mode: 0o600, flag: thread ? 'w' : 'wx' })
+      if (thread !== response.thread) await save(path, record, thread !== null)
       send({ type: 'session', session })
       send({ type: 'answer', answer: parsed.data })
       res.end()

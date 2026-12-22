@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os'
 import { request } from 'node:http'
 import { once } from 'node:events'
 import { bridge } from '../scripts/ai/bridge.mjs'
-import { codexProvider, markdownPrefix } from '../scripts/ai/codex.mjs'
+import { codexProvider } from '../scripts/ai/codex.mjs'
+import { markdownStream } from '../scripts/ai/provider.mjs'
 
 const input = {
   question: '첫 질문',
@@ -23,9 +24,9 @@ async function start(t, auth = 'chatgpt', timeout = 5000) {
     }),
   )
   let server
-  async function restart() {
+  async function restart(adapter = provider) {
     if (server) await new Promise((resolve) => server.close(resolve))
-    server = await bridge(provider, path, timeout)
+    server = await bridge(adapter, path, timeout)
     server.listen(socketPath)
     await once(server, 'listening')
   }
@@ -63,9 +64,13 @@ async function start(t, auth = 'chatgpt', timeout = 5000) {
 }
 
 test('응답의 마크다운만 스트리밍하고 불완전한 이스케이프를 기다린다', () => {
-  assert.equal(markdownPrefix('{"markdown":"한글\\n\\u003'), '한글\n')
-  assert.equal(markdownPrefix('{"markdown":"\\\"분석\\\"","blocks":['), '"분석"')
-  assert.equal(markdownPrefix('{"blocks":[{}]}'), '')
+  const expected = '한글\n"분석" \\ 🙂'
+  const chunks = []
+  const feed = markdownStream((text) => chunks.push(text))
+  const raw = JSON.stringify({ markdown: expected, blocks: [{ label: '숨김' }] })
+  for (const c of raw.replace('한', '\\ud55c').split('')) feed(c)
+  assert.equal(chunks.join(''), expected)
+  markdownStream(() => assert.fail())('{"blocks":[{}]}')
 })
 
 test('세션 소유권·모드 격리, 재시작 후 복원과 삭제, 일회성 조회', async (t) => {
@@ -123,4 +128,30 @@ test('Codex로 보내는 JSON 규격은 64비트 정수 범위를 넘지 않는�
     if (Number.isInteger(value)) assert.ok(Math.abs(value) < 2 ** 63)
     return value
   })
+})
+
+test('제공자 전환 시 대화 접근을 격리하고 회전하는 제공자 ID를 외부에 노출하지 않는다', async (t) => {
+  const { post, restart, path } = await start(t)
+  const first = await post(input)
+  const adapter = {
+    name: 'replaceable',
+    async run({ input, thread }) {
+      assert.deepEqual(Object.keys(input).sort(), ['context', 'question'])
+      return { thread: thread ? thread + '-2' : 'private', answer: { markdown: 'ok', blocks: [] } }
+    },
+    async forget(thread) {
+      assert.equal(thread, 'private-2')
+    },
+  }
+  await restart(adapter)
+  assert.equal((await post({ ...input, session: first.token })).status, 404)
+  assert.equal((await post({ session: first.token }, '/forget')).status, 404)
+  const { token } = await post(input)
+  const next = await post({ ...input, session: token })
+  assert.equal(next.token, token)
+  assert.ok(!JSON.stringify(next).includes('private'))
+  assert.equal((await stat(join(path, token + '.json'))).mode & 0o777, 0o600)
+  assert.equal((await post({ session: token }, '/forget')).status, 200)
+  await restart()
+  assert.equal((await post({ ...input, session: first.token })).token, first.token)
 })

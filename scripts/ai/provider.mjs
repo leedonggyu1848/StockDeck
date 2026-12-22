@@ -1,9 +1,20 @@
 import { z } from 'zod'
 import { answerSchema, querySchema } from '../../src/chat/protocol.ts'
 
-// A provider only receives one conversation and the scoped lookup function for this turn.
-// run({ thread, input, signal, query, delta }) -> { thread, answer }
-// forget(thread, signal) removes that provider's conversation.
+/** @typedef {import('../../src/chat/protocol.ts').ChatRequest} ChatRequest */
+/** @typedef {import('../../src/chat/protocol.ts').Answer} Answer */
+/**
+ * @template T
+ * @typedef {{
+ *   name: string,
+ *   run: (turn: {
+ *     thread: T | null, input: Omit<ChatRequest, 'session'>, signal: AbortSignal,
+ *     query: (args: unknown) => Promise<string>, delta: (text: string) => void
+ *   }) => Promise<{ thread: T, answer: Answer }>,
+ *   forget: (thread: T, signal: AbortSignal) => Promise<void>
+ * }} Provider
+ */
+// Only messages from this error class may reach a browser.
 export class ChatError extends Error {}
 
 // Keep the provider schema small. The full constraints run both on the host and in the UI.
@@ -36,4 +47,39 @@ markdown은 간결하게 쓰고, blocks에 표·그래프·종목 카드·후속
 
 export function prompt(input) {
   return JSON.stringify({ stockdeck: input.context, question: input.question })
+}
+
+// Only the first JSON string is provisional text. Buffer split escapes, never action payloads.
+export function markdownStream(delta) {
+  let pending = ''
+  let started = false
+  let done = false
+  let size = 0
+  return (chunk) => {
+    if (done) return
+    pending += chunk
+    if (!started) {
+      const prefix = /^\s*\{\s*"markdown"\s*:\s*"/.exec(pending)
+      if (!prefix) {
+        if (pending.length > 128) done = true
+        return
+      }
+      started = true
+      pending = pending.slice(prefix[0].length)
+    }
+    let i = 0
+    while (i < pending.length && pending[i] !== '"') {
+      const width = pending[i] !== '\\' ? 1 : pending[i + 1] === 'u' ? 6 : 2
+      if (i + width > pending.length) break
+      i += width
+    }
+    done = pending[i] === '"'
+    if (i) {
+      const text = JSON.parse('"' + pending.slice(0, i) + '"')
+      size += text.length
+      if (size > 24000) throw new ChatError('답변이 너무 길어요. 범위를 줄여 주세요.')
+      delta(text)
+    }
+    pending = done ? '' : pending.slice(i)
+  }
 }

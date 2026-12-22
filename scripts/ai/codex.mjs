@@ -1,6 +1,13 @@
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
-import { ChatError, instructions, lookup, outputSchema, prompt } from './provider.mjs'
+import {
+  ChatError,
+  instructions,
+  lookup,
+  outputSchema,
+  prompt,
+  markdownStream,
+} from './provider.mjs'
 
 const disabled = [
   'apps',
@@ -40,24 +47,6 @@ const options = [
 const unavailable = 'Codex CLI를 시작할 수 없어요. 호스트의 설치와 버전을 확인하세요.'
 const failed = 'Codex 응답을 받지 못했어요. 로그인과 사용 한도를 확인하세요.'
 
-// Stream the first JSON string only. Partially received actions must never be interpreted.
-export function markdownPrefix(raw) {
-  const start = /^\s*\{\s*"markdown"\s*:\s*"/.exec(raw)
-  if (!start) return ''
-  const text = raw.slice(start[0].length)
-  let i = 0
-  while (i < text.length && text[i] !== '"') {
-    const width = text[i] !== '\\' ? 1 : text[i + 1] === 'u' ? 6 : 2
-    if (i + width > text.length) break
-    i += width
-  }
-  try {
-    return JSON.parse('"' + text.slice(0, i) + '"')
-  } catch {
-    return ''
-  }
-}
-
 function start(cwd) {
   // No API keys, project .env, hooks or connector environment in the child.
   const { HOME, PATH, CODEX_HOME, LANG, XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS } = process.env
@@ -68,6 +57,7 @@ function start(cwd) {
   })
 }
 
+/** @returns {import('./provider.mjs').Provider<string>} */
 export function codexProvider(cwd, launch = start) {
   async function exchange({ thread, input, signal, query, delta }) {
     signal.throwIfAborted()
@@ -176,14 +166,9 @@ export function codexProvider(cwd, launch = start) {
           (!params.turnId || !turnId || params.turnId === turnId)
         ) {
           if (method === 'item/agentMessage/delta') {
-            const item = messages.get(params.itemId) ?? { raw: '', length: 0 }
-            item.raw += params.delta
-            if (item.raw.length > 128000)
-              throw new ChatError('답변이 너무 길어요. 범위를 줄여 주세요.')
-            const text = markdownPrefix(item.raw)
-            if (text.length > item.length) delta(text.slice(item.length))
-            item.length = text.length
-            messages.set(params.itemId, item)
+            const feed = messages.get(params.itemId) ?? markdownStream(delta)
+            feed(params.delta)
+            messages.set(params.itemId, feed)
           } else if (
             method === 'item/completed' &&
             params.item.type === 'agentMessage' &&
