@@ -4,11 +4,11 @@
     'Apple SD Gothic Neo', 'Noto Sans CJK KR', 'Malgun Gothic', sans-serif;
   --font-numeric: Arial, sans-serif;
   --font-mono: ui-monospace, 'SFMono-Regular', Consolas, monospace;
-  --font-md: 13px;
   --font-2xs: calc(var(--font-md) - 3px);
   --font-xs: calc(var(--font-md) - 2px);
   --font-data: calc(var(--font-md) - 1.5px);
   --font-sm: calc(var(--font-md) - 1px);
+  --font-md: 13px;
   --font-lg: calc(var(--font-md) + 1px);
   --font-xl: calc(var(--font-md) + 2px);
   --font-title: calc(var(--font-md) + 3px);

@@ -1,4 +1,4 @@
-import { useInsertionEffect, useState } from 'react'
+import { useEffect, useInsertionEffect, useState } from 'react'
 
 export const densities = { compact: '좁게', normal: '기본', comfortable: '넓게' }
 type Density = keyof typeof densities
@@ -21,12 +21,16 @@ function declarations(selector: string) {
   return tokens
 }
 
-const base = declarations(':root')
-const light = declarations(':root[data-theme="light"]')
-const sizes = {
-  compact: declarations(':root[data-density="compact"]'),
-  normal: {},
-  comfortable: declarations(':root[data-density="comfortable"]'),
+function readTokens() {
+  return {
+    base: declarations(':root'),
+    light: declarations(':root[data-theme="light"]'),
+    sizes: {
+      compact: declarations(':root[data-density="compact"]'),
+      normal: {},
+      comfortable: declarations(':root[data-density="comfortable"]'),
+    },
+  }
 }
 
 function block(selector: string, tokens: Tokens) {
@@ -35,6 +39,8 @@ function block(selector: string, tokens: Tokens) {
 }
 
 export function useTokens() {
+  const [tokens, setTokens] = useState(readTokens)
+  const { base, light, sizes } = tokens
   const [theme, setTheme] = useState<Theme>('dark')
   const [density, setDensity] = useState<Density>('normal')
   const [changes, setChanges] = useState(empty)
@@ -45,6 +51,13 @@ export function useTokens() {
     ...changes.common,
     ...changes[theme],
   }
+  useEffect(() => {
+    const hot = import.meta.hot
+    if (!hot) return
+    const refresh = () => setTokens(readTokens())
+    hot.on('vite:afterUpdate', refresh)
+    return () => hot.off('vite:afterUpdate', refresh)
+  }, [])
   useInsertionEffect(() => {
     const root = document.documentElement
     root.dataset.theme = theme

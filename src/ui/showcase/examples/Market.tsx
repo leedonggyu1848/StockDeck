@@ -22,8 +22,8 @@ import {
   Table,
   Timeframes,
   Trend,
+  useSize,
 } from '@/ui'
-import { useSize } from '@/ui/useSize.ts'
 
 const options = ['일', '주', '월'] as const
 const chartTypes = ['캔들', '선', '영역'] as const

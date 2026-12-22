@@ -1,66 +1,73 @@
+import { samsung } from '@/market/catalog.ts'
+import { won } from '@/market/format.ts'
 import { Stack } from '@/ui'
+import {
+  anchorColors,
+  comparisonColors,
+  drawingColors,
+  eventColors,
+  ruleColors,
+  strokeColors,
+  studyColors,
+} from '../tokens/chart.ts'
+import { linkColors, markColors, stockMarks } from '../tokens/marks.ts'
 import { indicatorColors, reportColors } from '../tokens/series.ts'
-import { hex } from './Inspector.tsx'
+import { ColorInput } from './ColorInput.tsx'
 import type { Editor } from './tokens.ts'
 
-export function Colors({ editor: { values, setToken } }: { editor: Editor }) {
-  const colors = Object.entries(values).filter(([, value]) => value.startsWith('#'))
+const palettes = {
+  보고서: reportColors,
+  '기업 지표': indicatorColors,
+  '차트 지표': studyColors,
+  보조선: Object.values(strokeColors).flat(),
+  '비교 종목': comparisonColors,
+  '차트 이벤트': eventColors,
+  '강조 조건': ruleColors,
+  도형: drawingColors,
+  AVWAP: anchorColors,
+  '창 연결': linkColors,
+  '종목 마크': markColors,
+  '개별 종목': Object.fromEntries(
+    Object.entries(stockMarks).map(([name, { color }]) => [name, color]),
+  ),
+}
+
+export function Colors({ editor }: { editor: Editor }) {
+  const colors = Object.entries(editor.values).filter(([, value]) => value.startsWith('#'))
   return (
     <section id="colors" className="ds-section">
       <div className="row ds-section-title">
         <h2>색상</h2>
-        <small>색상 견본을 눌러 수정하세요.</small>
+        <small>견본을 누르거나 색상 코드를 입력하세요.</small>
       </div>
       <Stack className="ds-card" gap="xl">
         <div className="ds-swatches">
-          {colors.map(([key, value]) => (
-            <label key={key}>
-              <input
-                type="color"
-                aria-label={key}
-                value={hex(value).slice(0, 7)}
-                onChange={(e) => setToken(key, e.currentTarget.value + value.slice(7))}
-              />
-              <code>{key}</code>
-              <small>{value.toUpperCase()}</small>
-            </label>
+          {colors.map(([key]) => (
+            <ColorInput key={key} name={key} editor={editor} />
           ))}
         </div>
-        <div className="ds-series row wrap">
-          <h3>보고서</h3>
-          {reportColors.map((color) => (
-            <i key={color} style={{ background: color }} title={color} />
-          ))}
-        </div>
-        <div className="ds-series row wrap">
-          <h3>기업 지표</h3>
-          {indicatorColors.map((color) => (
-            <i key={color} style={{ background: color }} title={color} />
-          ))}
-        </div>
+        <hr />
+        <h3>차트와 종목의 기본 색상</h3>
+        <small>아래 색상은 src/ui/tokens의 TypeScript 파일에서 변경할 수 있습니다.</small>
+        {Object.entries(palettes).map(([title, palette]) => (
+          <div className="ds-series row wrap" key={title}>
+            <b>{title}</b>
+            {Object.entries(palette).map(([name, color]) => (
+              <i key={name} style={{ background: color }} title={name + ' · ' + color} />
+            ))}
+          </div>
+        ))}
       </Stack>
     </section>
   )
 }
 
-const typeSizes = [
-  '2xs',
-  'xs',
-  'data',
-  'sm',
-  'md',
-  'lg',
-  'xl',
-  'title',
-  'heading',
-  'stat',
-  'brand',
-  'mark',
-  'price',
-  'display',
-]
-
-export function Typography() {
+export function Typography({ editor: { values } }: { editor: Editor }) {
+  const typeSizes = Object.keys(values).filter(
+    (key) =>
+      key.startsWith('--font-') &&
+      !['--font-family', '--font-numeric', '--font-mono'].includes(key),
+  )
   return (
     <section id="typography" className="ds-section">
       <div className="row ds-section-title">
@@ -69,16 +76,20 @@ export function Typography() {
       <Stack gap="lg" className="ds-card">
         {typeSizes.map((key) => (
           <div className="ds-type-row" key={key}>
-            <code>--font-{key}</code>
-            <span style={{ fontSize: 'var(--font-' + key + ')' }}>삼성전자 75,300원</span>
+            <code title={values[key]}>{key}</code>
+            <span style={{ fontSize: 'var(' + key + ')' }}>
+              {samsung.name} {won(samsung.price)}
+            </span>
           </div>
         ))}
         <div className="row wrap">
-          {['regular', 'medium', 'semibold', 'emphasis', 'bold'].map((weight) => (
-            <span key={weight} style={{ fontWeight: 'var(--weight-' + weight + ')' }}>
-              {weight}
-            </span>
-          ))}
+          {Object.keys(values)
+            .filter((key) => key.startsWith('--weight-'))
+            .map((weight) => (
+              <span key={weight} style={{ fontWeight: 'var(' + weight + ')' }}>
+                {weight.slice('--weight-'.length)}
+              </span>
+            ))}
         </div>
       </Stack>
     </section>

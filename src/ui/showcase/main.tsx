@@ -128,7 +128,7 @@ function DesignSystem() {
           ))}
           <IconGallery />
           <Colors editor={editor} />
-          <Typography />
+          <Typography editor={editor} />
           <Spacing editor={editor} />
         </div>
       </main>

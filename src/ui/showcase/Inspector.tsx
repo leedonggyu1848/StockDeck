@@ -1,4 +1,5 @@
 import { Button, Icon, Stack } from '@/ui'
+import { ColorInput } from './ColorInput.tsx'
 import type { Editor } from './tokens.ts'
 
 const quickColors = {
@@ -16,10 +17,6 @@ const dimensions = [
   ['--radius-md', '버튼 모서리', 0, 14, 1],
   ['--radius-field', '입력창 모서리', 0, 14, 1],
 ] as const
-
-export function hex(value: string) {
-  return value.length === 4 ? value.replace(/([\da-f])/gi, '$1$1') : value
-}
 
 export function Inspector({ editor }: { editor: Editor }) {
   const { values, setToken, reset } = editor
@@ -41,18 +38,10 @@ export function Inspector({ editor }: { editor: Editor }) {
         </div>
         <Stack gap="lg">
           {Object.entries(quickColors).map(([key, label]) => (
-            <label className="row" key={key}>
+            <div className="row" key={key}>
               {label}
-              <span className="ds-color-value row push">
-                <input
-                  type="color"
-                  aria-label={label}
-                  value={hex(values[key]!)}
-                  onChange={(e) => setToken(key, e.currentTarget.value)}
-                />
-                {values[key]?.toUpperCase()}
-              </span>
-            </label>
+              <ColorInput editor={editor} name={key} label={label} />
+            </div>
           ))}
         </Stack>
       </section>
@@ -73,6 +62,7 @@ export function Inspector({ editor }: { editor: Editor }) {
                   max={max}
                   step={step}
                   value={n}
+                  style={{ backgroundSize: ((n - min) / (max - min)) * 100 + '% 100%' }}
                   aria-label={label}
                   onChange={(event) => setToken(key, event.currentTarget.value + 'px')}
                 />
