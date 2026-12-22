@@ -585,9 +585,10 @@ export function priceContext(
   stock: Listing,
   interval: Interval,
   bars: readonly Bar[],
-  reference?: Benchmark,
+  initialReference?: Benchmark,
   trends?: readonly StockFlow[],
 ): PriceContext {
+  let reference = initialReference
   let closes: number[] | undefined, volumes: number[] | undefined
   let daily: PriceContext['flows'] | undefined
   let accounts: PriceContext['accounts'] | undefined
@@ -596,10 +597,12 @@ export function priceContext(
     bars,
     interval,
     get close() {
-      return (closes ??= bars.map((b) => b.close))
+      closes ??= bars.map((b) => b.close)
+      return closes
     },
     get volume() {
-      return (volumes ??= bars.map((b) => b.volume))
+      volumes ??= bars.map((b) => b.volume)
+      return volumes
     },
     get reference() {
       reference ??= benchmark(stock.market, { stock, interval, adjusted: true, ha: false })
@@ -611,12 +614,17 @@ export function priceContext(
           instituteTotal = 0,
           retailTotal = 0
         const rows: readonly StockFlow[] = stock.quote ? (trends ?? []) : dailyHistory(stock)
-        const cumulative = rows.map((row) => ({
-          ...row,
-          foreignTotal: row.foreign == null ? null : (foreignTotal += row.foreign),
-          instituteTotal: row.institute == null ? null : (instituteTotal += row.institute),
-          retailTotal: row.retail == null ? null : (retailTotal += row.retail),
-        }))
+        const cumulative = rows.map((row) => {
+          foreignTotal += row.foreign ?? 0
+          instituteTotal += row.institute ?? 0
+          retailTotal += row.retail ?? 0
+          return {
+            ...row,
+            foreignTotal: row.foreign == null ? null : foreignTotal,
+            instituteTotal: row.institute == null ? null : instituteTotal,
+            retailTotal: row.retail == null ? null : retailTotal,
+          }
+        })
         daily = alignHistory(cumulative, bars, interval, true)
         if (stock.quote && !isIntraday(interval))
           daily = daily.map((row, i) =>

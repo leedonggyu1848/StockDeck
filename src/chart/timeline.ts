@@ -14,7 +14,7 @@ export function nextTime(time: number, interval: Interval) {
   if (interval === '주') return time + dayMs * (8 - (date.getUTCDay() || 7))
   const day = tradingDay(time)
   if (interval === '일') return nextWeekday(day + dayMs)
-  const next = time + minuteMs * (interval === '1시간' ? 60 : parseInt(interval, 10))
+  const next = time + minuteMs * (interval === '1시간' ? 60 : Number.parseInt(interval, 10))
   const extended = time >= day + 390 * minuteMs
   return next < day + (extended ? 660 : 390) * minuteMs ? next : nextWeekday(day + dayMs)
 }

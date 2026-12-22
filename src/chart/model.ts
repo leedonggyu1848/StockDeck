@@ -17,10 +17,11 @@ import {
 } from './options.ts'
 import { definitions } from './studies/registry.ts'
 import { defaultStudy, readStudies, type Study } from './studies/config.ts'
+import { readDrawings, type Drawing } from './drawings/model.ts'
+
 export { definitions, type Definition } from './studies/registry.ts'
 export { defaultStudy, validPeriods, type Study } from './studies/config.ts'
 
-import { readDrawings, type Drawing } from './drawings/model.ts'
 export { drawingKinds, type Point, type DrawingKind, type Drawing } from './drawings/model.ts'
 export type DrawingPrefs = { hidden: boolean; magnet: boolean }
 const defaults: DrawingPrefs = { hidden: false, magnet: false }

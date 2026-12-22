@@ -52,7 +52,7 @@ export function readUpdate(raw: string): Update {
 }
 
 export function quotedAt(timestamp: string | null) {
-  const instant = timestamp ? Date.parse(timestamp) : NaN
+  const instant = timestamp ? Date.parse(timestamp) : Number.NaN
   return Number.isFinite(instant)
     ? day(instant).slice(5) + ' ' + clock(instant)
     : '기준 시각 미제공'

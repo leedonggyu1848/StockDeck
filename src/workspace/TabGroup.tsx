@@ -156,9 +156,9 @@ export function TabGroup({ group, state, compact }: Props) {
                       const target = group.tabs[next]
                       if (target) {
                         dispatch({ type: 'select', id: target })
-                        strip.current
-                          ?.querySelectorAll<HTMLButtonElement>('[role=tab]')
-                          [next]?.focus()
+                        const tabs =
+                          strip.current?.querySelectorAll<HTMLButtonElement>('[role=tab]')
+                        tabs?.[next]?.focus()
                       }
                     }
                   }}

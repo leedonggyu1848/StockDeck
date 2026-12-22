@@ -24,7 +24,7 @@ import { autoPrice } from './options.ts'
 import { marketBars, heikinAshi } from '../market/history.ts'
 import { Dialog } from '../ui/Dialog.tsx'
 import { StudyForm } from './studies/StudyForm.tsx'
-import type { Study } from './model.ts'
+import type { Study, ChartState } from './model.ts'
 
 import { Icon } from '../ui/Icon.tsx'
 
@@ -35,7 +35,6 @@ import type { ViewProps } from '../workspace/commands.tsx'
 import type { Theme } from '../workspace/state.ts'
 import { ChartPlot } from './ChartPlot.tsx'
 import { viewport, atDate, indexForTime } from './geometry.ts'
-import type { ChartState } from './model.ts'
 
 import { RangeDialog } from './analysis/RangeDialog.tsx'
 import './chart.css'

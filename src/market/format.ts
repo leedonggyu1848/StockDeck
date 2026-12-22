@@ -8,7 +8,7 @@ export const percent = (p: number) =>
   Number.isFinite(p) ? (p > 0 ? '+' : '') + p.toFixed(2) + '%' : '—'
 export const tone = (n: number) => (n > 0 ? 'up' : n < 0 ? 'down' : '')
 export const change = (s: Listing) =>
-  s.quote?.rate ?? (s.previous > 0 ? (s.price / s.previous - 1) * 100 : NaN)
+  s.quote?.rate ?? (s.previous > 0 ? (s.price / s.previous - 1) * 100 : Number.NaN)
 export const volume = (amount: number) =>
   amount >= 1e8
     ? (amount / 1e8).toFixed(2) + '억'

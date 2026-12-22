@@ -4,7 +4,8 @@ import { aggregate, dayMs, isIntraday, minuteMs, type Bar, type Interval } from 
 // 고정된 가상 세션. 주말만 제외하며 실제 휴장일, 상장일, 호가 단위를 재현하지 않는다.
 export const sampleEnd = Date.UTC(2026, 10, 30)
 
-function randomSequence(seed: number) {
+function randomSequence(initial: number) {
+  let seed = initial
   return () => {
     seed = (seed * 16807) % 2147483647
     return seed / 2147483647

@@ -60,9 +60,9 @@ export async function png(svg: SVGSVGElement, plot: Plot, colors: string[]) {
       ctx.fillStyle = theme.color
       ctx.fillText(name, x + 16, y, 226)
     })
-    return await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob((b) => (b ? resolve(b) : reject(Error('PNG 저장 실패')))),
-    )
+    return await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((b) => (b ? resolve(b) : reject(Error('PNG 저장 실패'))))
+    })
   } finally {
     URL.revokeObjectURL(url)
   }

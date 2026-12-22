@@ -95,7 +95,9 @@ export async function csvBlob(bars: readonly Bar[]) {
   for (let i = 0; i < bars.length; i += 5000) {
     if (i) {
       parts.push('\r\n')
-      await new Promise((resolve) => setTimeout(resolve, 0))
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0)
+      })
     }
     parts.push(new Blob([csvRows(bars.slice(i, i + 5000))]))
   }

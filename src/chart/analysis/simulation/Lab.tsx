@@ -75,7 +75,7 @@ export function Lab({
     ...rules,
     settings,
     name: name.trim() || '현재 조건',
-    cost: cost === '' ? NaN : Number(cost),
+    cost: cost === '' ? Number.NaN : Number(cost),
   }
   function cancel() {
     worker.current?.terminate()

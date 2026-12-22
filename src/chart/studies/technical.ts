@@ -14,9 +14,13 @@ export function smooth(
   return data.map((v, i) => {
     if (v === null) {
       valid = weighted = total = 0
-      return (previous = null)
+      previous = null
+      return null
     }
-    if (kind === 'wilder' && previous !== null) return (previous = (previous * (n - 1) + v) / n)
+    if (kind === 'wilder' && previous !== null) {
+      previous = (previous * (n - 1) + v) / n
+      return previous
+    }
     if (valid >= n) {
       weighted -= total
       total -= data[i - n]!
@@ -32,7 +36,8 @@ export function smooth(
         weighted += value * (n - j)
       }
     }
-    return (previous = kind === 'weighted' ? weighted / ((n * (n + 1)) / 2) : total / n)
+    previous = kind === 'weighted' ? weighted / ((n * (n + 1)) / 2) : total / n
+    return previous
   })
 }
 
@@ -248,9 +253,10 @@ export function anchoredVwap(bars: readonly Bar[], first: number) {
 }
 export function obv(bars: readonly Bar[]) {
   let total = 0
-  return bars.map(
-    (b, i) => (total += Math.sign(b.close - (bars[i - 1]?.close ?? b.close)) * b.volume),
-  )
+  return bars.map((b, i) => {
+    total += Math.sign(b.close - (bars[i - 1]?.close ?? b.close)) * b.volume
+    return total
+  })
 }
 export function mfi(bars: readonly Bar[], n: number) {
   const flows = bars.map((bar, i) => {

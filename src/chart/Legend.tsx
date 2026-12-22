@@ -113,7 +113,9 @@ function BandDivider({ g, i, actions }: { g: Geometry; i: number; actions: Study
         drag.current = { start: e.clientY, layout: g }
       }}
       onPointerMove={move}
-      onLostPointerCapture={() => (drag.current = null)}
+      onLostPointerCapture={() => {
+        drag.current = null
+      }}
       onKeyDown={(e) => {
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
           e.preventDefault()

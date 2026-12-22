@@ -1,11 +1,10 @@
 import { WorkspaceDialog } from './WorkspaceDialog.tsx'
-import type { Workspace } from './state.ts'
+import { type Workspace, createPanel, labels, newTab, type Panel } from './state.ts'
 import { useState } from 'react'
 import { Icon } from '../ui/Icon.tsx'
 import { Popover } from '../ui/Popover.tsx'
 import { useCommands } from './commands.tsx'
 import type { TabId } from './layout.ts'
-import { createPanel, labels, newTab, type Panel } from './state.ts'
 
 type AddProps = { anchor: TabId | null; active?: Panel; global?: boolean }
 
