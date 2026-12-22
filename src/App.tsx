@@ -1,4 +1,5 @@
 import { ChatRuntime } from './chat/runtime.tsx'
+import { CompanyVisits } from './company/visits.tsx'
 import { MarketStatus } from './market/Connection.tsx'
 import { live } from './market/mode.ts'
 import { hasToss } from './market/data.ts'
@@ -123,7 +124,9 @@ function WorkspaceView({ state: initial, blocked }: Startup) {
           </div>
         </header>
         <ChatRuntime state={state}>
-          <Desk state={state} />
+          <CompanyVisits panels={state.panels}>
+            <Desk state={state} />
+          </CompanyVisits>
         </ChatRuntime>
         <footer className="status row">
           {live ? (

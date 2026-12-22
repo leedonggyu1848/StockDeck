@@ -4,7 +4,8 @@ import { Metrics } from './Metrics.tsx'
 import { CompanyData } from './CompanyData.tsx'
 import { useStock } from '../market/useData.ts'
 import { sampleDetails, type Listing } from '../market/catalog.ts'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { CurrentVisit, useCompanyVisit, useVisitState } from './visits.tsx'
+import type { TabId } from '../workspace/layout.ts'
 import { getBars, hasToss } from '../market/data.ts'
 import { annualResults, flows, flowTotal, fundamentals, reports } from '../market/company.ts'
 import { change, day, eok, number, signed, tone, volume, won } from '../market/format.ts'
@@ -143,7 +144,7 @@ function Profile({ stock: listing }: Props) {
 }
 function Financials({ stock }: Props) {
   const rows = annualResults(stock)
-  const [field, setField] = useState<'sales' | 'profit'>('sales')
+  const [field, setField] = useVisitState('demoMetric', 'sales')
   const high = Math.max(1, ...rows.map((r) => Math.abs(r[field])))
   return (
     <div className="financials">
@@ -196,7 +197,7 @@ function Financials({ stock }: Props) {
   )
 }
 function Investors({ stock }: Props) {
-  const [period, setPeriod] = useState(5)
+  const [period, setPeriod] = useVisitState('period', 5)
   return (
     <>
       <div className="row period-switch">
@@ -262,7 +263,7 @@ const views = {
   '뉴스·공시': News,
 }
 
-export function CompanyPanel({ state, update, open }: ViewProps<CompanyState>) {
+export function CompanyPanel({ id, state, update, open }: ViewProps<CompanyState> & { id: TabId }) {
   const { stock } = state
   const showToss = !!stock.quote && hasToss && !stock.archived
   const available = sections.filter((name) =>
@@ -271,10 +272,7 @@ export function CompanyPanel({ state, update, open }: ViewProps<CompanyState>) {
   const section = available.includes(state.section) ? state.section : '개요'
   const Content = section === '호가' || section === '지표 추이' ? Overview : views[section]
   const data = useStock(stock.code)
-  const scroll = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    scroll.current?.scrollTo(0, 0)
-  }, [section])
+  const { scroll, visit } = useCompanyVisit(id, stock.code, section)
   function openChart(item: Listing, filingTime?: number) {
     if (filingTime === undefined) return open(createPanel('chart', item))
     const chart = chartState(item)
@@ -311,20 +309,21 @@ export function CompanyPanel({ state, update, open }: ViewProps<CompanyState>) {
           onChange={(section) => update({ ...state, section })}
           renderLabel={(name) => (stock.quote && name === '뉴스·공시' ? '공시' : name)}
         >
-          {section === '지표 추이' ? (
-            <Indicators stock={stock} data={data} />
-          ) : stock.quote ? (
-            <CompanyData
-              key={section}
-              section={section}
-              stock={stock}
-              quote={stock.quote}
-              data={data}
-              openChart={openChart}
-            />
-          ) : (
-            <Content stock={stock} />
-          )}
+          <CurrentVisit.Provider key={section} value={visit}>
+            {section === '지표 추이' ? (
+              <Indicators stock={stock} data={data} />
+            ) : stock.quote ? (
+              <CompanyData
+                section={section}
+                stock={stock}
+                quote={stock.quote}
+                data={data}
+                openChart={openChart}
+              />
+            ) : (
+              <Content stock={stock} />
+            )}
+          </CurrentVisit.Provider>
         </Tabs>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import { Select, Slider, Button } from '@/ui'
 import { useMemo, useState } from 'react'
+import { useVisitState } from './visits.tsx'
 import type { Listing } from '../market/catalog.ts'
 import { day } from '../market/format.ts'
 import type { StockData } from '../market/useData.ts'
@@ -16,13 +17,13 @@ import { Heat, Combined, Metric, position } from './IndicatorCharts.tsx'
 import './indicators.css'
 
 export function Indicators({ stock, data }: { stock: Listing; data: StockData }) {
-  const [years, setYears] = useState(3)
-  const [basis, setBasis] = useState<Basis>('TTM')
-  const [view, setView] = useState('추이')
-  const [scale, setScale] = useState('시작점 100')
+  const [years, setYears] = useVisitState('years', 3)
+  const [basis, setBasis] = useVisitState('basis', 'TTM')
+  const [view, setView] = useVisitState('view', '추이')
+  const [scale, setScale] = useVisitState('scale', '시작점 100')
   const indexed = scale === '시작점 100'
   const [editing, setEditing] = useState(false)
-  const [pinned, setPinned] = useState<number | null>(null)
+  const [pinned, setPinned] = useVisitState('pinned', null)
   const [hover, setHover] = useState<number | null>(null)
   const remote = useChartDate(stock.code)
 

@@ -1,5 +1,5 @@
 import { oneOf } from '../validation.ts'
-import { useState } from 'react'
+import { useVisitState } from './visits.tsx'
 import { localKey } from '../market/mode.ts'
 import { groups, presets, metrics, type Key } from './indicators.ts'
 
@@ -18,9 +18,9 @@ function saved(): Key[] {
 }
 
 export function useIndicatorPreferences(compareMode: boolean) {
-  const [custom, setCustom] = useState(saved)
-  const [group, setGroup] = useState(custom === initial ? '핵심 지표' : '직접 선택')
-  const [comparison, setComparison] = useState('주가와 실적')
+  const [custom, setCustom] = useVisitState('custom', saved)
+  const [group, setGroup] = useVisitState('group', custom === initial ? '핵심 지표' : '직접 선택')
+  const [comparison, setComparison] = useVisitState('comparison', '주가와 실적')
   const keys = (compareMode ? presets[comparison] : groups[group]) ?? custom
   function edit(next: Key[]) {
     if (!next.length) return

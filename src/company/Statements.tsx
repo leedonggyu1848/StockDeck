@@ -1,5 +1,6 @@
 import { Button, Table } from '@/ui'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
+import { useVisitState } from './visits.tsx'
 import { receiptUrl, type Earnings } from '../market/api.ts'
 import { day, number, tone } from '../market/format.ts'
 import { trailingEarnings } from '../market/earnings.ts'
@@ -15,7 +16,7 @@ const label = (row: Row) =>
   row.quarter ? String(row.year).slice(2) + '.' + row.quarter + 'Q' : String(row.year)
 
 function Results({ rows }: { rows: Row[] }) {
-  const [metric, setMetric] = useState<keyof typeof labels>('sales')
+  const [metric, setMetric] = useVisitState('metric', 'sales')
   const recent = rows.slice(-4)
   const max = Math.max(1, ...recent.map((row) => Math.abs(row[metric] ?? 0)))
   return (
@@ -82,7 +83,7 @@ function Results({ rows }: { rows: Row[] }) {
 }
 
 export function Statements({ data }: { data: StockData }) {
-  const [period, setPeriod] = useState<(typeof periods)[number]>('연간')
+  const [period, setPeriod] = useVisitState('statement', '연간')
   const annual = period === '연간'
   const source = annual ? data.financials : data.quarters
   const load = source.load

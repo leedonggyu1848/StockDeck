@@ -210,6 +210,43 @@ test('회사정보 탭에서 방향키로 계속 이동하고 선택한 항목�
   assert.equal(await focused.innerText(), '개요')
 })
 
+test('회사정보 섹션과 종목을 오갈 때 탭 포커스·고정일·조건·스크롤을 따로 복원한다', async (t) => {
+  const p = await openPage(t)
+  const area = company(p)
+  const trends = area.locator('.indicators')
+  const tab = area.getByRole('tab', { name: '지표 추이', exact: true })
+  await tab.click()
+  await button(trends, '1년').click()
+  await trends.getByLabel('지표 묶음').selectOption('성장성')
+  await trends.getByLabel('손익 기준').selectOption('연간')
+  await button(trends, '이전 거래일').click()
+  const label = trends.locator('.ind-date b')
+  const pinned = await label.textContent()
+  await tab.focus()
+  const scroll = area.locator('.company-scroll')
+  const top = await scroll.evaluate(async (el) => {
+    el.scrollTop = 230
+    await new Promise(requestAnimationFrame)
+    return el.scrollTop
+  })
+  assert.ok(top > 0)
+  await p.keyboard.press('ArrowRight')
+  assert.equal(await scroll.evaluate((el) => el.scrollTop), 0)
+  await p.keyboard.press('ArrowLeft')
+  assert.ok(await tab.evaluate((el) => el === document.activeElement))
+  assert.equal(await scroll.evaluate((el) => el.scrollTop), top)
+  await typeStock(search(area, '회사정보'), '000660')
+  assert.equal(await trends.getByLabel('지표 묶음').inputValue(), '핵심 지표')
+  assert.equal(await button(trends, '3년').getAttribute('aria-pressed'), 'true')
+  assert.equal(await button(trends, '고정 해제').count(), 0)
+  await typeStock(search(area, '회사정보'), '005930')
+  assert.equal(await label.textContent(), pinned)
+  assert.equal(await button(trends, '1년').getAttribute('aria-pressed'), 'true')
+  assert.equal(await trends.getByLabel('지표 묶음').inputValue(), '성장성')
+  assert.equal(await trends.getByLabel('손익 기준').inputValue(), '연간')
+  assert.equal(await scroll.evaluate((el) => el.scrollTop), top)
+})
+
 test('회사정보에서 재무·수급과 모의 공시를 살펴보고 같은 종목 차트를 연다', async (t) => {
   const p = await openPage(t)
   await typeStock(search(company(p), '회사정보'), 'ㅅㅌㄹㅇ')
@@ -1225,6 +1262,8 @@ test('회사 지표의 공통 날짜 고정, 비교, 표 및 지표 편집', asy
   assert.equal(await area.locator('tbody tr').count(), 13)
   await panel.getByRole('tab', { name: '개요' }).click()
   await panel.getByRole('tab', { name: '지표 추이' }).click()
+  assert.equal(await area.locator('tbody tr').count(), 13)
+  await button(area, '추이').click()
   assert.equal(await area.locator('.ind-metric').count(), 13)
 })
 

@@ -1,5 +1,5 @@
 import { Button, Table } from '@/ui'
-import { useState } from 'react'
+import { useVisitState } from './visits.tsx'
 import { Rankings } from './Rankings.tsx'
 import { investors, amountInEok } from './trading.ts'
 import { resources, investorMarkets, investorRankings } from '../market/data.ts'
@@ -91,8 +91,8 @@ function display(value: number | null | undefined, won: boolean, net = true) {
 }
 
 function Summary({ trading }: { trading: Trading }) {
-  const [period, setPeriod] = useState(5)
-  const [detail, setDetail] = useState(false)
+  const [period, setPeriod] = useVisitState('period', 5)
+  const [detail, setDetail] = useVisitState('detail', false)
   const rows = trading.records.slice(-period)
   const won = trading.unit === 'KRW'
   const update = rows.at(-1)?.updatedAt
@@ -201,7 +201,7 @@ export function Investors({
   stock: Listing
   openChart: (item: Listing) => void
 }) {
-  const [scope, setScope] = useState<(typeof scopes)[number]>('종목')
+  const [scope, setScope] = useVisitState('scope', '종목')
   const single = scope === '종목'
   const ranked = scope === '금액 순위'
   const stockFlows = useResource(resources(stock.code).recentFlows, single)

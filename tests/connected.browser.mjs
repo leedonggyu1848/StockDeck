@@ -971,6 +971,53 @@ test('과거 분석 구간의 연도별 공시를 선택해 다시 조회하고 
   assert.equal(requests, 2)
 })
 
+test('연도별 공시 검색에서 연 차트를 닫아도 해당 행 위치와 더 보기 범위를 유지한다', async (t) => {
+  const p = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  t.after(() => p.close())
+  p.setDefaultTimeout(5000)
+  const rows = Array.from({ length: 80 }, (_, i) => ({
+    time: latest - i * dayMs,
+    title: '자기주식 보고서 ' + i,
+    receipt: String(20250101000001 + i),
+    filer: '테스트',
+  }))
+  await p.route('**/api/v1/stocks/005930/filings*', (route) =>
+    route.fulfill({ json: { data: rows, updated: 1, warning: null } }),
+  )
+  await p.goto(root)
+  const tab = (name) => p.getByRole('tab', { name, exact: true })
+  await tab('공시').click()
+  const search = p.getByLabel('공시 검색')
+  const year = p.getByLabel('공시 조회 기간')
+  await year.selectOption('2025')
+  await search.fill('자기주식')
+  await p.getByRole('button', { name: /공시 더 보기/ }).click()
+  const button = p.getByRole('button', { name: /자기주식 보고서 62 ·/ })
+  await button.focus()
+  const top = await p.locator('.company-scroll').evaluate(async (el) => {
+    await new Promise(requestAnimationFrame)
+    return el.scrollTop
+  })
+  assert.ok(top > 0)
+  await button.press('Enter')
+  await p.locator('.target-caption').waitFor()
+  await p
+    .locator('.pane')
+    .filter({ has: p.locator('.target-caption') })
+    .locator('.tab.is-active .tab-close')
+    .click()
+  assert.equal(await search.inputValue(), '자기주식')
+  assert.equal(await year.inputValue(), '2025')
+  assert.equal(await p.locator('.filing').count(), 80)
+  assert.equal(await p.locator('.company-scroll').evaluate((el) => el.scrollTop), top)
+  assert.ok(await button.evaluate((el) => el === document.activeElement))
+  await tab('지표 추이').click()
+  await tab('공시').click()
+  assert.equal(await search.inputValue(), '자기주식')
+  assert.equal(await year.inputValue(), '2025')
+  assert.equal(await p.locator('.company-scroll').evaluate((el) => el.scrollTop), top)
+})
+
 test('데이터 관리와 구간 분석 중에도 분봉을 갱신하고 예약을 놓쳤을 때만 닫자마자 보충한다', async (t) => {
   const p = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   t.after(() => p.close())

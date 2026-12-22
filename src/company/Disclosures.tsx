@@ -1,5 +1,6 @@
 import { Select, Input, Button } from '@/ui'
-import { useState } from 'react'
+import { useContext, useLayoutEffect, useRef } from 'react'
+import { CurrentVisit, useVisitState } from './visits.tsx'
 import { indexForTime } from '../chart/geometry.ts'
 import type { Bar } from '../market/series.ts'
 import { type Profile, receiptUrl } from '../market/api.ts'
@@ -23,9 +24,11 @@ export function Disclosures({
   bars: readonly Bar[]
   openChart: (time: number) => void
 }) {
-  const [query, setQuery] = useState('')
-  const [year, setYear] = useState(0)
-  const [limit, setLimit] = useState(size)
+  const [query, setQuery] = useVisitState('query', '')
+  const [year, setYear] = useVisitState('year', 0)
+  const [limit, setLimit] = useVisitState('limit', size)
+  const visit = useContext(CurrentVisit)
+  const list = useRef<HTMLElement>(null)
   const stock = resources(code)
   const full = !!year || hasMoreFilings(profile)
   const history = useResource(year ? stock.archive(year) : stock.filings, full)
@@ -35,8 +38,17 @@ export function Disclosures({
     ? available.filter((row) => (row.title + ' ' + row.filer).toLowerCase().includes(term))
     : available
   const loading = full && !history.data
+  useLayoutEffect(() => {
+    const receipt = visit?.get('filing')
+    if (!receipt || !visit || loading) return
+    if (document.activeElement === document.body)
+      list.current
+        ?.querySelector<HTMLButtonElement>('[data-receipt="' + CSS.escape(receipt) + '"]')
+        ?.focus({ preventScroll: true })
+    visit.set('filing', '')
+  }, [visit, loading])
   return (
-    <section>
+    <section ref={list}>
       <div className="row filing-controls">
         <h3>
           공시{' '}
@@ -100,7 +112,11 @@ export function Disclosures({
                 size="sm"
                 aria-label={f.title + ' · ' + day(target.time) + ' KRX 일봉 열기'}
                 title={day(f.time) + ' 접수 · ' + day(target.time) + ' KRX 일봉 열기'}
-                onClick={() => openChart(f.time)}
+                data-receipt={f.receipt}
+                onClick={() => {
+                  visit?.set('filing', f.receipt)
+                  openChart(f.time)
+                }}
               >
                 {f.time === target.time ? '차트' : day(target.time) + ' 차트'}
               </Button>
