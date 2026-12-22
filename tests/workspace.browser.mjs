@@ -279,7 +279,7 @@ test('AI 연결을 확인했어도 전송이 실패하면 오류와 초안을 �
   for (const question of ['SK하이닉스 재무 분석', '백테스트 해줘']) {
     await input.fill(question)
     await input.press('Enter')
-    await chat.getByText(question, { exact: true }).waitFor()
+    await chat.getByRole('log', { name: '대화' }).getByText(question, { exact: true }).waitFor()
     await chat
       .locator('.exchange')
       .last()
