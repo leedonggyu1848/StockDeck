@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useMemo, useEffect, useRef, useState } from 'react'
 import { live, localKey } from '../../../market/mode.ts'
 import { listings, findListing, searchStocks } from '../../../market/catalog.ts'
 import { currentPeriod } from '../../../market/data.ts'
@@ -66,9 +66,6 @@ export function Lab({
   const [train, split] = useState(70)
   const [parameters, grid] = useState('20, 25, 30, 35, 40')
   const [dividends, dividend] = useState('')
-  const [notice, notify] = useState('')
-  const [busy, status] = useState('')
-  const [output, show] = useState<Output>()
   const worker = useRef<Worker | null>(null)
   const many = task === '일괄 검사' || task === '포트폴리오'
   const plan: Plan = {
@@ -76,11 +73,6 @@ export function Lab({
     settings,
     name: name.trim() || '현재 조건',
     cost: cost === '' ? Number.NaN : Number(cost),
-  }
-  function cancel() {
-    worker.current?.terminate()
-    worker.current = null
-    status('')
   }
   const key = JSON.stringify([
     plan,
@@ -97,15 +89,32 @@ export function Lab({
     all,
     plans,
   ])
-  useEffect(() => {
-    show(undefined)
-    notify('')
-    status('')
-    return () => {
+  // 동일 조건으로 되돌아가도 이전 작업의 결과나 진행 상태를 다시 표시하지 않는다.
+  const inputs = useMemo(() => ({ key, bars, active }), [key, bars, active])
+  const [result, setResult] = useState<{
+    inputs: typeof inputs
+    notice?: string
+    busy?: string
+    output?: Output
+  }>()
+  const { notice, busy, output } = result?.inputs === inputs ? result : {}
+  function notify(notice: string) {
+    setResult((previous) =>
+      previous?.inputs === inputs ? { ...previous, notice } : { inputs, notice },
+    )
+  }
+  function cancel() {
+    worker.current?.terminate()
+    worker.current = null
+    setResult(undefined)
+  }
+  useEffect(
+    () => () => {
       worker.current?.terminate()
       worker.current = null
-    }
-  }, [key, bars, active])
+    },
+    [inputs],
+  )
   function update(next: Plan[]) {
     try {
       localStorage.setItem(store, JSON.stringify(next))
@@ -121,8 +130,6 @@ export function Lab({
   }
   function run() {
     cancel()
-    notify('')
-    show(undefined)
     try {
       if (many && !all && !codes.length) throw Error('종목을 선택하세요.')
       if (task === '전략 비교' && !plans.length) throw Error('비교할 전략을 먼저 저장하세요.')
@@ -144,16 +151,16 @@ export function Lab({
       }
       const w = new Worker(new URL('./research.worker.ts', import.meta.url), { type: 'module' })
       worker.current = w
-      status('전략 계산 중…')
+      setResult({ inputs, busy: '전략 계산 중…' })
       w.onmessage = (e: MessageEvent<ResearchMessage>) => {
         if (worker.current !== w) return
         if ('progress' in e.data) {
-          status(e.data.progress)
+          setResult({ inputs, busy: e.data.progress })
           return
         }
         cancel()
         if ('error' in e.data) notify(e.data.error)
-        else show(e.data.output)
+        else setResult({ inputs, output: e.data.output })
       }
       w.onerror = (e) => {
         if (worker.current === w) {

@@ -124,13 +124,24 @@ function Results({
   )
 }
 
+function useDemoPatterns(query: Query | null) {
+  const [result, setResult] = useState<{ query: Query; data?: Match[]; error?: string }>()
+  useEffect(() => {
+    if (!query) return
+    const worker = new Worker(new URL('./patterns.worker.ts', import.meta.url), { type: 'module' })
+    worker.onmessage = (e: MessageEvent<Match[]>) => setResult({ query, data: e.data })
+    worker.onerror = () => setResult({ query, error: '검색 작업을 시작하지 못했어요.' })
+    worker.postMessage(query)
+    return () => worker.terminate()
+  }, [query])
+  return result?.query === query ? result : undefined
+}
+
 export function PatternSearch(props: Props) {
   const { chart, range } = props
   const [all, scope] = useState(false)
   const [weight, setWeight] = useState(25)
   const [horizon, setHorizon] = useState(5)
-  const [demoRows, setRows] = useState<Match[] | null>(null)
-  const [workerFailed, fail] = useState(false)
   const short = range[1] - range[0] < 4
   const {
     stock,
@@ -171,28 +182,26 @@ export function PatternSearch(props: Props) {
       chart.minutePeriod,
     ],
   )
-  const response = useAnalysis<Match[]>('patterns', payload)
-  const rows = live ? response?.data : demoRows
-  const error = live ? response?.error : workerFailed ? '검색 작업을 시작하지 못했어요.' : ''
-  useEffect(() => {
-    if (short || live) return
-    setRows(null)
-    fail(false)
-    const worker = new Worker(new URL('./patterns.worker.ts', import.meta.url), { type: 'module' })
-    const query: Query = {
-      code: stock.code,
-      interval,
-      adjusted,
-      range,
-      all,
-      horizon,
-      volumeWeight: weight / 100,
-    }
-    worker.onmessage = (e: MessageEvent<Match[]>) => setRows(e.data)
-    worker.onerror = () => fail(true)
-    worker.postMessage(query)
-    return () => worker.terminate()
-  }, [stock, interval, adjusted, all, weight, horizon, range, short])
+  const query = useMemo<Query | null>(
+    () =>
+      live || short
+        ? null
+        : {
+            code: stock.code,
+            interval,
+            adjusted,
+            range,
+            all,
+            horizon,
+            volumeWeight: weight / 100,
+          },
+    [stock.code, interval, adjusted, range, all, horizon, weight, short],
+  )
+  const remote = useAnalysis<Match[]>('patterns', payload)
+  const demo = useDemoPatterns(query)
+  const response = live ? remote : demo
+  const rows = response?.data
+  const error = response?.error
   if (short)
     return <small>5개 이상의 봉을 선택하면 유사한 가격과 거래량 흐름을 찾을 수 있어요.</small>
   return (
