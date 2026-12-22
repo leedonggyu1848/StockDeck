@@ -52,7 +52,14 @@ try {
       run('refresh', () => mergeMinutes([{ ...last, time: next, endTime: next }], data, next))
       run('timeline', () => timeline(bars.slice(), '1분'))
       run('align', () => alignCloses(bars, bars, '1분'))
-      run('pan3', () => comparisons(Array(3).fill({ closes: x }), 10, 1, true))
+      run('pan3', () =>
+        comparisons(
+          Array.from({ length: 3 }, () => ({ closes: x })),
+          10,
+          1,
+          true,
+        ),
+      )
       run('corr20', () => rollingComparison(x, x, 20, 'correlation'))
       run('corr250', () => rollingComparison(x, x, 250, 'correlation'))
       const pal = palette()

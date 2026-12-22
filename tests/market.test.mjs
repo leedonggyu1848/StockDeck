@@ -4,6 +4,15 @@ import { listings, searchStocks, samsung } from '../src/market/catalog.ts'
 import { aggregate, intervals } from '../src/market/series.ts'
 import { getBars, sampleEnd } from '../src/market/mock.ts'
 import { clock } from '../src/market/format.ts'
+import { annualResults, flows, flowTotal, fundamentals } from '../src/market/company.ts'
+import {
+  actions,
+  marketBars,
+  heikinAshi,
+  alignHistory,
+  dailyHistory,
+  quarterReports,
+} from '../src/market/history.ts'
 
 test('종목 검색은 초성, 코드, 한영 이름, 시장을 지원한다', () => {
   for (const term of ['ㅅㅅㅈㅈ', '005930', '삼성 전자', 'sAMsuNg'])
@@ -40,8 +49,6 @@ test('모든 차트가 회사정보와 종가 및 전일 종가를 공유한다'
   }
 })
 
-import { annualResults, flows, flowTotal, fundamentals } from '../src/market/company.ts'
-
 test('회사정보의 연간 값, 가격 범위, 수급 합계를 검증한다', () => {
   for (const stock of listings) {
     const latest = annualResults(stock).at(-1)
@@ -55,14 +62,6 @@ test('회사정보의 연간 값, 가격 범위, 수급 합계를 검증한다',
   }
 })
 
-import {
-  actions,
-  marketBars,
-  heikinAshi,
-  alignHistory,
-  dailyHistory,
-  quarterReports,
-} from '../src/market/history.ts'
 test('수정과 원주가의 권리락, 월봉 집계, 하이킨아시 연속성', () => {
   const bars = getBars(samsung)
   const raw = marketBars(samsung, '일', false)

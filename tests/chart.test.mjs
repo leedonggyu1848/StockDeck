@@ -175,7 +175,11 @@ test('여백을 직접 지정하면 끝을 넘어 반복해서 끌어도 설정�
     const initial = make({ count: 120, offset: 0 })
     const pan = (g, x) =>
       make(
-        dragView({ kind: 'pan', origin: { x: 0, y: 160 }, geometry: g }, { x, y: 160 }, data.length),
+        dragView(
+          { kind: 'pan', origin: { x: 0, y: 160 }, geometry: g },
+          { x, y: 160 },
+          data.length,
+        ),
       )
     let g = initial
     for (let i = 0; i < 5; i++) g = pan(g, -620)

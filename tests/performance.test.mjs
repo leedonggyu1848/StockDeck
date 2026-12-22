@@ -109,7 +109,14 @@ test('표시용 축약은 극값 순서와 결측 구간을 보존하고 CSV는 
     [5, false],
     [6, false],
   ])
-  const bars = Array(5002).fill({ time: 0, open: 1, high: 1, low: 1, close: 1, volume: 0 })
+  const bars = Array.from({ length: 5002 }, () => ({
+    time: 0,
+    open: 1,
+    high: 1,
+    low: 1,
+    close: 1,
+    volume: 0,
+  }))
   assert.deepEqual(
     Buffer.from(await (await csvBlob(bars)).arrayBuffer()),
     Buffer.from(priceCsv(bars)),

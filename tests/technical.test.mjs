@@ -11,6 +11,12 @@ import {
   vwap,
 } from '../src/chart/studies/technical.ts'
 import { formula, formulaError } from '../src/chart/studies/formula.ts'
+import { definitions, defaultStudy } from '../src/chart/model.ts'
+import { readStudies, copyStudy } from '../src/chart/studies/config.ts'
+import { calculate } from '../src/chart/indicators.ts'
+import { getBars } from '../src/market/mock.ts'
+import { samsung } from '../src/market/catalog.ts'
+
 const bars = Array.from({ length: 8 }, (_, i) => ({
   open: i + 2,
   high: i + 3,
@@ -65,11 +71,6 @@ test('사용자 수식의 연산 우선순위, 이동 구간, 결측값과 입�
     assert.ok(formulaError(bad))
 })
 
-import { definitions, defaultStudy } from '../src/chart/model.ts'
-import { readStudies, copyStudy } from '../src/chart/studies/config.ts'
-import { calculate } from '../src/chart/indicators.ts'
-import { getBars } from '../src/market/mock.ts'
-import { samsung } from '../src/market/catalog.ts'
 test('전체 등록 지표의 기본값을 읽고 음수·양수 유한값과 결측을 구분한다', () => {
   const all = definitions.map(defaultStudy)
   assert.deepEqual(readStudies(all), all)

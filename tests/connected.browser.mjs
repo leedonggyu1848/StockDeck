@@ -1,7 +1,6 @@
 import { postgres } from '../scripts/postgres.mjs'
 import { bridge } from '../scripts/ai/bridge.mjs'
 import { codexProvider } from '../scripts/ai/codex.mjs'
-let pg, ai
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
@@ -16,6 +15,8 @@ import { backtest, strategies } from '../src/chart/analysis/backtest.ts'
 import { seriesChecksum } from '../src/chart/analysis/selection.ts'
 import { parseFormula } from '../src/chart/studies/formula.ts'
 import { aggregate, dayMs, tradingDay } from '../src/market/series.ts'
+
+let pg, ai
 
 let dataDir, server, browser, root
 const start = Date.UTC(2025, 0, 6)

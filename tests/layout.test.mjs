@@ -50,7 +50,10 @@ test('연속 배치 변경에서 탭 손실과 중복이 없다', () => {
   let tree = null
   for (const id of ids) tree = insertTab(tree, id, null, 'center')
   let seed = 345
-  const pick = (arr) => arr[(seed = (seed * 16807) % 2147483647) % arr.length]
+  const pick = (arr) => {
+    seed = (seed * 16807) % 2147483647
+    return arr[seed % arr.length]
+  }
   for (let i = 0; i < 600; i++) {
     tree = insertTab(
       tree,

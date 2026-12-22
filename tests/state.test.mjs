@@ -93,7 +93,9 @@ test('연결 색과 항목마다 종목·주기·이동·지표·도형을 독�
   const id = 'tab-chart',
     peer = 'tab-new',
     company = 'tab-company'
-  const send = (action) => (state = reduceWorkspace(state, action))
+  const send = (action) => {
+    state = reduceWorkspace(state, action)
+  }
   const edit = (target, patch) =>
     send({ type: 'edit', id: target, panel: { ...state.panels[target], ...patch } })
   const join = (id, color) => send({ type: 'join', id, color })

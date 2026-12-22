@@ -23,7 +23,7 @@ test('채팅 표와 차트의 크기와 값을 검사한다', () => {
   assert.ok(!accepts({ ...plot, kind: 'pie' }))
   assert.ok(!accepts({ ...plot, series: [{ name: '가격', values: [0, Infinity] }] }))
   assert.ok(!accepts({ ...plot, labels: ['1월'] }))
-  assert.ok(!accepts(...Array(17).fill(plot)))
+  assert.ok(!accepts(...Array.from({ length: 17 }, () => ({ ...plot }))))
 })
 
 test('모델 출력으로 코드 실행, 임의 주소, 다른 스레드나 파일에 접근할 수 없다', () => {

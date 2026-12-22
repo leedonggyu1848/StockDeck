@@ -1,4 +1,5 @@
 import { test, before, after } from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
@@ -77,7 +78,7 @@ after(async () => {
 const button = (area, name) => area.getByRole('button', { name, exact: true })
 const chat = (p) => p.locator('.chat-panel')
 const input = (p) => p.getByLabel('AI 메시지')
-const pause = () => new Promise((resolve) => setTimeout(resolve, 350))
+const pause = () => delay(350)
 async function open(t) {
   const p = await browser.newPage({ viewport: { width: 1500, height: 990 } })
   const url = server.resolvedUrls.local[0]

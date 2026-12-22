@@ -4,6 +4,15 @@ import { chartState, restoreChart } from '../src/chart/model.ts'
 import { newDrawing } from '../src/chart/drawings/model.ts'
 import { samsung } from '../src/market/catalog.ts'
 import { clearDrawings, configureChart, openChart } from '../src/chat/chartActions.ts'
+import { plan } from '../src/chat/workspace.ts'
+import {
+  initialWorkspace,
+  reduceWorkspace,
+  patchWorkspace as patch,
+} from '../src/workspace/state.ts'
+import { deserialize, serialize } from '../src/workspace/storage.ts'
+import { groups, tabIds } from '../src/workspace/layout.ts'
+
 const signal = new AbortController().signal
 const level = { kind: 'horizontal', start: { date: null, price: 70000 }, end: null, text: '지지선' }
 const line = {
@@ -66,14 +75,6 @@ test('알 수 없는 종목·지표, 유효하지 않은 비교와 날짜에는 
   }
 })
 
-import { plan } from '../src/chat/workspace.ts'
-import {
-  initialWorkspace,
-  reduceWorkspace,
-  patchWorkspace as patch,
-} from '../src/workspace/state.ts'
-import { deserialize, serialize } from '../src/workspace/storage.ts'
-import { groups, tabIds } from '../src/workspace/layout.ts'
 const report = {
   kind: 'report',
   stock: samsung,

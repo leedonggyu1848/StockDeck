@@ -1,3 +1,4 @@
+import { setImmediate as nextTurn } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { installCatalog, searchStocks, findListing } from '../src/market/catalog.ts'
@@ -64,7 +65,7 @@ test('실제 종목 검색과 일·주봉이 원주가를 공유하고 예시 �
   const source = resources(stock.code).candles
   source.load()
   source.load()
-  await new Promise((resolve) => setImmediate(resolve))
+  await nextTurn()
   assert.equal(network.mock.calls.length, 1)
   const daily = getBars(stock)
   assert.equal(marketBars(stock, '일', false), daily)
@@ -91,7 +92,7 @@ test('실제 종목 검색과 일·주봉이 원주가를 공유하고 예시 �
   }))
   network.mock.mockImplementation(async () => Response.json({ data: { filings } }))
   resources(stock.code).profile.load()
-  await new Promise((resolve) => setImmediate(resolve))
+  await nextTurn()
   const events = eventsFor(stock, weekly, '주', false, defaultEvents)
   assert.deepEqual(
     events.map((e) => e.receipt),
@@ -177,7 +178,7 @@ test('토스 연결 뒤 새 차트와 이전 기본 차트는 수정주가로 �
     return Response.json(Number(params.get('oldest')) === 0 ? [{ time: dayMs, close: 100 }] : [])
   })
   source.load()
-  await new Promise((resolve) => setImmediate(resolve))
+  await nextTurn()
   assert.equal(marketBars(stock, '일').at(-1).close, 100)
   initializeMarket({ period: range, hasToss: false })
   const disconnected = restoreChart({ ...restored, interval: '5분' }, stock)
@@ -194,10 +195,10 @@ test('요청 실패는 명시적으로 노출하고 재시도할 수 있다', as
     return [1]
   })
   source.load()
-  await new Promise((resolve) => setImmediate(resolve))
+  await nextTurn()
   assert.equal(source.read().error, '실패')
   source.load()
-  await new Promise((resolve) => setImmediate(resolve))
+  await nextTurn()
   assert.deepEqual(source.read().data, [1])
 })
 
@@ -250,7 +251,7 @@ test('통합시세 분봉은 한국 장전부터 같은 날로 묶고 조회 구
   assert.notEqual(priceSource('005930', '5분', true, dates), source)
   assert.deepEqual(seriesPeriod('1분', false, dates), dates)
   source.load()
-  await new Promise((resolve) => setImmediate(resolve))
+  await nextTurn()
   assert.equal(calls.length, 2)
   assert.equal(calls[0].searchParams.get('adjusted'), 'false')
   assert.equal(Number(calls[1].searchParams.get('oldest')), dates.latest)
@@ -416,7 +417,7 @@ test('통합 일·주·월봉은 KRX 기간과 관계없이 전체 이력을 공
     return Response.json([{ time: latest, open: 1, close: 1, high: 1, low: 1, volume: 1 }])
   })
   source.load()
-  await new Promise((resolve) => setImmediate(resolve))
+  await nextTurn()
   let next = 0
   for (const { oldest, latest } of calls) {
     assert.equal(oldest, next)
@@ -426,7 +427,7 @@ test('통합 일·주·월봉은 KRX 기간과 관계없이 전체 이력을 공
   assert.equal(next, today + dayMs)
   const count = calls.length
   source.refresh()
-  await new Promise((resolve) => setImmediate(resolve))
+  await nextTurn()
   assert.deepEqual(calls.slice(count), [{ oldest: today, latest: today }])
   for (const interval of ['일', '주', '월']) {
     assert.equal(source.read().data.get(interval).length, count)

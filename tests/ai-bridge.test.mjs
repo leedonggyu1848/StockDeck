@@ -25,7 +25,10 @@ async function start(t, auth = 'chatgpt', timeout = 5000) {
   )
   let server
   async function restart(adapter = provider) {
-    if (server) await new Promise((resolve) => server.close(resolve))
+    if (server)
+      await new Promise((resolve) => {
+        server.close(resolve)
+      })
     server = await bridge(adapter, path, timeout)
     server.listen(socketPath)
     await once(server, 'listening')
@@ -33,7 +36,9 @@ async function start(t, auth = 'chatgpt', timeout = 5000) {
   await restart()
   t.after(async () => {
     server.closeAllConnections()
-    await new Promise((resolve) => server.close(resolve))
+    await new Promise((resolve) => {
+      server.close(resolve)
+    })
     await rm(path, { recursive: true, force: true })
   })
   async function post(data, endpoint = '/turn', onQuery = () => {}) {
