@@ -276,7 +276,7 @@ test('AI 연결을 확인했어도 전송이 실패하면 오류와 초안을 �
   await p.getByText('Codex', { exact: true }).waitFor()
   const chat = p.locator('.pane[data-kind=chat]')
   const input = p.getByRole('textbox', { name: 'AI 메시지' })
-  await typeStock(search(chat, '대화'), '000660')
+  assert.equal(await chat.getByRole('combobox').count(), 0)
   for (const question of ['SK하이닉스 재무 분석', '백테스트 해줘']) {
     await input.fill(question)
     await input.press('Enter')

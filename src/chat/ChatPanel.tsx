@@ -4,7 +4,7 @@ import { ChartScope } from './ChartScope.tsx'
 import { removeChat } from './history.ts'
 import { Result } from './Results.tsx'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Textarea, Button, IconButton, Checkbox, FormStack, Dialog, Icon, StockSearch } from '@/ui'
+import { Textarea, Button, IconButton, Checkbox, FormStack, Dialog, Icon } from '@/ui'
 import type { ViewProps } from '../workspace/commands.tsx'
 import type { TabId } from '../workspace/layout.ts'
 import { forget } from './reply.ts'
@@ -137,15 +137,13 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
                     ? 'AI 미연결'
                     : '연결 확인 실패'))}
         </Button>
-        {provider && (
-          <ModelPicker
-            key={provider}
-            provider={provider}
-            disabled={!!pending}
-            selected={state.model?.provider === provider ? state.model.id : undefined}
-            choose={(model) => update({ ...state, model })}
-          />
-        )}
+        <ModelPicker
+          key={provider}
+          provider={provider}
+          disabled={!!pending}
+          selected={state.model && state.model.provider === provider ? state.model.id : undefined}
+          choose={(model) => update({ ...state, model })}
+        />
         {!stock.quote && (
           <small>
             예시<span> 데이터</span>
@@ -289,11 +287,6 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
           }}
         />
         <div className="row">
-          <StockSearch
-            label="대화 종목 검색"
-            stock={stock}
-            onSelect={(stock) => update({ ...state, stock })}
-          />
           <label
             className="auto-apply"
             title="이번 답변에 실행안이 하나면 바로 적용해요. 도형 삭제는 버튼으로만 실행해요."

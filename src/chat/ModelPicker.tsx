@@ -5,12 +5,11 @@ import type { ModelChoice, ModelList } from './protocol.ts'
 import { listModels } from './reply.ts'
 
 type Props = {
-  provider: string
   selected?: string
   choose: (model: ModelChoice) => void
 }
 
-function Options({ provider, selected, choose }: Props) {
+function Options({ provider, selected, choose }: Props & { provider: string }) {
   const [models, setModels] = useState<ModelList>()
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -54,7 +53,6 @@ function Options({ provider, selected, choose }: Props) {
           {models.map(({ id, name }) => (
             <MenuItem
               key={id}
-
               title={id}
               aria-pressed={selected === id}
               onClick={() => choose({ provider, id })}
@@ -70,30 +68,37 @@ function Options({ provider, selected, choose }: Props) {
   )
 }
 
-export function ModelPicker({ disabled, ...props }: Props & { disabled: boolean }) {
+export function ModelPicker({
+  provider,
+  disabled,
+  selected,
+  choose,
+}: Props & { provider?: string; disabled: boolean }) {
   return (
     <Popover
       label="AI 모델 선택"
       className="model-picker"
       popupClass="model-options"
-      disabled={disabled}
+      disabled={!provider || disabled}
       trigger={
         <>
-          <span title={props.selected}>{props.selected ?? '모델 선택'}</span>
+          <span title={selected}>{selected ?? '모델 선택'}</span>
           <Icon name="chevron" size={12} />
         </>
       }
     >
-      {(close) => (
-        <Options
-          key={props.provider}
-          {...props}
-          choose={(model) => {
-            props.choose(model)
-            close()
-          }}
-        />
-      )}
+      {(close) =>
+        provider && (
+          <Options
+            provider={provider}
+            selected={selected}
+            choose={(model) => {
+              choose(model)
+              close()
+            }}
+          />
+        )
+      }
     </Popover>
   )
 }
