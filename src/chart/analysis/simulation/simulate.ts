@@ -128,14 +128,31 @@ export function simulate(assets: Asset[], start: number, end: number, plan: Plan
   type Position = (typeof book)[number]
   const equity = () => book.reduce((sum, p) => sum + p.qty * p.mark, cash)
   const gross = () => book.reduce((sum, p) => sum + Math.abs(p.qty) * p.mark, 0)
+  function exitReason(p: Position, close: number) {
+    const sign = Math.sign(p.qty)
+    const change = sign * (close / p.avg - 1) * 100
+    if (s.stop && change <= -s.stop) return '손절'
+    if (s.take && change >= s.take) return '익절'
+    if (s.trail && sign * (close / p.best - 1) * 100 <= -s.trail) return '추적 손절'
+    return s.holding && p.age >= s.holding ? '보유 기간' : ''
+  }
+
   function execute(
     p: Position,
     b: Bar,
-    dir: number,
-    amount: number,
-    reason: string,
-    closing: boolean,
-    atClose = false,
+    {
+      dir,
+      amount,
+      reason,
+      closing,
+      atClose = false,
+    }: {
+      dir: number
+      amount: number
+      reason: string
+      closing: boolean
+      atClose?: boolean
+    },
   ) {
     const ref = p.bars[p.index - 1]?.close
     const limit = !reason && s.limit && ref ? ref * (1 - (dir * s.limit) / 100) : null
@@ -220,14 +237,12 @@ export function simulate(assets: Asset[], start: number, end: number, plan: Plan
     const initialNet = equity()
     const initialRoom = initialNet * s.leverage - gross()
     for (const p of exits)
-      execute(
-        p,
-        p.bars[p.index]!,
-        -Math.sign(p.qty),
-        Math.abs(p.qty) * (p.risk ? 1 : s.exit / 100),
-        p.risk,
-        true,
-      )
+      execute(p, p.bars[p.index]!, {
+        dir: -Math.sign(p.qty),
+        amount: Math.abs(p.qty) * (p.risk ? 1 : s.exit / 100),
+        reason: p.risk,
+        closing: true,
+      })
     // 동일한 시각에 진입하는 종목끼리 남은 한도를 균등 배분한다.
     const net = s.limit || s.participation ? initialNet : equity()
     const room = net * s.leverage - gross()
@@ -236,7 +251,8 @@ export function simulate(assets: Asset[], start: number, end: number, plan: Plan
       0,
       Math.min(((net * s.weight) / 100) * s.leverage, available / Math.max(1, entries.length)),
     )
-    for (const { p, b, dir } of entries) execute(p, b, dir, budget, '', false)
+    for (const { p, b, dir } of entries)
+      execute(p, b, { dir, amount: budget, reason: '', closing: false })
     let valuation = t
     for (const p of due) {
       const b = p.bars[p.index]!
@@ -245,20 +261,16 @@ export function simulate(assets: Asset[], start: number, end: number, plan: Plan
       if (p.qty && !ruined) {
         p.age++
         const sign = Math.sign(p.qty)
-        const ret = sign * (b.close / p.avg - 1) * 100
         p.best = sign > 0 ? Math.max(p.best, b.close) : Math.min(p.best, b.close)
-        if (!p.risk)
-          p.risk =
-            s.stop && ret <= -s.stop
-              ? '손절'
-              : s.take && ret >= s.take
-                ? '익절'
-                : s.trail && sign * (b.close / p.best - 1) * 100 <= -s.trail
-                  ? '추적 손절'
-                  : s.holding && p.age >= s.holding
-                    ? '보유 기간'
-                    : ''
-        if (s.liquidate && t === end) execute(p, b, -sign, Math.abs(p.qty), '종료 청산', true, true)
+        if (!p.risk) p.risk = exitReason(p, b.close)
+        if (s.liquidate && t === end)
+          execute(p, b, {
+            dir: -sign,
+            amount: Math.abs(p.qty),
+            reason: '종료 청산',
+            closing: true,
+            atClose: true,
+          })
       }
       p.index++
     }
