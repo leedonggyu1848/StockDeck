@@ -216,7 +216,7 @@ export function MemoDialog({
   close: () => void
   save: (m: Memo) => void
 }) {
-  const [text, set] = useState(memo.text)
+  const [text, setText] = useState(memo.text)
   return (
     <Dialog title="리서치 노트" close={close}>
       <form
@@ -238,7 +238,7 @@ export function MemoDialog({
           aria-label="노트 내용"
           rows={6}
           value={text}
-          onChange={(e) => set(e.target.value)}
+          onChange={(e) => setText(e.target.value)}
           placeholder="이 구간에서 관찰한 점을 적어 보세요."
         />
         <div className="form-actions">

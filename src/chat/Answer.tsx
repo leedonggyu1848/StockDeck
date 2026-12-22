@@ -23,8 +23,8 @@ const format = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 5 })
 const sort = new Intl.Collator('ko-KR', { numeric: true })
 
 function TableView({ table, run, back }: { table: Table; run: Run; back?: () => void }) {
-  const [column, choose] = useState(-1)
-  const [descending, flip] = useState(false)
+  const [column, setColumn] = useState(-1)
+  const [descending, setDescending] = useState(false)
   const rows =
     column < 0
       ? table.rows
@@ -74,8 +74,8 @@ function TableView({ table, run, back }: { table: Table; run: Run; back?: () => 
                   <button
                     aria-label={name}
                     onClick={() => {
-                      choose(i)
-                      flip(column === i && !descending)
+                      setColumn(i)
+                      setDescending(column === i && !descending)
                     }}
                   >
                     {name}
@@ -172,11 +172,11 @@ function Stock({ stock, run }: { stock: Listing; run: Run }) {
 }
 
 function Figure({ plot, run }: { plot: Extract<Block, { type: 'plot' }>; run: Run }) {
-  const [table, show] = useState(false)
+  const [table, setTable] = useState(false)
   return table ? (
-    <TableView table={plotTable(plot)} run={run} back={() => show(false)} />
+    <TableView table={plotTable(plot)} run={run} back={() => setTable(false)} />
   ) : (
-    <PlotView plot={plot} showTable={() => show(true)} />
+    <PlotView plot={plot} showTable={() => setTable(true)} />
   )
 }
 

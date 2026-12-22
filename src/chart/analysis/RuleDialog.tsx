@@ -16,8 +16,8 @@ type Props = {
   close: () => void
 }
 export function RuleDialog({ chart, bars, save, close }: Props) {
-  const [list, set] = useState([...chart.rules])
-  const [draft, edit] = useState<Rule | null>(null)
+  const [list, setList] = useState([...chart.rules])
+  const [draft, setDraft] = useState<Rule | null>(null)
   const { count, offset } = viewport(chart, bars.length)
   const error = draft ? formulaError(draft.expression) : ''
   const matched =
@@ -29,12 +29,12 @@ export function RuleDialog({ chart, bars, save, close }: Props) {
   function commit() {
     if (!draft || error || !draft.name.trim()) return
     const next = { ...draft, name: draft.name.trim() }
-    set(
+    setList(
       list.some((rule) => rule.id === draft.id)
         ? list.map((rule) => (rule.id === draft.id ? next : rule))
         : [...list, next],
     )
-    edit(null)
+    setDraft(null)
   }
   return (
     <Dialog title="조건 강조" close={close}>
@@ -52,14 +52,14 @@ export function RuleDialog({ chart, bars, save, close }: Props) {
               required
               maxLength={20}
               value={draft.name}
-              onChange={(e) => edit({ ...draft, name: e.target.value })}
+              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
             />
           </label>
           <textarea
             maxLength={300}
             aria-label="강조 수식"
             value={draft.expression}
-            onChange={(e) => edit({ ...draft, expression: e.target.value })}
+            onChange={(e) => setDraft({ ...draft, expression: e.target.value })}
           />
           <FormulaHelp />
           <div className="row wrap">
@@ -69,7 +69,7 @@ export function RuleDialog({ chart, bars, save, close }: Props) {
                 value={draft.style}
                 onChange={(e) => {
                   const style = e.target.value
-                  if (oneOf(style, marks)) edit({ ...draft, style })
+                  if (oneOf(style, marks)) setDraft({ ...draft, style })
                 }}
               >
                 {marks.map((style) => (
@@ -82,7 +82,7 @@ export function RuleDialog({ chart, bars, save, close }: Props) {
               <input
                 type="color"
                 value={draft.color}
-                onChange={(e) => edit({ ...draft, color: e.target.value })}
+                onChange={(e) => setDraft({ ...draft, color: e.target.value })}
               />
             </label>
           </div>
@@ -96,7 +96,7 @@ export function RuleDialog({ chart, bars, save, close }: Props) {
             </small>
           )}
           <div className="form-actions">
-            <button type="button" onClick={() => edit(null)}>
+            <button type="button" onClick={() => setDraft(null)}>
               취소
             </button>
             <button type="submit" className="primary" disabled={!!error || !draft.name.trim()}>
@@ -112,7 +112,7 @@ export function RuleDialog({ chart, bars, save, close }: Props) {
           </small>
           <div className="row wrap">
             {samples.map((rule) => (
-              <button key={rule.id} onClick={() => edit({ ...rule, id: crypto.randomUUID() })}>
+              <button key={rule.id} onClick={() => setDraft({ ...rule, id: crypto.randomUUID() })}>
                 + {rule.name}
               </button>
             ))}
@@ -124,25 +124,29 @@ export function RuleDialog({ chart, bars, save, close }: Props) {
                 checked={rule.enabled}
                 aria-label={rule.name + ' 사용'}
                 onChange={() =>
-                  set(list.map((v) => (v === rule ? { ...v, enabled: !v.enabled } : v)))
+                  setList(list.map((v) => (v === rule ? { ...v, enabled: !v.enabled } : v)))
                 }
               />
               <div className="flex-input">
                 <b style={{ color: rule.color }}>{rule.name}</b> · {rule.style}
                 <small>{rule.expression}</small>
               </div>
-              <IconButton icon="sliders" label={rule.name + ' 편집'} onClick={() => edit(rule)} />
+              <IconButton
+                icon="sliders"
+                label={rule.name + ' 편집'}
+                onClick={() => setDraft(rule)}
+              />
               <IconButton
                 icon="trash"
                 label={rule.name + ' 삭제'}
-                onClick={() => set(list.filter((v) => v !== rule))}
+                onClick={() => setList(list.filter((v) => v !== rule))}
               />
             </div>
           ))}
           <div className="form-actions">
             <button
               onClick={() =>
-                edit({
+                setDraft({
                   id: crypto.randomUUID(),
                   name: '',
                   expression: 'C > SMA(C, 20)',

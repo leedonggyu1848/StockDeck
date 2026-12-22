@@ -74,7 +74,7 @@ export function RangeDialog({
 }: Props) {
   const [exportFailed, setExportFailed] = useState(false)
   const [tab, setTab] = useState(testFirst ? '백테스트' : '통계')
-  const [range, choose] = useState(initial)
+  const [range, setRange] = useState(initial)
   const [a, b] = range
   const selected = useMemo(() => bars.slice(a, b + 1), [bars, a, b])
   const first = selected[0],
@@ -107,7 +107,7 @@ export function RangeDialog({
             range={range}
             interval={chart.interval}
             bars={bars}
-            apply={choose}
+            apply={setRange}
           />
           <button
             className="push"

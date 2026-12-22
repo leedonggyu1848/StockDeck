@@ -14,14 +14,14 @@ const label = (row: Row) =>
   row.quarter ? String(row.year).slice(2) + '.' + row.quarter + 'Q' : String(row.year)
 
 function Results({ rows }: { rows: Row[] }) {
-  const [metric, set] = useState<keyof typeof labels>('sales')
+  const [metric, setMetric] = useState<keyof typeof labels>('sales')
   const recent = rows.slice(-4)
   const max = Math.max(1, ...recent.map((row) => Math.abs(row[metric] ?? 0)))
   return (
     <>
       <div className="row period-switch">
         {metrics.map((k) => (
-          <button key={k} aria-pressed={metric === k} onClick={() => set(k)}>
+          <button key={k} aria-pressed={metric === k} onClick={() => setMetric(k)}>
             {labels[k]}
           </button>
         ))}
@@ -81,7 +81,7 @@ function Results({ rows }: { rows: Row[] }) {
 }
 
 export function Statements({ data }: { data: StockData }) {
-  const [period, choose] = useState<(typeof periods)[number]>('연간')
+  const [period, setPeriod] = useState<(typeof periods)[number]>('연간')
   const annual = period === '연간'
   const source = annual ? data.financials : data.quarters
   const load = source.load
@@ -101,7 +101,7 @@ export function Statements({ data }: { data: StockData }) {
       </h3>
       <div className="row period-switch">
         {periods.map((p) => (
-          <button key={p} aria-pressed={period === p} onClick={() => choose(p)}>
+          <button key={p} aria-pressed={period === p} onClick={() => setPeriod(p)}>
             {p}
           </button>
         ))}

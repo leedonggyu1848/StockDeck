@@ -139,7 +139,7 @@ function useDemoPatterns(query: Query | null) {
 
 export function PatternSearch(props: Props) {
   const { chart, range } = props
-  const [all, scope] = useState(false)
+  const [all, setAll] = useState(false)
   const [weight, setWeight] = useState(25)
   const [horizon, setHorizon] = useState(5)
   const short = range[1] - range[0] < 4
@@ -210,7 +210,7 @@ export function PatternSearch(props: Props) {
         <select
           aria-label="패턴 검색 범위"
           value={all ? 'all' : 'one'}
-          onChange={(e) => scope(e.target.value === 'all')}
+          onChange={(e) => setAll(e.target.value === 'all')}
         >
           <option value="one">현재 종목</option>
           {!single && <option value="all">전체 {listings.length}종목</option>}

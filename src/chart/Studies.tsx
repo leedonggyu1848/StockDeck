@@ -136,8 +136,8 @@ function StudyTemplates({ studies, change }: Props) {
 function StudyPicker({ studies, change, selectVwap }: PickerProps) {
   const [edit, setEdit] = useState<Study | null>(null)
   const [tab, setTab] = useState('지표 찾기')
-  const [query, search] = useState('')
-  const [category, filter] = useState('전체')
+  const [query, setQuery] = useState('')
+  const [category, setCategory] = useState('전체')
   const { value: stars, save, error } = useLocal('orbit.studies.favorites', favoriteIds)
   if (edit)
     return (
@@ -187,13 +187,13 @@ function StudyPicker({ studies, change, selectVwap }: PickerProps) {
               type="search"
               placeholder="이름 또는 약어로 검색"
               value={query}
-              onChange={(e) => search(e.target.value)}
+              onChange={(e) => setQuery(e.target.value)}
             />
             <select
               className="input"
               aria-label="지표 분류"
               value={category}
-              onChange={(e) => filter(e.target.value)}
+              onChange={(e) => setCategory(e.target.value)}
             >
               {['전체', '즐겨찾기', ...categories].map((t) => (
                 <option key={t} value={t}>

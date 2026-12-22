@@ -8,7 +8,7 @@ import { isoDay } from './ChartSettings.tsx'
 type Props = { period?: Bounds; select: (period: Bounds | undefined) => void }
 
 export function MinutePeriod({ period, select }: Props) {
-  const [open, show] = useState(false)
+  const [open, setOpen] = useState(false)
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const days = Math.floor((Date.parse(to) - Date.parse(from)) / dayMs) + 1
@@ -21,13 +21,13 @@ export function MinutePeriod({ period, select }: Props) {
         onClick={() => {
           setFrom(isoDay((period ?? recentMinutes).oldest))
           setTo(isoDay((period ?? recentMinutes).latest))
-          show(true)
+          setOpen(true)
         }}
       >
         기간
       </button>
       {open && (
-        <Dialog title="분봉 조회 기간" close={() => show(false)}>
+        <Dialog title="분봉 조회 기간" close={() => setOpen(false)}>
           <form
             className="form-stack"
             onSubmit={(e) => {
@@ -40,7 +40,7 @@ export function MinutePeriod({ period, select }: Props) {
                     ? undefined
                     : { oldest, latest },
                 )
-                show(false)
+                setOpen(false)
               }
             }}
           >
@@ -86,7 +86,7 @@ export function MinutePeriod({ period, select }: Props) {
               제외해요. 긴 기간은 처음 조회할 때 시간이 걸려요.
             </small>
             <div className="form-actions">
-              <button type="button" onClick={() => show(false)}>
+              <button type="button" onClick={() => setOpen(false)}>
                 취소
               </button>
               <button type="submit" className="primary">

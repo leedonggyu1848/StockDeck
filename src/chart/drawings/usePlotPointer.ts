@@ -37,17 +37,17 @@ export function usePlotPointer({ g, d, menu, changeView, analyze }: Props) {
   const gesture = useRef<Gesture | null>(null)
   const busy = useCallback(() => !!gesture.current, [])
   const [cursor, setCursor] = useState<Location | null>(null)
-  const [preview, show] = useState<Drawing[]>([])
-  const [pending, wait] = useState<Pending | null>(null)
-  const [range, mark] = useState<[number, number] | null>(null)
+  const [preview, setPreview] = useState<Drawing[]>([])
+  const [pending, setPending] = useState<Pending | null>(null)
+  const [range, setRange] = useState<[number, number] | null>(null)
   const snap = prefs.magnet
   function reset() {
     gesture.current = null
     // 도구나 원본 도형이 바뀌면 진행 중인 포인터 입력과 미리보기를 함께 취소한다.
     // oxlint-disable-next-line react/set-state-in-effect
-    wait(null)
-    show([])
-    mark(null)
+    setPending(null)
+    setPreview([])
+    setRange(null)
   }
   useEffect(reset, [lines, tool])
   function complete(data: Pending) {
@@ -67,7 +67,7 @@ export function usePlotPointer({ g, d, menu, changeView, analyze }: Props) {
     }
     if (tool === 'range') {
       gesture.current = { kind: 'range', origin }
-      mark([origin.x, origin.x])
+      setRange([origin.x, origin.x])
       return
     }
     const multiSelect = !pending && (e.shiftKey || e.metaKey || e.ctrlKey)
@@ -97,18 +97,18 @@ export function usePlotPointer({ g, d, menu, changeView, analyze }: Props) {
           return
         }
         if (points.length >= n) complete({ line: pending.line, points })
-        else wait({ ...pending, points })
+        else setPending({ ...pending, points })
         return
       }
       d.select([])
       const line = d.create(tool, point)
       if (n === 1) d.finish(line)
       else if (n > 2) {
-        wait({ line, points: [point] })
-        show([line])
+        setPending({ line, points: [point] })
+        setPreview([line])
       } else {
         gesture.current = { kind: 'create', line, origin, samples: [] }
-        show([line])
+        setPreview([line])
       }
       return
     }
@@ -142,7 +142,7 @@ export function usePlotPointer({ g, d, menu, changeView, analyze }: Props) {
     if (!pending && !gesture.current) return
     const point = g.unproject(pos, snap)
     if (pending)
-      show([
+      setPreview([
         anchorCount(tool) === 2
           ? positionEnd(pending.line, point)
           : withAnchors(pending.line, [...pending.points, point]),
@@ -151,7 +151,7 @@ export function usePlotPointer({ g, d, menu, changeView, analyze }: Props) {
     if (!action) return
     switch (action.kind) {
       case 'move':
-        show(
+        setPreview(
           action.items.map((item) => moveDrawing(g, item, action.handle, action.origin, pos, snap)),
         )
         break
@@ -166,11 +166,11 @@ export function usePlotPointer({ g, d, menu, changeView, analyze }: Props) {
             end: point,
           }
         } else action.line = positionEnd(action.line, point)
-        show([action.line])
+        setPreview([action.line])
         break
       }
       case 'range':
-        mark([action.origin.x, pos.x])
+        setRange([action.origin.x, pos.x])
         break
       case 'pan':
       case 'price':
@@ -184,13 +184,13 @@ export function usePlotPointer({ g, d, menu, changeView, analyze }: Props) {
     gesture.current = null
     const pos = location(e)
     const moved = Math.hypot(action.origin.x - pos.x, action.origin.y - pos.y) > 3
-    show([])
+    setPreview([])
     if (action.kind === 'create') {
       if (moved || isFreehand(tool)) d.finish(positionEnd(action.line, g.unproject(pos, snap)))
-      else wait({ line: action.line, points: [action.line.start] })
+      else setPending({ line: action.line, points: [action.line.start] })
     }
     if (action.kind === 'range') {
-      mark(null)
+      setRange(null)
       analyze(g.indexAt(action.origin.x), g.indexAt(pos.x))
     }
     if (action.kind === 'move' && moved)

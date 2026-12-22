@@ -36,14 +36,16 @@ export function useChat() {
 // The workspace owns streams so switching, moving or temporarily hiding a tab never cancels a turn.
 export function ChatRuntime({ state, children }: { state: Workspace; children: ReactNode }) {
   const dispatch = useCommands()
-  const [notice, show] = useState<{ text: string; undo?: () => void } | null>(null)
+  const [notice, setNotice] = useState<{ text: string; undo?: () => void } | null>(null)
   const operation = useRef<AbortController | null>(null)
   useEffect(() => {
     if (!notice) return
-    const timer = setTimeout(() => show(null), notice.undo ? 20000 : 8000)
+    const timer = setTimeout(() => setNotice(null), notice.undo ? 20000 : 8000)
     return () => clearTimeout(timer)
   }, [notice])
   const snapshot = useRef(state)
+  // 탭을 전환해도 진행 중인 요청을 같은 Map에서 추적한다. Map 자체는 교체하지 않는다.
+  // oxlint-disable-next-line react/hook-use-state
   const [turns] = useState(() => new Map<TabId, Pending>())
   useLayoutEffect(() => {
     snapshot.current = state
@@ -65,7 +67,7 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
     const controller = new AbortController()
     operation.current = controller
     const before = snapshot.current
-    show({ text: '화면 변경 준비 중…' })
+    setNotice({ text: '화면 변경 준비 중…' })
     try {
       const after = await plan(
         before,
@@ -79,24 +81,26 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
       if (!patchWorkspace(current, before, after))
         throw Error('작업공간이 변경됐어요. 다시 적용하세요.')
       dispatch({ type: 'patch', from: before, to: after })
-      show({
+      setNotice({
         text: '화면에 적용했어요.',
         undo: () => {
           if (!patchWorkspace(snapshot.current, after, before)) {
-            show({ text: '추가로 편집한 내용이 있어 되돌릴 수 없어요.' })
+            setNotice({ text: '추가로 편집한 내용이 있어 되돌릴 수 없어요.' })
             return
           }
           dispatch({ type: 'patch', from: after, to: before })
-          show(null)
+          setNotice(null)
         },
       })
     } catch (error) {
       if (!controller.signal.aborted)
-        show({ text: error instanceof Error ? error.message : '변경을 적용하지 못했어요.' })
+        setNotice({ text: error instanceof Error ? error.message : '변경을 적용하지 못했어요.' })
     } finally {
       if (operation.current === controller) operation.current = null
     }
   }
+  // 구독자에게 제공하는 명령 객체는 최초 한 번만 만들고 최신 작업공간은 snapshot에서 읽는다.
+  // oxlint-disable-next-line react/hook-use-state
   const [runtime] = useState<Runtime>(() => ({
     resume(id, panel) {
       const state = snapshot.current
@@ -160,7 +164,7 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
               session: response.session,
               questions: [...questions, saved],
             }).catch(() =>
-              show({ text: '대화 기록을 저장할 수 없어요. 이 탭에서 계속 이용하세요.' }),
+              setNotice({ text: '대화 기록을 저장할 수 없어요. 이 탭에서 계속 이용하세요.' }),
             )
             update({ type: 'done', ...response })
             if (!auto || controller.signal.aborted) return
@@ -171,7 +175,7 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
               actions.length !== 1 ||
               action.steps.some((step) => step.type === 'clearDrawings')
             ) {
-              show({ text: '답변에서 적용할 동작을 직접 선택하세요.' })
+              setNotice({ text: '답변에서 적용할 동작을 직접 선택하세요.' })
               return
             }
             const current = snapshot.current.panels[id]
@@ -211,7 +215,7 @@ export function ChatRuntime({ state, children }: { state: Workspace; children: R
             icon="close"
             onClick={() => {
               operation.current?.abort()
-              show(null)
+              setNotice(null)
             }}
           />
         </div>

@@ -34,9 +34,9 @@ export function Backtest({
   interval,
   mark,
 }: Props) {
-  const [advanced, expand] = useState(false)
-  const [shown, show] = useState(0)
-  const [rules, set] = useState(strategies.RSI)
+  const [advanced, setAdvanced] = useState(false)
+  const [shown, setShown] = useState(0)
+  const [rules, setRules] = useState(strategies.RSI)
   const [cost, setCost] = useState('0')
   const error = advanced
     ? ''
@@ -86,10 +86,10 @@ export function Backtest({
   return (
     <div className="form-stack">
       <div className="row wrap">
-        <button aria-pressed={!advanced} onClick={() => expand(false)}>
+        <button aria-pressed={!advanced} onClick={() => setAdvanced(false)}>
           빠른 계산
         </button>
-        <button aria-pressed={advanced} onClick={() => expand(true)}>
+        <button aria-pressed={advanced} onClick={() => setAdvanced(true)}>
           전략 실험실
         </button>
         <small>자금 관리 · 재무와 수급 · 다종목 · 최적화</small>
@@ -100,7 +100,7 @@ export function Backtest({
           <button
             key={id}
             aria-pressed={rules === strategies[id]}
-            onClick={() => set(strategies[id])}
+            onClick={() => setRules(strategies[id])}
           >
             {id} 예시
           </button>
@@ -124,7 +124,7 @@ export function Backtest({
             className="flex-input"
             maxLength={300}
             value={rules[side]}
-            onChange={(e) => set({ ...rules, [side]: e.target.value })}
+            onChange={(e) => setRules({ ...rules, [side]: e.target.value })}
           />
         </label>
       ))}
@@ -142,7 +142,7 @@ export function Backtest({
           rules={rules}
           cost={cost}
           apply={(p) => {
-            set({ buy: p.buy, sell: p.sell })
+            setRules({ buy: p.buy, sell: p.sell })
             setCost(String(p.cost))
           }}
         />
@@ -196,7 +196,7 @@ export function Backtest({
               체결 {result.fills.length}건 차트에 표시
             </button>
           </div>
-          <details className="hint" onToggle={(e) => show(e.currentTarget.open ? 100 : 0)}>
+          <details className="hint" onToggle={(e) => setShown(e.currentTarget.open ? 100 : 0)}>
             <summary>모의 거래 내역 · {result.fills.length}건</summary>
             <div className="fill-list">
               {result.fills.slice(0, shown).map((fill) => (
@@ -210,7 +210,7 @@ export function Backtest({
               ))}
             </div>
             {shown > 0 && shown < result.fills.length && (
-              <button onClick={() => show(shown + 100)}>100건 더 보기</button>
+              <button onClick={() => setShown(shown + 100)}>100건 더 보기</button>
             )}
           </details>
         </>

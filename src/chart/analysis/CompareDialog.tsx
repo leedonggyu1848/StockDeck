@@ -92,7 +92,7 @@ type Props = {
   close: () => void
 }
 export function CompareDialog({ chart, bars, value, change, close }: Props) {
-  const [query, set] = useState('')
+  const [query, setQuery] = useState('')
   const { compare, stock } = chart
   const { anchor, end, lines, data, active } = value
   const first = bars[anchor]?.time ?? 0,
@@ -134,7 +134,7 @@ export function CompareDialog({ chart, bars, value, change, close }: Props) {
           type="search"
           placeholder="이름, 초성 또는 코드 검색"
           value={query}
-          onChange={(e) => set(e.target.value)}
+          onChange={(e) => setQuery(e.target.value)}
         />
         <div className="compare-picks">
           {searchStocks(query)

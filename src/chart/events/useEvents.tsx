@@ -21,8 +21,8 @@ export function useEvents(
     events,
     display: { adjusted, unified },
   } = state
-  const [active, set] = useState<'filter' | readonly ChartEvent[] | null>(null)
-  const [note, edit] = useState<Memo | null>(null)
+  const [active, setActive] = useState<'filter' | readonly ChartEvent[] | null>(null)
+  const [note, setNote] = useState<Memo | null>(null)
   const filings = data.profile.data
   const reports = data.financials.data
   const archive = data.filings.data
@@ -74,7 +74,7 @@ export function useEvents(
     update({ ...state, events: v })
   }
   function create(start: number, end = start) {
-    edit({ id: crypto.randomUUID(), code: stock.code, interval, time: start, end, text: '' })
+    setNote({ id: crypto.randomUUID(), code: stock.code, interval, time: start, end, text: '' })
   }
   function mark(fills: Fill[]) {
     change({
@@ -91,33 +91,33 @@ export function useEvents(
           filter={active === 'filter'}
           archives={years}
           through={through}
-          close={() => set(null)}
+          close={() => setActive(null)}
           events={events}
           change={change}
           edit={(memo) => {
-            set(null)
-            edit(memo)
+            setActive(null)
+            setNote(memo)
           }}
           jump={(time) => {
             jump(time)
-            set(null)
+            setActive(null)
           }}
         />
       )}
       {note && (
         <MemoDialog
           memo={note}
-          close={() => edit(null)}
+          close={() => setNote(null)}
           save={(memo) => {
             change({
               ...enable(events, '노트'),
               memos: [...events.memos.filter((n) => n.id !== memo.id), memo],
             })
-            edit(null)
+            setNote(null)
           }}
         />
       )}
     </>
   )
-  return { items, visible, dialogs, create, mark, show: set }
+  return { items, visible, dialogs, create, mark, show: setActive }
 }

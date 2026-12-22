@@ -89,7 +89,7 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
   const stick = useRef(true)
   const { questions, stock, draft } = state
   const runtime = useChat()
-  const [history, showHistory] = useState(false)
+  const [history, setHistory] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [provider, setProvider] = useState<string | null>()
   const [auto, setAuto] = useState(false)
@@ -114,7 +114,7 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
   }, [questions])
   return (
     <div className="chat-panel">
-      {history && <History id={id} close={() => showHistory(false)} />}
+      {history && <History id={id} close={() => setHistory(false)} />}
       {deleting && <DeleteChat state={state} update={update} close={() => setDeleting(false)} />}
       <div className="chat-tools row">
         <button
@@ -161,7 +161,7 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
           <Icon name="plus" size={14} />
           <span>새 대화</span>
         </button>
-        <IconButton label="대화 기록" icon="time" size={15} onClick={() => showHistory(true)} />
+        <IconButton label="대화 기록" icon="time" size={15} onClick={() => setHistory(true)} />
         <IconButton
           icon="trash"
           size={14}

@@ -7,7 +7,7 @@ import { amountInEok, investors } from './trading.ts'
 type Props = { data: InvestorRankings; stock: Listing; openChart: (item: Listing) => void }
 
 export function Rankings({ data, stock, openChart }: Props) {
-  const [group, choose] = useState<keyof InvestorRankings>('foreigner')
+  const [group, setGroup] = useState<keyof InvestorRankings>('foreigner')
   const [buy, setBuy] = useState(true)
   const ranking = data[group]
   const rows = buy ? ranking.netBuyRankings : ranking.netSellRankings
@@ -64,7 +64,7 @@ export function Rankings({ data, stock, openChart }: Props) {
         </h3>
         <div className="row wrap period-switch">
           {investors.map(([key, label]) => (
-            <button key={key} aria-pressed={key === group} onClick={() => choose(key)}>
+            <button key={key} aria-pressed={key === group} onClick={() => setGroup(key)}>
               {label}
             </button>
           ))}

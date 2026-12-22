@@ -19,30 +19,34 @@ export function DrawingEditor({
   save: (d: Drawing) => void
   close: () => void
 }) {
-  const [d, set] = useState(value)
-  const format = (time: number) => dateTime(time, d.interval).replaceAll('.', '-').replace(' ', 'T')
+  const [draft, setDraft] = useState(value)
+  const format = (time: number) =>
+    dateTime(time, draft.interval).replaceAll('.', '-').replace(' ', 'T')
   const [anchor, setAnchor] = useState(() => format(value.start.time))
-  const period = d.kind === 'avwap' ? periodForDates(bars, d.interval, anchor, anchor) : null
+  const period =
+    draft.kind === 'avwap' ? periodForDates(bars, draft.interval, anchor, anchor) : null
   const first = period && bars[period[0]]
-  const positions = isPosition(d.kind)
-  const summary = positionResult(d)
-  const canExtend = ['trend', 'ray', 'infinite', 'parallel', 'regression', 'fib'].includes(d.kind)
+  const positions = isPosition(draft.kind)
+  const summary = positionResult(draft)
+  const canExtend = ['trend', 'ray', 'infinite', 'parallel', 'regression', 'fib'].includes(
+    draft.kind,
+  )
   return (
-    <Dialog title={tools[d.kind] + ' 편집'} close={close}>
+    <Dialog title={tools[draft.kind] + ' 편집'} close={close}>
       <form
         className="form-stack"
         onSubmit={(e) => {
           e.preventDefault()
-          if (d.kind !== 'avwap') save(d)
-          else if (first) save(withAnchors(d, [anchorPoint(first)]))
+          if (draft.kind !== 'avwap') save(draft)
+          else if (first) save(withAnchors(draft, [anchorPoint(first)]))
         }}
       >
-        {d.kind === 'avwap' && (
+        {draft.kind === 'avwap' && (
           <>
             <label className="field">
-              기준 봉 ({d.interval}봉)
+              기준 봉 ({draft.interval}봉)
               <input
-                type={isIntraday(d.interval) ? 'datetime-local' : 'date'}
+                type={isIntraday(draft.interval) ? 'datetime-local' : 'date'}
                 aria-label="Anchored VWAP 기준 봉"
                 required
                 value={anchor}
@@ -53,7 +57,7 @@ export function DrawingEditor({
             </label>
             {!first && (
               <small role="alert" className="up">
-                해당 시점에 시작하는 {d.interval}봉이 없어요. 봉의 시작 시각을 선택하세요.
+                해당 시점에 시작하는 {draft.interval}봉이 없어요. 봉의 시작 시각을 선택하세요.
               </small>
             )}
             <small>
@@ -62,15 +66,15 @@ export function DrawingEditor({
             </small>
           </>
         )}
-        {hasText(d.kind) && (
+        {hasText(draft.kind) && (
           <textarea
             required
             autoFocus
-            value={d.text}
+            value={draft.text}
             maxLength={300}
             aria-label="도형 내용"
             placeholder="내용 입력"
-            onChange={(e) => set({ ...d, text: e.target.value })}
+            onChange={(e) => setDraft({ ...draft, text: e.target.value })}
           />
         )}
         {positions && (
@@ -83,7 +87,7 @@ export function DrawingEditor({
                 ['quantity', '수량 (주)'],
               ] as const
             ).map(([field, label]) => {
-              const n = field === 'start' || field === 'end' ? d[field].price : d[field]
+              const n = field === 'start' || field === 'end' ? draft[field].price : draft[field]
               return (
                 <label className="field" key={field}>
                   {label}
@@ -96,8 +100,8 @@ export function DrawingEditor({
                     onChange={(e) => {
                       const v = Number(e.target.value)
                       if (field === 'start' || field === 'end')
-                        set({ ...d, [field]: { ...d[field], price: v } })
-                      else set({ ...d, [field]: v })
+                        setDraft({ ...draft, [field]: { ...draft[field], price: v } })
+                      else setDraft({ ...draft, [field]: v })
                     }}
                   />
                 </label>
@@ -117,7 +121,7 @@ export function DrawingEditor({
             )}
           </>
         )}
-        {['horizontal', 'price'].includes(d.kind) && (
+        {['horizontal', 'price'].includes(draft.kind) && (
           <label className="field">
             가격
             <input
@@ -125,27 +129,29 @@ export function DrawingEditor({
               min={1}
               max={1e15}
               required
-              value={d.start.price || ''}
-              onChange={(e) => set({ ...d, start: { ...d.start, price: Number(e.target.value) } })}
+              value={draft.start.price || ''}
+              onChange={(e) =>
+                setDraft({ ...draft, start: { ...draft.start, price: Number(e.target.value) } })
+              }
             />
           </label>
         )}
-        <StrokeField name="스타일" value={d} change={(v) => set({ ...d, ...v })} />
+        <StrokeField name="스타일" value={draft} change={(v) => setDraft({ ...draft, ...v })} />
         {canExtend && (
           <div className="row">
             <label className="row">
               <input
                 type="checkbox"
-                checked={d.left}
-                onChange={(e) => set({ ...d, left: e.target.checked })}
+                checked={draft.left}
+                onChange={(e) => setDraft({ ...draft, left: e.target.checked })}
               />
               왼쪽 연장
             </label>
             <label className="row">
               <input
                 type="checkbox"
-                checked={d.right}
-                onChange={(e) => set({ ...d, right: e.target.checked })}
+                checked={draft.right}
+                onChange={(e) => setDraft({ ...draft, right: e.target.checked })}
               />
               오른쪽 연장
             </label>
@@ -154,16 +160,16 @@ export function DrawingEditor({
         <label className="row">
           <input
             type="checkbox"
-            checked={d.allIntervals}
-            onChange={(e) => set({ ...d, allIntervals: e.target.checked })}
+            checked={draft.allIntervals}
+            onChange={(e) => setDraft({ ...draft, allIntervals: e.target.checked })}
           />
           모든 봉 주기에서 표시
         </label>
         <label className="row">
           <input
             type="checkbox"
-            checked={d.locked}
-            onChange={(e) => set({ ...d, locked: e.target.checked })}
+            checked={draft.locked}
+            onChange={(e) => setDraft({ ...draft, locked: e.target.checked })}
           />
           도형 잠금
         </label>
@@ -175,9 +181,9 @@ export function DrawingEditor({
             type="submit"
             className="primary"
             disabled={
-              (d.kind === 'avwap' && !first) ||
+              (draft.kind === 'avwap' && !first) ||
               (positions && !summary.valid) ||
-              (hasText(d.kind) && !d.text.trim())
+              (hasText(draft.kind) && !draft.text.trim())
             }
           >
             적용

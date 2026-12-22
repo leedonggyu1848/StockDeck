@@ -18,12 +18,12 @@ function read(key: string) {
 // 같은 로컬 창 안에 독립된 탭 여러 개가 열려 있어도 목록을 함께 갱신한다.
 export function useLocal<T>(id: string, decode: (data: unknown) => T) {
   const key = localKey(id.replace(/^orbit\./, ''))
-  const [value, set] = useState(() => decode(read(key)))
+  const [value, setValue] = useState(() => decode(read(key)))
   const [error, setError] = useState(false)
   useEffect(() => {
     function refresh(e: Event) {
       if (e instanceof StorageEvent ? e.key === key : e instanceof CustomEvent && e.detail === key)
-        set(decode(read(key)))
+        setValue(decode(read(key)))
     }
     window.addEventListener(changed, refresh)
     window.addEventListener('storage', refresh)
@@ -33,7 +33,7 @@ export function useLocal<T>(id: string, decode: (data: unknown) => T) {
     }
   }, [key, decode])
   function save(next: T) {
-    set(next)
+    setValue(next)
     try {
       localStorage.setItem(key, JSON.stringify(next))
       setError(false)

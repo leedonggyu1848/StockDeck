@@ -5,15 +5,15 @@ import { periodForDates, type Period } from './stats.ts'
 
 type Props = { bars: readonly Bar[]; interval: Interval; range: Period; apply: (p: Period) => void }
 export function PeriodPicker({ bars, interval, range, apply }: Props) {
-  const [open, show] = useState(false)
+  const [open, setOpen] = useState(false)
   const [a, b] = range
   const format = (index: number) =>
     dateTime(bars[index]?.time ?? 0, interval)
       .replaceAll('.', '-')
       .replace(' ', 'T')
-  const [start, from] = useState(format(a))
-  const [end, to] = useState(format(b))
-  if (!open) return <button onClick={() => show(true)}>기간 변경</button>
+  const [start, setStart] = useState(format(a))
+  const [end, setEnd] = useState(format(b))
+  if (!open) return <button onClick={() => setOpen(true)}>기간 변경</button>
   const period = periodForDates(bars, interval, start, end)
   const type = isIntraday(interval) ? 'datetime-local' : 'date'
   return (
@@ -27,7 +27,7 @@ export function PeriodPicker({ bars, interval, range, apply }: Props) {
             min={format(0)}
             max={format(bars.length - 1)}
             value={start}
-            onChange={(e) => from(e.target.value)}
+            onChange={(e) => setStart(e.target.value)}
           />
         </label>
         <label className="row">
@@ -38,15 +38,15 @@ export function PeriodPicker({ bars, interval, range, apply }: Props) {
             min={format(0)}
             max={format(bars.length - 1)}
             value={end}
-            onChange={(e) => to(e.target.value)}
+            onChange={(e) => setEnd(e.target.value)}
           />
         </label>
       </div>
       <div className="row wrap">
         <button
           onClick={() => {
-            from(format(0))
-            to(format(bars.length - 1))
+            setStart(format(0))
+            setEnd(format(bars.length - 1))
           }}
         >
           전체 이력
@@ -59,9 +59,9 @@ export function PeriodPicker({ bars, interval, range, apply }: Props) {
         <button
           className="push"
           onClick={() => {
-            from(format(a))
-            to(format(b))
-            show(false)
+            setStart(format(a))
+            setEnd(format(b))
+            setOpen(false)
           }}
         >
           취소
@@ -72,7 +72,7 @@ export function PeriodPicker({ bars, interval, range, apply }: Props) {
           onClick={() => {
             if (period) {
               apply(period)
-              show(false)
+              setOpen(false)
             }
           }}
         >

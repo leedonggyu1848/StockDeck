@@ -87,7 +87,7 @@ export function StrokeField({
 export function StudyForm({ value, save, cancel }: Props) {
   const def = definition(value.key)
   const [inputs, setInputs] = useState(value.periods.map(String))
-  const [study, set] = useState(value)
+  const [study, setStudy] = useState(value)
   const periods = inputs.map(Number)
   const error = !validPeriods(def, periods)
     ? '기간은 1~250 사이로, 단기와 하단은 장기와 상단보다 작게 지정하세요.'
@@ -111,7 +111,7 @@ export function StudyForm({ value, save, cancel }: Props) {
         <input
           maxLength={24}
           value={study.name}
-          onChange={(e) => set({ ...study, name: e.target.value })}
+          onChange={(e) => setStudy({ ...study, name: e.target.value })}
         />
       </label>
       {def.key === 'custom' && (
@@ -120,14 +120,14 @@ export function StudyForm({ value, save, cancel }: Props) {
             aria-label="지표 수식"
             maxLength={300}
             value={study.expression}
-            onChange={(e) => set({ ...study, expression: e.target.value })}
+            onChange={(e) => setStudy({ ...study, expression: e.target.value })}
           />
           <FormulaHelp />
           <label className="row">
             <input
               type="checkbox"
               checked={study.lane === 'price'}
-              onChange={(e) => set({ ...study, lane: e.target.checked ? 'price' : study.id })}
+              onChange={(e) => setStudy({ ...study, lane: e.target.checked ? 'price' : study.id })}
             />
             가격 차트에 겹치기
           </label>
@@ -155,7 +155,7 @@ export function StudyForm({ value, save, cancel }: Props) {
             name={def.lines[i] ?? study.name}
             value={s}
             change={(next) =>
-              set({ ...study, strokes: study.strokes.map((v, j) => (j === i ? next : v)) })
+              setStudy({ ...study, strokes: study.strokes.map((v, j) => (j === i ? next : v)) })
             }
           />
         ))}
@@ -170,7 +170,7 @@ export function StudyForm({ value, save, cancel }: Props) {
           type="button"
           onClick={() => {
             const base = defaultStudy(def)
-            set({ ...base, id: study.id, lane: study.lane, height: study.height })
+            setStudy({ ...base, id: study.id, lane: study.lane, height: study.height })
             setInputs(base.periods.map(String))
           }}
         >

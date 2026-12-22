@@ -90,8 +90,8 @@ function display(value: number | null | undefined, won: boolean, net = true) {
 }
 
 function Summary({ trading }: { trading: Trading }) {
-  const [period, choose] = useState(5)
-  const [detail, show] = useState(false)
+  const [period, setPeriod] = useState(5)
+  const [detail, setDetail] = useState(false)
   const rows = trading.records.slice(-period)
   const won = trading.unit === 'KRW'
   const update = rows.at(-1)?.updatedAt
@@ -104,11 +104,11 @@ function Summary({ trading }: { trading: Trading }) {
       </h3>
       <div className="row period-switch">
         {[1, 5, 10, 20].map((n) => (
-          <button key={n} aria-pressed={n === period} onClick={() => choose(n)}>
+          <button key={n} aria-pressed={n === period} onClick={() => setPeriod(n)}>
             {n}일
           </button>
         ))}
-        <button className="push" aria-pressed={detail} onClick={() => show(!detail)}>
+        <button className="push" aria-pressed={detail} onClick={() => setDetail(!detail)}>
           기관 상세
         </button>
       </div>
@@ -200,7 +200,7 @@ export function Investors({
   stock: Listing
   openChart: (item: Listing) => void
 }) {
-  const [scope, choose] = useState<(typeof scopes)[number]>('종목')
+  const [scope, setScope] = useState<(typeof scopes)[number]>('종목')
   const single = scope === '종목'
   const ranked = scope === '금액 순위'
   const stockFlows = useResource(resources(stock.code).recentFlows, single)
@@ -216,7 +216,7 @@ export function Investors({
     <>
       <div className="row wrap period-switch">
         {scopes.map((s) => (
-          <button key={s} aria-pressed={scope === s} onClick={() => choose(s)}>
+          <button key={s} aria-pressed={scope === s} onClick={() => setScope(s)}>
             {s}
           </button>
         ))}

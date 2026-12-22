@@ -162,24 +162,24 @@ function ChartContent({
     () => (state.display.type === '하이킨 아시' ? heikinAshi(raw) : raw),
     [raw, state.display.type],
   )
-  const [editor, edit] = useState<Study | null>(null)
-  const [focus, focusLane] = useState('')
+  const [editor, setEditor] = useState<Study | null>(null)
+  const [focus, setFocus] = useState('')
   function changeStudies(next: readonly Study[]) {
-    if (focus && !next.some((s) => s.lane === focus && !s.hidden)) focusLane('')
+    if (focus && !next.some((s) => s.lane === focus && !s.hidden)) setFocus('')
     update({ ...state, studies: next })
   }
   const view = viewport(state, bars.length)
   const d = useDrawings(state, bars, update)
   const [range, setRange] = useState<[number, number] | null>(null)
-  const [testFirst, preferTest] = useState(false)
+  const [testFirst, setTestFirst] = useState(false)
   function analyze(a: number, b: number, test = false) {
-    preferTest(test)
+    setTestFirst(test)
     setRange([Math.min(a, b), Math.max(a, b)])
   }
   const image = useRef<() => void>(null)
   const [pan, setPan] = useState<{ count: number; futureBars: number } | null>(null)
-  const [sheet, show] = useState<ChartSheet | null>(null)
-  const [context, menu] = useState<ChartTarget | null>(null)
+  const [sheet, setSheet] = useState<ChartSheet | null>(null)
+  const [context, setContext] = useState<ChartTarget | null>(null)
   function changeView(next: ViewChange) {
     if (
       next.count !== undefined ||
@@ -200,7 +200,7 @@ function ChartContent({
   const events = useEvents(state, raw, data, update, jump)
   const controls = {
     selectVwap: () => {
-      if (focus !== 'price') focusLane('')
+      if (focus !== 'price') setFocus('')
       d.choose('avwap')
     },
     events: () => events.show('filter'),
@@ -209,7 +209,7 @@ function ChartContent({
     state,
     update,
     changeView,
-    show,
+    show: setSheet,
     toggleFull,
     full,
     snapshot: () => image.current?.(),
@@ -222,7 +222,7 @@ function ChartContent({
     })
   }
   function closeSheet() {
-    show(null)
+    setSheet(null)
   }
   const last = bars[bars.length - view.offset - 1]
   return (
@@ -288,19 +288,19 @@ function ChartContent({
           load={(s) => {
             update(s)
             d.cancel()
-            focusLane('')
+            setFocus('')
           }}
           close={closeSheet}
         />
       )}
       {context && (
-        <ContextMenu target={context} controls={controls} close={() => menu(null)}>
+        <ContextMenu target={context} controls={controls} close={() => setContext(null)}>
           <button
             disabled={context.index >= bars.length - view.offset}
             className="menu-item"
             onClick={() => {
               d.addVwap(context.index)
-              menu(null)
+              setContext(null)
             }}
           >
             <Icon name="avwap" />
@@ -311,7 +311,7 @@ function ChartContent({
             className="menu-item"
             onClick={() => {
               events.create(context.point.time)
-              menu(null)
+              setContext(null)
             }}
           >
             <Icon name="book" />
@@ -321,7 +321,7 @@ function ChartContent({
             className="menu-item"
             onClick={() => {
               analyze(bars.length - view.count - view.offset, bars.length - 1 - view.offset)
-              menu(null)
+              setContext(null)
             }}
           >
             <Icon name="range" />
@@ -332,7 +332,7 @@ function ChartContent({
             className="menu-item"
             onClick={() => {
               analyze(context.index, bars.length - 1 - view.offset)
-              menu(null)
+              setContext(null)
             }}
           >
             <Icon name="flask" />
@@ -343,7 +343,7 @@ function ChartContent({
             className="menu-item"
             onClick={() => {
               jump(context.point.time)
-              menu(null)
+              setContext(null)
             }}
           >
             <Icon name="calendar" />이 날짜를 중앙에
@@ -352,7 +352,7 @@ function ChartContent({
             className="menu-item"
             onClick={() => {
               d.save(d.create('horizontal', context.point))
-              menu(null)
+              setContext(null)
             }}
           >
             <Icon name="horizontal" />이 가격에 수평선
@@ -361,7 +361,7 @@ function ChartContent({
             className="menu-item"
             onClick={() => {
               d.save(d.create('vertical', context.point))
-              menu(null)
+              setContext(null)
             }}
           >
             <Icon name="time" />이 날짜에 수직선
@@ -369,13 +369,13 @@ function ChartContent({
         </ContextMenu>
       )}
       {editor && (
-        <Dialog title="보조지표 편집" close={() => edit(null)}>
+        <Dialog title="보조지표 편집" close={() => setEditor(null)}>
           <StudyForm
             value={editor}
-            cancel={() => edit(null)}
+            cancel={() => setEditor(null)}
             save={(s) => {
               changeStudies(studies.map((v) => (v.id === s.id ? s : v)))
-              edit(null)
+              setEditor(null)
             }}
           />
         </Dialog>
@@ -402,8 +402,8 @@ function ChartContent({
             events={events.visible}
             showEvents={events.show}
             image={image}
-            menu={menu}
-            actions={{ studies, change: changeStudies, edit, focus: focusLane }}
+            menu={setContext}
+            actions={{ studies, change: changeStudies, edit: setEditor, focus: setFocus }}
             {...{ focus, state, bars, theme, d, analyze, changeView }}
           />
         </div>

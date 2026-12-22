@@ -14,7 +14,7 @@ type Props = {
 function Options({ provider, selected, choose }: Props) {
   const [models, setModels] = useState<ModelList>()
   const [error, setError] = useState('')
-  const [attempt, retry] = useState(0)
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
     void listModels(provider, controller.signal).then(
@@ -39,7 +39,7 @@ function Options({ provider, selected, choose }: Props) {
           onClick={() => {
             setModels(undefined)
             setError('')
-            retry(attempt + 1)
+            setAttempt(attempt + 1)
           }}
         />
       </div>

@@ -12,8 +12,8 @@ const refresh = () => api<void>('sync', { method: 'POST' })
 
 export function Connection({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
-  const [error, fail] = useState('')
-  const [attempt, retry] = useState(0)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
     let timer: number
@@ -34,7 +34,7 @@ export function Connection({ children }: { children: ReactNode }) {
         initializeMarket({ period: { oldest, latest }, hasToss: status.tossConfigured })
         setReady(true)
       } catch (e) {
-        if (!controller.signal.aborted) fail(message(e))
+        if (!controller.signal.aborted) setError(message(e))
       }
     }
     void load()
@@ -55,10 +55,10 @@ export function Connection({ children }: { children: ReactNode }) {
             <button
               className="primary"
               onClick={() => {
-                fail('')
+                setError('')
                 void refresh()
                   .catch(() => undefined)
-                  .then(() => retry((v) => v + 1))
+                  .then(() => setAttempt((v) => v + 1))
               }}
             >
               다시 연결
@@ -75,16 +75,16 @@ export function Connection({ children }: { children: ReactNode }) {
 
 export function MarketStatus() {
   const [status, setStatus] = useState<Status>()
-  const [error, fail] = useState('')
-  const [attempt, retry] = useState(0)
-  const [open, show] = useState(false)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [days, choose] = useState(0)
+  const [days, setDays] = useState(0)
   const { oldest, latest } = currentPeriod()
   const sessions = useResource(calendar, hasToss)
-  const [todayChanged, setChanged] = useState(false)
+  const [todayChanged, setTodayChanged] = useState(false)
   useEffect(() => {
-    const check = () => setChanged(tradingDay(Date.now()) !== today)
+    const check = () => setTodayChanged(tradingDay(Date.now()) !== today)
     const timer = window.setInterval(check, minuteMs)
     document.addEventListener('visibilitychange', check)
     return () => {
@@ -99,11 +99,11 @@ export function MarketStatus() {
       try {
         const value = await api<Status>('status')
         if (!active) return
-        fail('')
+        setError('')
         setStatus(value)
         if (value.sync.running) timer = window.setTimeout(poll, 3000)
       } catch (e) {
-        if (active) fail(message(e))
+        if (active) setError(message(e))
       }
     }
     void poll()
@@ -122,9 +122,9 @@ export function MarketStatus() {
     setBusy(true)
     try {
       await api<void>(path, { method: 'POST' })
-      retry((v) => v + 1)
+      setAttempt((v) => v + 1)
     } catch (e) {
-      fail(message(e))
+      setError(message(e))
     } finally {
       setBusy(false)
     }
@@ -146,8 +146,8 @@ export function MarketStatus() {
         aria-label="데이터 관리"
         title={hint}
         onClick={() => {
-          show(true)
-          retry((v) => v + 1)
+          setOpen(true)
+          setAttempt((v) => v + 1)
         }}
       >
         {summary}
@@ -163,7 +163,7 @@ export function MarketStatus() {
         </button>
       )}
       {open && (
-        <Dialog title="데이터 관리" close={() => show(false)}>
+        <Dialog title="데이터 관리" close={() => setOpen(false)}>
           <div className="form-stack">
             <div className="field">
               적용된 KRX 일봉{' '}
@@ -198,7 +198,7 @@ export function MarketStatus() {
                 aria-label="시세 수집 기간"
                 disabled={busy || sync?.running}
                 value={days}
-                onChange={(event) => choose(Number(event.target.value))}
+                onChange={(event) => setDays(Number(event.target.value))}
               >
                 <option value={0}>기본 설정</option>
                 {[1, 3, 5, 10].map((n) => (

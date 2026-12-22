@@ -12,9 +12,9 @@ export function usePublishDate(code: string, time: number | undefined) {
   }, [code, time])
 }
 export function useChartDate(code: string) {
-  const [time, set] = useState<number | null>(null)
+  const [time, setTime] = useState<number | null>(null)
   useEffect(() => {
-    const update = (e: Event) => set((e as CustomEvent<number | null>).detail)
+    const update = (e: Event) => setTime((e as CustomEvent<number | null>).detail)
     dates.addEventListener(code, update)
     return () => dates.removeEventListener(code, update)
   }, [code])

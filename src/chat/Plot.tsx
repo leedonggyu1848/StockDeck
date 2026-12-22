@@ -176,8 +176,8 @@ function Axis({ plot, index }: { plot: Plot; index: number }) {
 
 export function PlotView({ plot, showTable }: { plot: Plot; showTable: () => void }) {
   const svg = useRef<SVGSVGElement>(null)
-  const [index, set] = useState(plot.kind === 'pie' ? 0 : plot.labels.length - 1)
-  const [error, fail] = useState(false)
+  const [index, setIndex] = useState(plot.kind === 'pie' ? 0 : plot.labels.length - 1)
+  const [error, setError] = useState(false)
   const pie = plot.kind === 'pie'
   const legend = pie ? plot.labels : plot.series.map((s) => s.name)
   const save = async () => {
@@ -192,7 +192,7 @@ export function PlotView({ plot, showTable }: { plot: Plot; showTable: () => voi
         'stockdeck-plot.png',
       )
     } catch {
-      fail(true)
+      setError(true)
     }
   }
   return (
@@ -221,10 +221,14 @@ export function PlotView({ plot, showTable }: { plot: Plot; showTable: () => voi
             plot.kind === 'bar'
               ? Math.floor(x * plot.labels.length)
               : Math.round(x * (plot.labels.length - 1))
-          set(Math.min(plot.labels.length - 1, Math.max(0, i)))
+          setIndex(Math.min(plot.labels.length - 1, Math.max(0, i)))
         }}
       >
-        {pie ? <Pie plot={plot} index={index} select={set} /> : <Axis plot={plot} index={index} />}
+        {pie ? (
+          <Pie plot={plot} index={index} select={setIndex} />
+        ) : (
+          <Axis plot={plot} index={index} />
+        )}
       </svg>
       <div className="row ai-scrub">
         <strong>{plot.labels[index]}</strong>
@@ -236,7 +240,7 @@ export function PlotView({ plot, showTable }: { plot: Plot; showTable: () => voi
             max={plot.labels.length - 1}
             value={index}
             aria-valuetext={plot.labels[index]}
-            onChange={(e) => set(Number(e.target.value))}
+            onChange={(e) => setIndex(Number(e.target.value))}
           />
         )}
       </div>
@@ -250,7 +254,7 @@ export function PlotView({ plot, showTable }: { plot: Plot; showTable: () => voi
             </>
           )
           return pie ? (
-            <button key={i} aria-pressed={index === i} onClick={() => set(i)}>
+            <button key={i} aria-pressed={index === i} onClick={() => setIndex(i)}>
               {item}
             </button>
           ) : (

@@ -82,11 +82,11 @@ export function TabOptions({ id, panel }: { id: TabId; panel: Panel }) {
 }
 
 export function LayoutMenu({ state }: { state: Workspace }) {
-  const [manage, show] = useState(false)
+  const [manage, setManage] = useState(false)
   const dispatch = useCommands()
   return (
     <>
-      {manage && <WorkspaceDialog state={state} close={() => show(false)} />}
+      {manage && <WorkspaceDialog state={state} close={() => setManage(false)} />}
       <Popover
         label="레이아웃"
         align="right"
@@ -105,7 +105,7 @@ export function LayoutMenu({ state }: { state: Workspace }) {
               className="menu-item"
               onClick={() => {
                 close()
-                show(true)
+                setManage(true)
               }}
             >
               <Icon name="save" />

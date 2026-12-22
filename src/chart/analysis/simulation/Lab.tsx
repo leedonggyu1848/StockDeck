@@ -39,16 +39,16 @@ export function Lab({
   interval,
   mark,
 }: Input) {
-  const [task, mode] = useState<Task>('단일 종목')
+  const [task, setTask] = useState<Task>('단일 종목')
   const [settings, setSettings] = useState(defaults)
   const [basis, setBasis] = useState<Basis>('TTM')
-  const [plans, save] = useState(read)
-  const [name, rename] = useState('')
-  const [codes, pick] = useState([code])
-  const [query, search] = useState('')
-  const [all, universe] = useState(false)
-  const [train, split] = useState(70)
-  const [parameters, grid] = useState('20, 25, 30, 35, 40')
+  const [plans, setPlans] = useState(read)
+  const [name, setName] = useState('')
+  const [codes, setCodes] = useState([code])
+  const [query, setQuery] = useState('')
+  const [all, setAll] = useState(false)
+  const [train, setTrain] = useState(70)
+  const [parameters, setParameters] = useState('20, 25, 30, 35, 40')
   const [dividends, setDividends] = useState('')
   const worker = useRef<Worker | null>(null)
   const many = task === '일괄 검사' || task === '포트폴리오'
@@ -102,7 +102,7 @@ export function Lab({
   function update(next: Plan[]) {
     try {
       localStorage.setItem(store, JSON.stringify(next))
-      save(next)
+      setPlans(next)
     } catch {
       notify('브라우저에서 전략을 저장하지 못했습니다.')
     }
@@ -110,7 +110,7 @@ export function Lab({
   function load(p: Plan) {
     apply(p)
     setSettings(p.settings)
-    rename(p.name)
+    setName(p.name)
   }
   function run() {
     cancel()
@@ -166,8 +166,8 @@ export function Lab({
             key={t}
             aria-pressed={task === t}
             onClick={() => {
-              mode(t)
-              universe(t === '일괄 검사')
+              setTask(t)
+              setAll(t === '일괄 검사')
             }}
           >
             {t}
@@ -189,7 +189,7 @@ export function Lab({
             value={name}
             placeholder="전략 이름"
             maxLength={60}
-            onChange={(e) => rename(e.target.value)}
+            onChange={(e) => setName(e.target.value)}
           />
           <button
             disabled={!name.trim()}
@@ -222,14 +222,14 @@ export function Lab({
       {many && (
         <div className="form-stack">
           <label>
-            <input type="checkbox" checked={all} onChange={(e) => universe(e.target.checked)} />{' '}
-            전체 종목 ({listings.length})
+            <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> 전체
+            종목 ({listings.length})
           </label>
           {!all && (
             <>
               <div className="row wrap">
                 {codes.map((c) => (
-                  <button key={c} onClick={() => pick(codes.filter((x) => x !== c))}>
+                  <button key={c} onClick={() => setCodes(codes.filter((x) => x !== c))}>
                     {findListing(c)?.name} ×
                   </button>
                 ))}
@@ -239,7 +239,7 @@ export function Lab({
                   value={query}
                   placeholder="종목명 또는 코드"
                   aria-label="추가 종목"
-                  onChange={(e) => search(e.target.value)}
+                  onChange={(e) => setQuery(e.target.value)}
                 />
                 {searchStocks(query)
                   .filter((x) => !codes.includes(x.code))
@@ -248,8 +248,8 @@ export function Lab({
                     <button
                       key={s.code}
                       onClick={() => {
-                        pick([...codes, s.code])
-                        search('')
+                        setCodes([...codes, s.code])
+                        setQuery('')
                       }}
                     >
                       ＋ {s.name}
@@ -277,7 +277,7 @@ export function Lab({
             <input
               className="flex-input"
               value={parameters}
-              onChange={(e) => grid(e.target.value)}
+              onChange={(e) => setParameters(e.target.value)}
             />
           </label>
           <label className="row">
@@ -287,7 +287,7 @@ export function Lab({
               min="1"
               max="99"
               value={train}
-              onChange={(e) => split(+e.target.value)}
+              onChange={(e) => setTrain(+e.target.value)}
             />
           </label>
           <small>

@@ -20,7 +20,7 @@ import {
 
 type SettingsProps = { chart: ChartState; save: (display: Display) => void; close: () => void }
 export function ChartSettings({ chart, save, close }: SettingsProps) {
-  const [draft, set] = useState(chart.display)
+  const [draft, setDraft] = useState(chart.display)
   const options = priceOptionsFor(chart.interval)
   const p = palette()
   return (
@@ -41,7 +41,7 @@ export function ChartSettings({ chart, save, close }: SettingsProps) {
                 key={type}
                 type="button"
                 aria-pressed={draft.type === type}
-                onClick={() => set({ ...draft, type })}
+                onClick={() => setDraft({ ...draft, type })}
               >
                 {type}
               </button>
@@ -56,7 +56,7 @@ export function ChartSettings({ chart, save, close }: SettingsProps) {
                 key={scale}
                 type="button"
                 aria-pressed={draft.scale === scale}
-                onClick={() => set({ ...draft, scale })}
+                onClick={() => setDraft({ ...draft, scale })}
               >
                 {scale}
               </button>
@@ -70,7 +70,7 @@ export function ChartSettings({ chart, save, close }: SettingsProps) {
               value={resolvePriceBasis(chart.interval, draft)}
               onChange={(e) => {
                 const option = options.find(({ basis }) => basis === e.target.value)
-                if (option) set({ ...draft, ...toPricingParams(option.basis) })
+                if (option) setDraft({ ...draft, ...toPricingParams(option.basis) })
               }}
             >
               {options.map(({ basis, label }) => (
@@ -88,7 +88,7 @@ export function ChartSettings({ chart, save, close }: SettingsProps) {
             <input
               type="checkbox"
               checked={draft.adjusted}
-              onChange={(e) => set({ ...draft, adjusted: e.target.checked })}
+              onChange={(e) => setDraft({ ...draft, adjusted: e.target.checked })}
             />
           </label>
         )}
@@ -110,14 +110,14 @@ export function ChartSettings({ chart, save, close }: SettingsProps) {
               <input
                 type="color"
                 value={draft[key] || color}
-                onChange={(e) => set({ ...draft, [key]: e.target.value })}
+                onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
               />
             </label>
           ))}
           <button
             type="button"
             className="push"
-            onClick={() => set({ ...draft, background: '', rising: '', falling: '' })}
+            onClick={() => setDraft({ ...draft, background: '', rising: '', falling: '' })}
           >
             테마 색상
           </button>
@@ -131,7 +131,7 @@ export function ChartSettings({ chart, save, close }: SettingsProps) {
             max={maxPadding * 100}
             step={paddingStep}
             value={draft.padding * 100}
-            onChange={(e) => set({ ...draft, padding: Number(e.target.value) / 100 })}
+            onChange={(e) => setDraft({ ...draft, padding: Number(e.target.value) / 100 })}
           />
         </label>
         <div className="row wrap">
@@ -146,7 +146,7 @@ export function ChartSettings({ chart, save, close }: SettingsProps) {
               <input
                 type="checkbox"
                 checked={draft[key]}
-                onChange={(e) => set({ ...draft, [key]: e.target.checked })}
+                onChange={(e) => setDraft({ ...draft, [key]: e.target.checked })}
               />
               {title}
             </label>
@@ -155,7 +155,7 @@ export function ChartSettings({ chart, save, close }: SettingsProps) {
         <div className="form-actions">
           <button
             type="button"
-            onClick={() => set({ ...defaultDisplay(chart.stock), unified: undefined })}
+            onClick={() => setDraft({ ...defaultDisplay(chart.stock), unified: undefined })}
           >
             기본값
           </button>
@@ -178,7 +178,7 @@ type DateProps = {
   close: () => void
 }
 export function JumpDate({ bars, time, jump, close }: DateProps) {
-  const [value, set] = useState(isoDay(time))
+  const [value, setValue] = useState(isoDay(time))
   const min = isoDay(bars.at(0)?.time ?? 0),
     max = isoDay(bars.at(-1)?.time ?? 0)
   return (
@@ -196,7 +196,7 @@ export function JumpDate({ bars, time, jump, close }: DateProps) {
           <input
             type="date"
             value={value}
-            onChange={(e) => set(e.target.value)}
+            onChange={(e) => setValue(e.target.value)}
             min={min}
             max={max}
             required

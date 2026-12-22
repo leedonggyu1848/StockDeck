@@ -28,11 +28,11 @@ export function useDrawings(
 ) {
   const { drawings, stock, interval, drawingPrefs: prefs } = state
   const [tool, setTool] = useState<Tool>('cursor')
-  const [chosenColor, setColor] = useState<string | null>(null)
-  const [ids, select] = useState<string[]>([])
-  const [undoState, record] = useState<History>({ past: [], future: [] })
-  const [editor, edit] = useState<Drawing | null>(null)
-  const [layers, showLayers] = useState(false)
+  const [chosenColor, setChosenColor] = useState<string | null>(null)
+  const [ids, setIds] = useState<string[]>([])
+  const [undoState, setUndoState] = useState<History>({ past: [], future: [] })
+  const [editor, setEditor] = useState<Drawing | null>(null)
+  const [layers, setLayers] = useState(false)
   // 동기화한 다른 창에서 도형을 바꾼 경우 이전 스냅샷을 덮어쓰지 않는다.
   const history = undoState.current === drawings ? undoState : { past: [], future: [] }
   const current = useMemo(
@@ -50,29 +50,29 @@ export function useDrawings(
   }
   function choose(next: Tool) {
     setTool(next)
-    select([])
+    setIds([])
     if (prefs.hidden && next !== 'cursor') changePrefs({ hidden: false })
   }
   function cancel() {
     choose('cursor')
-    edit(null)
+    setEditor(null)
   }
   function replace(next: Lines, selection: string[] = [], show = false) {
-    record({ past: [...history.past.slice(-59), drawings], current: next, future: [] })
+    setUndoState({ past: [...history.past.slice(-59), drawings], current: next, future: [] })
     update({ ...state, drawings: next, drawingPrefs: show ? { ...prefs, hidden: false } : prefs })
-    select(selection)
+    setIds(selection)
   }
   function travel(redo: boolean) {
     const { past, future } = history
     const next = redo ? future.at(-1) : past.at(-1)
     if (!next) return
-    record({
+    setUndoState({
       past: redo ? [...past, drawings] : past.slice(0, -1),
       current: next,
       future: redo ? future.slice(0, -1) : [...future, drawings],
     })
     update({ ...state, drawings: next })
-    select([])
+    setIds([])
   }
   function save(next: Drawing) {
     replace(
@@ -82,7 +82,7 @@ export function useDrawings(
       [next.id],
       true,
     )
-    edit(null)
+    setEditor(null)
   }
   function colorFor(kind: Tool) {
     return chosenColor ?? (kind === 'avwap' ? nextAnchorColor(current) : null) ?? '#17b6aa'
@@ -91,7 +91,7 @@ export function useDrawings(
     return newDrawing(kind, stock.code, interval, colorFor(kind), point)
   }
   function finish(line: Drawing) {
-    if (hasText(line.kind)) edit(line)
+    if (hasText(line.kind)) setEditor(line)
     else save(line)
   }
   function addVwap(index: number) {
@@ -99,8 +99,8 @@ export function useDrawings(
     if (bar) save(create('avwap', anchorPoint(bar)))
   }
   function selectOne(d: Drawing, multi = false) {
-    if (!multi) select([d.id])
-    else select(ids.includes(d.id) ? ids.filter((v) => v !== d.id) : [...ids, d.id])
+    if (!multi) setIds([d.id])
+    else setIds(ids.includes(d.id) ? ids.filter((v) => v !== d.id) : [...ids, d.id])
   }
   function move(next: Lines) {
     const lookup = new Map(next.map((d) => [d.id, d]))
@@ -182,7 +182,7 @@ export function useDrawings(
           duplicate()
           break
         case 'a':
-          select(lines.map((d) => d.id))
+          setIds(lines.map((d) => d.id))
           break
         default:
           return
@@ -202,7 +202,7 @@ export function useDrawings(
     lines,
     current,
     selected,
-    select,
+    select: setIds,
     selectOne,
     history,
     travel,
@@ -211,9 +211,9 @@ export function useDrawings(
       editor?.kind === 'avwap' && editor.interval !== interval
         ? marketBars(stock, editor.interval, state.display, state.minutePeriod)
         : bars,
-    edit,
+    edit: setEditor,
     layers,
-    showLayers,
+    showLayers: setLayers,
     save,
     addVwap,
     create,
@@ -225,7 +225,7 @@ export function useDrawings(
     duplicate,
     onKeyDown,
     paint: (color: string) => {
-      setColor(color)
+      setChosenColor(color)
       if (selected.length)
         patch(
           selected.filter((d) => !d.locked),

@@ -25,7 +25,7 @@ export function Results({
   apply,
   mark,
 }: Props) {
-  const [count, more] = useState(100)
+  const [count, setCount] = useState(100)
   return (
     <section className="form-stack lab-results">
       <h3>{title}</h3>
@@ -35,7 +35,9 @@ export function Results({
           {warnings.slice(0, count).map((w, i) => (
             <p key={i}>{w}</p>
           ))}
-          {warnings.length > count && <button onClick={() => more(count + 100)}>더 보기</button>}
+          {warnings.length > count && (
+            <button onClick={() => setCount(count + 100)}>더 보기</button>
+          )}
         </details>
       )}
       {result && <Performance result={result} code={code} mark={mark} />}
@@ -67,7 +69,9 @@ export function Results({
               </tbody>
             </table>
           </div>
-          {rows.length > count && <button onClick={() => more(count + 100)}>100건 더 보기</button>}
+          {rows.length > count && (
+            <button onClick={() => setCount(count + 100)}>100건 더 보기</button>
+          )}
         </>
       )}
     </section>
@@ -82,7 +86,7 @@ function Performance({
   code: string
   mark: Props['mark']
 }) {
-  const [count, more] = useState(100)
+  const [count, setCount] = useState(100)
   const s = r.stats
   const fills = r.fills.filter((f) => f.code === code)
   return (
@@ -202,7 +206,9 @@ function Performance({
             </tbody>
           </table>
         </div>
-        {count < r.fills.length && <button onClick={() => more(count + 100)}>100건 더 보기</button>}
+        {count < r.fills.length && (
+          <button onClick={() => setCount(count + 100)}>100건 더 보기</button>
+        )}
       </details>
       <button
         disabled={!fills.length}
