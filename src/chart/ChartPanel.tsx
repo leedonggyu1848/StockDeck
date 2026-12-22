@@ -139,7 +139,7 @@ export function ChartPanel(props: Props) {
           {...props}
           data={data}
           full={full}
-          toggleFull={toggleFull}
+          toggleFull={() => void toggleFull()}
         />
       )}
     </div>

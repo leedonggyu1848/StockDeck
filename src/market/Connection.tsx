@@ -54,10 +54,11 @@ export function Connection({ children }: { children: ReactNode }) {
           <div className="row">
             <button
               className="primary"
-              onClick={async () => {
+              onClick={() => {
                 fail('')
-                await refresh().catch(() => undefined)
-                retry((v) => v + 1)
+                void refresh()
+                  .catch(() => undefined)
+                  .then(() => retry((v) => v + 1))
               }}
             >
               다시 연결
@@ -245,14 +246,17 @@ export function MarketStatus() {
             )}
             <div className="form-actions">
               {sync?.running ? (
-                <button disabled={busy || sync.stopped} onClick={() => syncRequest('sync/stop')}>
+                <button
+                  disabled={busy || sync.stopped}
+                  onClick={() => void syncRequest('sync/stop')}
+                >
                   수집 중지
                 </button>
               ) : (
                 <button
                   className={changed ? '' : 'primary'}
                   disabled={busy}
-                  onClick={() => syncRequest(days ? 'sync?days=' + days : 'sync')}
+                  onClick={() => void syncRequest(days ? 'sync?days=' + days : 'sync')}
                 >
                   시세 갱신
                 </button>

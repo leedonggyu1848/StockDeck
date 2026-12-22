@@ -72,6 +72,7 @@ export function RangeDialog({
   note,
   locate,
 }: Props) {
+  const [exportFailed, setExportFailed] = useState(false)
   const [tab, setTab] = useState(testFirst ? '백테스트' : '통계')
   const [range, choose] = useState(initial)
   const [a, b] = range
@@ -110,17 +111,20 @@ export function RangeDialog({
           />
           <button
             className="push"
-            onClick={async () =>
-              download(
-                await csvBlob(selected),
-                chart.stock.name + '_' + day(first.time) + '_' + day(through) + '.csv',
-              )
-            }
+            onClick={() => {
+              setExportFailed(false)
+              const filename =
+                chart.stock.name + '_' + day(first.time) + '_' + day(through) + '.csv'
+              void csvBlob(selected)
+                .then((blob) => download(blob, filename))
+                .catch(() => setExportFailed(true))
+            }}
           >
             <Icon name="down" />
             CSV 저장
           </button>
         </div>
+        {exportFailed && <small role="alert">CSV를 저장하지 못했어요. 다시 시도하세요.</small>}
         {chart.display.type === '하이킨 아시' && (
           <small>분석과 CSV에는 하이킨 아시로 변환하기 전의 시세를 사용해요.</small>
         )}

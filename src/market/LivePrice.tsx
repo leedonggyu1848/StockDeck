@@ -16,7 +16,7 @@ export function LivePrice({ code }: { code: string }) {
       type="button"
       className="live-price"
       title={hint + ' · 클릭해 현재가 다시 조회'}
-      onClick={retry}
+      onClick={() => void retry()}
       aria-label="토스증권 최근 체결가 새로고침"
     >
       <i data-active={connected && !error} />
