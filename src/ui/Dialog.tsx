@@ -10,7 +10,14 @@ export function Dialog({ title, close, children, wide }: Props) {
   useLayoutEffect(() => {
     const element = ref.current
     element?.showModal()
-    return () => element?.close()
+    return () => {
+      element?.close()
+      // 교체·중첩된 창까지 닫힌 뒤에만 알린다. unmount된 dialog의 close는 document로 전파되지 않는다.
+      queueMicrotask(() => {
+        if (!document.querySelector('dialog[open]'))
+          document.dispatchEvent(new Event('stockdeck:dialogsclosed'))
+      })
+    }
   }, [])
   return createPortal(
     // 키보드는 dialog의 기본 Escape 취소와 닫기 버튼으로 처리한다. 클릭은 바깥 영역만 검사한다.

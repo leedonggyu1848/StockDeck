@@ -30,21 +30,16 @@ export function sessionRefreshTime(time: number, schedule?: MarketDay) {
 
 export function refreshSession<T>(source: Resource<T>): Resource<T> {
   let timer: number | undefined
-  let checked = 0
+  let pending = false
   function catchUp() {
     const now = Date.now()
-    if (
-      !source.active() ||
-      tradingDay(now) !== today ||
-      document.hidden ||
-      document.querySelector('dialog[open]') ||
-      source.read().loading
-    )
+    if (!source.active() || tradingDay(now) !== today || document.hidden) return
+    const { requestedAt, loading } = source.read()
+    if (requestedAt == null || requestedAt >= sessionRefreshTime(now, calendar.read().data?.today))
       return
-    if (checked < sessionRefreshTime(now, calendar.read().data?.today)) {
-      checked = now
-      source.refresh()
-    }
+    // 수동 재시도·대화상자 종료·예약 시각이 겹쳐도 같은 분에는 한 번만 요청한다.
+    pending = loading
+    if (!loading) source.refresh()
   }
   function schedule() {
     const wait = minuteMs - ((Date.now() - refreshDelay) % minuteMs)
@@ -58,17 +53,24 @@ export function refreshSession<T>(source: Resource<T>): Resource<T> {
     ...source,
     subscribe(fn) {
       if (!source.active()) {
-        if (checked) queueMicrotask(catchUp)
-        else checked = Date.now()
+        if (source.read().requestedAt != null) queueMicrotask(catchUp)
         document.addEventListener('visibilitychange', catchUp)
+        document.addEventListener('stockdeck:dialogsclosed', catchUp)
         schedule()
       }
-      const stop = source.subscribe(fn)
+      const stop = source.subscribe(() => {
+        if (pending && !source.read().loading) {
+          pending = false
+          queueMicrotask(catchUp)
+        }
+        fn()
+      })
       return () => {
         stop()
         if (!source.active()) {
           clearTimeout(timer)
           document.removeEventListener('visibilitychange', catchUp)
+          document.removeEventListener('stockdeck:dialogsclosed', catchUp)
         }
       }
     },

@@ -971,6 +971,103 @@ test('과거 분석 구간의 연도별 공시를 선택해 다시 조회하고 
   assert.equal(requests, 2)
 })
 
+test('데이터 관리와 구간 분석 중에도 분봉을 갱신하고 예약을 놓쳤을 때만 닫자마자 보충한다', async (t) => {
+  const p = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  t.after(() => p.close())
+  p.setDefaultTimeout(5000)
+  const date = '2026-12-21'
+  const at = (minute) => new Date(date + 'T13:' + minute + ':10+09:00')
+  const errors = []
+  p.on('pageerror', (err) => errors.push(err.message))
+  t.after(() => assert.deepEqual(errors, []))
+  await p.clock.install({ time: at('15') })
+  const base = Date.parse(date + 'T13:00:00+09:00')
+  await p.addInitScript(() => {
+    window.EventSource = class {
+      constructor() {
+        window.stream = this
+      }
+      close() {}
+    }
+  })
+  await connectToss(p)
+  await p.route('**/api/v1/calendar', (r) =>
+    r.fulfill({
+      json: {
+        nextBusinessDay: { date: '2026-12-22', integrated: null },
+        previousBusinessDay: { date: '2026-12-18', integrated: null },
+        today: {
+          date,
+          integrated: {
+            preMarket: null,
+            afterMarket: null,
+            regularMarket: {
+              startTime: date + 'T09:00:00+09:00',
+              endTime: date + 'T15:30:00+09:00',
+            },
+          },
+        },
+      },
+    }),
+  )
+  await p.route('**/api/v1/stocks/005930/price', (r) =>
+    r.fulfill({ json: { lastPrice: '12500', timestamp: at('15').toISOString() } }),
+  )
+  const requests = []
+  await p.route('**/api/v1/series/005930?*', (route) => {
+    const q = new URL(route.request().url()).searchParams
+    if (q.get('minute') !== 'true') return route.fulfill({ json: q.get('history') ? [] : daily })
+    requests.push([+q.get('oldest'), +q.get('latest')])
+    const count = [15, 18, 21, 24][requests.length - 1] ?? 25
+    return route.fulfill({
+      json: daily.slice(0, count).map((v, i) => ({ ...v, time: base + i * 60000 })),
+    })
+  })
+  await p.route('**/api/v1/backtest', (r) =>
+    r.fulfill({ status: 409, json: { message: '모의 응답' } }),
+  )
+  await p.goto(root)
+  const button = (name) => p.getByRole('button', { name, exact: true })
+  await button('1분').click()
+  const time = p.locator('.chart-updates .candle-time')
+  await time.filter({ hasText: /완성 1분봉 12\.21 13:14/ }).waitFor()
+  await button('데이터 관리').click()
+  await p.clock.fastForward(180000)
+  await p.evaluate(() =>
+    window.stream.onmessage({
+      data: JSON.stringify({
+        kind: 'trade',
+        code: '005930',
+        price: '12600',
+        timestamp: new Date().toISOString(),
+      }),
+    }),
+  )
+  await p.locator('.chart-updates .live-price').filter({ hasText: /13:18/ }).waitFor()
+  await time.filter({ hasText: /13:17/ }).waitFor()
+  await button('데이터 관리 닫기').click()
+  assert.equal(requests.length, 2)
+  await button('현재 구간 백테스트').click()
+  await button('통계').click()
+  const summary = p.locator('dialog .analysis-grid dd')
+  const initial = await summary.allTextContents()
+  await p.clock.fastForward(180000)
+  await button('새 시세 반영').waitFor()
+  assert.equal(requests.length, 3)
+  assert.deepEqual(await summary.allTextContents(), initial)
+  await button('새 시세 반영').click()
+  assert.notDeepEqual(await summary.allTextContents(), initial)
+  await p.clock.setSystemTime(at('24'))
+  await p.keyboard.press('Escape')
+  await time.filter({ hasText: /13:23/ }).waitFor()
+  await p.clock.fastForward(20000)
+  assert.equal(requests.length, 4)
+  assert.ok(
+    requests.slice(1).every(([oldest, latest]) => oldest === Date.parse(date) && latest === oldest),
+  )
+  assert.equal(await time.locator('strong').count(), 0)
+})
+
 test('거래 중 숨겼던 차트를 장 마감 뒤 다시 열면 오늘 분봉만 한 번 더 받는다', async (t) => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   t.after(() => page.close())

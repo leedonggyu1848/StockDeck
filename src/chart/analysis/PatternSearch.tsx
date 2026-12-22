@@ -1,5 +1,5 @@
 import { useAnalysis } from './useAnalysis.ts'
-import { barEnd, usesToss } from '../../market/series.ts'
+import { barEnd, usesToss, type Bar } from '../../market/series.ts'
 import { selection } from './selection.ts'
 import { live } from '../../market/mode.ts'
 import { useEffect, useMemo, useState } from 'react'
@@ -12,10 +12,16 @@ import { Metrics } from './Metrics.tsx'
 import { mean, type Period } from './stats.ts'
 import type { Match, Query } from './patterns.ts'
 
-type Props = { chart: ChartState; range: Period; locate: (match: Match) => void }
+type Props = {
+  chart: ChartState
+  bars: readonly Bar[]
+  range: Period
+  locate: (match: Match) => void
+}
 
 function Results({
   chart,
+  bars,
   range,
   locate,
   rows,
@@ -28,10 +34,7 @@ function Results({
       </p>
     )
   const returns = rows.map((s) => s.forward)
-  const current = marketBars(chart.stock, chart.interval, chart.display, chart.minutePeriod).slice(
-    range[0],
-    range[1] + 1,
-  )
+  const current = bars.slice(range[0], range[1] + 1)
   const curve = (bars: readonly { close: number }[]) =>
     bars.map((b) => Math.log(b.close / (bars[0]?.close ?? 1)))
   const target = curve(current)
@@ -77,10 +80,10 @@ function Results({
           if (!stock) return null
           const sample =
             match.sample ??
-            marketBars(stock, chart.interval, chart.display, chart.minutePeriod).slice(
-              match.from,
-              match.to + 1,
-            )
+            (stock.code === chart.stock.code
+              ? bars
+              : marketBars(stock, chart.interval, chart.display, chart.minutePeriod)
+            ).slice(match.from, match.to + 1)
           const first = sample[0],
             last = sample.at(-1)
           if (!first || !last) return null
@@ -137,7 +140,7 @@ function useDemoPatterns(query: Query | null) {
 }
 
 export function PatternSearch(props: Props) {
-  const { chart, range } = props
+  const { chart, range, bars } = props
   const [all, setAll] = useState(false)
   const [weight, setWeight] = useState(25)
   const [horizon, setHorizon] = useState(5)
@@ -148,7 +151,6 @@ export function PatternSearch(props: Props) {
     display: { adjusted, unified },
   } = chart
   const single = live && usesToss(interval, chart.display)
-  const bars = marketBars(stock, interval, chart.display, chart.minutePeriod)
   const payload = useMemo(
     () =>
       live && !short

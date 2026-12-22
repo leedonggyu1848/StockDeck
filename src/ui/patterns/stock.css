@@ -40,8 +40,3 @@
   font-size: var(--font-sm);
   color: var(--text);
 }
-@container (max-width:660px) {
-  .chart-footer .live-price {
-    display: none;
-  }
-}

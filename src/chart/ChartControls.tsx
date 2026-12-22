@@ -1,7 +1,7 @@
 import { changeSeries, displayChange } from './transitions.ts'
-import { LivePrice } from '../market/LivePrice.tsx'
+import { LivePrice, type CandleStatus } from '../market/LivePrice.tsx'
 import { MinutePeriod } from './MinutePeriod.tsx'
-import { hasToss } from '../market/data.ts'
+import { hasToss, today } from '../market/data.ts'
 import { live } from '../market/mode.ts'
 import { useId, useRef, type ReactNode } from 'react'
 import { dateTime, day, number, won } from '../market/format.ts'
@@ -11,6 +11,7 @@ import {
   isIntraday,
   resolvePriceBasis,
   toPricingParams,
+  usesToss,
   type Bar,
 } from '../market/series.ts'
 import {
@@ -250,10 +251,12 @@ export function ChartHeader({
 
 export function ChartFooter({
   controls,
+  candleStatus,
   bars,
   help,
 }: {
   controls: Controls
+  candleStatus: CandleStatus
   bars: readonly Bar[]
   help: string
 }) {
@@ -262,6 +265,9 @@ export function ChartFooter({
   const first = bars[bars.length - view.offset - view.count],
     last = bars[bars.length - view.offset - 1]
   const all = view.count === bars.length
+  const latest = bars.at(-1)
+  const minute = isIntraday(state.interval)
+  const toss = usesToss(state.interval, state.display)
   const showRange = (count: number) =>
     changeView({ ...viewport({ count, offset: 0 }, bars.length), display: autoPrice })
   return (
@@ -299,8 +305,20 @@ export function ChartFooter({
       />
       <IconButton icon="reset" label="최신 봉으로 초기화" onClick={() => changeView(resetView)} />
       <IconButton icon="calendar" label="날짜로 이동" onClick={() => show('date')} />
-      {hasToss && state.stock.quote && !state.stock.archived && (
-        <LivePrice code={state.stock.code} />
+      {hasToss && state.stock.quote && !state.stock.archived && latest && (
+        <div className="chart-updates row">
+          <LivePrice
+            code={state.stock.code}
+            candle={{
+              ...candleStatus,
+              last: barEnd(latest),
+              minute,
+              toss,
+              current:
+                toss && (!minute || !state.minutePeriod || state.minutePeriod.latest === today),
+            }}
+          />
+        </div>
       )}
       <small className="push chart-range">
         {help

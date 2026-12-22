@@ -89,7 +89,7 @@ async function dailyHistory(
   interval: Interval,
   latest: number,
   progress: (label: string, preview?: Series) => void,
-  prior?: readonly Bar[],
+  prior?: Series,
 ) {
   async function page(oldest: number, through: number, history = false) {
     const query = new URLSearchParams({
@@ -105,9 +105,29 @@ async function dailyHistory(
     )
     return rows.map((bar) => ({ ...bar, endTime: bar.time }))
   }
-  if (prior) {
+  const previous = prior?.get('일')
+  if (prior && previous) {
     const todayBars = await page(latest, latest)
-    return dailySeries(prior.filter((b) => tradingDay(b.time) < latest).concat(todayBars))
+    const last = previous.at(-1)
+    const old = last && tradingDay(last.time) === latest ? last : undefined
+    // 같은 일봉은 분석 창의 기준과 참조를 유지한다. 장전·휴장일의 빈 결과도 변경이 아니다.
+    const next = todayBars[0]
+    if (
+      (!next && !old) ||
+      (next &&
+        old &&
+        next.time === old.time &&
+        next.open === old.open &&
+        next.high === old.high &&
+        next.low === old.low &&
+        next.close === old.close &&
+        next.volume === old.volume &&
+        next.cap === old.cap &&
+        next.amount === old.amount &&
+        next.shares === old.shares)
+    )
+      return prior
+    return dailySeries((old ? previous.slice(0, -1) : previous).concat(todayBars))
   }
   const first = Math.max(0, previewStart(interval, latest))
   const recent = await page(first, latest)
@@ -138,7 +158,7 @@ export function priceSource(
     return found
   }
   const source = resource<Series>(async (progress, previous) => {
-    const prior = latest === today ? previous?.get(minute ? '1분' : '일') : undefined
+    const prior = latest === today ? previous : undefined
     if (!minute) return dailyHistory(code, adjusted && !index, interval, latest, progress, prior)
     const begin = prior ? latest : oldest
     const raw: Bar[] = []
@@ -169,7 +189,7 @@ export function priceSource(
       const page = await api<Bar[]>(path + params)
       for (const bar of page) raw.push({ ...bar, endTime: bar.time })
     }
-    return mergeMinutes(raw, prior ? previous : undefined, latest)
+    return mergeMinutes(raw, prior, latest)
   })
   const result = latest === today ? refreshSession(source) : source
   const managed = {

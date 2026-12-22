@@ -13,6 +13,7 @@ import type { StockData } from '../../market/useData.ts'
 import { barEnd, isIntraday, usesToss, type Bar } from '../../market/series.ts'
 import { Button, Checkbox, FormStack, Segmented, Dialog, Icon, download } from '@/ui'
 import type { ChartState } from '../model.ts'
+import { barIndex } from '../geometry.ts'
 import { statistics, csvBlob, rangeDetails, tradingSpan, type Period } from './stats.ts'
 import './analysis.css'
 
@@ -22,13 +23,13 @@ function exchange({ stock, interval, display }: ChartState) {
   return usesToss(interval, display) ? '토스 통합' : 'KRX'
 }
 function Summary({
+  raw,
   bars,
   chart,
   highlight,
   close,
-}: Pick<Props, 'bars' | 'chart' | 'highlight' | 'close'>) {
-  const { interval, stock, display, minutePeriod } = chart
-  const raw = marketBars(stock, isIntraday(interval) ? '1분' : '일', display, minutePeriod)
+}: Pick<Props, 'bars' | 'chart' | 'highlight' | 'close'> & { raw: readonly Bar[] }) {
+  const { interval } = chart
   const info = useMemo(() => statistics(bars), [bars])
   const extra = useMemo(() => rangeDetails(bars, raw), [bars, raw])
   if (!info || !extra) return null
@@ -108,11 +109,19 @@ type Props = {
   range: Period
   close: () => void
 }
+function capture(chart: ChartState, bars: readonly Bar[]) {
+  const { interval, stock, display, minutePeriod } = chart
+  return {
+    bars,
+    raw: marketBars(stock, isIntraday(interval) ? '1분' : '일', display, minutePeriod),
+  }
+}
+
 export function RangeDialog({
   highlight,
   testFirst,
   chart,
-  bars,
+  bars: latest,
   range: initial,
   close,
   mark,
@@ -121,6 +130,9 @@ export function RangeDialog({
   note,
   locate,
 }: Props) {
+  // 분석·CSV·검증 요청은 동일한 봉을 사용한다. 다른 탭과 백그라운드 시세는 계속 갱신된다.
+  const [snapshot, setSnapshot] = useState(() => capture(chart, latest))
+  const { bars, raw } = snapshot
   const [exportFailed, setExportFailed] = useState(false)
   const [extended, setExtended] = useState(false)
   const [tab, setTab] = useState(testFirst ? '백테스트' : '통계')
@@ -134,13 +146,30 @@ export function RangeDialog({
     first,
     last,
     chart.interval,
-    isIntraday(chart.interval) ? selected : marketBars(chart.stock, '일', chart.display),
+    isIntraday(chart.interval) ? selected : raw,
   )
   const format = (time: number) => dateTime(time, chart.interval)
   const basis = sourceLabel(chart.interval, chart.display, chart.stock)
   return (
     <Dialog title={chart.stock.name + ' 구간 분석'} close={close} wide>
       <FormStack>
+        {bars !== latest && (
+          <div className="row wrap" role="status">
+            <small>차트가 갱신됐어요. 분석과 CSV는 이전 시세를 유지하고 있어요.</small>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setSnapshot(capture(chart, latest))
+                setRange([
+                  barIndex(latest, first.time),
+                  b === bars.length - 1 ? latest.length - 1 : barIndex(latest, last.time),
+                ])
+              }}
+            >
+              새 시세 반영
+            </Button>
+          </div>
+        )}
         <div className="row wrap">
           <b>
             {format(first.time)} – {format(through)}
@@ -225,7 +254,7 @@ export function RangeDialog({
           </Button>
         </Segmented>
         {tab === '통계' && (
-          <Summary bars={selected} chart={chart} highlight={highlight} close={close} />
+          <Summary bars={selected} raw={raw} chart={chart} highlight={highlight} close={close} />
         )}
         <div hidden={tab !== '백테스트'}>
           <Backtest
@@ -242,7 +271,9 @@ export function RangeDialog({
             }}
           />
         </div>
-        {tab === '유사 패턴' && <PatternSearch chart={chart} range={range} locate={locate} />}
+        {tab === '유사 패턴' && (
+          <PatternSearch chart={chart} bars={bars} range={range} locate={locate} />
+        )}
         {tab === '관련 뉴스·공시' && (
           <EventList
             key={a + '-' + b}

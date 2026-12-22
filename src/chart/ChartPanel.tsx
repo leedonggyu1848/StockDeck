@@ -5,6 +5,7 @@ import { isIntraday, usesToss, resolvePriceBasis } from '../market/series.ts'
 import { MinutePeriod } from './MinutePeriod.tsx'
 import { useResource, useStock, type StockData } from '../market/useData.ts'
 import { dateTime } from '../market/format.ts'
+import type { CandleStatus } from '../market/LivePrice.tsx'
 import { Button, MenuItem, Dialog, Icon, IconButton, StockToolbar } from '@/ui'
 import type { Color } from '../workspace/links.ts'
 import { RuleDialog } from './analysis/RuleDialog.tsx'
@@ -139,6 +140,7 @@ export function ChartPanel(props: Props) {
           ].join('.')}
           {...props}
           data={data}
+          candleStatus={candles}
           full={full}
           toggleFull={() => void toggleFull()}
         />
@@ -150,13 +152,14 @@ export function ChartPanel(props: Props) {
 function ChartContent({
   state,
   data,
+  candleStatus,
   update,
   open,
   theme,
   crosshair,
   full,
   toggleFull,
-}: Props & { data: StockData; full: boolean; toggleFull: () => void }) {
+}: Props & { data: StockData; candleStatus: CandleStatus; full: boolean; toggleFull: () => void }) {
   const { stock, interval, studies } = state
   const raw = marketBars(stock, interval, state.display, state.minutePeriod)
   const bars = useMemo(
@@ -435,7 +438,12 @@ function ChartContent({
           />
         </div>
       </div>
-      <ChartFooter controls={controls} bars={bars} help={toolHelp(d.tool)} />
+      <ChartFooter
+        controls={controls}
+        bars={bars}
+        candleStatus={candleStatus}
+        help={toolHelp(d.tool)}
+      />
     </div>
   )
 }
