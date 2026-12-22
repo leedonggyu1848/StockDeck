@@ -3,7 +3,7 @@ import { ModelPicker } from './ModelPicker.tsx'
 import { removeChat } from './history.ts'
 import { Result } from './Results.tsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Button, IconButton, Checkbox, FormStack, Dialog, Icon, StockSearch } from '@/ui'
+import { Textarea, Button, IconButton, Checkbox, FormStack, Dialog, Icon, StockSearch } from '@/ui'
 import type { ViewProps } from '../workspace/commands.tsx'
 import type { TabId } from '../workspace/layout.ts'
 import { forget, providerName } from './reply.ts'
@@ -256,7 +256,8 @@ export function ChatPanel({ id, state, update, open }: ViewProps<ChatState> & { 
         )}
       </div>
       <div className="composer">
-        <textarea
+        <Textarea
+          variant="embedded"
           rows={1}
           maxLength={4000}
           ref={input}

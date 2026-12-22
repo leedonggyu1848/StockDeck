@@ -1,4 +1,4 @@
-import { Button, Icon, Stack } from '@/ui'
+import { Slider, Button, Icon, Stack } from '@/ui'
 import { ColorInput } from './ColorInput.tsx'
 import type { Editor } from './tokens.ts'
 
@@ -56,8 +56,7 @@ export function Inspector({ editor }: { editor: Editor }) {
                   {label}
                   <span className="push">{key === '--space-1' ? n + '×' : n + 'px'}</span>
                 </span>
-                <input
-                  type="range"
+                <Slider
                   min={min}
                   max={max}
                   step={step}

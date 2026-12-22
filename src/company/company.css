@@ -480,14 +480,6 @@
   justify-content: space-between;
   margin-bottom: var(--space-8);
 }
-.filing-controls select {
-  font: inherit;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--field);
-  padding: var(--space-4) var(--space-6);
-  color: var(--text);
-}
 .more-filings {
   width: 100%;
   font-size: var(--font-sm);

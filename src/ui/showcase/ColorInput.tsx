@@ -1,3 +1,4 @@
+import { Input } from '@/ui'
 import { useState } from 'react'
 import type { Editor } from './tokens.ts'
 
@@ -16,14 +17,16 @@ export function ColorInput({ name, label, editor }: Props) {
   const invalid = draft !== null && !valid.test(draft)
   return (
     <div className={label ? 'ds-color-value row push' : 'ds-swatch'}>
-      <input
+      <Input
+        variant="embedded"
         type="color"
         aria-label={label ?? name}
         value={color.slice(0, 7)}
         onChange={(e) => editor.setToken(name, e.currentTarget.value + alpha)}
       />
       {!label && <code>{name}</code>}
-      <input
+      <Input
+        variant="embedded"
         type="text"
         className="ds-hex"
         aria-label={(label ?? name) + ' 색상 코드'}

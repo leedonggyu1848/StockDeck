@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { Checkbox, Input, Select, Stack, Textarea } from '@/ui'
+import { Checkbox, Input, Select, Slider, Stack, Textarea } from '@/ui'
 import '@/ui/showcase/examples/fields.css'
 
 export default function Fields() {
   const [enabled, setEnabled] = useState(true)
+  const [opacity, setOpacity] = useState(80)
   return (
     <div className="ds-fields">
       <Stack>
@@ -21,6 +22,20 @@ export default function Fields() {
           onChange={(e) => setEnabled(e.target.checked)}
         />
         <Textarea aria-label="지표 메모" placeholder="메모를 입력하세요" disabled={!enabled} />
+        <Select label="선 모양" variant="compact" defaultValue="실선">
+          <option>실선</option>
+          <option>파선</option>
+          <option>점선</option>
+        </Select>
+        <Slider
+          label={'불투명도 ' + opacity + '%'}
+          aria-label="불투명도"
+          aria-valuetext={opacity + '%'}
+          min={0}
+          max={100}
+          value={opacity}
+          onChange={(e) => setOpacity(e.target.valueAsNumber)}
+        />
       </Stack>
     </div>
   )

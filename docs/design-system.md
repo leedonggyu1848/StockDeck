@@ -67,7 +67,8 @@ export function ListName({ save }: { save: (name: string) => void }) {
 | 용도 | 컴포넌트와 사용법 |
 | --- | --- |
 | [버튼](../src/ui/showcase/examples/Buttons.tsx) | `Button`의 기본값은 `type="button"`이다. `variant`로 `ghost`, `primary`, `secondary`, `danger`를, `size`로 `sm`, `md`, `lg`를 고른다. `IconButton`에는 동작을 설명하는 `label`을 준다. |
-| [입력과 배치](../src/ui/showcase/examples/Fields.tsx) | `Input`, `Checkbox`, `Select`, `Textarea`에 `label` 또는 접근 가능한 이름을 준다. `Stack`은 세로 간격을, `Form`, `FormStack`, `FormActions`는 폼 배치를 공유한다. |
+| [입력과 선택](../src/ui/showcase/examples/Fields.tsx) | `Input`, `Checkbox`, `Slider`, `Select`, `Textarea`에 `label` 또는 접근 가능한 이름을 준다. 작은 선택창은 `Select variant="compact"`를 쓴다. 바깥 요소에 테두리와 여백이 있는 입력창은 `variant="embedded"`를 쓴다. |
+| 배치 | `Stack`은 세로 간격을, `Form`, `FormStack`, `FormActions`는 폼 배치를 공유한다. 입력창과 제출 버튼을 한 줄에 놓으려면 `Form layout="row"`를 쓴다. |
 | [탭과 구간 선택](../src/ui/showcase/examples/Tabs.tsx) | 영역을 전환할 때 `Tabs`를 쓰면 방향키와 Home·End로 이동할 수 있다. 같은 영역의 옵션 선택에는 `Segmented`를 쓴다. |
 | [대화상자와 메뉴](../src/ui/showcase/examples/Overlays.tsx) | `Dialog`, `Popover`, `MenuItem`, `CheckItem`, `Tooltip`으로 포커스와 닫기 동작을 공유한다. |
 | [표](../src/ui/showcase/examples/Tables.tsx) | `Table`의 `variant`로 `default`, `compact`, `sticky`, `report`를 고른다. 열 이름과 셀은 표준 `thead`, `tbody`, `th`, `td`를 쓴다. |

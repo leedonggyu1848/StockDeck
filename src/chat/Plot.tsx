@@ -1,7 +1,7 @@
 import { reportColor as color } from '../ui/tokens/series.ts'
 import { useRef, useState } from 'react'
 import { download } from '../chart/export.ts'
-import { Button, IconButton } from '@/ui'
+import { Slider, Button, IconButton } from '@/ui'
 import type { Plot } from './protocol.ts'
 import { png } from './export.ts'
 
@@ -223,9 +223,8 @@ export function PlotView({ plot, showTable }: { plot: Plot; showTable: () => voi
       <div className="row ai-scrub">
         <strong>{plot.labels[index]}</strong>
         {plot.labels.length > 1 && (
-          <input
+          <Slider
             aria-label={plot.title + ' 항목'}
-            type="range"
             min={0}
             max={plot.labels.length - 1}
             value={index}

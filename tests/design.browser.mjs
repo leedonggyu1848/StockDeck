@@ -165,6 +165,26 @@ test('시세 예시, 검색, 키보드 탭, 팝업과 대화상자가 독립적�
   assert.equal(await css(p.locator('#tables th').first(), 'position'), 'sticky')
 })
 
+test('입력 요소는 레이블로 찾고 키보드로 조작할 수 있다', async (t) => {
+  const p = await open(t, 'design#fields')
+  const fields = p.locator('#fields')
+  const memo = fields.getByRole('textbox', { name: '지표 메모' })
+  const memoToggle = fields.getByRole('checkbox', { name: '메모 사용' })
+  await memo.fill('설정 변경')
+  await memoToggle.press('Space')
+  assert.ok(await memo.isDisabled())
+  await memoToggle.press('Space')
+  assert.equal(await memo.inputValue(), '설정 변경')
+  const line = fields.getByRole('combobox', { name: '선 모양' })
+  await line.selectOption('점선')
+  assert.equal(await line.inputValue(), '점선')
+  const slider = fields.getByRole('slider', { name: '불투명도' })
+  await slider.press('Home')
+  await slider.press('ArrowRight')
+  assert.equal(await slider.inputValue(), '1')
+  assert.equal(await slider.getAttribute('aria-valuetext'), '1%')
+})
+
 test('코드 복사는 현재 예제 소스와 일치하고 아이콘도 검색해 복사할 수 있다', async (t) => {
   const p = await open(t, 'design/#buttons')
   await p.context().grantPermissions(['clipboard-read', 'clipboard-write'])

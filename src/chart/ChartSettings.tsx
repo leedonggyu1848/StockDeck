@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { day } from '../market/format.ts'
 import { resolvePriceBasis, toPricingParams, type Bar } from '../market/series.ts'
 import {
+  Slider,
   Button,
   Checkbox,
   Input,
@@ -116,8 +117,7 @@ export function ChartSettings({ chart, save, close }: SettingsProps) {
         </div>
         <label className="field">
           오른쪽 여백 {Math.round(draft.padding * 100)}%
-          <input
-            type="range"
+          <Slider
             aria-label="오른쪽 여백"
             min={0}
             max={maxPadding * 100}

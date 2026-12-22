@@ -1,5 +1,5 @@
 import { day } from '../../market/format.ts'
-import { Button, IconButton, MenuItem, FormStack, Dialog, Icon, Popover } from '@/ui'
+import { Input, Button, IconButton, MenuItem, FormStack, Dialog, Icon, Popover } from '@/ui'
 import { DrawingEditor } from './DrawingEditor.tsx'
 import { anchorCaption } from './avwap.ts'
 import type { DrawingController } from './useDrawings.ts'
@@ -166,7 +166,8 @@ export function DrawingToolbar({ d }: { d: DrawingController }) {
         </Popover>
         <hr />
         <label className="draw-color" title="도형 색상" style={{ color }}>
-          <input
+          <Input
+            variant="embedded"
             type="color"
             aria-label="도형 색상"
             value={color}

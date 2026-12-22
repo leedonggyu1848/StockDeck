@@ -1,4 +1,4 @@
-import { Button } from '@/ui'
+import { Select, Slider, Button } from '@/ui'
 import { useMemo, useState } from 'react'
 import type { Listing } from '../market/catalog.ts'
 import { day } from '../market/format.ts'
@@ -79,7 +79,8 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
         </div>
       </div>
       <div className="ind-toolbar">
-        <select
+        <Select
+          variant="compact"
           aria-label="지표 묶음"
           value={selection}
           onChange={(e) => setSelection(e.target.value)}
@@ -87,8 +88,9 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
           {[...Object.keys(compareMode ? presets : groups), '직접 선택'].map((k) => (
             <option key={k}>{k}</option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
+          variant="compact"
           aria-label="손익 기준"
           value={basis}
           onChange={(e) => setBasis(e.target.value as Basis)}
@@ -96,13 +98,18 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
           <option value="TTM">최근 4분기</option>
           {stock.quote && <option>분기</option>}
           <option>연간</option>
-        </select>
+        </Select>
         {compareMode && (
-          <select aria-label="비교 기준" value={scale} onChange={(e) => setScale(e.target.value)}>
+          <Select
+            variant="compact"
+            aria-label="비교 기준"
+            value={scale}
+            onChange={(e) => setScale(e.target.value)}
+          >
             <option>시작점 100</option>
             <option>실제 수치</option>
             <option>전년 대비</option>
-          </select>
+          </Select>
         )}
         <Button aria-expanded={editing} onClick={() => setEditing(!editing)}>
           지표 편집
@@ -135,7 +142,8 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
               </Button>
             </div>
           ))}
-          <select
+          <Select
+            variant="compact"
             aria-label="지표 추가"
             value=""
             onChange={(e) => edit([...keys, e.target.value as Key])}
@@ -150,7 +158,7 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
                   {metrics[k][0]}
                 </option>
               ))}
-          </select>
+          </Select>
           <Button onClick={() => edit(initial)}>기본값 복원</Button>
         </div>
       )}
@@ -188,8 +196,7 @@ export function Indicators({ stock, data }: { stock: Listing; data: StockData })
             >
               ›
             </Button>
-            <input
-              type="range"
+            <Slider
               aria-label="조회 거래일"
               value={Math.max(i, 0)}
               max={last}

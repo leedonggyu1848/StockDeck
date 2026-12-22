@@ -1,3 +1,4 @@
+import { Select } from '../components/Fields.tsx'
 import type { ComponentProps, ReactNode } from 'react'
 import type { Interval } from '../../market/series.ts'
 import { Button } from '../components/Button.tsx'
@@ -38,7 +39,8 @@ export function Timeframes({ options, value, onChange }: PeriodProps) {
           </Button>
         ))}
       </div>
-      <select
+      <Select
+        variant="embedded"
         className="interval-picker"
         aria-label="봉 주기"
         value={value}
@@ -52,7 +54,7 @@ export function Timeframes({ options, value, onChange }: PeriodProps) {
             {item}봉
           </option>
         ))}
-      </select>
+      </Select>
     </>
   )
 }

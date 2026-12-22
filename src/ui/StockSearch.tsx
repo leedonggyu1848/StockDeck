@@ -1,3 +1,4 @@
+import { Input } from './components/Fields.tsx'
 import { Button } from './components/Button.tsx'
 import { useId, useRef, useState } from 'react'
 import { searchStocks, type Listing } from '../market/catalog.ts'
@@ -42,7 +43,8 @@ export function StockSearch({ stock, onSelect, label }: Props) {
   return (
     <label className="search" ref={shell}>
       <Icon name="search" size={15} />
-      <input
+      <Input
+        variant="embedded"
         aria-label={label}
         ref={ref}
         role="combobox"

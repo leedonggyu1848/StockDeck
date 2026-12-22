@@ -1,4 +1,4 @@
-import { Button } from '@/ui'
+import { Select, Input, Button } from '@/ui'
 import { useState } from 'react'
 import { type Profile, receiptUrl } from '../market/api.ts'
 import { hasMoreFilings, resources, today } from '../market/data.ts'
@@ -32,7 +32,8 @@ export function Disclosures({ code, profile }: { code: string; profile: Profile 
             {number(filtered.length)}건{loading && !year ? ' · 일부 조회됨' : ''}
           </small>
         </h3>
-        <select
+        <Select
+          variant="compact"
           aria-label="공시 조회 기간"
           value={year}
           onChange={(e) => {
@@ -46,9 +47,10 @@ export function Disclosures({ code, profile }: { code: string; profile: Profile 
               {n}년
             </option>
           ))}
-        </select>
+        </Select>
       </div>
-      <input
+      <Input
+        variant="embedded"
         type="search"
         className="filing-search"
         aria-label="공시 검색"

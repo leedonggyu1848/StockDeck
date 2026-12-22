@@ -14,8 +14,6 @@
   color: var(--dim);
 }
 .indicators select {
-  background: var(--field);
-  border: 1px solid var(--line);
   max-width: 100%;
 }
 .indicators button[aria-pressed='true'] {

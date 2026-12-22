@@ -1,5 +1,5 @@
 import { Input } from './components/Fields.tsx'
-import { FormStack } from './components/Layout.tsx'
+import { Form, FormStack } from './components/Layout.tsx'
 import { Button, MenuItem, IconButton } from './components/Button.tsx'
 import { localKey } from '../market/mode.ts'
 import { useEffect, useState } from 'react'
@@ -82,8 +82,8 @@ export function Presets<T>({
   const duplicate = list.some((v) => v.name === title)
   return (
     <FormStack>
-      <form
-        className="row"
+      <Form
+        layout="row"
         onSubmit={(e) => {
           e.preventDefault()
           if (!title) return
@@ -102,7 +102,7 @@ export function Presets<T>({
         <Button variant="primary" type="submit" disabled={!title}>
           {duplicate ? '덮어쓰기' : '저장'}
         </Button>
-      </form>
+      </Form>
       {error && (
         <small role="alert" className="up">
           브라우저 저장 공간을 확인해 주세요. 목록을 닫으면 변경이 사라져요.

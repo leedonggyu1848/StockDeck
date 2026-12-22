@@ -1,5 +1,15 @@
 import { useState } from 'react'
-import { Button, IconButton, Checkbox, Input, Select, Textarea, Form, FormStack } from '@/ui'
+import {
+  Slider,
+  Button,
+  IconButton,
+  Checkbox,
+  Input,
+  Select,
+  Textarea,
+  Form,
+  FormStack,
+} from '@/ui'
 import { oneOf } from '../../validation.ts'
 import {
   decimalField,
@@ -71,8 +81,7 @@ export function StrokeField({
           </option>
         ))}
       </Select>
-      <input
-        type="range"
+      <Slider
         min="0"
         max="100"
         aria-label={name + ' 불투명도'}

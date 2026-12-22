@@ -51,6 +51,14 @@ textarea.input {
 select.input {
   cursor: pointer;
 }
+select.input-compact {
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--field);
+  padding: var(--space-4) var(--space-6);
+  color: var(--text);
+}
 input {
   accent-color: var(--solid);
 }

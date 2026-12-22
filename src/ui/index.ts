@@ -1,5 +1,5 @@
 export { Button, CheckItem, IconButton, MenuItem, type ButtonProps } from './components/Button.tsx'
-export { Checkbox, Input, Select, Textarea } from './components/Fields.tsx'
+export { Checkbox, Input, Select, Slider, Textarea } from './components/Fields.tsx'
 export { Form, FormActions, FormStack, Stack } from './components/Layout.tsx'
 export { Table } from './components/Table.tsx'
 export { Segmented, Tabs } from './components/Tabs.tsx'
