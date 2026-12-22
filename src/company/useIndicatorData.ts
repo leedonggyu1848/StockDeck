@@ -49,6 +49,8 @@ export function useIndicatorData(
         : eventsFor(stock, daily.slice(-rows.length), '일', false, defaultEvents).filter(
             (e) => e.kind !== '뉴스' && e.time >= rows[0]!.time && e.time <= rows.at(-1)!.time,
           ),
+    // eventsFor가 읽는 기업 개요와 공시 캐시도 변경을 구독한다.
+    // oxlint-disable-next-line react/exhaustive-deps
     [rows, stock, daily, data.profile.data, data.filings.data],
   )
 

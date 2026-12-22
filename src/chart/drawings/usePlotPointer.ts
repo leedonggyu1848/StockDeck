@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import type { ChartTarget } from '../ChartControls.tsx'
 import { dragView, resetView, type DragView, type ViewChange } from '../navigation.ts'
 import type { Geometry, Location } from '../geometry.ts'
@@ -35,6 +35,7 @@ function location(e: MouseEvent) {
 export function usePlotPointer({ g, d, menu, changeView, analyze }: Props) {
   const { tool, lines, prefs, selected } = d
   const gesture = useRef<Gesture | null>(null)
+  const busy = useCallback(() => !!gesture.current, [])
   const [cursor, setCursor] = useState<Location | null>(null)
   const [preview, show] = useState<Drawing[]>([])
   const [pending, wait] = useState<Pending | null>(null)
@@ -169,7 +170,9 @@ export function usePlotPointer({ g, d, menu, changeView, analyze }: Props) {
       case 'range':
         mark([action.origin.x, pos.x])
         break
-      default:
+      case 'pan':
+      case 'price':
+      case 'time':
         changeView(dragView(action, pos, g.bars.length))
     }
   }
@@ -243,7 +246,7 @@ export function usePlotPointer({ g, d, menu, changeView, analyze }: Props) {
       onPointerCancel: reset,
       onPointerLeave: () => setCursor(null),
     },
-    busy: () => !!gesture.current,
+    busy,
     key: (key: string) => {
       if (key === 'Escape') reset()
       if (key === 'Enter' && pending && tool === 'polygon') complete(pending)

@@ -49,6 +49,8 @@ export function useEvents(
         events,
         sources.flatMap((s) => s.read().data?.data ?? []),
       ),
+    // eventsFor가 공시·실적 캐시를 직접 읽는다. 과거 공시는 리소스 버전으로 변경을 감지한다.
+    // oxlint-disable-next-line react/exhaustive-deps
     [
       stock,
       bars,

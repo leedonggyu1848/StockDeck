@@ -85,6 +85,8 @@ export function ChartPlot({
   const trendError = trends.error || trends.data?.warnings.join(' · ')
   const calculated = useMemo(
     () => calculate(bars, studies, state.stock, interval, reference, trends.data?.records),
+    // calculate 내부에서 종목별 재무 리소스를 읽으므로 응답이 도착하면 다시 계산한다.
+    // oxlint-disable-next-line react/exhaustive-deps
     [bars, studies, state.stock, interval, reference, financials, trends.data],
   )
   const signals = useMemo(() => highlights(bars, state.rules), [bars, state.rules])
@@ -126,7 +128,7 @@ export function ChartPlot({
   )
 
   const pointer = usePlotPointer({ g, d, menu, changeView, analyze })
-  const { preview, range } = pointer
+  const { preview, range, busy } = pointer
   const cursor = useLinkedCursor(g, pointer.cursor, crosshair, state.stock.code, interval)
   const pointed = pointer.cursor ? bars[g.indexAt(pointer.cursor.x)] : undefined
   usePublishDate(state.stock.code, pointed?.endTime ?? pointed?.time)
@@ -137,7 +139,7 @@ export function ChartPlot({
   useLayoutEffect(() => {
     if (main.current && size.width > 0)
       paintChart(main.current, g, interval, palette(state.display))
-  }, [g, interval, theme, size])
+  }, [g, interval, state.display, theme, size])
   useLayoutEffect(() => {
     if (overlay.current && size.width > 0)
       paintOverlay(overlay.current, g, palette(state.display), {
@@ -148,18 +150,12 @@ export function ChartPlot({
         range,
         interval,
       })
-  }, [g, interval, theme, size, cursor, lines, selected, preview, range])
+  }, [g, interval, state.display, theme, size, cursor, lines, selected, preview, range])
 
   useEffect(() => {
     const target = container.current
     function wheel(e: WheelEvent) {
-      if (
-        !target ||
-        e.ctrlKey ||
-        e.metaKey ||
-        pointer.busy() ||
-        !(e.target instanceof HTMLCanvasElement)
-      )
+      if (!target || e.ctrlKey || e.metaKey || busy() || !(e.target instanceof HTMLCanvasElement))
         return
       const frame = target.parentElement
       if (
@@ -188,7 +184,7 @@ export function ChartPlot({
     }
     target?.addEventListener('wheel', wheel, { passive: false })
     return () => target?.removeEventListener('wheel', wheel)
-  }, [g, bars, changeView])
+  }, [g, bars, changeView, busy])
 
   const index = cursor ? g.indexAt(cursor.x) : g.start + g.count - 1
   return (

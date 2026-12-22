@@ -51,6 +51,8 @@ export function useComparisons(chart: ChartState, bars: readonly Bar[]) {
   const data = useMemo(() => {
     const source = { stock, interval, adjusted, unified, minutePeriod, ha: type === '하이킨 아시' }
     return active.map((code) => benchmark(code, source))
+    // benchmark가 공유 캐시에서 기준 종목과 비교 종목의 봉을 함께 읽는다.
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [stock, active, interval, adjusted, unified, minutePeriod, type, prices.version, bars])
   const { count, offset } = viewport(chart, bars.length)
   const right = bars.length - 1 - offset
