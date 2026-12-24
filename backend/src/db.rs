@@ -1,5 +1,4 @@
 use crate::error::{Error, Result};
-use chrono::Utc;
 use postgres::{Client, NoTls};
 use r2d2_postgres::PostgresConnectionManager;
 use serde::{Serialize, de::DeserializeOwned};
@@ -92,7 +91,7 @@ impl Db {
         name: String,
         ttl: i64,
     ) -> Result<Option<T>> {
-        let since = Utc::now().timestamp() - ttl;
+        let since = crate::dates::now_seconds() - ttl;
         self.run(move |db| {
             let row = db.query_opt(
                 "SELECT value FROM cache WHERE name=$1 AND updated>$2",
@@ -105,7 +104,7 @@ impl Db {
     pub async fn save(&self, name: String, value: &impl Serialize) -> Result<()> {
         let json = serde_json::to_string(value).map_err(|_| Error::InvalidData)?;
         self.run(move|db|{
-            db.execute("INSERT INTO cache VALUES ($1, $2, $3) ON CONFLICT(name) DO UPDATE SET updated=excluded.updated,value=excluded.value",&[&name,&Utc::now().timestamp(),&json])?;
+            db.execute("INSERT INTO cache VALUES ($1, $2, $3) ON CONFLICT(name) DO UPDATE SET updated=excluded.updated,value=excluded.value",&[&name,&crate::dates::now_seconds(),&json])?;
             Ok(())
         }).await
     }

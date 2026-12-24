@@ -11,3 +11,16 @@ backend/*
 !backend/Cargo.toml
 !backend/Cargo.lock
 !backend/src/
+**/.env*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.password
+**/postgres.url
+**/*.sqlite*
+**/*.db
+**/*.db-*
+**/*.dump
+**/*.sql.gz
+**/.npmrc

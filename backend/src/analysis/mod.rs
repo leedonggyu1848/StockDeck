@@ -6,7 +6,6 @@ use crate::{
     error::{Error, Result},
     market::{self, Bounds, Candle},
 };
-use chrono::{DateTime, Datelike};
 use postgres::Client;
 use serde::Deserialize;
 
@@ -46,8 +45,8 @@ impl Interval {
             Self::Daily => time / DAY,
             Self::Weekly => (time / DAY + 3) / 7,
             Self::Monthly => {
-                let date = DateTime::from_timestamp_millis(time).expect("stored KRX date");
-                i64::from(date.year()) * 12 + i64::from(date.month0())
+                let date = crate::dates::from_millis(time).expect("stored KRX date");
+                i64::from(date.year()) * 12 + i64::from(u8::from(date.month()) - 1)
             }
         }
     }

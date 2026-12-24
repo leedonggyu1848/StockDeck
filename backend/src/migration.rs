@@ -43,11 +43,7 @@ pub fn import(tx: &mut Transaction<'_>, path: &Path) -> Result<()> {
             let mut stmt = src.prepare(&format!("SELECT * FROM {table}"))?;
             let columns = stmt.column_names();
             let expected = tx.prepare(&format!("SELECT * FROM {table}"))?;
-            if !columns
-                .iter()
-                .copied()
-                .eq(expected.columns().iter().map(|c| c.name()))
-            {
+            if !columns.eq(expected.columns().iter().map(|c| c.name())) {
                 return Err(Error::Storage);
             }
             let mut out = tx.copy_in(&format!("COPY {table} FROM STDIN"))?;

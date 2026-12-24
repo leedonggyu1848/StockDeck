@@ -10,7 +10,6 @@ use crate::{
     error::{Error, Result},
     net::Provider,
 };
-use chrono::{Datelike, Utc};
 use directory::Directory;
 use filings::Filing;
 use financials::Annual;
@@ -167,7 +166,7 @@ impl Dart {
         let stored = loop {
             let cached: Option<Cached<T>> = self.db.cached(key.clone(), i64::MAX).await?;
             match cached {
-                Some(entry) if Utc::now().timestamp() - entry.updated < ttl => {
+                Some(entry) if dates::now_seconds() - entry.updated < ttl => {
                     debug!(kind, "OpenDART cache hit");
                     return Ok(entry);
                 }
@@ -180,7 +179,7 @@ impl Dart {
             Ok(data) => {
                 let entry = Cached {
                     data,
-                    updated: Utc::now().timestamp(),
+                    updated: dates::now_seconds(),
                     warning: None,
                 };
                 self.db.save(key, &entry).await?;

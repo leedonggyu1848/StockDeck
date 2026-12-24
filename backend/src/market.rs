@@ -5,13 +5,13 @@ use crate::{
     krx::{self, Quote},
     net::Provider,
 };
-use chrono::{Datelike, Duration, NaiveDate, Utc};
 use postgres::Client;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashSet,
     sync::{Arc, RwLock},
 };
+use time::{Date, Duration};
 use tracing::{debug, info, warn};
 
 #[derive(Clone)]
@@ -232,7 +232,7 @@ fn write_session(db: &mut Client, day: i64, quotes: Vec<Quote>) -> Result<()> {
             "INSERT INTO symbols SELECT unnest($1::text[]) ON CONFLICT DO NOTHING",
             &[&codes],
         )?;
-        tx.execute("INSERT INTO sessions VALUES($1,$2,$3) ON CONFLICT(day) DO UPDATE SET count=excluded.count,checked=excluded.checked",&[&day,&count,&Utc::now().timestamp()])?;
+        tx.execute("INSERT INTO sessions VALUES($1,$2,$3) ON CONFLICT(day) DO UPDATE SET count=excluded.count,checked=excluded.checked",&[&day,&count,&dates::now_seconds()])?;
     }
     tx.execute(
         "UPDATE revisions SET version=version+1 WHERE kind='krx'",
@@ -247,7 +247,7 @@ fn write_session(db: &mut Client, day: i64, quotes: Vec<Quote>) -> Result<()> {
 fn known_days(db: &mut Client, now: i64) -> Result<HashSet<i64>> {
     let rows = db.query(
         "SELECT day FROM sessions WHERE count>0 OR checked>=$1 OR checked>=day/1000+$2",
-        &[&(now - 900), &Duration::days(7).num_seconds()],
+        &[&(now - 900), &Duration::days(7).whole_seconds()],
     )?;
     let mut known: HashSet<i64> = rows.iter().map(|r| r.get(0)).collect();
     let missing:Option<i64>=db.query_one("SELECT max(day) FROM sessions WHERE count>0 AND NOT EXISTS(SELECT 1 FROM krx_listing_info)",&[])?.get(0);
@@ -308,10 +308,10 @@ impl Market {
         Ok(())
     }
 
-    async fn missing_days(&self, today: NaiveDate, days: u32) -> Result<Vec<NaiveDate>> {
+    async fn missing_days(&self, today: Date, days: u32) -> Result<Vec<Date>> {
         let known = self
             .db
-            .run(move |db| known_days(db, Utc::now().timestamp()))
+            .run(move |db| known_days(db, dates::now_seconds()))
             .await?;
         Ok((0..days)
             .map(|i| today - Duration::days(i.into()))
@@ -524,7 +524,7 @@ mod tests {
         db.execute("INSERT INTO sessions VALUES ($1,0,$2)", &[&day, &opened])
             .unwrap();
         assert!(known_days(&mut db, opened + 10).unwrap().contains(&day));
-        let later = opened + Duration::days(12).num_seconds();
+        let later = opened + Duration::days(12).whole_seconds();
         assert!(!known_days(&mut db, later).unwrap().contains(&day));
         db.execute("UPDATE sessions SET checked=$1", &[&later])
             .unwrap();

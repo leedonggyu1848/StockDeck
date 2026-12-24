@@ -29,7 +29,7 @@ struct Ranking {
 impl Ranking {
     fn validate(&self) -> Result<()> {
         if let Some(at) = &self.ranked_at {
-            chrono::DateTime::parse_from_rfc3339(at).map_err(|_| Error::InvalidData)?;
+            crate::dates::timestamp(at)?;
         }
         for side in [&self.net_buy_rankings, &self.net_sell_rankings] {
             if side.len() > 100 || (self.ranked_at.is_none() && !side.is_empty()) {

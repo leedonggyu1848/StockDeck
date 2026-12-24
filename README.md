@@ -9,6 +9,8 @@
 Docker와 Docker Compose v2.20.2 이상을 준비하세요. Compose가 React 화면과 Rust 서버를 하나의 앱 이미지로 빌드하고 PostgreSQL 17을 별도 컨테이너로 실행합니다.
 
 1. 프로젝트 루트에 `.env`가 있으면 그대로 사용합니다. 처음 설정하는 경우에만 [환경 변수 예시](.env.example)를 복사하고 아래 서비스의 인증 정보를 채웁니다.
+   - Linux와 macOS에서는 `chmod 600 .env`로 읽기 권한을 본인에게만 부여하세요. 인증 기능이 없는 개인용 서버이므로 포트 포워딩과 공개 터널을 사용하지 마세요.
+   - 별도 데이터 폴더나 백업을 만들 때는 저장소 밖에 두세요. 오류를 공유할 때는 `.env`, `data/`, 대화 기록과 인증 정보가 포함될 수 있는 `docker compose config` 출력은 제외하세요.
 2. [KRX OPEN API](https://openapi.krx.co.kr/contents/OPP/INFO/service/OPPINFO004.cmd)의 `KRX_API_KEY`와 유가증권·코스닥 **일별매매정보** 두 서비스의 이용 승인을 확인합니다. 최초 종목 목록을 만드는 데 필요합니다.
    - [OpenDART](https://opendart.fss.or.kr/)의 `OPENDART_API_KEY`로 기업 개요, 공시와 연간·분기 실적을 조회합니다.
    - [토스증권 Open API](https://openapi.tossinvest.com/)의 `TOSS_CLIENT_ID`와 `TOSS_CLIENT_SECRET`을 함께 설정하면 통합 시세, 분봉, 호가, 수급과 지수 비교가 열립니다. 토큰은 서버가 관리합니다. [같은 클라이언트로 토큰을 다시 발급하면 이전 토큰이 만료](https://openapi.tossinvest.com/openapi-docs/faq.md)되므로 같은 키를 쓰는 서버는 한 번에 하나만 실행하세요.

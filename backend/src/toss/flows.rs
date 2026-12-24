@@ -11,7 +11,6 @@ use axum::{
     Json,
     extract::{Path, Query, State},
 };
-use chrono::{DateTime, NaiveDate};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashSet};
@@ -191,7 +190,7 @@ pub(super) struct Page {
 }
 
 pub(super) fn stamp(s: &str) -> Result<i64> {
-    s.parse::<NaiveDate>()
+    time::Date::parse(s, time::macros::format_description!("[year]-[month]-[day]"))
         .map(dates::stamp)
         .map_err(|_| Error::InvalidData)
 }
@@ -199,10 +198,7 @@ pub(super) fn stamp(s: &str) -> Result<i64> {
 impl Toss {
     async fn trend(&self, code: &str, kind: Kind, bounds: Bounds) -> Result<Vec<(i64, Value)>> {
         let path = format!("stocks/{code}/{}", kind.path());
-        let mut until = DateTime::from_timestamp_millis(bounds.latest)
-            .ok_or(Error::BadRequest)?
-            .date_naive()
-            .to_string();
+        let mut until = dates::from_millis(bounds.latest)?.date().to_string();
         let mut items = Vec::new();
         loop {
             let key = format!("toss.trend.{code}.{}.{until}", kind.path());

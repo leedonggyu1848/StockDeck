@@ -231,7 +231,7 @@ fn frame(text: &str) -> Result<Option<Update>> {
                     let timestamp = data["timestamp"].as_str().ok_or(Error::InvalidData)?;
                     if data["currency"] != "KRW"
                         || !valid_number(price)
-                        || chrono::DateTime::parse_from_rfc3339(timestamp).is_err()
+                        || crate::dates::timestamp(timestamp).is_err()
                     {
                         return Err(Error::InvalidData);
                     }

@@ -3,7 +3,7 @@ use axum::{
     Json, Router,
     body::{Body, Bytes},
     extract::State,
-    http::{HeaderMap, StatusCode, header, uri::Authority},
+    http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
     routing::{get, post},
 };
@@ -60,12 +60,7 @@ async fn status(State(chat): State<Chat>) -> Response {
 
 fn local_request(headers: &HeaderMap) -> bool {
     let value = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
-    let Some(host) = value("host") else {
-        return false;
-    };
-    host.parse::<Authority>()
-        .is_ok_and(|a| matches!(a.host(), "127.0.0.1" | "localhost" | "[::1]"))
-        && value("origin").is_none_or(|origin| origin.strip_prefix("http://") == Some(host))
+    crate::api::local_request(headers)
         && value("sec-fetch-site").is_none_or(|site| site == "same-origin")
         && value("x-stockdeck-ai") == Some("1")
         && value("content-type") == Some("application/json")

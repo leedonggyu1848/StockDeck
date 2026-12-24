@@ -24,7 +24,7 @@ impl Dart {
                         &[
                             ("corp_code", &corp),
                             ("bgn_de", "19990101"),
-                            ("end_de", &dates::today().format("%Y%m%d").to_string()),
+                            ("end_de", &dates::compact(dates::today())),
                             ("pblntf_detail_ty", "A001"),
                             ("last_reprt_at", "Y"),
                             ("page_count", "100"),

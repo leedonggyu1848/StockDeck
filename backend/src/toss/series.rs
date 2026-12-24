@@ -4,7 +4,7 @@ pub(super) mod batch;
 use super::{Group, Toss, check_stock};
 use crate::{
     api::App,
-    dates,
+    dates::{self, timestamp},
     error::{Error, Result},
     market::{Bounds, Candle},
 };
@@ -12,7 +12,6 @@ use axum::{
     Json,
     extract::{Path, Query, State},
 };
-use chrono::{DateTime, Utc};
 use postgres::Client;
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashSet};
@@ -89,12 +88,6 @@ struct Row {
     volume: String,
 }
 
-fn timestamp(s: &str) -> Result<i64> {
-    DateTime::parse_from_rfc3339(s)
-        .map(|d| d.timestamp_millis())
-        .map_err(|_| Error::InvalidData)
-}
-
 fn session(time: i64) -> i64 {
     (time + KST).div_euclid(DAY) * DAY
 }
@@ -152,12 +145,12 @@ impl Toss {
         } else {
             (Group::Chart, "candles".to_owned())
         };
-        let now = Utc::now().timestamp_millis();
+        let now = dates::millis(time::OffsetDateTime::now_utc());
         let end = window.latest + DAY - KST - 1;
         let start = window.oldest - KST;
-        let mut before = DateTime::from_timestamp_millis(end)
-            .ok_or(Error::BadRequest)?
-            .to_rfc3339();
+        let mut before = dates::from_millis(end)?
+            .format(&time::format_description::well_known::Rfc3339)
+            .map_err(|_| Error::BadRequest)?;
         let mut result = BTreeMap::new();
         loop {
             let mut params = vec![
@@ -219,7 +212,7 @@ fn first_day(db: &mut Client, symbol: &str, adjusted: bool, now: Option<i64>) ->
 }
 
 fn missing(db: &mut Client, symbol: &str, mut w: Window) -> Result<Vec<Window>> {
-    let now = Utc::now().timestamp();
+    let now = dates::now_seconds();
     let today = dates::stamp(dates::today());
     if !w.minute {
         w.oldest = w.oldest.max(first_day(db, symbol, w.adjusted, Some(now))?);
@@ -266,7 +259,7 @@ fn store(db: &mut Client, symbol: &str, w: Window, bars: &[Candle]) -> Result<()
     for bar in bars {
         sessions.entry(session(bar.time)).or_default().push(bar);
     }
-    let now = Utc::now().timestamp();
+    let now = dates::now_seconds();
     let mut tx = db.transaction()?;
     let mut start = w.oldest;
     if !w.minute && w.oldest == 0 {

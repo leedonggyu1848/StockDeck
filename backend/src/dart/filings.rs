@@ -3,10 +3,10 @@ use crate::{
     dates,
     error::{Error, Result},
 };
-use chrono::{Datelike, Duration, NaiveDate};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashSet;
+use time::{Date, Duration};
 
 #[derive(Serialize, Deserialize)]
 pub struct Filing {
@@ -56,7 +56,7 @@ fn page(response: Value, number: usize) -> Result<Page> {
     Ok(Page { rows, total, pages })
 }
 
-fn window(today: NaiveDate, year: Option<i32>) -> Result<(NaiveDate, NaiveDate)> {
+fn window(today: Date, year: Option<i32>) -> Result<(Date, Date)> {
     let Some(year) = year else {
         return Ok((today - Duration::days(365), today));
     };
@@ -64,27 +64,22 @@ fn window(today: NaiveDate, year: Option<i32>) -> Result<(NaiveDate, NaiveDate)>
         return Err(Error::BadRequest);
     }
     Ok((
-        NaiveDate::from_ymd_opt(year, 1, 1).ok_or(Error::BadRequest)?,
-        NaiveDate::from_ymd_opt(year, 12, 31)
-            .ok_or(Error::BadRequest)?
+        Date::from_calendar_date(year, time::Month::January, 1).map_err(|_| Error::BadRequest)?,
+        Date::from_calendar_date(year, time::Month::December, 31)
+            .map_err(|_| Error::BadRequest)?
             .min(today),
     ))
 }
 
 impl Dart {
-    async fn filing_page(
-        &self,
-        corp: &str,
-        dates: (NaiveDate, NaiveDate),
-        number: usize,
-    ) -> Result<Page> {
+    async fn filing_page(&self, corp: &str, dates: (Date, Date), number: usize) -> Result<Page> {
         let data = self
             .json(
                 "list.json",
                 &[
                     ("corp_code", corp),
-                    ("bgn_de", &dates.0.format("%Y%m%d").to_string()),
-                    ("end_de", &dates.1.format("%Y%m%d").to_string()),
+                    ("bgn_de", &dates::compact(dates.0)),
+                    ("end_de", &dates::compact(dates.1)),
                     ("sort", "date"),
                     ("sort_mth", "desc"),
                     ("page_count", "100"),

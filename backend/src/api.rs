@@ -1,7 +1,7 @@
 use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, MatchedPath, Path, Query, Request, State},
-    http::{StatusCode, header},
+    http::{HeaderMap, StatusCode, header, uri::Authority},
     middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -54,7 +54,52 @@ pub fn router(app: App) -> Router {
         .nest("/api/v1", api)
         .fallback_service(ServeDir::new("dist"))
         .layer(CompressionLayer::new())
+        .layer(middleware::from_fn(local_only))
         .with_state(app)
+}
+
+// The browser-facing port can differ from the listener (Compose or Vite).
+// Compare Origin to the original local Host, never a forwarded header.
+pub(crate) fn local_request(headers: &HeaderMap) -> bool {
+    let mut hosts = headers.get_all(header::HOST).iter();
+    let Some(host) = hosts.next().and_then(|h| h.to_str().ok()) else {
+        return false;
+    };
+    hosts.next().is_none()
+        && !host.contains('@')
+        && host.parse::<Authority>().is_ok_and(|a| {
+            matches!(a.host(), "localhost" | "127.0.0.1" | "[::1]")
+                && (host == a.host() || a.port_u16().is_some())
+        })
+        && headers.get_all(header::ORIGIN).iter().all(|value| {
+            value
+                .to_str()
+                .is_ok_and(|origin| origin.strip_prefix("http://") == Some(host))
+        })
+        && headers
+            .get_all("sec-fetch-site")
+            .iter()
+            .all(|site| site == "same-origin" || site == "none")
+}
+
+async fn local_only(req: Request, next: Next) -> Response {
+    if !local_request(req.headers()) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let mut res = next.run(req).await;
+    let headers = res.headers_mut();
+    headers.insert(header::CONTENT_SECURITY_POLICY, header::HeaderValue::from_static(
+        "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:",
+    ));
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        header::HeaderValue::from_static("nosniff"),
+    );
+    headers.insert(
+        header::REFERRER_POLICY,
+        header::HeaderValue::from_static("no-referrer"),
+    );
+    res
 }
 
 async fn log_api(req: Request, next: Next) -> Response {
@@ -65,13 +110,6 @@ async fn log_api(req: Request, next: Next) -> Response {
         .map(|p| p.as_str().to_owned())
         .unwrap_or_default();
     let method = req.method().clone();
-    if req
-        .headers()
-        .get("sec-fetch-site")
-        .is_some_and(|v| v == "cross-site")
-    {
-        return StatusCode::FORBIDDEN.into_response();
-    }
     let mut res = next.run(req).await;
     res.headers_mut().insert(
         header::CACHE_CONTROL,
@@ -291,6 +329,27 @@ mod tests {
     };
     use tower::ServiceExt;
 
+    #[test]
+    fn requires_local_host_and_matching_browser_origin() {
+        let mut headers = HeaderMap::new();
+        assert!(!local_request(&headers));
+        for host in ["127.0.0.1:4173", "[::1]:5173", "localhost"] {
+            headers.insert("host", host.parse().unwrap());
+            headers.insert("origin", format!("http://{host}").parse().unwrap());
+            assert!(local_request(&headers));
+        }
+        headers.remove("origin");
+        for host in [
+            "localhost.example.org",
+            "user@localhost",
+            "localhost:99999",
+            "localhost:bad",
+        ] {
+            headers.insert("host", host.parse().unwrap());
+            assert!(!local_request(&headers));
+        }
+    }
+
     #[tokio::test]
     async fn serves_cached_mode_and_does_not_echo_chat() {
         let db = tokio::task::spawn_blocking(Db::test).await.unwrap();
@@ -306,7 +365,39 @@ mod tests {
             dart,
             toss,
         });
-        let call = |request| app.clone().oneshot(request);
+        let call = |mut request: Request<Body>| {
+            request
+                .headers_mut()
+                .entry(header::HOST)
+                .or_insert(header::HeaderValue::from_static("localhost"));
+            app.clone().oneshot(request)
+        };
+        for path in ["/", "/api/v1/status", "/api/v1/chat/status"] {
+            let blocked = call(
+                Request::get(path)
+                    .header("host", "example.org")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+            assert_eq!(blocked.status(), 403);
+        }
+        for (name, value) in [
+            ("origin", "null"),
+            ("origin", "http://localhost:5000"),
+            ("sec-fetch-site", "same-site"),
+        ] {
+            let blocked = call(
+                Request::post("/api/v1/sync")
+                    .header(name, value)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+            assert_eq!(blocked.status(), 403);
+        }
         for (path, expected) in [
             ("stocks/invalid/price", 400),
             ("stocks/005930/price", 503),
@@ -336,6 +427,13 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(status.status(), 200);
+        assert_eq!(status.headers()[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+        assert!(
+            status.headers()[header::CONTENT_SECURITY_POLICY]
+                .to_str()
+                .unwrap()
+                .contains("frame-ancestors 'none'")
+        );
         let chat = call(
             Request::post("/api/v1/chat")
                 .body(Body::from("private"))

@@ -1,6 +1,6 @@
 //! KRX 일별매매정보. 요청 단위는 종목이 아니라 시장과 기준일이다.
-use chrono::NaiveDate;
 use serde::Deserialize;
+use time::Date;
 
 use crate::{
     db::valid_code,
@@ -117,8 +117,8 @@ async fn market(
     decode(&bytes, day, name)
 }
 
-pub async fn quotes(provider: &Provider, date: NaiveDate) -> Result<Vec<Quote>> {
-    let day = date.format("%Y%m%d").to_string();
+pub async fn quotes(provider: &Provider, date: Date) -> Result<Vec<Quote>> {
+    let day = crate::dates::compact(date);
     let (mut kospi, kosdaq) = tokio::try_join!(
         market(provider, &day, "stk_bydd_trd", "KOSPI"),
         market(provider, &day, "ksq_bydd_trd", "KOSDAQ"),

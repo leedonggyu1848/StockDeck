@@ -6,7 +6,7 @@ publish = false
 
 [dependencies]
 axum = "0.8"
-chrono = { version = "0.4", default-features = false, features = ["clock"] }
+time = { version = "0.3.55", features = ["formatting", "parsing", "macros"] }
 dotenvy = "0.15"
 encoding_rs = "0.8"
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
@@ -15,7 +15,7 @@ quick-xml = { version = "0.41", features = ["serialize"] }
 r2d2 = "0.8.10"
 r2d2_postgres = "0.18.2"
 reqwest = { version = "0.12", default-features = false, features = ["native-tls", "gzip"] }
-rusqlite = { version = "0.38", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 rustfft = "6.4.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -25,7 +25,7 @@ tower-http = { version = "0.6", features = ["fs", "compression-gzip"] }
 tracing = "0.1"
 tracing-appender = "0.2"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-zip = { version = "8", default-features = false, features = ["deflate"] }
+zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

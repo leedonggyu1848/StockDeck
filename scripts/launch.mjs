@@ -42,7 +42,7 @@ backend.once('exit', async (code) => {
 async function ready(url) {
   if (dev) {
     vite = await createServer({
-      server: { host: '127.0.0.1', proxy: { '/api': url } },
+      server: { host: '127.0.0.1', proxy: { '/api': { target: url, changeOrigin: false } } },
     })
     if (stopping) return vite.close()
     await vite.listen()

@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
+  envDir: false,
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   plugins: [
     {
@@ -28,11 +29,18 @@ export default defineConfig({
     },
   },
   server: {
+    cors: false,
     fs: {
       deny: [
         '.env',
         '.env.*',
-        '*.{crt,pem}',
+        '*.{crt,pem,key,p12,pfx,password,dump,db,log}',
+        '*.sqlite*',
+        '*.db-*',
+        '*.sql.gz',
+        'postgres.url',
+        '.npmrc',
+        '.pgpass',
         '**/.git/**',
         '**/data/**',
         '**/.stockdeck-ai/**',
