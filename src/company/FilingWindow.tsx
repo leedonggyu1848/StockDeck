@@ -14,6 +14,7 @@ import {
   type EventMetric,
   type FilingEvent,
 } from './filingPrices.ts'
+import { FilingDays } from './FilingDays.tsx'
 import { useTableCursor } from './useTableCursor.ts'
 import { useVisitState } from './visits.tsx'
 import './filingWindow.css'
@@ -72,16 +73,6 @@ function Overview({
         {event.first && event.first.time !== event.time && (
           <small>첫 거래일 {day(event.first.time)}</small>
         )}
-        {event.first?.bar && (
-          <Button
-            size="sm"
-            icon="chart"
-            className="push"
-            onClick={() => openChart(event.first!.time)}
-          >
-            첫날 KRX 차트
-          </Button>
-        )}
       </div>
       <Receipts key={event.time} items={event.filings} />
       <div className="row wrap" aria-live="polite">
@@ -92,8 +83,14 @@ function Overview({
           <>
             <strong className={tone(rate)}>{percent(rate)}</strong>
             {from && through && (
-              <small>
-                {day(from.time)} {won(from.close)} → {day(through.time)} {won(through.close)}
+              <small className="event-range">
+                <span>
+                  {day(from.time)} {won(from.close)}
+                </span>{' '}
+                →{' '}
+                <span>
+                  {day(through.time)} {won(through.close)}
+                </span>
               </small>
             )}
           </>
@@ -104,6 +101,7 @@ function Overview({
           {day(r.time)} 기준가 변경 · 직전 종가 {won(r.previous)} → 기준가 {won(r.base)}
         </small>
       ))}
+      {event.days.length > 0 && <FilingDays event={event} metric={metric} openChart={openChart} />}
     </section>
   )
 }

@@ -22,6 +22,7 @@ type Settings = {
   eventOpen: boolean
   eventBasis: AfterBasis
   eventTime: number
+  eventDay: { time: number; column: EventPeriod; offset: number } | null
   eventColumn: EventPeriod
   filingTopic: FilingTopic
   filingShown: Record<string, number>
