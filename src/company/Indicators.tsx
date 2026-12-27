@@ -1,5 +1,5 @@
 import { Select, Slider, Button, IconButton } from '@/ui'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ChangeEvent } from 'react'
 import { useVisitState } from './visits.tsx'
 import type { Listing } from '../market/catalog.ts'
 import { day } from '../market/format.ts'
@@ -92,7 +92,7 @@ export function Indicators({
           variant="compact"
           aria-label="지표 묶음"
           value={selection}
-          onChange={(e) => setSelection(e.target.value)}
+          onChange={(e: ChangeEvent<HTMLSelectElement>) => setSelection(e.target.value)}
         >
           {[...Object.keys(compareMode ? presets : groups), '직접 선택'].map((k) => (
             <option key={k}>{k}</option>
@@ -129,7 +129,7 @@ export function Indicators({
           variant="compact"
           aria-label="손익 기준"
           value={basis}
-          onChange={(e) => setBasis(e.target.value as Basis)}
+          onChange={(e: ChangeEvent<HTMLSelectElement>) => setBasis(e.target.value as Basis)}
         >
           <option value="TTM">최근 4분기</option>
           {stock.quote && <option>분기</option>}
@@ -140,7 +140,7 @@ export function Indicators({
             variant="compact"
             aria-label="비교 기준"
             value={scale}
-            onChange={(e) => setScale(e.target.value)}
+            onChange={(e: ChangeEvent<HTMLSelectElement>) => setScale(e.target.value)}
           >
             <option>시작점 100</option>
             <option>실제 수치</option>
@@ -179,7 +179,7 @@ export function Indicators({
                 value={Math.max(i, 0)}
                 max={last}
                 min={0}
-                onChange={(e) => setPinned(date(+e.target.value))}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => setPinned(date(+e.target.value))}
               />
               <Button
                 onClick={() => {
@@ -328,7 +328,7 @@ function IndicatorEditor({
         variant="compact"
         aria-label="지표 추가"
         value=""
-        onChange={(e) => edit([...keys, e.target.value as Key])}
+        onChange={(e: ChangeEvent<HTMLSelectElement>) => edit([...keys, e.target.value as Key])}
       >
         <option value="" disabled>
           ＋ 지표 추가

@@ -9,7 +9,7 @@ export function comparisonRows(rows: Point[], keys: Key[], scale: string) {
   }))
 }
 
-export function indicatorIndex(rows: Point[], time: number | null | undefined) {
+export function indicatorIndex(rows: Point[], time: number | null | undefined): number {
   if (time == null) return rows.length - 1
   if (!rows.length || time > rows.at(-1)!.time) return -1
   return rows.findLastIndex((row) => row.time <= time)
