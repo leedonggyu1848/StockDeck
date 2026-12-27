@@ -26,7 +26,14 @@ import { useResource } from './useData.ts'
 import { Notice } from './Notice.tsx'
 import { BreadthTrend } from './BreadthTrend.tsx'
 import { useWatchlist, WatchNotice } from './Watchlist.tsx'
-import { Results, money, Selection, ComparisonNotes, type OpenStock } from './MarketResults.tsx'
+import {
+  Results,
+  money,
+  ExportList,
+  Selection,
+  ComparisonNotes,
+  type OpenStock,
+} from './MarketResults.tsx'
 import './board.css'
 
 type Summary = ReturnType<typeof breadth>
@@ -279,6 +286,7 @@ function Board({
           차트 비교
         </Button>
         <b role="status">{number(rows.length)}종목</b>
+        {live && <ExportList rows={rows} time={time} past={past} context={history} />}
         {band !== null && (
           <Button
             size="sm"

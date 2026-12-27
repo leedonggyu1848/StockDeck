@@ -1,17 +1,6 @@
 import type { Plot, Table } from './protocol.ts'
 
-export function csv(table: Table) {
-  function escape(value: Table['rows'][number][number]) {
-    if (value === null) return ''
-    if (typeof value === 'number') return String(value)
-    // Model-generated cells must stay text even when opened in a spreadsheet.
-    const text = /^\s*[=+@\-\t\r\n]/.test(value) ? "'" + value : value
-    return '"' + text.replaceAll('"', '""') + '"'
-  }
-  return (
-    '\uFEFF' + [table.columns, ...table.rows].map((row) => row.map(escape).join(',')).join('\r\n')
-  )
-}
+export { csv } from '../ui/csv.ts'
 
 export function plotTable(plot: Plot): Table {
   return {

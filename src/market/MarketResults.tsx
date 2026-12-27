@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { Button, Checkbox, IconButton, Table } from '@/ui'
+import { Button, Checkbox, IconButton, Table, download } from '@/ui'
 import { comparisonColors } from '../ui/tokens/chart.ts'
 import type { Listing } from './catalog.ts'
 import type { MarketContext } from './context.ts'
 import { Star, type Watchlist } from './Watchlist.tsx'
 import { day, eok, number, percent, tone, volume, won } from './format.ts'
+import { marketCsv } from './export.ts'
 import { live } from './mode.ts'
 import { listedChange, rankValue, type Ranking } from './rankings.ts'
 import { comparisons, activityMetrics, type Comparison } from './activity.ts'
@@ -215,5 +216,53 @@ export function Results({
         </Button>
       )}
     </div>
+  )
+}
+
+export function ExportList({
+  rows,
+  time,
+  past,
+  context,
+}: {
+  rows: Listing[]
+  time: number
+  past: boolean
+  context?: MarketContext
+}) {
+  const [failed, setFailed] = useState(false)
+  const save = () => {
+    try {
+      const data = marketCsv(rows, past, context)
+      const filename =
+        'StockDeck-' +
+        day(time) +
+        '-' +
+        (context ? '기간비교' : '당일시세') +
+        '-' +
+        rows.length +
+        '종목.csv'
+      download(new Blob([data], { type: 'text/csv;charset=utf-8' }), filename)
+      setFailed(false)
+    } catch {
+      setFailed(true)
+    }
+  }
+  return (
+    <>
+      <Button
+        size="sm"
+        icon="download"
+        disabled={!rows.length}
+        title={'검색·필터 결과 전체 ' + number(rows.length) + '종목을 저장해요.'}
+        aria-label="시장 목록 CSV 저장"
+        onClick={save}
+      >
+        CSV
+      </Button>
+      {failed && (
+        <small role="alert">시장 목록을 저장할 수 없어요. 기준일을 확인하고 다시 시도하세요.</small>
+      )}
+    </>
   )
 }
