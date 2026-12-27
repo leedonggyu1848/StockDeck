@@ -1,34 +1,10 @@
 import type { ReactNode } from 'react'
 import { Button, Input, Segmented, Select } from '@/ui'
-import type { CapGroup } from './size.ts'
+import type { ListOptions } from './stockList.ts'
 import { live } from './mode.ts'
 import { limits } from './breadth.ts'
 import { rankingKeys, type Ranking } from './rankings.ts'
 import { comparisons, conditions, type Comparison, type Condition } from './activity.ts'
-
-export type ListOptions = {
-  table: '당일 시세' | '기간 비교'
-  sort: Comparison
-  ascending: boolean
-  order: Ranking
-  filter: Condition
-  query: string
-  onlyStars: boolean
-  band: number | null
-  size: CapGroup | null
-}
-
-export const listDefaults: ListOptions = {
-  table: '당일 시세',
-  sort: '20일 등락률',
-  ascending: false,
-  order: live ? '거래대금' : '시가총액',
-  filter: '모든 종목',
-  query: '',
-  onlyStars: false,
-  band: null,
-  size: null,
-}
 
 export function MarketFilters({
   options,

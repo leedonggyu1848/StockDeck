@@ -4,18 +4,17 @@ import type { TabId } from '../workspace/layout.ts'
 import { createPanel, newTab } from '../workspace/state.ts'
 import { selectPricing } from '../chart/options.ts'
 import { useCommands } from '../workspace/commands.tsx'
-import { findListing, listings, searchStocks, type Listing } from './catalog.ts'
-import { bandIndex, bands, breadth, limits } from './breadth.ts'
+import { findListing, listings, type Listing } from './catalog.ts'
+import { bands, breadth, limits } from './breadth.ts'
 import { compactWon, day, number, percent, tone, won } from './format.ts'
 import { sampleEnd } from './mock.ts'
 import { live } from './mode.ts'
-import { listedChange, marketOverview, type Market } from './rankings.ts'
-import { compareActivity } from './activity.ts'
-import { MarketFilters, listDefaults, type ListOptions } from './MarketFilters.tsx'
+import type { Market } from './rankings.ts'
+import { MarketFilters } from './MarketFilters.tsx'
+import { listDefaults, listRows, type ListOptions } from './stockList.ts'
 import { currentPeriod } from './connectionState.ts'
 import { resource } from './resource.ts'
 import { loadDay } from './sessions.ts'
-import { capGroup } from './size.ts'
 import { MarketMap } from './MarketMap.tsx'
 import { SizeSummary } from './SizeSummary.tsx'
 import { MarketSummary, BreadthStrip } from './MarketSummary.tsx'
@@ -125,7 +124,7 @@ function Board({
 
   const [view, setView] = useState<(typeof views)[number]>('등락 분포')
   const [options, setOptions] = useState<ListOptions>(listDefaults)
-  const { table, sort, ascending, filter, order, query, onlyStars, band, size } = options
+  const { table, sort, order, onlyStars, band, size } = options
   function change(next: Partial<ListOptions>) {
     setOptions((previous) => ({ ...previous, ...next }))
   }
@@ -164,32 +163,10 @@ function Board({
     () => (context.data ? marketSeries(context.data, market).at(-1) : null),
     [context.data, market],
   )
-  const rows = useMemo(() => {
-    const eligible = searchStocks(query, source).filter(
-      (stock) =>
-        (!onlyStars || codes.has(stock.code)) &&
-        (size === null || capGroup(stock.capitalization) === size) &&
-        stock.quote?.volume !== 0 &&
-        (band === null || bandIndex(listedChange(stock)) === band),
-    )
-    if (compare)
-      return history ? compareActivity(eligible, history, market, sort, ascending, filter) : []
-    return marketOverview(eligible, market, order).rows
-  }, [
-    source,
-    size,
-    band,
-    market,
-    order,
-    query,
-    compare,
-    history,
-    sort,
-    ascending,
-    filter,
-    onlyStars,
-    codes,
-  ])
+  const rows = useMemo(
+    () => listRows(source, market, options, codes, history),
+    [source, market, options, codes, history],
+  )
   if (past && !daily.data)
     return (
       <div className="market-board">
