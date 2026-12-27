@@ -106,6 +106,28 @@ pub fn catalog(db: &mut Client, latest: Option<i64>) -> Result<Vec<Listing>> {
          ) p
          LEFT JOIN krx_listing_info m ON m.code=p.code AND m.day=p.day
          ORDER BY p.day DESC, cap DESC, p.code",&[&latest])?;
+    listings(&rows)
+}
+
+// 당시 거래된 종목과 명칭을 그대로 보여준다. 과거 일별 공표 등락률은 저장하지
+// 않았으므로 가격과 전일 대비로 복원할 수 있을 때만 등락률을 계산한다.
+pub fn on_day(db: &mut Client, day: i64) -> Result<Vec<Listing>> {
+    if day < 0 {
+        return Err(Error::BadRequest);
+    }
+    let rows=db.query(
+        "SELECT code, name, market, close, close-delta, cap::float8/1e8, volume, amount, shares, day,
+           NULL::text, CASE WHEN close>delta THEN round(100 * delta::numeric/(close-delta),2)::float8 END,
+           rank() OVER(PARTITION BY market ORDER BY cap DESC),
+           CASE WHEN amount>0 THEN rank() OVER(PARTITION BY market ORDER BY amount DESC) END
+         FROM prices WHERE day=$1 ORDER BY cap DESC, code",&[&day])?;
+    if rows.is_empty() {
+        return Err(Error::NotFound);
+    }
+    listings(&rows)
+}
+
+fn listings(rows: &[postgres::Row]) -> Result<Vec<Listing>> {
     rows.iter()
         .map(|r| {
             Ok(Listing {

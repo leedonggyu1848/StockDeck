@@ -114,9 +114,59 @@ pub fn read(db: &mut Client, bounds: Bounds) -> Result<Context> {
     })
 }
 
+#[derive(Serialize)]
+pub struct Session {
+    time: i64,
+    count: i64,
+    checked: i64,
+}
+
+pub fn sessions(db: &mut Client) -> Result<Vec<Session>> {
+    Ok(db
+        .query(
+            "SELECT day, count, checked FROM sessions ORDER BY day DESC",
+            &[],
+        )?
+        .iter()
+        .map(|r| Session {
+            time: r.get(0),
+            count: r.get(1),
+            checked: r.get::<_, i64>(2) * 1000,
+        })
+        .collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn daily_snapshot_preserves_past_codes_and_zero_denominators() {
+        let mut db = crate::db::test_client();
+        db.batch_execute(
+            "INSERT INTO sessions VALUES(1,2,10),(2,1,15),(3,0,20);
+          INSERT INTO prices VALUES ('000001',1,'KOSPI','A',100,100,100,100,-3,5,50,1000,10),
+          ('000002',1,'KOSPI','B',100,100,100,100,100,1,100,1000,10),
+          ('000003',2,'KOSPI','C',100,100,100,100,0,1,100,1000,10);",
+        )
+        .unwrap();
+        let rows = crate::market::on_day(&mut db, 1).unwrap();
+        let data = serde_json::to_value(rows).unwrap();
+        assert_eq!(data.as_array().unwrap().len(), 2);
+        assert_eq!(data[0]["code"], "000001");
+        assert_eq!(data[0]["rate"], -2.91);
+        assert_eq!(data[1]["capRank"], 1);
+        assert!(data[1]["rate"].is_null());
+        assert!(matches!(
+            crate::market::on_day(&mut db, 3),
+            Err(Error::NotFound)
+        ));
+        let calendar = sessions(&mut db).unwrap();
+        assert_eq!(
+            (calendar[0].time, calendar[0].count, calendar[0].checked),
+            (3, 0, 20000)
+        );
+    }
+
     #[test]
     fn same_calendar_excludes_current_day_and_does_not_fill_gaps() {
         let mut db = crate::db::test_client();

@@ -34,6 +34,8 @@ pub fn router(app: App) -> Router {
     let api = Router::new()
         .route("/status", get(status))
         .route("/market", get(catalog))
+        .route("/market/sessions", get(market_sessions))
+        .route("/market/day/{day}", get(market_day))
         .route("/market/context", get(market_context))
         .route("/benchmarks", get(benchmarks))
         .route("/backtest", post(simulate))
@@ -174,6 +176,22 @@ async fn catalog(state: State<App>) -> Result<Json<Catalog>> {
         listings,
         archive,
     }))
+}
+
+async fn market_sessions(
+    State(app): State<App>,
+) -> Result<Json<Vec<crate::market_context::Session>>> {
+    app.db.run(crate::market_context::sessions).await.map(Json)
+}
+
+async fn market_day(
+    State(app): State<App>,
+    Path(day): Path<i64>,
+) -> Result<Json<Vec<market::Listing>>> {
+    app.db
+        .run(move |db| market::on_day(db, day))
+        .await
+        .map(Json)
 }
 
 async fn market_context(

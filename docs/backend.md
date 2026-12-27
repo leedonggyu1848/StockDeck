@@ -95,6 +95,8 @@ docker exec stockdeck-postgres pg_dump -U stockdeck -Fc -n stockdeck stockdeck >
 | 요청 | 주요 입력과 결과 |
 |---|---|
 | `GET /status` | 최초·최근 거래일, 저장 일수와 DB 바이트 수, 동기화 진행 상황, OpenDART와 토스증권 인증 정보 설정 여부(`dartConfigured`, `tossConfigured`) |
+| `GET /market/sessions` | 확인한 날짜별 기준 시각, 종목 수와 마지막 확인 시각(밀리초). 0건은 미공개 또는 휴장입니다. |
+| `GET /market/day/{day}` | 해당 거래일(밀리초)의 종목·종가·거래량·시장별 순위. 종가와 전일 대비 금액으로 등락률을 계산하며 기준 가격이 0 이하면 비워 둡니다. |
 | `GET /market/context?oldest=…&latest=…` | 최근 61개 저장 거래일(최신순), 당일 시장별 전일 대비 상승·보합·하락 수와 거래대금(원), 종목별 5·20·60거래일 전 종가와 직전 20거래일 평균 거래량·거래대금, 고가·저가. 미거래일이 끼면 20일 통계는 비웁니다. |
 | `GET /market` | `status`, 최신 종목 `listings`, 복원용 과거 종목 `archive`. 시가총액 `capitalization`은 억 원 단위 |
 | `POST /sync?days=365` | 한 번에 하나의 수집 작업을 시작합니다. 기간을 생략하면 서버 기본값을 사용합니다. |
