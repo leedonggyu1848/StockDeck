@@ -6,21 +6,28 @@ import { Investors } from './Investors.tsx'
 import { Disclosures } from './Disclosures.tsx'
 import type { Profile } from '../market/api.ts'
 import type { Listing, Quote } from '../market/catalog.ts'
-import { getBars, resources, hasToss } from '../market/data.ts'
+import { resources, hasToss } from '../market/data.ts'
 import { day, eok, number, won } from '../market/format.ts'
-import { dayMs } from '../market/series.ts'
+import { PriceRange, type RangeTarget } from './PriceRange.tsx'
 import { Notice } from '../market/Notice.tsx'
 import type { CompanyState } from './model.ts'
 import { RelativePerformance } from './RelativePerformance.tsx'
 import { Metrics } from './Metrics.tsx'
 
-function Overview({ stock, quote, data }: { stock: Listing; quote: Quote; data: StockData }) {
+type OpenChart = (item: Listing, time?: number, kind?: RangeTarget) => void
+function Overview({
+  stock,
+  quote,
+  data,
+  openChart,
+}: {
+  stock: Listing
+  quote: Quote
+  data: StockData
+  openChart: OpenChart
+}) {
   const latest = quote.time
-  const bars = getBars(stock).filter((b) => b.time > latest - 364 * dayMs)
-  const low = Math.min(...bars.map((b) => b.low))
-  const high = Math.max(...bars.map((b) => b.high))
-  const position =
-    high === low ? 50 : Math.min(100, Math.max(0, (100 * (stock.price - low)) / (high - low)))
+  const bars = data.candles.data?.get('일')
   const annual = data.financials.data?.data.findLast((r) => r.time <= latest)
   const multiple = (value: number | null) =>
     value !== null && value > 0 ? (stock.price / value).toFixed(2) + '배' : '—'
@@ -48,17 +55,12 @@ function Overview({ stock, quote, data }: { stock: Listing; quote: Quote; data: 
         />
         {quote.division && <p>코스닥 소속부 · {quote.division}</p>}
         <Notice state={data.candles} source="KRX" />
-        {bars.length > 0 && (
-          <>
-            <div className="price-range">
-              <i style={{ left: position + '%' }} />
-            </div>
-            <div className="row">
-              <span className="down">{won(low)}</span>
-              <small className="push">{day(bars[0]!.time)} 이후</small>
-              <span className="push up">{won(high)}</span>
-            </div>
-          </>
+        {bars && (
+          <PriceRange
+            daily={bars}
+            through={latest}
+            open={(time, kind) => openChart(stock, time, kind)}
+          />
         )}
       </div>
       <div className="company-block">
@@ -190,7 +192,7 @@ export function CompanyData({
   data,
   openChart,
 }: {
-  openChart: (item: Listing, filingTime?: number) => void
+  openChart: OpenChart
   stock: Listing
   quote: Quote
   section: CompanyState['section']
@@ -198,7 +200,8 @@ export function CompanyData({
 }) {
   if (section === '호가') return <OrderBook code={stock.code} />
   if (section === '수급') return <Investors stock={stock} openChart={openChart} />
-  if (section === '개요') return <Overview stock={stock} quote={quote} data={data} />
+  if (section === '개요')
+    return <Overview stock={stock} quote={quote} data={data} openChart={openChart} />
   if (section === '재무') return <Statements data={data} />
   const profile = data.profile.data?.data
   return (

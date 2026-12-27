@@ -2166,3 +2166,22 @@ test('과거 시장은 당시 종목과 기준일을 유지하고 해당 일봉�
   await board.getByText('삼성전자', { exact: true }).waitFor()
   assert.equal(await board.getByText('당시종목', { exact: true }).count(), 0)
 })
+
+test('개요의 가격 범위는 일봉 수와 고가·저가 기록일을 보여주고 해당 날짜로 이동한다', async (t) => {
+  const page = await browser.newPage()
+  t.after(() => page.close())
+  page.setDefaultTimeout(5000)
+  await page.goto(root)
+  const range = page.getByRole('region', { name: '가격 범위' }).first()
+  await range.getByText(/240개 일봉 · 저장된 구간만 표시/).waitFor()
+  await range.getByRole('button', { name: '20일', exact: true }).click()
+  await range.getByText(/20개 일봉/).waitFor()
+  const high = daily.slice(-20).reduce((a, b) => (a.high > b.high ? a : b))
+  const date = new Date(high.time).toISOString().slice(0, 10).replaceAll('-', '.')
+  await range.getByLabel('고가 일봉 열기 ' + date).click()
+  await page
+    .locator('.target-caption')
+    .getByText('구간 고가 ' + date)
+    .waitFor()
+  await page.locator('.chart-target').first().waitFor()
+})

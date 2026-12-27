@@ -640,3 +640,44 @@
   height: auto;
   white-space: normal;
 }
+
+.company-range {
+  display: grid;
+  gap: var(--space-7);
+  margin-top: var(--space-12);
+  padding-top: var(--space-10);
+  border-top: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+}
+.company-range .price-range {
+  margin: var(--space-5) var(--space-6);
+}
+.company-range small {
+  line-height: 1.45;
+}
+.range-extremes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+.range-extremes > div {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  color: var(--dim);
+}
+.range-extremes > div:last-child {
+  justify-items: end;
+  text-align: right;
+}
+.range-extremes button {
+  color: var(--accent);
+  padding-inline: 0;
+}
+.range-extremes span:first-child b {
+  color: var(--text);
+}
+.company-range .range-warning {
+  color: var(--gold);
+}

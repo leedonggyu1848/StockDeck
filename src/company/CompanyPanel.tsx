@@ -3,6 +3,7 @@ import { FinancialBars } from './FinancialBars.tsx'
 import { Indicators } from './Indicators.tsx'
 import { LivePrice } from '../market/LivePrice.tsx'
 import { Metrics } from './Metrics.tsx'
+import type { RangeTarget } from './PriceRange.tsx'
 import { CompanyData } from './CompanyData.tsx'
 import { useResource, useStock } from '../market/useData.ts'
 import { sampleDetails, type Listing } from '../market/catalog.ts'
@@ -23,9 +24,11 @@ type Props = { stock: Listing }
 
 function Quote({ stock }: Props) {
   const delta = stock.price - stock.previous
-  const trend = getBars(stock)
-    .slice(-45)
-    .map((bar) => bar.close)
+  const recent = getBars(stock).slice(-45)
+  const trend = recent.map((bar) => bar.close)
+  const label = recent.length
+    ? day(recent[0]!.time) + ' – ' + day(recent.at(-1)!.time) + ' · ' + recent.length + '개 일봉'
+    : ''
   return (
     <div className="company-price row">
       <Mark stock={stock} />
@@ -44,14 +47,19 @@ function Quote({ stock }: Props) {
         {stock.quote && hasToss && !stock.archived && <LivePrice code={stock.code} />}
       </div>
       {trend.length > 1 && (
-        <div className="spark push" title="최근 45거래일">
+        <div className="spark push" title={label}>
           <Trend
             fill
-            label={stock.name + ' 45거래일 가격'}
+            label={stock.name + ' 종가 · ' + label}
             lines={[
               {
                 values: trend,
-                color: trend[0] && trend[0] > stock.price ? 'var(--blue)' : 'var(--red)',
+                color:
+                  trend[0] === trend.at(-1)
+                    ? 'var(--muted)'
+                    : trend[0]! > trend.at(-1)!
+                      ? 'var(--blue)'
+                      : 'var(--red)',
               },
             ]}
           />
@@ -277,14 +285,14 @@ export function CompanyPanel({
     preferToss && !unified.error && (!unified.data || !!unified.data.get('일')?.length)
   const data = usingToss ? { ...base, candles: unified } : base
   const { scroll, visit } = useCompanyVisit(id, stock.code, section)
-  function openChart(item: Listing, filingTime?: number) {
-    if (filingTime === undefined) return open(createPanel('chart', item))
+  function openChart(item: Listing, time?: number, kind: RangeTarget | '공시 접수' = '공시 접수') {
+    if (time === undefined) return open(createPanel('chart', item))
     const chart = chartState(item)
     open({
       ...chart,
-      ...atDate(data.candles.data?.get('일') ?? [], 60, filingTime),
+      ...atDate(data.candles.data?.get('일') ?? [], 60, time),
       display: { ...chart.display, adjusted: false, unified: usingToss },
-      target: { kind: '공시 접수', time: filingTime },
+      target: { kind, time },
     })
   }
   return (
