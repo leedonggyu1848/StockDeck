@@ -1,4 +1,4 @@
-import { dayMs, type Bar } from '../market/series.ts'
+import { dayMs, referenceChanges, type Bar } from '../market/series.ts'
 import { priceChange } from '../market/context.ts'
 
 export const rangeWindows = ['20일', '60일', '52주'] as const
@@ -36,6 +36,7 @@ export function priceRange(daily: readonly Bar[], through: number, period: Range
     low,
     high,
     count: bars.length,
+    changes: referenceChanges(bars, first.time, last.time),
     partial: year ? valid[0]!.time > start : bars.length < n,
     position: high.high === low.low ? null : (100 * (last.close - low.low)) / (high.high - low.low),
     fromLow: priceChange(last.close, low.low),

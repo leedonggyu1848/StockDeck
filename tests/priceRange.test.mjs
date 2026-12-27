@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { priceRange } from '../src/company/priceRange.ts'
-import { dayMs } from '../src/market/series.ts'
+import { aggregate, candleChange, dayMs, referenceChanges } from '../src/market/series.ts'
 
 const bar = (i, low = i, high = low + 10, close = low + 5) => ({
   time: i * dayMs,
@@ -37,4 +37,21 @@ test('52주는 364개 달력 날짜만 포함하고 동률 가격은 가장 최�
   assert.equal(priceRange(sample, 740 * dayMs, '52주'), null)
   assert.equal(priceRange([bar(1, 100, 100, 100)], dayMs, '52주').position, null)
   assert.equal(priceRange([], dayMs, '20일'), null)
+})
+
+test('KRX 일봉의 등락만 기준가로 계산하고 집계 봉과 합성 봉에는 적용하지 않는다', () => {
+  const old = bar(1, 90, 100, 100)
+  const today = { ...bar(2, 1000, 1100, 1100), reference: 1000 }
+  assert.deepEqual(candleChange(today, old), { rate: 10, delta: 100, changed: true })
+  assert.deepEqual(candleChange(today), { rate: 10, delta: 100, changed: false })
+  assert.equal(candleChange(today, old, true).rate, 1000)
+  assert.equal(aggregate([today], '주')[0].reference, undefined)
+  assert.equal(aggregate([today], '월')[0].reference, undefined)
+  assert.equal(aggregate([today], '일')[0].reference, 1000)
+  const rows = [old, today, { ...bar(3), reference: today.close }]
+  assert.deepEqual(referenceChanges(rows, old.time, today.time), [
+    { time: today.time, previous: 100, base: 1000 },
+  ])
+  assert.deepEqual(referenceChanges(rows, today.time, 3 * dayMs), [])
+  assert.equal(priceRange(rows, 3 * dayMs, '20일').changes.length, 1)
 })

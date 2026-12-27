@@ -139,6 +139,7 @@ mod tests {
                 amount: None,
                 cap: None,
                 shares: None,
+                reference: None,
             });
             super::super::store(db, "005930", full, &bars)
         })

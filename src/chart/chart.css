@@ -377,3 +377,12 @@
   border-left: 1px dashed var(--accent);
   pointer-events: none;
 }
+
+.basis-alert {
+  color: var(--gold);
+  font-size: var(--font-sm);
+  line-height: 1.5;
+}
+.basis-alert summary {
+  cursor: pointer;
+}

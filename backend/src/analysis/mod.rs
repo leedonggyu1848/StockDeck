@@ -183,7 +183,10 @@ fn aggregate(daily: Vec<Candle>, interval: Interval) -> Vec<Candle> {
             tail.cap = row.cap;
             tail.shares = row.shares;
         } else {
-            bars.push(row);
+            bars.push(Candle {
+                reference: None,
+                ..row
+            });
             group = Some(key)
         }
     }
@@ -202,6 +205,7 @@ fn candle(time: i64, open: i64, close: i64) -> Candle {
         amount: Some(1000),
         cap: Some((close * 1000.) as i64),
         shares: Some(1000),
+        reference: Some(open as i64),
         volume: 100,
     }
 }
@@ -220,6 +224,7 @@ mod tests {
         for period in [Interval::Weekly, Interval::Monthly] {
             let bars = aggregate(candles.clone(), period);
             assert_eq!(bars.len(), 2);
+            assert!(bars.iter().all(|bar| bar.reference.is_none()));
             assert_eq!(
                 (
                     bars[0].time,

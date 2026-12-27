@@ -8,6 +8,7 @@ export type Bar = {
   amount?: number
   cap?: number
   shares?: number
+  reference?: number
   endTime?: number
 }
 
@@ -78,6 +79,7 @@ export function aggregate(bars: readonly Bar[], interval: Interval): Bar[] {
     if (!tail || next !== group) {
       const first = { ...bar }
       if (interval === '일') delete first.endTime
+      else delete first.reference
       result.push(first)
       group = next
     } else {
@@ -94,6 +96,37 @@ export function aggregate(bars: readonly Bar[], interval: Interval): Bar[] {
       else delete tail.shares
       if (interval !== '일') tail.endTime = barEnd(bar)
     }
+  }
+  return result
+}
+
+// 원주가 일봉은 직전 봉의 종가보다 공표된 등락 기준가를 우선한다.
+// 하이킨 아시와 집계 봉의 비교에는 합성·집계된 가격을 사용한다.
+export function candleChange(bar: Bar, prior?: Bar, synthetic = false) {
+  const base = synthetic ? undefined : bar.reference
+  const previous = base ?? prior?.close ?? bar.open
+  const delta = bar.close - previous
+  return {
+    delta,
+    rate: previous > 0 ? (100 * delta) / previous : Number.NaN,
+    changed: base != null && base > 0 && prior != null && prior.close !== base,
+  }
+}
+
+export function referenceChanges(daily: readonly Bar[], from: number, through: number) {
+  const result: { time: number; previous: number; base: number }[] = []
+  for (let i = 1; i < daily.length; i++) {
+    const bar = daily[i]!
+    if (bar.time > through) break
+    const prior = daily[i - 1]!
+    if (
+      prior.time < from ||
+      bar.reference == null ||
+      bar.reference <= 0 ||
+      bar.reference === prior.close
+    )
+      continue
+    result.push({ time: bar.time, previous: prior.close, base: bar.reference })
   }
   return result
 }

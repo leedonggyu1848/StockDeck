@@ -79,7 +79,14 @@ export function PriceRange({
               )
             })}
           </div>
-          <small>KRX 원주가 · 분할·병합 등으로 가격이 크게 바뀔 수 있어요.</small>
+          {range.changes.length ? (
+            <small className="range-warning">
+              직전 일봉 종가와 등락 기준가가 다른 날이 {range.changes.length}개 있어요. 원주가
+              범위에 가격 단위의 변화가 포함될 수 있어요.
+            </small>
+          ) : (
+            <small>KRX 원주가 · 분할·병합 등으로 가격이 크게 바뀔 수 있어요.</small>
+          )}
         </>
       ) : (
         <small>이 기간에 유효한 일봉이 없어요.</small>

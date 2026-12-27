@@ -2236,3 +2236,28 @@ test('시장 CSV는 화면에 적용한 시장·검색 조건과 비교 지표�
   await d.getByRole('button', { name: 'KOSDAQ', exact: true }).click()
   assert.ok(await save.isDisabled())
 })
+
+test('KRX 일봉은 전일 대비 기준가로 등락을 표시하고 구간 분석에 단위 변화 경고를 남긴다', async (t) => {
+  const p = await browser.newPage()
+  t.after(() => p.close())
+  p.setDefaultTimeout(5000)
+  await p.route('**/api/v1/stocks/005930/candles?*', async (r) => {
+    const json = await (await r.fetch()).json()
+    assert.equal(json.at(-1).reference, daily.at(-2).close)
+    json.at(-1).reference = 10000
+    await r.fulfill({ json })
+  })
+  await p.goto(root)
+  const legend = p.locator('.chart-legend')
+  await legend.getByText(/등락 기준가 10,000원/).waitFor()
+  const expected = ((daily.at(-1).close - 10000) / 100).toFixed(2) + '%'
+  await legend.getByText(expected, { exact: true }).waitFor()
+  await p
+    .locator('.company-range')
+    .getByText(/등락 기준가가 다른 날이 1개/)
+    .waitFor()
+  await p.getByRole('button', { name: '현재 구간 백테스트', exact: true }).click()
+  const note = p.locator('dialog .basis-alert')
+  await note.getByText(/종가가 다른 날 1개/).click()
+  await note.getByText(/등락 기준가 10,000원/).waitFor()
+})

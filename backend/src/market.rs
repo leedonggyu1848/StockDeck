@@ -76,6 +76,9 @@ pub struct Candle {
     pub cap: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shares: Option<i64>,
+    // KRX 일봉의 등락 기준가. 바로 전 봉의 종가와 다를 수 있다.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reference: Option<i64>,
 }
 
 #[derive(Clone, Copy, Deserialize, PartialEq)]
@@ -157,7 +160,7 @@ pub fn candles(db: &mut Client, code: &str, bounds: Bounds) -> Result<Vec<Candle
     if !valid_code(code) || bounds.oldest > bounds.latest {
         return Err(Error::BadRequest);
     }
-    let rows=db.query("SELECT day,open::float8,high::float8,low::float8,close::float8,volume,amount,cap,shares
+    let rows=db.query("SELECT day,open::float8,high::float8,low::float8,close::float8,volume,amount,cap,shares,close-delta
         FROM prices WHERE code=$1 AND day BETWEEN $2 AND $3 AND open>0 AND low>0 AND high>0 AND close>0 AND volume>0 ORDER BY day",
         &[&code,&bounds.oldest,&bounds.latest])?;
     rows.iter()
@@ -172,6 +175,7 @@ pub fn candles(db: &mut Client, code: &str, bounds: Bounds) -> Result<Vec<Candle
                 amount: r.try_get(6)?,
                 cap: r.try_get(7)?,
                 shares: r.try_get(8)?,
+                reference: r.try_get(9)?,
             })
         })
         .collect()
@@ -431,7 +435,9 @@ mod tests {
             oldest: 1,
             latest: 2,
         };
-        assert_eq!(candles(&mut db, "000001", bounds).unwrap()[0].open, 123.);
+        let bars = candles(&mut db, "000001", bounds).unwrap();
+        assert_eq!(bars[0].open, 123.);
+        assert_eq!(bars[0].reference, Some(105));
         assert!(candles(&mut db, "000002", bounds).unwrap().is_empty());
         assert!(
             candles(

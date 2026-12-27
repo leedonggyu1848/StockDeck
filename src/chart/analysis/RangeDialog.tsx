@@ -6,11 +6,11 @@ import { Backtest } from './Backtest.tsx'
 import type { Fill } from './backtest.ts'
 import type { ChartEvent } from '../events/events.ts'
 import { EventList } from '../events/EventViews.tsx'
-import { dateTime, number, percent, tone, won } from '../../market/format.ts'
+import { day, dateTime, number, percent, tone, won } from '../../market/format.ts'
 import { filingArchives, sourceLabel } from '../../market/data.ts'
 import { marketBars } from '../../market/history.ts'
 import type { StockData } from '../../market/useData.ts'
-import { barEnd, isIntraday, usesToss, type Bar } from '../../market/series.ts'
+import { barEnd, referenceChanges, isIntraday, usesToss, type Bar } from '../../market/series.ts'
 import { Button, Checkbox, FormStack, Segmented, Dialog, Icon, download } from '@/ui'
 import type { ChartState } from '../model.ts'
 import { barIndex } from '../geometry.ts'
@@ -148,6 +148,10 @@ export function RangeDialog({
     chart.interval,
     isIntraday(chart.interval) ? selected : raw,
   )
+  const changes =
+    !chart.display.adjusted && !isIntraday(chart.interval)
+      ? referenceChanges(raw, first.time, through)
+      : []
   const format = (time: number) => dateTime(time, chart.interval)
   const basis = sourceLabel(chart.interval, chart.display, chart.stock)
   return (
@@ -232,8 +236,26 @@ export function RangeDialog({
         {chart.display.type === '하이킨 아시' && (
           <small>분석과 CSV에는 하이킨 아시로 변환하기 전의 시세를 사용해요.</small>
         )}
-        {!chart.display.adjusted && (
-          <small>원주가에서는 주식 분할과 배당락에 따른 가격 변화도 수익률에 포함돼요.</small>
+        {changes.length ? (
+          <details className="basis-alert">
+            <summary>
+              등락 기준가와 직전 일봉 종가가 다른 날 {changes.length}개 · 원주가 통계와 백테스트에
+              영향을 줄 수 있어요.
+            </summary>
+            {changes.map((r) => (
+              <div key={r.time}>
+                {day(r.time)} · 직전 일봉 종가 {won(r.previous)} → 등락 기준가 {won(r.base)}
+              </div>
+            ))}
+            <small>
+              주식 분할·병합이나 거래 공백 등을 확인하세요. 이 구간의 분석은 실제 표시된 원주가를
+              사용해요.
+            </small>
+          </details>
+        ) : (
+          !chart.display.adjusted && (
+            <small>원주가에서는 주식 분할과 배당락에 따른 가격 변화도 수익률에 포함돼요.</small>
+          )
         )}
         <Segmented
           label="구간 분석 항목"
