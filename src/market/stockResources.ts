@@ -12,6 +12,7 @@ import {
   type StockWarning,
 } from './api.ts'
 import { today, currentPeriod } from './connectionState.ts'
+import type { NonBarPrice } from './dailyChange.ts'
 import { stockFlows } from './flows.ts'
 import { resource, type Resource } from './resource.ts'
 import { aggregate, dayMs, tradingDay, type Bar, type Interval } from './series.ts'
@@ -64,6 +65,10 @@ function stockResources(code: string) {
         ['주', aggregate(daily, '주')],
         ['월', aggregate(daily, '월')],
       ])
+    }),
+    nonBarPrices: resource(() => {
+      const { oldest, latest } = currentPeriod()
+      return api<NonBarPrice[]>(path + 'non-bar-prices?oldest=' + oldest + '&latest=' + latest)
     }),
     capitalRanks: rankCache(code),
     info: resource(() => api<StockInfo>(path + 'info')),

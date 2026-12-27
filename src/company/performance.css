@@ -104,3 +104,12 @@
 .relative-detail .rebase-note summary {
   color: var(--gold);
 }
+
+.relative-performance h3 {
+  gap: var(--space-4);
+}
+.relative-performance .position-trigger {
+  color: var(--accent);
+  background: var(--tint);
+  font-size: var(--font-xs);
+}

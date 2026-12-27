@@ -1,4 +1,6 @@
-import { useMemo } from 'react'
+import { lazy, Suspense, useMemo } from 'react'
+import { useVisitState } from './visits.tsx'
+import { Button, Dialog } from '@/ui'
 import { listings, type Listing } from '../market/catalog.ts'
 import { marketPosition, peerReturns } from '../market/activity.ts'
 import { contextSource, multiple, priceChange } from '../market/context.ts'
@@ -6,6 +8,12 @@ import { day, number, percent, tone, won } from '../market/format.ts'
 import { HistoryGap, Notice } from '../market/Notice.tsx'
 import { useResource } from '../market/useData.ts'
 import './performance.css'
+
+const PositionSheet = lazy(() =>
+  import('./PositionSheet.tsx').catch(() => ({
+    default: () => <p role="alert">종목 위치를 열 수 없어요. 연결을 확인하고 새로고침하세요.</p>,
+  })),
+)
 
 function Turnover({
   value,
@@ -29,6 +37,7 @@ function Turnover({
 }
 
 export function RelativePerformance({ stock }: { stock: Listing }) {
+  const [shown, setShown] = useVisitState('positionOpen', false)
   const quote = stock.quote
   const state = useResource(contextSource, !!quote?.volume && !stock.archived)
   const context = state.data
@@ -51,12 +60,28 @@ export function RelativePerformance({ stock }: { stock: Listing }) {
   return (
     <section className="company-block relative-performance">
       <div>
-        <h3>
-          같은 시장과 비교{' '}
+        <h3 className="wrap">
+          같은 시장과 비교
           <small>
             {quote.market} · {day(quote.time)}
           </small>
+          <Button
+            size="sm"
+            aria-haspopup="dialog"
+            className="position-trigger"
+            onClick={() => setShown(true)}
+            title="같은 시장, 같은 시총 구간, 이 종목의 과거와 한 번에 비교해요."
+          >
+            종목 위치
+          </Button>
         </h3>
+        {shown && (
+          <Dialog wide title={stock.name + ' · 종목 위치'} close={() => setShown(false)}>
+            <Suspense fallback={<p role="status">종목 위치를 계산하고 있어요.</p>}>
+              <PositionSheet key={stock.code} stock={stock} context={context} />
+            </Suspense>
+          </Dialog>
+        )}
         <div className="relative-grid">
           <span>기간</span>
           <span>등락률</span>

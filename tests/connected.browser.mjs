@@ -4153,3 +4153,59 @@ test('평균 추이는 날짜 고정과 하루·누적을 구분하고 일별 �
     .waitFor()
   assert.equal(await p.getByRole('dialog').count(), 0)
 })
+
+test('종목 위치는 시장·시총·과거 분모를 구별하고 미거래일 공표 가격을 복구한 뒤 화면 크기가 바뀌어도 선택을 유지한다', async (t) => {
+  const p = await browser.newPage({ viewport: { width: 1360, height: 910 } })
+  t.after(() => p.close())
+  p.setDefaultTimeout(6000)
+  const last = daily.at(-1)
+  const gap = daily.at(-4)
+  let calls = 0
+  await p.route('**/api/v1/market', async (r) => {
+    const json = await (await r.fetch()).json()
+    for (const s of json.listings) {
+      s.market = 'KOSPI'
+      s.rate = 1.2
+      if (s.code !== '005930') s.amount = last.close * last.volume * 2
+    }
+    await r.fulfill({ json })
+  })
+  await p.route('**/api/v1/stocks/005930/candles?*', async (r) => {
+    const rows = await (await r.fetch()).json()
+    await r.fulfill({ json: rows.filter((d) => d.time !== gap.time) })
+  })
+  await p.route('**/api/v1/stocks/005930/non-bar-prices?*', async (r) => {
+    if (++calls === 1) return r.fulfill({ status: 503, json: { message: '연결 실패' } })
+    await r.fulfill({ json: [{ time: gap.time, close: gap.close, reference: gap.open }] })
+  })
+  await p.goto(root)
+  await p.getByRole('button', { name: '종목 위치', exact: true }).click()
+  const dlg = p.getByRole('dialog', { name: '삼성전자 · 종목 위치' })
+  const matrix = dlg.getByRole('group', { name: '지표별 종목 위치' })
+  const selected = matrix.locator('button[aria-pressed=true]')
+  const reading = dlg.getByRole('region', { name: '선택 지표 해석' })
+  await dlg.getByRole('alert').waitFor()
+  assert.match(
+    await selected.getAttribute('aria-label'),
+    /거래대금 .*같은 시장 2종목 중 2위.*같은 시총 구간 2종목 중 2위.*과거 자료 부족/,
+  )
+  await dlg.getByRole('button', { name: '다시 시도' }).click()
+  await reading.getByText(/기록 239일 중/).waitFor()
+  await selected.press('Home')
+  assert.match(await selected.getAttribute('aria-label'), /같은 시장 2종목 중 공동 1위/)
+  await dlg.getByRole('button', { name: '60일', exact: true }).click()
+  await matrix.getByRole('button', { name: /^60일 등락률/ }).click()
+  assert.match(await selected.getAttribute('aria-label'), /과거 59일 중/)
+  await p.setViewportSize({ width: 320, height: 830 })
+  await p.locator('.pane[data-kind=chart]').waitFor({ state: 'detached' })
+  await reading.getByText(/기록 59일 중/).waitFor()
+  assert.match(await selected.getAttribute('aria-label'), /^60일 등락률/)
+  assert.ok(await dlg.evaluate((d) => d.scrollWidth <= d.clientWidth))
+  await selected.press('ArrowDown')
+  assert.match(await selected.getAttribute('aria-label'), /^거래대금 /)
+  await p.keyboard.press('Escape')
+  await dlg.waitFor({ state: 'hidden' })
+  await p.getByRole('button', { name: '종목 위치', exact: true }).click()
+  await reading.getByText(/기록 59일 중/).waitFor()
+  assert.equal(calls, 2)
+})

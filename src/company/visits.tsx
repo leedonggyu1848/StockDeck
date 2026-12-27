@@ -15,10 +15,14 @@ import type { FilingTopic } from './filingList.ts'
 import type { CompanyState } from './model.ts'
 import type { Basis as ReportBasis } from './earningsComparison.ts'
 import type { CashMetric, CashSpan } from './cashWindows.ts'
+import type { PositionField } from './stockPosition.ts'
 import type { Basis, Key } from './indicators.ts'
 
 type Settings = {
   scroll: number
+  positionOpen: boolean
+  positionSpan: '60일' | '250일'
+  positionField: PositionField
   filing: string
   eventOpen: boolean
   eventBasis: AfterBasis
