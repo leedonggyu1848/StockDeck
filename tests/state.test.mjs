@@ -253,3 +253,18 @@ test('종목 목록의 선택만 연결하고 검색·페이지는 탭별로 복
   assert.equal(state.links.members[id], undefined)
   assert.equal(tabIds(state.layout).includes(id), false)
 })
+
+test('시장 탐색 배치는 종목만 공유하며 저장 후에도 KRX 일봉을 사용한다', async () => {
+  const { stockBrowser } = await import('../src/workspace/presets.ts')
+  const workspace = stockBrowser(listings[2], 'light')
+  const restored = deserialize(serialize(workspace))
+  assert.deepEqual(restored, workspace)
+  assert.deepEqual(tabIds(restored.layout), ['tab-market', 'tab-chart', 'tab-company'])
+  assert.deepEqual(restored.links.groups.파랑, ['종목'])
+  assert.deepEqual(Object.values(restored.links.members), ['파랑', '파랑', '파랑'])
+  assert.ok(Object.values(restored.panels).every((panel) => panel.stock === listings[2]))
+  const chart = restored.panels['tab-chart']
+  assert.equal(chart.display.keepKrx, true)
+  assert.equal(chart.display.adjusted, false)
+  assert.equal(chart.display.unified, false)
+})

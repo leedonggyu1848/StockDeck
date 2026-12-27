@@ -1,3 +1,5 @@
+import { newStockList } from '../market/stockList.ts'
+import { selectPricing } from '../chart/options.ts'
 import { live } from '../market/mode.ts'
 import { chartState, defaultStudy, type ChartState } from '../chart/model.ts'
 import { definition, type StudyId } from '../chart/studies/registry.ts'
@@ -83,9 +85,31 @@ function financial(stock: Listing, theme: Theme): Workspace {
     links: join(['tab-finance', 'tab-data']),
   }
 }
+export function stockBrowser(stock: Listing, theme: Theme): Workspace {
+  const list = 'tab-market',
+    price = 'tab-chart',
+    company = 'tab-company'
+  const chart = chartState(stock)
+  return {
+    theme,
+    current: list,
+    maximized: false,
+    layout: split('row', group(list), split('row', group(price), group(company), 0.65), 0.25),
+    panels: {
+      [list]: newStockList(stock),
+      [price]: { ...chart, display: selectPricing(chart.display, 'krx-raw') },
+      [company]: { kind: 'company', stock, section: '개요' },
+    },
+    links: join([list, price, company], ['종목']),
+  }
+}
+
 export function workspacePresets(stock: Listing, theme: Theme) {
   return [
     { name: '기본 · 차트와 회사정보, 채팅', state: { ...initialWorkspace(), theme } },
+    ...(live
+      ? [{ name: '시장 탐색 · 종목 목록과 차트, 회사정보', state: stockBrowser(stock, theme) }]
+      : []),
     {
       name: live ? '4분할 · 최근 30봉 · 월 · 일 · 주' : '4분할 · 5분 · 1시간 · 일 · 주',
       state: fourCharts(stock, theme),
