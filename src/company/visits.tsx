@@ -21,6 +21,8 @@ import type { Basis, Key } from './indicators.ts'
 type Settings = {
   scroll: number
   positionOpen: boolean
+  companyBriefOpen: boolean
+  companyBriefUnit: '총액' | '매출 100원당'
   positionSpan: '60일' | '250일'
   positionField: PositionField
   filing: string

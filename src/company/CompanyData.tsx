@@ -1,6 +1,8 @@
 import { turnover } from '../market/rankings.ts'
 import { ValuationPanel } from './ValuationPanel.tsx'
-import { Button } from '@/ui'
+import { Button, Dialog } from '@/ui'
+import { lazy, Suspense } from 'react'
+import { useVisitState } from './visits.tsx'
 import { Statements } from './Statements.tsx'
 import { OrderBook } from './OrderBook.tsx'
 import { useResource, type StockData } from '../market/useData.ts'
@@ -16,6 +18,12 @@ import type { CompanyState } from './model.ts'
 import { RelativePerformance } from './RelativePerformance.tsx'
 import { Metrics } from './Metrics.tsx'
 
+const Brief = lazy(() =>
+  import('./CompanyBrief.tsx').catch(() => ({
+    default: () => <p role="alert">종목 요약을 열지 못했어요. 새로고침 후 다시 시도하세요.</p>,
+  })),
+)
+
 type OpenChart = (item: Listing, time?: number, kind?: RangeTarget | '시장 기준일') => void
 function Overview({
   stock,
@@ -29,18 +37,34 @@ function Overview({
   openChart: OpenChart
 }) {
   const latest = quote.time
+  const [summary, setSummary] = useVisitState('companyBriefOpen', false)
   const bars = data.candles.data?.get('일')
   const annual = data.financials.data?.data.findLast((r) => r.time <= latest)
   return (
     <div className="company-overview">
       <RelativePerformance stock={stock} />
       <div className="company-block">
-        <h3>
+        <h3 className="wrap">
           거래 정보{' '}
           <small>
             KRX · {quote.market} · {day(latest)} 종가
           </small>
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-haspopup="dialog"
+            onClick={() => setSummary(true)}
+          >
+            종목 요약
+          </Button>
         </h3>
+        {summary && (
+          <Dialog wide title={stock.name + ' · 종목 요약'} close={() => setSummary(false)}>
+            <Suspense fallback={<small role="status">종목 요약을 준비하고 있어요.</small>}>
+              <Brief stock={stock} quote={quote} data={data} />
+            </Suspense>
+          </Dialog>
+        )}
         <Metrics
           items={[
             ['시가총액', eok(stock.capitalization) + '원'],
