@@ -2686,3 +2686,42 @@ test('비교표는 연간 실적을 선택할 때만 보고서를 조회하며 �
   await page.setViewportSize({ width: 320, height: 830 })
   assert.ok(await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth))
 })
+
+test('저장 시세 검사는 요청 시에만 실행하고 재시도와 일자별 제외 사유를 표시한다', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1300, height: 840 } })
+  t.after(() => page.close())
+  page.setDefaultTimeout(6000)
+  let requests = 0
+  await page.route('**/api/v1/market/quality', async (route) => {
+    requests++
+    if (requests === 1) return route.fulfill({ status: 503, json: { message: '검사 연결 오류' } })
+    const json = await (await route.fetch()).json()
+    assert.deepEqual([json.days, json.quotes, json.bars, json.idle], [240, 720, 480, 240])
+    assert.equal(json.issues.length, 0)
+    if (requests === 3) {
+      json.quotes++
+      json.noRange = 1
+      json.exclusions = [{ time: latest, codes: ['145210'] }]
+      json.rates = { traded: 2, missing: 0, different: 0 }
+    }
+    await route.fulfill({ json })
+  })
+  await page.goto(root)
+  await page.getByRole('button', { name: '데이터 관리', exact: true }).click()
+  const panel = page.getByRole('region', { name: '저장 시세 검사' })
+  const button = (name) => panel.getByRole('button', { name })
+  await panel.waitFor()
+  assert.equal(requests, 0)
+  await button('저장 시세 검사').click()
+  await panel.getByRole('alert').waitFor()
+  await button('검사 다시 시도').click()
+  await panel.getByText('추가 확인 필요').waitFor()
+  await panel.getByText('공표 등락률 미제공 2종목').waitFor()
+  await button('다시 검사').click()
+  await panel.getByText('저장 건수와 최신 등락률 일치').waitFor()
+  await panel.getByText(/미제공 1건 보기/).click()
+  await panel.getByText(/145210/).waitFor()
+  await page.setViewportSize({ width: 320, height: 820 })
+  assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  assert.equal(requests, 3)
+})

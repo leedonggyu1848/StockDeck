@@ -1,3 +1,4 @@
+import { QualityPanel } from './QualityPanel.tsx'
 import { Coverage } from './Coverage.tsx'
 import { Button, Select, FormStack, FormActions, Dialog } from '@/ui'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -321,6 +322,7 @@ export function MarketStatus() {
               )}
             </FormActions>
             {sync && <Coverage key={String(sync.running)} running={sync.running} />}
+            <QualityPanel />
             <hr />
             <div className="field">
               토스증권

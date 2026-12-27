@@ -92,3 +92,39 @@
   cursor: pointer;
   font-size: var(--font-sm);
 }
+.market-quality,
+.quality-report {
+  display: grid;
+  gap: var(--space-7);
+  font-size: var(--font-sm);
+  line-height: 1.55;
+  word-break: keep-all;
+}
+.quality-report {
+  background: var(--field);
+  padding: var(--space-12);
+  border-radius: var(--radius-md);
+  font-variant-numeric: tabular-nums;
+}
+.quality-report .quality-ok {
+  color: var(--mint);
+}
+.quality-report dl > div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+}
+.quality-report dl > div:last-child {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-4);
+  margin-top: var(--space-4);
+  font-weight: var(--weight-semibold);
+}
+.quality-report summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.quality-report details div {
+  margin-top: var(--space-4);
+}
