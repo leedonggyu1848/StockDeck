@@ -399,3 +399,94 @@ button.watch-star[aria-pressed='true'] {
 .board-conditions {
   width: 100%;
 }
+
+.size-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+.size-columns {
+  display: grid;
+  grid-template-columns: 1fr 0.85fr 1.9fr 1fr 1fr 1fr;
+  gap: var(--space-14);
+  padding: var(--space-8) var(--space-12);
+  text-align: right;
+  align-items: center;
+  font-size: var(--font-sm);
+}
+.size-columns:first-child {
+  color: var(--dim);
+  padding-block: var(--space-3);
+}
+.size-columns > :first-child {
+  text-align: left;
+}
+button.size-columns {
+  background: var(--field);
+  color: var(--text);
+}
+button.size-columns:hover {
+  background: var(--hover);
+}
+button.size-columns[aria-pressed='true'] {
+  background: var(--tint);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.size-advance {
+  display: grid;
+  grid-template-columns: 1fr 6.2ch;
+  align-items: center;
+  gap: var(--space-7);
+}
+.size-amount {
+  position: relative;
+  padding: var(--space-3) var(--space-5);
+  background: var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.size-amount b {
+  position: relative;
+}
+.size-amount i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: var(--accent);
+  opacity: 0.32;
+}
+.size-summary > small {
+  margin-top: var(--space-4);
+  line-height: 1.5;
+  word-break: keep-all;
+}
+@media (max-width: 740px) {
+  .size-columns {
+    grid-template-columns: 1fr 0.85fr 1.2fr 1fr 1fr;
+    gap: var(--space-5);
+    padding-inline: var(--space-5);
+    font-size: var(--font-xs);
+  }
+  .size-columns > :nth-child(5) {
+    display: none;
+  }
+  .size-advance {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+  .size-advance .board-strip {
+    height: 4px;
+  }
+}
+@media (max-width: 475px) {
+  .size-columns {
+    grid-template-columns: 1.2fr 0.7fr 0.9fr 0.95fr 0.95fr;
+    font-size: var(--font-2xs);
+    white-space: normal;
+    word-break: keep-all;
+  }
+  .size-columns > :nth-child(2) small {
+    display: none;
+  }
+}

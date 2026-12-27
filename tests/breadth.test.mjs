@@ -1,3 +1,4 @@
+import { capGroup, sizeSummary } from '../src/market/size.ts'
 import { dayListings, searchStocks, listings, findListing } from '../src/market/catalog.ts'
 import { coverage, recentSessions, tradingDates } from '../src/market/sessions.ts'
 import {
@@ -199,4 +200,29 @@ test('기준가가 달라진 종목은 누적 등락률로 순위를 매기고 �
     [stock],
   )
   assert.equal(peerReturns(stock, [stock, other], context)[1].gap, -6)
+})
+
+test('시총 구간은 정확한 경계에서 한 번씩만 분류하고 거래한 종목의 대금과 중앙값을 비교한다', () => {
+  const list = [100000, 99999.99, 10000, 9999, 1000, 999.99, 0, undefined, 42].map(
+    (capitalization, i) => ({
+      capitalization,
+      market: 'KOSPI',
+      quote: { volume: i === 8 ? 0 : 1, rate: i === 7 ? null : i - 1, amount: 100 },
+    }),
+  )
+  const groups = sizeSummary(list)
+  assert.deepEqual(
+    groups.map((g) => g.count),
+    [1, 2, 2, 1, 2],
+  )
+  assert.deepEqual(
+    groups.map((g) => g.amountShare),
+    [12.5, 25, 25, 12.5, 25],
+  )
+  assert.equal(groups[1].summary.median, 0.5)
+  assert.equal(groups[4].summary.missing, 1)
+  assert.equal(capGroup(99999.999), '1조 ~ 10조')
+  assert.equal(capGroup(0), '시총 미제공')
+  assert.equal(sizeSummary([]).length, 4)
+  assert.ok(Number.isNaN(sizeSummary([])[0].amountShare))
 })

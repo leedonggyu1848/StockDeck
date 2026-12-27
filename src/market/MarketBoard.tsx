@@ -15,6 +15,8 @@ import { MarketFilters, listDefaults, type ListOptions } from './MarketFilters.t
 import { currentPeriod } from './connectionState.ts'
 import { resource } from './resource.ts'
 import { loadDay } from './sessions.ts'
+import { capGroup } from './size.ts'
+import { SizeSummary } from './SizeSummary.tsx'
 import { MarketSummary, BreadthStrip } from './MarketSummary.tsx'
 import { SessionPicker } from './SessionPicker.tsx'
 import { contextSource, historySource } from './context.ts'
@@ -108,9 +110,9 @@ function Board({
   const open: OpenStock = (stock, kind, codes) =>
     present(findListing(stock.code) ?? stock, kind, codes, past ? time : undefined)
 
-  const [view, setView] = useState<'등락 분포' | '최근 흐름'>('등락 분포')
+  const [view, setView] = useState<'등락 분포' | '최근 흐름' | '시총별'>('등락 분포')
   const [options, setOptions] = useState<ListOptions>(listDefaults)
-  const { table, sort, ascending, filter, order, query, onlyStars, band } = options
+  const { table, sort, ascending, filter, order, query, onlyStars, band, size } = options
   function change(next: Partial<ListOptions>) {
     setOptions((previous) => ({ ...previous, ...next }))
   }
@@ -134,7 +136,7 @@ function Board({
   function selectDay(next: number) {
     if (next === time) return
     setTime(next)
-    setView('등락 분포')
+    if (view === '최근 흐름') setView('등락 분포')
     setBand(null)
     setPicks(null)
   }
@@ -152,6 +154,7 @@ function Board({
     const eligible = searchStocks(query, source).filter(
       (stock) =>
         (!onlyStars || codes.has(stock.code)) &&
+        (size === null || capGroup(stock.capitalization) === size) &&
         stock.quote?.volume !== 0 &&
         (band === null || bandIndex(listedChange(stock)) === band),
     )
@@ -160,6 +163,7 @@ function Board({
     return marketOverview(eligible, market, order).rows
   }, [
     source,
+    size,
     band,
     market,
     order,
@@ -207,7 +211,7 @@ function Board({
         {live && (
           <Segmented
             label="시장 요약 보기"
-            options={['등락 분포', '최근 흐름'] as const}
+            options={['등락 분포', '최근 흐름', '시총별'] as const}
             value={view}
             onChange={setView}
           />
@@ -220,7 +224,9 @@ function Board({
           계산해요. 회사정보는 최신 자료로 열려요.
         </small>
       )}
-      {view === '최근 흐름' ? (
+      {view === '시총별' ? (
+        <SizeSummary stocks={s.stocks} selected={size} select={(size) => change({ size })} />
+      ) : view === '최근 흐름' ? (
         <>
           <Notice source="저장된 시장 시세" state={context} />
           {context.data && (

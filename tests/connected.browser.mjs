@@ -2359,3 +2359,31 @@ test('시장 목록 조건을 한 번에 초기화해도 기준일과 비교 선
   assert.equal(await d.getByLabel('시장 기준일').inputValue(), date)
   assert.ok(await d.getByLabel('삼성전자 비교 선택').isChecked())
 })
+
+test('시총별 비교는 당시 금액으로 구간을 나누며 등락률 구간과 교차해서 찾을 수 있다', async (t) => {
+  const p = await browser.newPage()
+  t.after(() => p.close())
+  p.setDefaultTimeout(5500)
+  await p.route('**/api/v1/market', async (r) => {
+    const json = await (await r.fetch()).json()
+    for (const s of json.listings) {
+      s.capitalization = s.code === '005930' ? 100000 : 9500
+      s.rate = s.code === '005930' ? 3 : -4
+    }
+    await r.fulfill({ json })
+  })
+  await p.goto(root)
+  await p.getByLabel('시장 한눈에', { exact: true }).click()
+  const d = p.getByRole('dialog', { name: '시장 한눈에' })
+  await d.getByRole('button', { name: '시총별' }).click()
+  await d.getByRole('button', { name: /10조 이상 · 1종목 · 상승 비율 100/ }).click()
+  assert.equal(await d.locator('tbody tr').count(), 1)
+  await d.getByText('삼성전자', { exact: true }).waitFor()
+  await p.setViewportSize({ width: 360, height: 800 })
+  assert.ok(await d.evaluate((n) => n.scrollWidth <= n.clientWidth))
+  await d.getByRole('button', { name: '등락 분포', exact: true }).click()
+  await d.getByRole('button', { name: /−5% 초과 −2% 이하 · 1종목/ }).click()
+  await d.getByText('조건에 맞는 종목이 없어요.').waitFor()
+  await d.getByLabel('시가총액 필터 해제').click()
+  await d.getByText('테스트기업', { exact: true }).waitFor()
+})

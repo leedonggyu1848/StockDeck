@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Button, Input, Segmented, Select } from '@/ui'
+import type { CapGroup } from './size.ts'
 import { live } from './mode.ts'
 import { limits } from './breadth.ts'
 import { rankingKeys, type Ranking } from './rankings.ts'
@@ -14,6 +15,7 @@ export type ListOptions = {
   query: string
   onlyStars: boolean
   band: number | null
+  size: CapGroup | null
 }
 
 export const listDefaults: ListOptions = {
@@ -25,6 +27,7 @@ export const listDefaults: ListOptions = {
   query: '',
   onlyStars: false,
   band: null,
+  size: null,
 }
 
 export function MarketFilters({
@@ -44,10 +47,17 @@ export function MarketFilters({
   toggleCompare: () => void
   children: ReactNode
 }) {
-  const { table, sort, ascending, filter, order, query, onlyStars, band } = options
+  const { table, sort, ascending, filter, order, query, onlyStars, band, size } = options
   const compare = table === '기간 비교'
-  const applied = !!query || onlyStars || band !== null || (compare && filter !== '모든 종목')
-  const clear = { query: '', band: null, filter: '모든 종목' as const, onlyStars: false }
+  const applied =
+    !!query || onlyStars || size !== null || band !== null || (compare && filter !== '모든 종목')
+  const clear = {
+    query: '',
+    band: null,
+    size: null,
+    filter: '모든 종목' as const,
+    onlyStars: false,
+  }
   return (
     <div className="board-filters row wrap">
       {live && (
@@ -104,6 +114,16 @@ export function MarketFilters({
       )}
       {(applied || compare) && (
         <div className="board-conditions row wrap">
+          {size && (
+            <Button
+              icon="close"
+              size="sm"
+              aria-label="시가총액 필터 해제"
+              onClick={() => change({ size: null })}
+            >
+              {size}
+            </Button>
+          )}
           {band !== null && (
             <Button
               size="sm"
