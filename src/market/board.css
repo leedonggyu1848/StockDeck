@@ -182,3 +182,87 @@
   left: 0;
   z-index: 2;
 }
+.breadth-history {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--space-10) var(--space-15);
+  font-size: var(--font-sm);
+}
+.history-plot {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  margin-top: var(--space-9);
+}
+.history-values {
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  gap: var(--space-3);
+  color: var(--dim);
+}
+.history-values b {
+  font-size: var(--font-xl);
+  color: var(--accent);
+}
+.history-values b:last-child {
+  color: var(--mint);
+}
+.history-bars {
+  position: relative;
+  height: 154px;
+  border-bottom: 1px solid var(--border);
+}
+.history-bars svg {
+  width: 100%;
+  height: 154px;
+  position: relative;
+}
+.history-midline {
+  position: absolute;
+  top: 50px;
+  width: 100%;
+  color: var(--muted);
+  border-top: 1px dashed var(--border);
+}
+.history-guide {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: 1px;
+  background: var(--dim);
+}
+.history-guide i {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  transform: translate(-45%, -50%);
+  background: var(--accent);
+  border: 1px solid var(--panel);
+  border-radius: var(--radius-round);
+}
+.history-bars input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: crosshair;
+  opacity: 0;
+}
+.history-bars:focus-within {
+  outline: 2px solid var(--edge);
+}
+.history-axis {
+  margin: var(--space-5) 0 var(--space-7) calc(90 * var(--space-1));
+}
+.market-share {
+  font-size: var(--font-xs);
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 420px) {
+  .market-board .dialog-tabs button:has(.market-share) {
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+}

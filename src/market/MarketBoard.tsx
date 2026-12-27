@@ -17,6 +17,10 @@ import {
   type Market,
   type Ranking,
 } from './rankings.ts'
+import { contextSource } from './context.ts'
+import { useResource } from './useData.ts'
+import { Notice } from './Notice.tsx'
+import { BreadthTrend } from './BreadthTrend.tsx'
 import './board.css'
 
 type Summary = ReturnType<typeof breadth>
@@ -144,11 +148,21 @@ function Results({ rows, order, open }: { rows: Listing[]; order: Ranking; open:
 }
 
 function Board({ open }: { open: OpenStock }) {
+  const [view, setView] = useState<'등락 분포' | '최근 흐름'>('등락 분포')
+  const context = useResource(contextSource, live && view === '최근 흐름')
   const [market, setMarket] = useState<Market>('전체')
   const [order, setOrder] = useState<Ranking>(live ? '거래대금' : '시가총액')
   const [query, setQuery] = useState('')
   const [band, setBand] = useState<number | null>(null)
-  const s = useMemo(() => breadth(listings, market), [market])
+  const summaries = useMemo(
+    () => ({
+      전체: breadth(listings, '전체'),
+      KOSPI: breadth(listings, 'KOSPI'),
+      KOSDAQ: breadth(listings, 'KOSDAQ'),
+    }),
+    [],
+  )
+  const s = summaries[market]
   const rows = useMemo(() => {
     const eligible = searchStocks(query).filter(
       (stock) =>
@@ -159,23 +173,51 @@ function Board({ open }: { open: OpenStock }) {
   return (
     <div className="market-board">
       <div className="row wrap">
+        <small>상승 비율</small>
         <Segmented
           label="시장 선택"
           options={markets}
+          renderLabel={(m) => (
+            <>
+              {m}
+              <small
+                className="market-share"
+                aria-hidden="true"
+                title={m + ' 최근일 상승 종목 비율'}
+              >
+                {share(summaries[m].advance)}
+              </small>
+            </>
+          )}
           value={market}
           onChange={(v) => {
             setMarket(v)
             setBand(null)
           }}
         />
+        {live && (
+          <Segmented
+            label="시장 요약 보기"
+            options={['등락 분포', '최근 흐름'] as const}
+            value={view}
+            onChange={setView}
+          />
+        )}
         <small className="push">
           {live ? '금융위원회 · KRX' : '예시'} 종가 · {day(listings[0]?.quote?.time ?? sampleEnd)}
         </small>
       </div>
-      <Distribution summary={s} band={band} select={setBand} />
+      {view === '최근 흐름' ? (
+        <>
+          <Notice source="저장된 시장 시세" state={context} />
+          {context.data && <BreadthTrend data={context.data} market={market} />}
+        </>
+      ) : (
+        <Distribution summary={s} band={band} select={setBand} />
+      )}
       <div className="board-footnote row wrap">
         <span>
-          분포 {number(s.count)}종목
+          최근일 분포 {number(s.count)}종목
           {!!s.idle && ' · 미거래 ' + number(s.idle) + '종목 제외'}
           {!!s.missing && ' · 등락률 미제공 ' + number(s.missing) + '종목 제외'}
         </span>
