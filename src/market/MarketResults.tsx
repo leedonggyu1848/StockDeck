@@ -14,6 +14,7 @@ import { marketCsv } from './export.ts'
 import { live } from './mode.ts'
 import { listedChange, rankValue, type Ranking } from './rankings.ts'
 import { comparisons, activityMetrics, type Comparison } from './activity.ts'
+import './marketCards.css'
 
 export const pickLimit = comparisonColors.length + 1
 
@@ -141,7 +142,7 @@ export function Results({
 }) {
   const [limit, setLimit] = useState(25)
   return (
-    <div className="board-results">
+    <div className="board-results" data-columns={context ? 5 : live ? 3 : 2}>
       <Table variant="sticky" aria-label="조건에 맞는 종목">
         <thead>
           <tr>
@@ -209,16 +210,37 @@ export function Results({
                     const v = values[key]
                     const ratio = key.endsWith('배수')
                     return (
-                      <td key={key} className={ratio ? (v >= 2 ? 'strong-ratio' : '') : tone(v)}>
+                      <td
+                        key={key}
+                        data-label={key}
+                        data-ordered={key === order}
+                        className={ratio ? (v >= 2 ? 'strong-ratio' : '') : tone(v)}
+                      >
                         {ratio ? (Number.isFinite(v) ? v.toFixed(2) + '배' : '—') : percent(v)}
                       </td>
                     )
                   })
                 ) : (
                   <>
-                    {live && <td title={won(amount)}>{compactWon(amount)}</td>}
-                    <td title={number(count) + '주'}>{volume(count)}주</td>
-                    <td>{eok(stock.capitalization)}원</td>
+                    {live && (
+                      <td
+                        data-label="거래대금"
+                        data-ordered={order === '거래대금'}
+                        title={won(amount)}
+                      >
+                        {compactWon(amount)}
+                      </td>
+                    )}
+                    <td
+                      data-label="거래량"
+                      data-ordered={order === '거래량'}
+                      title={number(count) + '주'}
+                    >
+                      {volume(count)}주
+                    </td>
+                    <td data-label="시가총액" data-ordered={order === '시가총액'}>
+                      {eok(stock.capitalization)}원
+                    </td>
                   </>
                 )}
                 <td>
