@@ -1,6 +1,6 @@
 //! 사용자가 요청할 때만 저장 범위를 읽는다. 수집 중에도 검사 시작 시점의 한 스냅샷을 쓴다.
 use crate::{dates, error::Result};
-use postgres::{Client, IsolationLevel};
+use postgres::Client;
 use serde::Serialize;
 
 #[derive(Default, Serialize)]
@@ -48,11 +48,10 @@ struct Rates {
 }
 
 pub fn inspect(db: &mut Client) -> Result<Quality> {
-    let mut tx = db
-        .build_transaction()
-        .isolation_level(IsolationLevel::RepeatableRead)
-        .read_only(true)
-        .start()?;
+    crate::db::read_snapshot(db, inspect_snapshot)
+}
+
+fn inspect_snapshot(tx: &mut postgres::Transaction<'_>) -> Result<Quality> {
     let mut result = Quality {
         checked: dates::now_seconds() * 1000,
         ..Quality::default()
@@ -115,7 +114,6 @@ pub fn inspect(db: &mut Client) -> Result<Quality> {
             different: row.try_get(2)?,
         };
     }
-    tx.commit()?;
     Ok(result)
 }
 

@@ -4,7 +4,7 @@ use crate::{
     market::Bounds,
     market_calendar::Breadth,
 };
-use postgres::Client;
+use postgres::{Client, GenericClient};
 use serde::Serialize;
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -123,27 +123,29 @@ pub struct HistoryCache(Mutex<VecDeque<(i64, Bounds, Context)>>);
 
 impl HistoryCache {
     pub fn load(&self, db: &mut Client, bounds: Bounds) -> Result<Context> {
-        let version = crate::analysis::revision(db, false)?;
-        if let Some((_, _, data)) = self
-            .0
-            .lock()
-            .unwrap()
-            .iter()
-            .find(|(v, b, _)| *v == version && *b == bounds)
-        {
-            return Ok(data.clone());
-        }
-        // 느린 집계 동안 다른 날짜의 조회까지 막지 않는다.
-        let data = read(db, bounds)?;
-        let mut cache = self.0.lock().unwrap();
-        cache.retain(|(v, b, _)| *v != version || *b != bounds);
-        cache.push_front((version, bounds, data.clone()));
-        cache.truncate(4);
-        Ok(data)
+        crate::db::read_snapshot(db, |db| {
+            let version = crate::analysis::revision(db, false)?;
+            if let Some((_, _, data)) = self
+                .0
+                .lock()
+                .unwrap()
+                .iter()
+                .find(|(v, b, _)| *v == version && *b == bounds)
+            {
+                return Ok(data.clone());
+            }
+            // 느린 집계 동안 다른 날짜의 조회까지 막지 않는다.
+            let data = read(db, bounds)?;
+            let mut cache = self.0.lock().unwrap();
+            cache.retain(|(v, b, _)| *v != version || *b != bounds);
+            cache.push_front((version, bounds, data.clone()));
+            cache.truncate(4);
+            Ok(data)
+        })
     }
 }
 
-fn read(db: &mut Client, bounds: Bounds) -> Result<Context> {
+fn read(db: &mut impl GenericClient, bounds: Bounds) -> Result<Context> {
     if bounds.oldest < 0 || bounds.oldest > bounds.latest {
         return Err(Error::BadRequest);
     }

@@ -3,7 +3,7 @@ use crate::{
     error::{Error, Result},
     market::Bounds,
 };
-use postgres::Client;
+use postgres::{Client, GenericClient};
 use serde::Serialize;
 use std::sync::Mutex;
 
@@ -19,7 +19,7 @@ pub struct Breadth {
 
 // 최신일은 공표 등락률을 사용한다. 과거일은 소수점 둘째 자리 반올림 후의
 // 부호만 구한다. 기준가를 모르면 분포에서 제외하고 거래대금에는 반영한다.
-pub fn breadth(db: &mut Client, bounds: Bounds) -> Result<Vec<Breadth>> {
+pub fn breadth(db: &mut impl GenericClient, bounds: Bounds) -> Result<Vec<Breadth>> {
     if bounds.oldest < 0 || bounds.oldest > bounds.latest {
         return Err(Error::BadRequest);
     }
@@ -60,16 +60,18 @@ pub struct CalendarCache(Mutex<Option<(i64, Bounds, Vec<Breadth>)>>);
 impl CalendarCache {
     pub fn load(&self, db: &mut Client, bounds: Bounds) -> Result<Vec<Breadth>> {
         let mut entry = self.0.lock().unwrap();
-        let revision = crate::analysis::revision(db, false)?;
-        if let Some((version, period, rows)) = &*entry
-            && *version == revision
-            && *period == bounds
-        {
-            return Ok(rows.clone());
-        }
-        let rows = breadth(db, bounds)?;
-        *entry = Some((revision, bounds, rows.clone()));
-        Ok(rows)
+        crate::db::read_snapshot(db, |db| {
+            let revision = crate::analysis::revision(db, false)?;
+            if let Some((version, period, rows)) = &*entry
+                && *version == revision
+                && *period == bounds
+            {
+                return Ok(rows.clone());
+            }
+            let rows = breadth(db, bounds)?;
+            *entry = Some((revision, bounds, rows.clone()));
+            Ok(rows)
+        })
     }
 }
 

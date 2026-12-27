@@ -83,7 +83,7 @@ pub struct Cache {
     universe: Mutex<Option<patterns::Universe>>,
 }
 
-pub fn revision(db: &mut Client, toss: bool) -> Result<i64> {
+pub fn revision(db: &mut impl postgres::GenericClient, toss: bool) -> Result<i64> {
     let kind = if toss { "toss" } else { "krx" };
     Ok(db
         .query_one("SELECT version FROM revisions WHERE kind=$1", &[&kind])?

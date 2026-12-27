@@ -87,7 +87,7 @@ pub struct Bounds {
     pub latest: i64,
 }
 
-pub fn snapshot(db: &mut Client) -> Result<Snapshot> {
+pub fn snapshot(db: &mut impl postgres::GenericClient) -> Result<Snapshot> {
     let row=db.query_one("SELECT min(day),max(day),count(*),pg_database_size(current_database()) FROM sessions WHERE count>0",&[])?;
     Ok(Snapshot {
         oldest: row.get(0),
@@ -97,7 +97,7 @@ pub fn snapshot(db: &mut Client) -> Result<Snapshot> {
     })
 }
 
-pub fn catalog(db: &mut Client, latest: Option<i64>) -> Result<Vec<Listing>> {
+pub fn catalog(db: &mut impl postgres::GenericClient, latest: Option<i64>) -> Result<Vec<Listing>> {
     let rows=db.query("SELECT p.code, name, market, close, close-delta, cap::float8/1e8, volume, amount, shares, p.day,
             m.division,m.rate,
             CASE WHEN p.day=$1 THEN rank() OVER(PARTITION BY market, p.day ORDER BY cap DESC) END,

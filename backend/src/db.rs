@@ -1,5 +1,5 @@
 use crate::error::{Error, Result};
-use postgres::{Client, NoTls};
+use postgres::{Client, IsolationLevel, NoTls, Transaction};
 use r2d2_postgres::PostgresConnectionManager;
 use serde::{Serialize, de::DeserializeOwned};
 use std::{path::Path, time::Duration};
@@ -110,6 +110,21 @@ impl Db {
     }
 }
 
+// 한 응답을 만드는 동안 수집이 진행돼도 모든 질의는 같은 시점의 자료를 본다.
+pub fn read_snapshot<T>(
+    db: &mut Client,
+    read: impl FnOnce(&mut Transaction<'_>) -> Result<T>,
+) -> Result<T> {
+    let mut tx = db
+        .build_transaction()
+        .isolation_level(IsolationLevel::RepeatableRead)
+        .read_only(true)
+        .start()?;
+    let value = read(&mut tx)?;
+    tx.commit()?;
+    Ok(value)
+}
+
 #[cfg(test)]
 fn test_url() -> String {
     std::env::var("STOCKDECK_TEST_DATABASE_URL").unwrap_or_else(|_| {
@@ -135,6 +150,28 @@ mod tests {
     use super::Db;
     use std::sync::mpsc;
     use tokio::runtime::Builder;
+
+    #[test]
+    fn snapshot_excludes_an_interleaved_commit_until_the_next_read() {
+        let mut reader = super::test_client();
+        let mut writer = super::test_client();
+        // pg_visible_in_snapshot은 주어진 트랜잭션의 커밋이 현재 읽기에 보이는지 알려 준다.
+        let visible = "SELECT pg_visible_in_snapshot($1::text::xid8, pg_current_snapshot())";
+        let id: String = super::read_snapshot(&mut reader, |tx| {
+            let row = tx.query_one(
+                "SELECT current_setting('transaction_read_only'),pg_current_snapshot()::text",
+                &[],
+            )?;
+            assert_eq!(row.get::<_, String>(0), "on");
+            let committed: String = writer
+                .query_one("SELECT pg_current_xact_id()::text", &[])?
+                .get(0);
+            assert!(!tx.query_one(visible, &[&committed])?.get::<_, bool>(0));
+            Ok(committed)
+        })
+        .unwrap();
+        assert!(reader.query_one(visible, &[&id]).unwrap().get::<_, bool>(0));
+    }
 
     #[test]
     fn last_pool_owner_can_drop_after_blocking_executor_stops() {

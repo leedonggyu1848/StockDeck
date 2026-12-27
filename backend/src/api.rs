@@ -137,12 +137,16 @@ struct Status {
 async fn status(State(app): State<App>) -> Result<Json<Status>> {
     let sync = app.market.progress();
     let snapshot = app.db.run(market::snapshot).await?;
-    Ok(Json(Status {
+    Ok(Json(status_for(&app, snapshot, sync)))
+}
+
+fn status_for(app: &App, snapshot: market::Snapshot, sync: market::Progress) -> Status {
+    Status {
         snapshot,
         sync,
         dart_configured: app.dart.configured(),
         toss_configured: app.toss.configured(),
-    }))
+    }
 }
 
 #[derive(Serialize)]
@@ -152,26 +156,31 @@ struct Catalog {
     archive: Vec<market::Listing>,
 }
 
-async fn catalog(state: State<App>) -> Result<Json<Catalog>> {
-    let Json(status) = status(state.clone()).await?;
-    let latest = status.snapshot.latest;
-    let cache = state.cache.clone();
-    let rows = state
+async fn catalog(State(app): State<App>) -> Result<Json<Catalog>> {
+    let sync = app.market.progress();
+    let cache = app.cache.clone();
+    let (snapshot, rows) = app
         .db
         .run(move |db| {
-            let version = crate::analysis::revision(db, false)?;
             let mut slot = cache.catalog.lock().unwrap();
-            if let Some((v, day, rows)) = &*slot
-                && *v == version
-                && *day == latest
-            {
-                return Ok(rows.clone());
-            }
-            let rows = market::catalog(db, latest)?;
-            *slot = Some((version, latest, rows.clone()));
-            Ok(rows)
+            crate::db::read_snapshot(db, |db| {
+                let snapshot = market::snapshot(db)?;
+                let latest = snapshot.latest;
+                let version = crate::analysis::revision(db, false)?;
+                if let Some((v, day, rows)) = &*slot
+                    && *v == version
+                    && *day == latest
+                {
+                    return Ok((snapshot, rows.clone()));
+                }
+                let rows = market::catalog(db, latest)?;
+                *slot = Some((version, latest, rows.clone()));
+                Ok((snapshot, rows))
+            })
         })
         .await?;
+    let latest = snapshot.latest;
+    let status = status_for(&app, snapshot, sync);
     let (listings, archive) = rows.into_iter().partition(|row| Some(row.time) == latest);
     Ok(Json(Catalog {
         status,
