@@ -2,17 +2,15 @@ import { useMemo, useState } from 'react'
 import { Button, IconButton, Input } from '@/ui'
 import { currentPeriod } from './connectionState.ts'
 import { day } from './format.ts'
-import { resource } from './resource.ts'
-import { loadSessions, tradingDates } from './sessions.ts'
+import { storedSessions, tradingDates } from './sessions.ts'
 import { useResource } from './useData.ts'
 
-const calendar = resource(loadSessions)
 const iso = (time: number) => day(time).replaceAll('.', '-')
 
 export function SessionPicker({ time, select }: { time: number; select: (t: number) => void }) {
   const period = currentPeriod()
   const [value, setValue] = useState(iso(time))
-  const { data, error, retry } = useResource(calendar, true)
+  const { data, error, retry } = useResource(storedSessions, true)
   const dates = useMemo(() => tradingDates(data ?? [], period), [period, data])
   const index = dates.indexOf(time)
   const previous = dates[index - 1]

@@ -1,10 +1,12 @@
 import { dayListings, type Quote } from './catalog.ts'
 import { api, type Bounds } from './api.ts'
 import { day } from './format.ts'
+import { resource } from './resource.ts'
 import { dayMs } from './series.ts'
 
 export type Session = { time: number; count: number; checked: number }
 export const loadSessions = () => api<Session[]>('market/sessions')
+export const storedSessions = resource(loadSessions)
 
 export function recentSessions(records: readonly Session[], today: number) {
   const byDate = new Map(records.map((row) => [row.time, row]))
