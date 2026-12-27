@@ -33,7 +33,7 @@ function period(rows: Report[], end: number, span: CashSpan) {
     if (!sources.some((r) => r.year === year)) missing.push(year)
   }
   const issue = missing.length
-    ? missing.join('·') + '년 연간 자료 없음'
+    ? missing.join('·') + '년 연간 현금흐름 자료 없음'
     : sources.length !== span
       ? '같은 사업연도에 보고서가 두 개 이상 있어요.'
       : sources.some((r) => r.consolidated !== report?.consolidated)

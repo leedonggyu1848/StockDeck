@@ -29,7 +29,7 @@ test('연간 현금은 같은 기준의 연속된 보고서만 합산하고 매�
   assert.deepEqual(last.per100, { net: 4, operating: 14, capex: 9, free: 5 })
   assert.equal(last.issue + last.partial + last.unitIssue, '')
   assert.deepEqual(last.sources, sample)
-  assert.equal(series[1].issue, '2021년 연간 자료 없음')
+  assert.equal(series[1].issue, '2021년 연간 현금흐름 자료 없음')
   assert.equal(series[1].totals.net, null)
   assert.equal(cashWindows(sample, 1)[1].totals.free, -25)
 })

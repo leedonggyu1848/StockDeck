@@ -71,7 +71,13 @@ export default function ReportSheet({
       <Notice state={source} source={'OpenDART ' + period + ' 실적'} />
       {source.data &&
         (current && cash ? (
-          <CashPanel rows={rows} current={current} select={pick} />
+          <CashPanel
+            rows={rows}
+            current={current}
+            select={pick}
+            stock={stock}
+            updated={source.data.updated}
+          />
         ) : current ? (
           <ReportGrid
             rows={rows}

@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { Button, Segmented, Select } from '@/ui'
 import { receiptUrl } from '../market/api.ts'
+import { CsvButton } from '../market/CsvButton.tsx'
+import type { Listing } from '../market/catalog.ts'
+import { cashCsv } from './cashExport.ts'
 import { day } from '../market/format.ts'
 import { cashValue, cashReading } from './cashReading.ts'
 import {
@@ -105,10 +108,14 @@ export function CashPanel({
   rows,
   current,
   select,
+  stock,
+  updated,
 }: {
   rows: readonly Report[]
   current: Report
   select: (r: Report) => void
+  stock: Listing
+  updated: number
 }) {
   const [metric, setMetric] = useVisitState('cashMetric', 'free')
   const [span, setSpan] = useVisitState('cashSpan', 1)
@@ -175,6 +182,17 @@ export function CashPanel({
         <div className="push">
           <Segmented label="현금흐름 단위" options={units} value={mode} onChange={setMode} />
         </div>
+        <CsvButton
+          label="이익과 현금"
+          title={
+            span + '년 합계 기준으로 모든 연도의 총액, 매출 100원당 금액과 보고서 원문을 저장해요.'
+          }
+          disabled={false}
+          filename={
+            'StockDeck-' + stock.code + '-이익과현금-' + span + '년-' + day(updated * 1000) + '.csv'
+          }
+          contents={() => cashCsv(stock, data, span, updated)}
+        />
       </div>
       <div className="cash-reading">
         <div aria-live="polite">
