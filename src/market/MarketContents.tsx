@@ -21,6 +21,7 @@ import { loadDay } from './sessions.ts'
 import { MarketMap } from './MarketMap.tsx'
 import { SizeSummary } from './SizeSummary.tsx'
 import { BreadthStrip } from './MarketSummary.tsx'
+import { BaselineSummary } from './BaselineSummary.tsx'
 import { TradingCalendar } from './TradingCalendar.tsx'
 import { SessionPicker } from './SessionPicker.tsx'
 import { contextSource, historySource, marketSeries, pointDifference } from './context.ts'
@@ -221,6 +222,15 @@ export default function Board({
               }
               selectDay(next)
             }}
+          />
+        )}
+        {live && (
+          <BaselineSummary
+            time={time}
+            market={market}
+            source={historyRequest}
+            summary={s}
+            open={selectDay}
           />
         )}
         {picker}
