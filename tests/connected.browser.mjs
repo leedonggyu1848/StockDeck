@@ -4720,7 +4720,9 @@ test('포털 원본 대조는 직접 요청할 때만 실행하고 0건·차이�
   await button.click()
   await panel.getByText(/대조 보류/).waitFor()
   await button.click()
-  await panel.getByText(/000002 시가총액 · 9007199254740993 → 9007199254740992/).waitFor()
+  await panel
+    .getByText('000002 시가총액 · 9,007,199,254,740,993원 → 9,007,199,254,740,992원')
+    .waitFor()
   for (const side of ['저장 자료', '포털'])
     await panel.getByText(side + '에만 있는 종목 1개').click()
   await page.setViewportSize({ width: 320, height: 820 })
@@ -4728,6 +4730,6 @@ test('포털 원본 대조는 직접 요청할 때만 실행하고 0건·차이�
   await button.click()
   await panel.getByText('3종목 모두 일치').waitFor()
   await panel.getByText('14개 항목과 비교 기준').click()
-  assert.equal(await panel.getByText(/시가총액 · 900/).count(), 0)
+  assert.equal(await panel.getByText(/시가총액 · 9,007/).count(), 0)
   assert.equal(requests, 4)
 })

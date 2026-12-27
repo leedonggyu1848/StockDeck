@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { Button } from '@/ui'
 import { api } from './api.ts'
 import { clock, day, number } from './format.ts'
+import { portalValue } from './quality.ts'
 import { resource } from './resource.ts'
 import { useResource } from './useData.ts'
 
@@ -51,7 +52,7 @@ function Comparison({ report }: { report: Report }) {
               <summary>값이 다른 항목 예시 · 저장 → 포털</summary>
               {examples.map(({ code, field, stored, portal }) => (
                 <div key={code + field}>
-                  {code} {field} · {stored} → {portal}
+                  {code} {field} · {portalValue(field, stored)} → {portalValue(field, portal)}
                 </div>
               ))}
             </details>
@@ -74,7 +75,7 @@ function Comparison({ report }: { report: Report }) {
             거래량, 거래대금, 시가총액, 상장주식 수를 비교해요. KOSPI·KOSDAQ 미거래 종목도 포함해요.
           </details>
           {!ok && (
-            <small>정정 공시나 수집 시점 차이가 있을 수 있어요. 저장 자료는 그대로 두었어요.</small>
+            <small>수집 이후 공표값이 바뀌었을 수 있어요. 저장 자료는 그대로 두었어요.</small>
           )}
         </>
       )}

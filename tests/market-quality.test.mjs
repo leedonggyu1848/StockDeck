@@ -4,7 +4,15 @@ import { execFile } from 'node:child_process'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { promisify } from 'node:util'
-import { issueText, qualitySummary } from '../src/market/quality.ts'
+import { issueText, portalValue, qualitySummary } from '../src/market/quality.ts'
+
+test('원본 대조는 큰 금액의 마지막 자리를 보존하고 가격·주수·종목명을 구별한다', () => {
+  assert.equal(portalValue('시가총액', '9007199254740993'), '9,007,199,254,740,993원')
+  assert.equal(portalValue('전일 대비', '-1000'), '-1,000원')
+  assert.equal(portalValue('거래량', '23000'), '23,000주')
+  assert.equal(portalValue('종목명', '00123'), '00123')
+  assert.equal(portalValue('등락률', '없음'), '없음')
+})
 
 const report = {
   checked: Date.UTC(2025, 0, 9),

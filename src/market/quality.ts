@@ -27,6 +27,18 @@ export type Quality = {
   rates: { traded: number; missing: number; different: number }
 }
 
+// 원 단위의 시가총액은 Number 정밀도를 넘을 수 있다.
+export function portalValue(field: string, raw: string) {
+  if (!/^-?\d+$/.test(raw)) return raw
+  const shares = field === '거래량' || field === '상장주식 수'
+  if (
+    !shares &&
+    !['시가', '고가', '저가', '종가', '전일 대비', '거래대금', '시가총액'].includes(field)
+  )
+    return raw
+  return BigInt(raw).toLocaleString('ko-KR') + (shares ? '주' : '원')
+}
+
 export function issueText(row: Issue) {
   const details = []
   if (row.recorded !== row.actual)
