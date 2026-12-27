@@ -5,7 +5,7 @@ import { ReportGrid } from './ReportGrid.tsx'
 import { reportLabels as labels, measures, type ReportMetric } from './reportMatrix.ts'
 import { reportLabel, type Report as Row } from './earningsComparison.ts'
 import { EarningsComparison } from './EarningsComparison.tsx'
-import { FinancialBars } from './FinancialBars.tsx'
+import { FinancialHistory } from './FinancialBars.tsx'
 import { Button, Table, Dialog, Segmented } from '@/ui'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useVisitState } from './visits.tsx'
@@ -40,26 +40,7 @@ function Results({
   select: (label: string) => void
   showChange: () => void
 }) {
-  const scroll = useRef<HTMLDivElement>(null)
   const index = rows.indexOf(current)
-  useLayoutEffect(() => {
-    const area = scroll.current
-    const column = area?.querySelector<HTMLElement>('[aria-pressed=true]')
-    if (!area || !column) return
-    function reveal(view: HTMLElement, active: HTMLElement) {
-      const n = Math.max(1, Math.floor(view.clientWidth / 82))
-      view.style.setProperty('--column-width', view.clientWidth / n + 'px')
-      const left = active.offsetLeft
-      const right = left + active.offsetWidth
-      if (left < view.scrollLeft) view.scrollLeft = left
-      else if (right > view.scrollLeft + view.clientWidth)
-        view.scrollLeft = right - view.clientWidth
-    }
-    reveal(area, column)
-    const observer = new ResizeObserver(() => reveal(area, column))
-    observer.observe(area)
-    return () => observer.disconnect()
-  }, [rows.length, index, metric])
   return (
     <>
       <div className="row wrap period-switch income-metrics">
@@ -69,32 +50,26 @@ function Results({
           </Button>
         ))}
       </div>
-      <div
-        className="income-history"
-        ref={scroll}
-        role="region"
-        aria-label={labels[metric] + ' 추이'}
-      >
-        <FinancialBars
-          entries={rows.map((row) => ({
-            label: label(row),
-            value: row[metric],
-            text: valueLabel(row, metric),
-            title:
-              reportLabel(row) +
-              ' · ' +
-              (row.consolidated ? '연결' : '별도') +
-              ' · ' +
-              labels[metric] +
-              ' ' +
-              valueLabel(row, metric, true),
-          }))}
-          choice={{
-            index,
-            select: (i) => select(i === rows.length - 1 ? '' : reportLabel(rows[i]!)),
-          }}
-        />
-      </div>
+      <FinancialHistory
+        label={labels[metric] + ' 추이'}
+        entries={rows.map((row) => ({
+          label: label(row),
+          value: row[metric],
+          text: valueLabel(row, metric),
+          title:
+            reportLabel(row) +
+            ' · ' +
+            (row.consolidated ? '연결' : '별도') +
+            ' · ' +
+            labels[metric] +
+            ' ' +
+            valueLabel(row, metric, true),
+        }))}
+        choice={{
+          index,
+          select: (i) => select(i === rows.length - 1 ? '' : reportLabel(rows[i]!)),
+        }}
+      />
       <div className="row wrap income-selected">
         <span>
           {reportLabel(current)} · {current.consolidated ? '연결' : '별도'}

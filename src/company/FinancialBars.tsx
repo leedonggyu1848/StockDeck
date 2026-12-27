@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 import { movePoint } from '../ui/movePoint.ts'
 import { Button } from '@/ui'
 import { number } from '../market/format.ts'
@@ -51,6 +52,43 @@ export function FinancialBars({ entries, choice }: { entries: Entry[]; choice?: 
           </Button>
         )
       })}
+    </div>
+  )
+}
+
+export function FinancialHistory({
+  entries,
+  choice,
+  label,
+}: {
+  entries: Entry[]
+  choice: Choice
+  label: string
+}) {
+  const scroll = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const area = scroll.current
+    const column = area?.querySelector<HTMLElement>('[aria-pressed=true]')
+    if (!area || !column) return
+    function reveal(view: HTMLElement, active: HTMLElement) {
+      const minWidth = Math.max(82, Number.parseFloat(getComputedStyle(view).fontSize) * 6.3)
+      const n = Math.max(1, Math.floor(view.clientWidth / minWidth))
+      view.style.setProperty('--column-width', view.clientWidth / n + 'px')
+      const left = active.offsetLeft
+      const right = left + active.offsetWidth
+      if (left < view.scrollLeft) view.scrollLeft = left
+      else if (right > view.scrollLeft + view.clientWidth)
+        view.scrollLeft = right - view.clientWidth
+    }
+    reveal(area, column)
+    const observer = new ResizeObserver(() => reveal(area, column))
+    observer.observe(area)
+    return () => observer.disconnect()
+  }, [entries.length, choice.index, label])
+
+  return (
+    <div className="income-history" ref={scroll} role="region" aria-label={label}>
+      <FinancialBars entries={entries} choice={choice} />
     </div>
   )
 }
