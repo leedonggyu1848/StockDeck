@@ -2725,3 +2725,38 @@ test('저장 시세 검사는 요청 시에만 실행하고 재시도와 일자�
   assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth))
   assert.equal(requests, 3)
 })
+
+test('낙폭 곡선에서 시점별 가격을 살피고 최대 낙폭의 저점으로 돌아가 차트에 표시한다', async (t) => {
+  const p = await browser.newPage({ viewport: { width: 1390, height: 840 } })
+  t.after(() => p.close())
+  p.setDefaultTimeout(5500)
+  await p.goto(root)
+  await p
+    .locator('canvas[tabindex]')
+    .first()
+    .click({ button: 'right', position: { x: 460, y: 180 } })
+  await p.getByText('보이는 구간 분석', { exact: true }).click()
+  const section = p.getByRole('region', { name: '고점 대비 낙폭 추이' })
+  const slider = section.getByRole('slider', { name: '낙폭 확인 시점' })
+  const low = await slider.getAttribute('aria-valuetext')
+  assert.match(low, /종가 850원 · 고점 대비 -26.09%/)
+  assert.notEqual(
+    await section
+      .locator('path')
+      .last()
+      .evaluate((el) => getComputedStyle(el).stroke),
+    'none',
+  )
+  await slider.press('Home')
+  assert.match(await slider.getAttribute('aria-valuetext'), /시가 .*고점 대비 0.00%/)
+  await slider.press('End')
+  const date = new Date(latest).toISOString().slice(0, 10).replaceAll('-', '.')
+  assert.ok((await slider.getAttribute('aria-valuetext')).startsWith(date))
+  await section.getByRole('button', { name: '최대 낙폭으로' }).click()
+  assert.equal(await slider.getAttribute('aria-valuetext'), low)
+  await section.getByRole('button', { name: /최대 낙폭 저점/ }).click()
+  const target = p.locator('.target-caption').getByText('최대 낙폭 저점 ' + low.split(' ')[0])
+  await target.waitFor()
+  await p.reload()
+  await target.waitFor()
+})

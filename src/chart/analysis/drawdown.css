@@ -1,0 +1,104 @@
+.drawdown-chart {
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--space-12);
+  font-size: var(--font-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  font-variant-numeric: tabular-nums;
+}
+.drawdown-graph {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-9);
+}
+.drawdown-graph small {
+  display: flex;
+  flex-direction: column;
+  align-items: end;
+  justify-content: space-between;
+  font-size: var(--font-xs);
+}
+.drawdown-plot {
+  position: relative;
+  height: 90px;
+}
+.drawdown-plot svg,
+.drawdown-plot input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+}
+.drawdown-plot input {
+  opacity: 0;
+  cursor: crosshair;
+  margin: 0;
+}
+.drawdown-plot:focus-within {
+  outline: 2px solid var(--edge);
+}
+.drawdown-plot::before {
+  content: '';
+  display: block;
+  position: absolute;
+  top: 5px;
+  width: 100%;
+  border-top: 1px dashed var(--border);
+}
+.drawdown-zone {
+  position: absolute;
+  inset-block: 5px;
+  background: var(--gold);
+  opacity: 0.13;
+}
+.drawdown-cursor {
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  background: var(--muted);
+}
+.drawdown-cursor i {
+  position: absolute;
+  height: 8px;
+  width: 8px;
+  transform: translate(-45%, -50%);
+  border-radius: var(--radius-round);
+  background: var(--text);
+}
+.drawdown-dates {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+.drawdown-dates > * {
+  display: grid;
+  gap: var(--space-3);
+  text-align: left;
+  white-space: normal;
+  word-break: keep-all;
+  place-content: start stretch;
+  overflow-wrap: anywhere;
+  background: var(--field);
+  padding: var(--space-9);
+  border-radius: var(--radius-md);
+}
+.drawdown-dates button small:first-child {
+  color: var(--accent);
+}
+.drawdown-dates button:hover {
+  background: var(--tint);
+}
+@media (max-width: 460px) {
+  .drawdown-dates {
+    grid-template-columns: 1fr;
+  }
+  .drawdown-dates > * {
+    grid-template-columns: repeat(3, 1fr);
+    align-items: center;
+  }
+  .drawdown-dates > * :last-child {
+    text-align: right;
+  }
+}

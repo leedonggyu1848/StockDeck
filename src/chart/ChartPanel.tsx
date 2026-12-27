@@ -25,7 +25,7 @@ import type { ViewChange } from './navigation.ts'
 import { autoPrice } from './options.ts'
 import { marketBars, heikinAshi } from '../market/history.ts'
 import { StudyForm } from './studies/StudyForm.tsx'
-import type { Study, ChartState } from './model.ts'
+import type { Study, ChartState, RangeMarker } from './model.ts'
 
 import { useDrawings } from './drawings/useDrawings.ts'
 import { DrawingToolbar } from './drawings/DrawingToolbar.tsx'
@@ -215,7 +215,7 @@ function ChartContent({
     full,
     snapshot: () => image.current?.(),
   }
-  function jump(time: number, kind?: '구간 고가' | '구간 저가') {
+  function jump(time: number, kind?: RangeMarker) {
     const i = indexForTime(bars, time, interval)
     changeView(
       {
