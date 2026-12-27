@@ -89,15 +89,17 @@ export function ComparisonNotes({
   history,
   sort,
   rows,
+  compact,
 }: {
   history: MarketContext
   sort: Comparison
   rows: Listing[]
+  compact: boolean
 }) {
   const available = rows.filter((s) =>
     Number.isFinite(activityMetrics(s, history.activity[s.code])[sort]),
   ).length
-  return (
+  const note = (
     <div className="board-definitions">
       {([5, 20, 60] as const)
         .map((n) => (history.days[n] ? n + '일 전 ' + day(history.days[n]) : n + '일 자료 부족'))
@@ -120,6 +122,15 @@ export function ComparisonNotes({
         부족하면 —로 표시해요.
       </details>
     </div>
+  )
+  if (!compact) return note
+  return (
+    <details className="board-definitions">
+      <summary>
+        {sort} 계산 가능 {number(available)}/{number(rows.length)}종목 · 비교 날짜와 계산 방법
+      </summary>
+      {note}
+    </details>
   )
 }
 

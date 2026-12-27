@@ -50,7 +50,7 @@ const DailyBrief = lazy(() =>
     default: () => <p role="alert">하루 요약을 열지 못했어요. 새로고침 후 다시 시도하세요.</p>,
   })),
 )
-const views = ['등락 분포', '종목 지도', '최근 흐름', '시총별'] as const
+const views = ['등락 분포', '종목 지도', '최근 흐름', '시총별', '목록만'] as const
 const share = (value: number) => (Number.isFinite(value) ? value.toFixed(1) + '%' : '—')
 function Distribution({
   summary: s,
@@ -185,7 +185,7 @@ function BoardToolbar({
           }}
         />
       )}
-      {live && (
+      {live && view !== '목록만' && (
         <BaselineSummary
           time={time}
           market={market}
@@ -315,7 +315,7 @@ export default function Board({
     <Selection source={historyRequest} picks={picks} toggle={toggle} open={open} />
   )
   return (
-    <div className="market-board">
+    <div className="market-board" data-list-only={view === '목록만'}>
       <BoardToolbar
         time={time}
         market={market}
@@ -352,7 +352,7 @@ export default function Board({
           계산해요. 회사정보는 최신 자료로 열려요.
         </small>
       )}
-      {view === '종목 지도' ? (
+      {view === '목록만' ? null : view === '종목 지도' ? (
         <>
           {!historical && <Notice source="저장된 시장 시세" state={context} />}
           <MarketMap
@@ -481,7 +481,9 @@ export default function Board({
         </>
       )}
       {historical && view !== '최근 흐름' && <Notice source="저장된 시장 시세" state={context} />}
-      {history && <ComparisonNotes history={history} sort={sort} rows={rows} />}
+      {history && (
+        <ComparisonNotes history={history} sort={sort} rows={rows} compact={view === '목록만'} />
+      )}
       {view !== '종목 지도' && selection}
       {(!historical || filterHistory) && (
         <Results

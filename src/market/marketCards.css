@@ -94,4 +94,18 @@
   .board-results {
     max-height: clamp(270px, 58dvh, 640px);
   }
+  .market-board[data-list-only='true'] .board-footnote .push {
+    display: none;
+  }
+  .market-board[data-list-only='true'] {
+    gap: var(--space-8);
+  }
+}
+.market-board[data-list-only='true'] .board-results {
+  max-height: clamp(330px, calc(100dvh - 328px), 940px);
+}
+@media (max-width: 420px) {
+  .market-board .dialog-tabs[aria-label='시장 요약 보기'] button {
+    padding-inline: var(--space-5);
+  }
 }
