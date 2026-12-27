@@ -413,8 +413,9 @@ test('React에서 Rust 시세·공시·재무·비교·백테스트·패턴·채
   const input = page.getByLabel('AI 메시지')
   await input.fill(secret)
   await input.press('Enter')
+  // 같은 문장이 스트리밍 도중에도 먼저 보인다. 완료된 응답을 렌더링한 뒤 바로 새로고침한다.
   await page
-    .locator('.exchange')
+    .locator('.exchange .ai-answer')
     .getByText(/답변입니다/)
     .waitFor()
   const chat = requests.find((r) => r.url().endsWith('/chat'))
@@ -423,7 +424,7 @@ test('React에서 Rust 시세·공시·재무·비교·백테스트·패턴·채
   assert.equal(chat.postDataJSON().session, null)
   await page.reload()
   await page
-    .locator('.exchange')
+    .locator('.exchange .ai-answer')
     .getByText(/답변입니다/)
     .waitFor()
   await button('AI 모델 선택').click()
