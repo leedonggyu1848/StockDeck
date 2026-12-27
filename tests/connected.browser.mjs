@@ -3072,3 +3072,55 @@ test('시장 한눈에의 최신일 필터를 목록 창에 옮겨도 다른 탭
   await page.getByRole('tab', { name: '테스트기업 · 일봉' }).waitFor()
   await page.getByRole('tab', { name: '삼성전자 · 회사정보' }).waitFor()
 })
+
+test('시장 달력의 일평균·거래일·시장 범위를 고르고 해당일 등락 분포와 종목으로 이동한다', async (t) => {
+  const p = await browser.newPage({ viewport: { width: 1280, height: 860 } })
+  t.after(() => p.close())
+  p.setDefaultTimeout(5000)
+  let requests = 0
+  await p.route('**/api/v1/market/calendar?*', async (r) => {
+    requests++
+    if (requests === 1) return r.fulfill({ status: 503, json: { message: '달력 요청 실패' } })
+    return r.continue()
+  })
+  const button = (name) => p.getByRole('button', { name, exact: true })
+  await p.goto(root)
+  await button('시장 한눈에').click()
+  const board = p.getByRole('dialog', { name: '시장 한눈에' })
+  assert.equal(requests, 0)
+  await button('시장 달력').click()
+  const calendar = p.getByRole('dialog', { name: '시장 달력', exact: true })
+  await calendar.getByRole('alert').waitFor()
+  await calendar.getByRole('button', { name: '다시 시도' }).click()
+  const month = calendar.getByLabel('시장 달력 월 선택')
+  await month.selectOption('2025.02')
+  const feb = calendar.getByRole('button', { name: /2025.02 일평균 상승 종목 비율/ })
+  await feb.press('ArrowRight')
+  assert.equal(await month.inputValue(), '2025.03')
+  await calendar.locator('.calendar-years button:focus[aria-pressed=true]').waitFor()
+  await p.keyboard.press('ArrowLeft')
+  assert.equal(await month.inputValue(), '2025.02')
+  await calendar.getByRole('button', { name: 'KOSDAQ', exact: true }).click()
+  await calendar.getByRole('button', { name: '거래대금', exact: true }).click()
+  await p.setViewportSize({ width: 320, height: 780 })
+  await calendar.getByRole('button', { name: /2025.02.06 거래대금/ }).click()
+  const row = daily[31]
+  const amount = (row.close * row.volume).toLocaleString('ko-KR') + '원'
+  await calendar.getByLabel('선택한 날의 시장').getByText(amount, { exact: true }).waitFor()
+  assert.equal(await calendar.evaluate((el) => el.scrollWidth <= el.clientWidth), true)
+  await button('이 날짜 시장 보기').click()
+  await board.getByText(/과거 시장 · 2025.02.06/).waitFor()
+  assert.equal(await board.getByLabel('시장 기준일').inputValue(), '2025-02-06')
+  assert.equal(
+    await board.getByRole('button', { name: 'KOSDAQ', exact: true }).getAttribute('aria-pressed'),
+    'true',
+  )
+  await board.getByText('테스트기업', { exact: true }).waitFor()
+  assert.doesNotMatch(await board.innerText(), /삼성전자|거래정지종목/)
+  await button('시장 달력').click()
+  assert.equal(await month.inputValue(), '2025.02')
+  await p.keyboard.press('Escape')
+  await calendar.waitFor({ state: 'hidden' })
+  assert.equal(await board.isVisible(), true)
+  assert.equal(requests, 2)
+})

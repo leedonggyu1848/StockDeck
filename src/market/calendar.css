@@ -166,3 +166,22 @@
     font-size: var(--font-2xs);
   }
 }
+.market-calendar-trigger {
+  border: 1px solid var(--line);
+  color: var(--accent);
+}
+.calendar-counts {
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.market-calendar .calendar-body {
+  grid-template-columns: minmax(0, 1fr) 270px;
+}
+@media (max-width: 780px) {
+  .market-calendar .calendar-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .market-calendar .push {
+    margin-left: 0;
+  }
+}

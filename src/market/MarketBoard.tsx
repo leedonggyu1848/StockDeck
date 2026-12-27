@@ -25,6 +25,7 @@ import { loadDay } from './sessions.ts'
 import { MarketMap } from './MarketMap.tsx'
 import { SizeSummary } from './SizeSummary.tsx'
 import { MarketSummary, BreadthStrip } from './MarketSummary.tsx'
+import { TradingCalendar } from './TradingCalendar.tsx'
 import { SessionPicker } from './SessionPicker.tsx'
 import { contextSource, historySource, marketSeries, pointDifference } from './context.ts'
 import { useResource } from './useData.ts'
@@ -213,6 +214,19 @@ function Board({
         />
         {live && (
           <Segmented label="시장 요약 보기" options={views} value={view} onChange={setView} />
+        )}
+        {live && (
+          <TradingCalendar
+            time={time}
+            market={market}
+            open={(next, scope) => {
+              if (scope !== market) {
+                setMarket(scope)
+                setBand(null)
+              }
+              selectDay(next)
+            }}
+          />
         )}
         {picker}
       </div>
