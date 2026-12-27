@@ -2902,3 +2902,58 @@ test('비교표 CSV는 기간 차이와 매출 100원당 수치, 자료 유무�
   assert.doesNotMatch(annual, /부가 오류 정보/)
   assert.equal(calls, 2)
 })
+
+test('토스 연결 중 직접 선택한 공공데이터 일봉은 주봉과 새로고침 후에도 유지되고 설정에서 되돌릴 수 있다', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 860 } })
+  page.setDefaultTimeout(6500)
+  t.after(() => page.close())
+  await connectToss(page)
+  await page.addInitScript(() => {
+    window.EventSource = class {
+      close() {}
+    }
+  })
+  await page.route('**/api/v1/calendar', (r) =>
+    r.fulfill({ json: { today: { date: '2026-09-02', integrated: null } } }),
+  )
+  await page.route('**/api/v1/stocks/005930/price', (r) =>
+    r.fulfill({ json: { lastPrice: '1000', timestamp: null } }),
+  )
+  const series = []
+  await page.route('**/api/v1/series/005930?*', (r) => {
+    const params = new URL(r.request().url()).searchParams
+    series.push(params.get('adjusted'))
+    const rows = daily.filter(
+      (b) => b.time >= Number(params.get('oldest')) && b.time <= Number(params.get('latest')),
+    )
+    return r.fulfill({ json: rows })
+  })
+  const btn = (name) => page.getByRole('button', { name, exact: true })
+  const legend = page.locator('.chart-legend')
+  await page.goto(root)
+  await legend.getByText(/토스 통합 수정주가/).waitFor()
+  await btn('차트 유형').click()
+  await btn('KRX 일봉 기준').click()
+  await legend.getByText(/일봉.*KRX 원주가/).waitFor()
+  await btn('주').click()
+  await legend.getByText(/주봉.*KRX 원주가/).waitFor()
+  const before = series.length
+  await page.reload()
+  await legend.getByText(/주봉.*KRX 원주가/).waitFor()
+  assert.ok(before > 0)
+  assert.equal(series.length, before)
+  await btn('차트 유형').click()
+  assert.equal(await btn('KRX 일봉 기준').getAttribute('aria-pressed'), 'true')
+  assert.equal(await btn('원주가').getAttribute('aria-pressed'), 'false')
+  await page.keyboard.press('Escape')
+  await btn('차트 설정').click()
+  assert.ok(await page.getByLabel('시세 기준').isDisabled())
+  await btn('토스 통합').click()
+  await btn('적용').click()
+  await legend.getByText(/주봉.*토스 통합 원주가/).waitFor()
+  assert.equal(series.at(-1), 'false')
+  await btn('차트 설정').click()
+  await btn('공공데이터 KRX').click()
+  await btn('적용').click()
+  await legend.getByText(/주봉.*KRX 원주가/).waitFor()
+})

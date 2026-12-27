@@ -10,7 +10,8 @@ import {
   barEnd,
   intervals as allIntervals,
   isIntraday,
-  toPricingParams,
+  resolvePriceBasis,
+  type PriceBasis,
   usesToss,
   type Bar,
 } from '../market/series.ts'
@@ -26,7 +27,14 @@ import {
   Timeframes,
 } from '@/ui'
 import type { ChartState, Point, Study } from './model.ts'
-import { priceOptions, autoPrice, chartTypes, scales, comparisonScaleNote } from './options.ts'
+import {
+  priceOptions,
+  selectPricing,
+  autoPrice,
+  chartTypes,
+  scales,
+  comparisonScaleNote,
+} from './options.ts'
 import { Studies } from './Studies.tsx'
 import { viewport, zoom, type Location } from './geometry.ts'
 import { resetView, type ViewChange } from './navigation.ts'
@@ -55,6 +63,23 @@ function ChartTypes({
   changeView,
   close,
 }: Pick<Controls, 'state' | 'changeView'> & { close: () => void }) {
+  const current = resolvePriceBasis(state.interval, state.display)
+  function choice(basis: PriceBasis, label: string) {
+    const active = current === basis
+    return (
+      <MenuItem
+        key={basis}
+        aria-pressed={active}
+        onClick={() => {
+          changeView(displayChange(state, selectPricing(state.display, basis)))
+          close()
+        }}
+      >
+        {label}
+        {active && <Icon name="check" size={13} />}
+      </MenuItem>
+    )
+  }
   return (
     <>
       <div className="menu-label">차트 유형</div>
@@ -75,28 +100,17 @@ function ChartTypes({
       <hr />
       {live && hasToss && (
         <>
-          <div className="menu-label">시세 기준</div>
-          {priceOptions.map(({ basis, label }) => {
-            const active = state.display.adjusted === (basis === 'toss-adjusted')
-            return (
-              <MenuItem
-                key={basis}
-
-                aria-pressed={active}
-                onClick={() => {
-                  const price = toPricingParams(basis)
-                  changeView(displayChange(state, { ...state.display, ...price }))
-                  close()
-                }}
-              >
-                {label}
-                {active && <Icon name="check" size={13} />}
-              </MenuItem>
-            )
-          })}
+          <div className="menu-label">토스 통합 시세</div>
+          {priceOptions.map(({ basis, label }) => choice(basis, label))}
+          {!isIntraday(state.interval) && (
+            <>
+              <div className="menu-label">공공데이터포털 · 원주가</div>
+              {choice('krx-raw', 'KRX 일봉 기준')}
+            </>
+          )}
         </>
       )}
-      {live && !hasToss && <div className="menu-label">원주가 · 일봉 기준</div>}
+      {live && !hasToss && <div className="menu-label">KRX 원주가 · 일봉 기준</div>}
       {!live && (
         <CheckItem
           menu
