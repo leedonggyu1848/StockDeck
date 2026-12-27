@@ -20,6 +20,7 @@ import {
 import { currentPeriod } from './connectionState.ts'
 import { resource } from './resource.ts'
 import { loadDay } from './sessions.ts'
+import { MarketSummary, BreadthStrip } from './MarketSummary.tsx'
 import { SessionPicker } from './SessionPicker.tsx'
 import { contextSource, historySource } from './context.ts'
 import { useResource } from './useData.ts'
@@ -56,11 +57,7 @@ function Distribution({
         <span>
           등락률 중앙값 <b className={tone(s.median)}>{percent(s.median)}</b>
         </span>
-        <div className="board-strip" aria-hidden="true">
-          <i className="up" style={{ flex: s.up }} />
-          <i style={{ flex: s.flat }} />
-          <i className="down" style={{ flex: s.down }} />
-        </div>
+        <BreadthStrip summary={s} />
         <div className="row wrap">
           <span className="up">상승 {number(s.up)}</span>
           <span>보합 {number(s.flat)}</span>
@@ -100,7 +97,9 @@ function Distribution({
 const empty: Listing[] = []
 function Board({
   present,
+  initial,
 }: {
+  initial: Market
   present: (stock: Listing, kind: 'company' | 'chart', codes?: string[], time?: number) => void
 }) {
   const latest = live ? currentPeriod().latest : sampleEnd
@@ -135,7 +134,7 @@ function Board({
   const watch = useWatchlist()
   const { codes } = watch
   const [onlyStars, setOnlyStars] = useState(false)
-  const [market, setMarket] = useState<Market>('전체')
+  const [market, setMarket] = useState<Market>(initial)
   const [order, setOrder] = useState<Ranking>(live ? '거래대금' : '시가총액')
   const [query, setQuery] = useState('')
   const [band, setBand] = useState<number | null>(null)
@@ -387,7 +386,7 @@ function Board({
 
 export function MarketBoard({ anchor }: { anchor: TabId | null }) {
   const dispatch = useCommands()
-  const [visible, setVisible] = useState(false)
+  const [selected, setSelected] = useState<Market | null>(null)
   return (
     <>
       <Button
@@ -395,13 +394,15 @@ export function MarketBoard({ anchor }: { anchor: TabId | null }) {
         className="board-trigger"
         aria-label="시장 한눈에"
         title="시장 한눈에"
-        onClick={() => setVisible(true)}
+        onClick={() => setSelected('전체')}
       >
         <span>시장 한눈에</span>
       </Button>
-      {visible && (
-        <Dialog title="시장 한눈에" wide close={() => setVisible(false)}>
+      {live && <MarketSummary select={setSelected} />}
+      {selected && (
+        <Dialog title="시장 한눈에" wide close={() => setSelected(null)}>
           <Board
+            initial={selected}
             present={(stock, kind, codes, time) => {
               let panel = createPanel(kind, stock)
               if (panel.kind === 'chart' && live) {
@@ -415,7 +416,7 @@ export function MarketBoard({ anchor }: { anchor: TabId | null }) {
                 id: newTab(),
                 panel,
               })
-              setVisible(false)
+              setSelected(null)
             }}
           />
         </Dialog>

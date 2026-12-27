@@ -348,3 +348,50 @@ button.watch-star[aria-pressed='true'] {
   cursor: pointer;
   color: var(--accent);
 }
+
+.top-markets {
+  color: var(--dim);
+  font-size: var(--font-xs);
+  font-variant-numeric: tabular-nums;
+  gap: var(--space-5);
+  padding-left: var(--space-16);
+  border-left: 1px solid var(--border);
+}
+.top-markets-date {
+  display: grid;
+  gap: var(--space-2);
+  margin-right: var(--space-6);
+}
+.top-markets-date small {
+  font-size: var(--font-2xs);
+}
+.top-markets button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-5) var(--space-12);
+  align-items: center;
+  min-width: 126px;
+  font-size: var(--font-sm);
+  padding: var(--space-4) var(--space-8);
+}
+.top-markets button > span:first-child {
+  color: var(--dim);
+  text-align: left;
+}
+.top-markets b {
+  color: var(--text);
+}
+.top-markets .board-strip {
+  grid-column: 1/-1;
+  height: 4px;
+}
+@media (max-width: 1030px) {
+  .top-markets {
+    display: none;
+  }
+}
+@media (min-width: 460px) and (max-width: 760px) {
+  .topbar .board-trigger span {
+    display: inline;
+  }
+}

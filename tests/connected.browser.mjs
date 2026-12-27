@@ -2308,3 +2308,31 @@ test('좁은 창에서 일봉이 누락된 월은 비어 있는 날짜를 설명
   assert.equal(await d.getByText('이 날짜 일봉 열기').count(), 0)
   assert.ok(await d.evaluate((n) => n.scrollWidth <= n.clientWidth))
 })
+
+test('첫 화면의 시장별 상승 비율은 미거래 종목을 제외하고 해당 시장으로 바로 연결한다', async (t) => {
+  const p = await browser.newPage({ viewport: { width: 1340, height: 820 } })
+  t.after(() => p.close())
+  p.setDefaultTimeout(5000)
+  await p.route('**/api/v1/market', async (r) => {
+    const json = await (await r.fetch()).json()
+    for (const s of json.listings) s.rate = s.code === '01999K' ? -3 : 1
+    await r.fulfill({ json })
+  })
+  await p.goto(root)
+  const summary = p.getByRole('group', { name: '시장별 상승 종목 비율' })
+  await summary.getByRole('button', { name: /KOSPI 상승 종목 비율 100.0%/ }).waitFor()
+  await summary.getByRole('button', { name: /KOSDAQ 상승 종목 비율 0.0%/ }).click()
+  const d = p.getByRole('dialog', { name: '시장 한눈에' })
+  assert.equal(
+    await d.getByRole('button', { name: 'KOSDAQ', exact: true }).getAttribute('aria-pressed'),
+    'true',
+  )
+  assert.equal(await d.locator('tbody tr').count(), 1)
+  await d.locator('tbody').getByText('테스트기업', { exact: true }).waitFor()
+  await p.keyboard.press('Escape')
+  for (const width of [1032, 1024, 762, 540, 375]) {
+    await p.setViewportSize({ width, height: 800 })
+    assert.ok(await p.locator('.topbar').evaluate((n) => n.scrollWidth <= n.clientWidth))
+  }
+  assert.ok(await summary.isHidden())
+})
