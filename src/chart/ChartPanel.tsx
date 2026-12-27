@@ -41,6 +41,14 @@ import { RangeDialog } from './analysis/RangeDialog.tsx'
 import './chart.css'
 
 type Props = ViewProps<ChartState> & { theme: Theme; crosshair?: Color }
+type Selection = { range: [number, number]; testFirst: boolean; basisDay?: number }
+function selection(a: number, b: number, target?: '백테스트' | number): Selection {
+  return {
+    range: [Math.min(a, b), Math.max(a, b)],
+    testFirst: target === '백테스트',
+    basisDay: typeof target === 'number' ? target : undefined,
+  }
+}
 export function ChartPanel(props: Props) {
   const { stock, interval } = props.state
   const visible = props.state.events.visible
@@ -208,12 +216,8 @@ function ChartContent({
     [daily, raw, interval, view.count, view.offset],
   )
   const d = useDrawings(state, bars, update)
-  const [range, setRange] = useState<[number, number] | null>(null)
-  const [testFirst, setTestFirst] = useState(false)
-  function analyze(a: number, b: number, test = false) {
-    setTestFirst(test)
-    setRange([Math.min(a, b), Math.max(a, b)])
-  }
+  const [range, setRange] = useState<Selection | null>(null)
+  const analyze = (a: number, b: number) => setRange(selection(a, b))
   const image = useRef<() => void>(null)
   const [sheet, setSheet] = useState<ChartSheet | null>(null)
   const [context, setContext] = useState<ChartTarget | null>(null)
@@ -232,8 +236,9 @@ function ChartContent({
   }
   const comparison = useComparisons(state, bars)
   const events = useEvents(state, raw, data, update, jump)
-  const analyzeVisible = (backtest = false) =>
-    analyze(bars.length - view.offset - view.count, bars.length - view.offset - 1, backtest)
+  const end = bars.length - view.offset
+  const analyzeVisible = (target?: '백테스트' | number) =>
+    setRange(selection(end - view.count, end - 1, target))
   const controls = {
     comparing: hasComparison(comparison.lines),
     selectVwap: () => {
@@ -241,8 +246,8 @@ function ChartContent({
       d.choose('avwap')
     },
     events: () => events.show('filter'),
-    summary: () => analyzeVisible(),
-    backtest: () => analyzeVisible(true),
+    summary: () => analyzeVisible(basisMarks.at(-1)?.time),
+    backtest: () => analyzeVisible('백테스트'),
     state,
     update,
     changeView,
@@ -306,7 +311,7 @@ function ChartContent({
       {range && (
         <RangeDialog
           highlight={jump}
-          testFirst={testFirst}
+          {...range}
           locate={(match) => {
             const result = findListing(match.code)
             if (!result) return
@@ -325,7 +330,6 @@ function ChartContent({
           mark={events.mark}
           chart={state}
           bars={raw}
-          range={range}
           close={() => setRange(null)}
         />
       )}
@@ -457,6 +461,7 @@ function ChartContent({
         <DrawingToolbar d={d} />
         <div className="chart-scroll">
           <ChartPlot
+            inspect={analyzeVisible}
             basisMarks={basisMarks}
             targetIndex={targetIndex}
             crosshair={crosshair}

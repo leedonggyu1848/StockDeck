@@ -386,3 +386,17 @@
 .basis-alert summary {
   cursor: pointer;
 }
+.price-plot .basis-marker {
+  position: absolute;
+  display: block;
+  padding: 0;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  background: transparent;
+  border-radius: var(--radius-round);
+}
+.price-plot .basis-marker:is(:hover, :focus-visible) {
+  outline: 1px solid var(--gold);
+  background: color-mix(in srgb, var(--gold) 16%, transparent);
+}

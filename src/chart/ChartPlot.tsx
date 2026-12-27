@@ -2,7 +2,8 @@ import { Button, useSize } from '@/ui'
 import { usePublishDate } from '../market/chartDate.ts'
 import { useResource } from '../market/useData.ts'
 import type { Bar } from '../market/series.ts'
-import type { BasisMark } from './basisMarkers.ts'
+import { basisTargets, type BasisMark } from './basisMarkers.ts'
+import { day, won } from '../market/format.ts'
 import { requiredFlowKinds } from './studies/availability.ts'
 import { resources, hasToss } from '../market/data.ts'
 import type { Color } from '../workspace/links.ts'
@@ -35,6 +36,7 @@ import type { Theme } from '../workspace/state.ts'
 
 type Props = {
   basisMarks: readonly BasisMark[]
+  inspect: (time: number) => void
   crosshair?: Color
   comparison: ReturnType<typeof useComparisons>
   events: readonly ChartEvent[]
@@ -54,6 +56,7 @@ type Props = {
 }
 export function ChartPlot({
   basisMarks,
+  inspect,
   crosshair,
   comparison,
   events,
@@ -243,6 +246,24 @@ export function ChartPlot({
           }}
         />
       )}
+      {d.tool === 'cursor' &&
+        g.priceBottom - g.priceTop >= 15 &&
+        basisTargets(g.basisMarks, g.x).map(({ mark, center, count }) => {
+          const date = day(mark.time) + (count > 1 ? ' 외 ' + (count - 1) + '일' : '')
+          const hint = '직전 일봉 종가 ' + won(mark.previous) + ' · 등락 기준가 ' + won(mark.base)
+          return (
+            <Button
+              className="basis-marker"
+              key={mark.time}
+              style={{ left: center - 10, top: g.priceTop - 4 }}
+              aria-label={date + ' 기준가 비교 보기'}
+              aria-description={hint}
+              title={date + ' · ' + hint + ' · 구간 분석'}
+              aria-haspopup="dialog"
+              onClick={() => inspect(mark.time)}
+            />
+          )
+        })}
       {eventGroups(g, g.events).map(({ x, items, kind }) => {
         const many = items.length > 1
         const title =

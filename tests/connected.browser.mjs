@@ -4323,3 +4323,40 @@ test('하루 요약은 비교할 두 시장과 날짜를 맞추고 상세 근거
     .waitFor()
   assert.equal(await p.getByRole('dialog').count(), 0)
 })
+
+test('기준가 표시를 누르면 주·월봉에 묶인 날짜도 일별 그래프 안에서 이동한다', async (t) => {
+  const p = await browser.newPage()
+  t.after(() => p.close())
+  p.setDefaultTimeout(5000)
+  await p.route('**/api/v1/stocks/005930/candles?*', async (r) => {
+    const json = await (await r.fetch()).json()
+    json.at(-2).reference = 10000
+    json.at(-1).reference = 20000
+    await r.fulfill({ json })
+  })
+  const date = (time) => new Date(time).toISOString().slice(0, 10).replaceAll('-', '.')
+  const prior = date(latest - dayMs),
+    last = date(latest)
+  const btn = (name) => p.getByRole('button', { name, exact: true })
+  await p.goto(root)
+  for (const period of ['주', '월']) {
+    await btn(period).click()
+    const mark = btn(prior + ' 외 1일 기준가 비교 보기')
+    await mark.click()
+    const slider = p.getByRole('slider', { name: '기준가 비교 날짜' })
+    assert.ok((await slider.getAttribute('aria-valuetext')).startsWith(prior))
+    await btn('다음 차이').click()
+    assert.ok((await slider.getAttribute('aria-valuetext')).startsWith(last))
+    await btn('이전 차이').click()
+    assert.ok((await slider.getAttribute('aria-valuetext')).startsWith(prior))
+    await p.keyboard.press('Escape')
+  }
+  await btn('화면 구간 분석').click()
+  const slider = p.getByRole('slider', { name: '기준가 비교 날짜' })
+  assert.ok((await slider.getAttribute('aria-valuetext')).startsWith(last))
+  await p.locator('.basis-chart').getByRole('button', { name: '차트로 이동' }).click()
+  await p
+    .locator('.target-caption')
+    .getByText('등락 기준가 변경 ' + last)
+    .waitFor()
+})

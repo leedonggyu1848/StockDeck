@@ -87,7 +87,7 @@ export function PriceBasisNotice({ stock, focus, daily, from, through, rawRate, 
         </Suspense>
       )}
       {!!changes.length && (
-        <details className="basis-alert">
+        <details className="basis-alert" open={focus != null && missing.length > 0}>
           <summary>등락 기준가와 직전 일봉 종가가 다른 날 {number(changes.length)}개</summary>
           {changes.map((r) => (
             <div key={r.time} className="row wrap">

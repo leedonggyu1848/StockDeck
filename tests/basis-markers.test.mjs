@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { aggregate, dayMs } from '../src/market/series.ts'
-import { basisMarkers } from '../src/chart/basisMarkers.ts'
+import { basisMarkers, basisTargets } from '../src/chart/basisMarkers.ts'
 
 const start = Date.UTC(2025, 0, 6)
 const daily = [100, 100, 50, 50, 50, 100, 90].map((close, i) => ({
@@ -13,6 +13,23 @@ const daily = [100, 100, 50, 50, 50, 100, 90].map((close, i) => ({
   volume: 50,
   reference: i === 6 ? 100 : close,
 }))
+test('기준가 단추끼리 겹치면 첫 날짜와 함께 겹친 날 수를 안내한다', () => {
+  const visible = basisMarkers(daily, daily, '일', { offset: 0, count: daily.length })
+  assert.deepEqual(
+    basisTargets(visible, (i) => i * 6),
+    [{ center: 12, count: 2, mark: visible[0] }],
+  )
+  assert.deepEqual(
+    basisTargets(visible, (i) => i * 7).map((t) => t.center),
+    [14, 35],
+  )
+  const monthly = aggregate(daily, '월')
+  const marks = basisMarkers(daily, monthly, '월', { offset: 0, count: 1 })
+  assert.deepEqual(
+    basisTargets(marks, () => 12),
+    [{ center: 12, count: 2, mark: marks[0] }],
+  )
+})
 test('구간 시작 전 기준가는 제외하고 같은 주·월봉에 묶인 두 변경일을 유지한다', () => {
   const full = { offset: 0, count: daily.length }
   const indices = (bars, period, v) => basisMarkers(daily, bars, period, v).map((x) => x.index)

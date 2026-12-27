@@ -116,6 +116,7 @@ function Summary({
 type Props = {
   highlight: (time: number, kind: RangeMarker) => void
   testFirst: boolean
+  basisDay?: number
   locate: (m: Match) => void
   events: readonly ChartEvent[]
   data: StockData
@@ -137,6 +138,7 @@ function capture(chart: ChartState, bars: readonly Bar[]) {
 export function RangeDialog({
   highlight,
   testFirst,
+  basisDay,
   chart,
   bars: latest,
   range: initial,
@@ -253,6 +255,11 @@ export function RangeDialog({
           <PriceBasisNotice
             key={a + '-' + b}
             stock={chart.stock}
+            focus={
+              basisDay != null && first.time <= basisDay && through >= basisDay
+                ? basisDay
+                : undefined
+            }
             daily={raw}
             from={first.time}
             through={through}
