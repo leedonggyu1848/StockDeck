@@ -67,6 +67,7 @@ docker exec stockdeck-postgres pg_dump -U stockdeck -Fc -n stockdeck stockdeck >
 - [시장 달력](../backend/src/market_calendar.rs)은 거래량이 양수인 종목을 날짜·시장별로 집계합니다. 공표 등락률이 있는 최신일은 해당 값을, 과거일은 전일 대비 금액을 `종가 − 전일 대비 금액`으로 나눠 백분율로 환산한 값을 씁니다. 소수점 둘째 자리 반올림을 기준으로 상승·보합·하락을 분류합니다. 기준가가 유효하지 않은 행은 종목 수에서 제외하되 거래대금에는 포함합니다.
 - [최근 시세](../backend/src/market_context.rs)의 `days`는 최신순 최대 80거래일입니다. 최근 60일의 첫날에도 직전 20일 거래대금 평균을 계산할 수 있습니다. 조회 기록이 없는 평일을 만나면 그 날짜를 `missingWeekday`에 담고 그 이후의 연속된 구간만 비교합니다. 주말과 확인 결과가 0건인 날은 건너뜁니다. 개별 종목의 `activity`는 기준일을 포함한 최대 61일을 사용합니다. 비교일 종가와 중간 날짜의 가격·기준가가 있어야 기간 변동률을 계산합니다. 중간의 무거래일에 공표 가격이 있으면 반영합니다.
 - `trend20Bps`는 20거래일 전을 0으로 둔 누적 등락률 21개입니다. 시간순이며 1단위가 0.01%p입니다. 거래 일봉이 하나라도 비면 생략합니다. 직전 20일의 거래량 평균과 고가·저가는 기준가가 달라지는 구간에서 비웁니다. 원화 거래대금 평균은 거래가 매일 있었다면 표시합니다.
+- [시장 평균](../backend/src/market_weights.rs)은 연속된 거래일을 최대 61일 조회해 60쌍을 만듭니다. 당일 거래량과 기준가가 양수이고 같은 시장에서 전일 시총이 양수인 종목의 등락률을 전일 시총 비중과 균등 비중으로 각각 집계합니다. `points`의 `market: null`은 두 시장의 대상 종목을 모두 합쳐 다시 계산한 값입니다. 프런트엔드는 [일별 평균](../src/market/weightHistory.ts)을 복리로 연결하고, 개별 날짜를 열면 두 거래일의 시세로 산출한 [종목별 기여도](../src/market/contributions.ts)와 평균·종목 수가 일치하는지 검사합니다.
 - 개별 [기간 비교](../src/market/periodComparison.ts)와 [공시 전후](../src/company/filingPrices.ts)는 `sessions`와 KRX 일봉을 날짜별로 맞춥니다. 비교 구간의 평일이 미확인이거나 종목의 거래 일봉이 없으면 해당 구간의 값을 비웁니다. [계산 예시](market.md#숫자가-다를-때-확인할-순서)를 참고하세요.
 
 ### 저장 시세 검사
@@ -115,6 +116,7 @@ docker exec stockdeck-postgres pg_dump -U stockdeck -Fc -n stockdeck stockdeck >
 | `GET /status` | 최초·최근 거래일, 저장 일수와 DB 바이트 수, 동기화 진행 상황, OpenDART와 토스증권 인증 정보 설정 여부(`dartConfigured`, `tossConfigured`) |
 | `GET /market/quality` | 전체 저장 내역의 날짜별 이상, 미확인 평일, 일봉 제외 내역과 최근 등락률 검산 결과 |
 | `GET /market/calendar?oldest=…&latest=…` | 지정 기간의 거래일별·시장별 상승·보합·하락 수와 거래대금(원). 날짜·시장 오름차순 |
+| `GET /market/weights?oldest=…&latest=…` | 최근 최대 61거래일(`days`, 최신순)과 전체·KOSPI·KOSDAQ별 하루 시총 가중·단순 평균 등락률(%, `points`). 중간에 미확인 평일이 있으면 `missingWeekday` 포함 |
 | `GET /market/sessions` | 확인한 날짜별 기준 시각, 종목 수와 마지막 확인 시각(밀리초). 0건은 미공개 또는 휴장입니다. |
 | `GET /market/day/{day}` | 해당 거래일(밀리초)의 종목·종가·거래량·시장별 순위. 종가와 전일 대비 금액으로 등락률을 계산하며 기준 가격이 0 이하면 비워 둡니다. |
 | `GET /market/context?oldest=…&latest=…` | 최근 최대 80거래일과 시장별 집계, 종목별 5·20·60거래일 전 종가·누적 등락률, 기준가 변경, 직전 20일 평균 거래량·거래대금, 고가·저가와 추세선 |
