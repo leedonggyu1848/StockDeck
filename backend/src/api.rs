@@ -34,6 +34,7 @@ pub fn router(app: App) -> Router {
     let api = Router::new()
         .route("/status", get(status))
         .route("/market", get(catalog))
+        .route("/market/context", get(market_context))
         .route("/benchmarks", get(benchmarks))
         .route("/backtest", post(simulate))
         .route("/backtest/verify", post(verify_selection))
@@ -173,6 +174,16 @@ async fn catalog(state: State<App>) -> Result<Json<Catalog>> {
         listings,
         archive,
     }))
+}
+
+async fn market_context(
+    State(app): State<App>,
+    Query(bounds): Query<Bounds>,
+) -> Result<Json<crate::market_context::Context>> {
+    app.db
+        .run(move |db| crate::market_context::read(db, bounds))
+        .await
+        .map(Json)
 }
 
 async fn benchmarks(
