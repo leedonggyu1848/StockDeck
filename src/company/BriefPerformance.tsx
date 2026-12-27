@@ -1,8 +1,11 @@
-import { Table } from '@/ui'
+import { useState } from 'react'
+import { Button, Slider, Table } from '@/ui'
 import { day, number, percent, tone, won } from '../market/format.ts'
 import type { BriefMarket } from './companyBrief.ts'
 
 function MonthLine({ trend }: { trend: NonNullable<BriefMarket['trend']> }) {
+  const [index, setIndex] = useState(trend.length - 1)
+  const selected = trend[index]!
   const values = trend.map((p) => p.value)
   const first = trend[0]!,
     last = trend.at(-1)!
@@ -16,38 +19,83 @@ function MonthLine({ trend }: { trend: NonNullable<BriefMarket['trend']> }) {
     <div className="company-line">
       <div className="row wrap">
         <b>20거래일 누적 등락률</b>
-        <strong className={'push ' + tone(last.value)}>{percent(last.value)}</strong>
+        <span className="push">{day(selected.time).slice(5)}까지</span>
+        <strong className={tone(selected.value)}>{percent(selected.value)}</strong>
       </div>
-      <svg
-        viewBox="-3 0 306 90"
-        preserveAspectRatio="none"
-        role="img"
-        aria-label={
-          day(first.time) + '부터 ' + day(last.time) + '까지 누적 등락률 ' + percent(last.value)
-        }
-      >
-        <path d={path + ' V' + y(0) + ' H0 Z'} fill="var(--accent)" fillOpacity="0.13" />
-        <line x1="0" x2="300" y1={y(0)} y2={y(0)} stroke="var(--muted)" strokeDasharray="4 3" />
-        <path
-          d={path}
-          fill="none"
-          stroke="var(--accent)"
-          strokeWidth="2"
-          strokeLinejoin="round"
-          vectorEffect="non-scaling-stroke"
+      <div className="company-line-plot">
+        <svg
+          viewBox="-3 0 306 90"
+          preserveAspectRatio="none"
+          role="img"
+          aria-label={
+            day(first.time) + '부터 ' + day(last.time) + '까지 누적 등락률 ' + percent(last.value)
+          }
+        >
+          <path d={path + ' V' + y(0) + ' H0 Z'} fill="var(--accent)" fillOpacity="0.13" />
+          <line x1="0" x2="300" y1={y(0)} y2={y(0)} stroke="var(--muted)" strokeDasharray="4 3" />
+          <path
+            d={path}
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth="2"
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+          />
+          <circle cx="300" cy={y(last.value)} r="3" fill="var(--accent)" />
+          {index !== trend.length - 1 && (
+            <g>
+              <line
+                x1={index * 15}
+                x2={index * 15}
+                y1={0}
+                y2={90}
+                stroke="var(--dim)"
+                vectorEffect="non-scaling-stroke"
+              />
+              <circle cx={index * 15} cy={y(selected.value)} r="3" fill="var(--text)" />
+            </g>
+          )}
+        </svg>
+        <Slider
+          min={0}
+          max={trend.length - 1}
+          value={index}
+          aria-label="종목 요약 누적 등락률 날짜"
+          aria-valuetext={
+            day(first.time) + '부터 ' + day(selected.time) + '까지 ' + percent(selected.value)
+          }
+          title="드래그하거나 화살표 키로 누적 등락률을 확인하세요."
+          onChange={(e) => setIndex(Number(e.target.value))}
         />
-        <circle cx="300" cy={y(last.value)} r="3" fill="var(--accent)" />
-      </svg>
+      </div>
       <small className="row wrap">
-        {day(first.time)} · 0% <span className="push">{day(last.time)}</span>
+        {day(first.time)} · 0%{' '}
+        <Button
+          size="sm"
+          className="push"
+          aria-label="종목 요약 기준일로"
+          title="마지막 거래일로 이동"
+          onClick={() => setIndex(trend.length - 1)}
+        >
+          {day(last.time)}
+        </Button>
       </small>
       <div className="row wrap">
-        <span>
+        <Button
+          size="sm"
+          title="최저 누적 등락률 날짜로 이동"
+          onClick={() => setIndex(values.indexOf(min))}
+        >
           최저 {day(low.time).slice(5)} <b>{percent(min)}</b>
-        </span>
-        <span className="push">
+        </Button>
+        <Button
+          className="push"
+          size="sm"
+          title="최고 누적 등락률 날짜로 이동"
+          onClick={() => setIndex(values.indexOf(max))}
+        >
           최고 {day(high.time).slice(5)} <b>{percent(max)}</b>
-        </span>
+        </Button>
       </div>
     </div>
   )
