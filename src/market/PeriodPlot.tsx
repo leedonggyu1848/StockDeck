@@ -117,7 +117,7 @@ export function PeriodPlot({ title, times, lines, active, gap, index, pinned, se
       </div>
       <div className="period-axis" aria-hidden="true">
         <span>{day(times[0]!)}</span>
-        <span>{day(times[Math.round(end / 2)]!).slice(5)}</span>
+        {end > 1 && <span>{day(times[Math.round(end / 2)]!).slice(5)}</span>}
         <span>{day(times[end]!)}</span>
       </div>
     </div>

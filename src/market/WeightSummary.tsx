@@ -17,17 +17,25 @@ const Sheet = lazy(() =>
     default: () => <p role="alert">기여도를 열 수 없어요. 연결을 확인하고 새로고침하세요.</p>,
   })),
 )
+const Trend = lazy(() =>
+  import('./WeightTrend.tsx').catch(() => ({
+    default: () => (
+      <p role="alert">평균 추이를 불러오지 못했어요. 연결을 확인하고 새로고침하세요.</p>
+    ),
+  })),
+)
 
 type Props = {
   stocks: readonly Listing[]
   market: Market
   time: number
   base: number
-  chart: (stock: Listing) => void
+  chart: (stock: Listing, time: number) => void
 }
 
 function Overview({ data, chart }: { data: Contributions; chart: Props['chart'] }) {
   const [show, setShow] = useState(false)
+  const [trend, setTrend] = useState(false)
   return (
     <>
       <section className="weight-summary" aria-label="시장 평균 등락률">
@@ -45,14 +53,31 @@ function Overview({ data, chart }: { data: Contributions; chart: Props['chart'] 
             </div>
           ))}
         </dl>
-        <Button aria-haspopup="dialog" variant="secondary" size="sm" onClick={() => setShow(true)}>
-          종목별 기여도
-        </Button>
+        <div className="row wrap">
+          <Button
+            aria-haspopup="dialog"
+            variant="secondary"
+            size="sm"
+            onClick={() => setShow(true)}
+          >
+            종목별 기여도
+          </Button>
+          <Button aria-haspopup="dialog" size="sm" icon="trend" onClick={() => setTrend(true)}>
+            평균 추이
+          </Button>
+        </div>
       </section>
       {show && (
         <Dialog title="종목별 등락 기여도" wide close={() => setShow(false)}>
           <Suspense fallback={<p role="status">종목별 기여도를 준비하고 있어요.</p>}>
-            <Sheet data={data} chart={chart} />
+            <Sheet data={data} chart={(stock) => chart(stock, data.time)} />
+          </Suspense>
+        </Dialog>
+      )}
+      {trend && (
+        <Dialog title="시총 가중과 단순 평균 추이" wide close={() => setTrend(false)}>
+          <Suspense fallback={<p role="status">평균 추이를 준비하고 있어요.</p>}>
+            <Trend current={data} chart={chart} />
           </Suspense>
         </Dialog>
       )}

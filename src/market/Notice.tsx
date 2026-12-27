@@ -26,7 +26,13 @@ export function Notice({ state, source = 'OpenDART' }: { state: Load; source?: s
   return null
 }
 
-export function HistoryGap({ data, period = 60 }: { data?: MarketContext; period?: number }) {
+export function HistoryGap({
+  data,
+  period = 60,
+}: {
+  data?: Pick<MarketContext, 'days' | 'missingWeekday'>
+  period?: number
+}) {
   if (!data?.missingWeekday || data.days.length > period) return null
   return (
     <small role="status" className="history-gap">

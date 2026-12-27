@@ -269,7 +269,9 @@ export default function Board({
             time={time}
             history={context.data}
             market={market}
-            chart={(stock) => open(stock, 'chart')}
+            chart={(stock, date) =>
+              present(findListing(stock.code) ?? stock, 'chart', undefined, date)
+            }
           />
           <SizeSummary stocks={s.stocks} selected={size} select={(size) => change({ size })} />
         </>

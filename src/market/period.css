@@ -34,6 +34,7 @@
 }
 .period-tick span {
   position: absolute;
+  white-space: nowrap;
   right: calc(100% + var(--space-7));
   transform: translateY(-55%);
 }
@@ -195,7 +196,7 @@
   }
 }
 @media (max-width: 420px) {
-  .period-axis span:nth-child(2) {
+  .period-axis span:nth-child(2):not(:last-child) {
     display: none;
   }
   .period-table button b {
