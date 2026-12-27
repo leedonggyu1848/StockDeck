@@ -1,9 +1,13 @@
 import { Select, Input, Button, Icon, IconButton } from '@/ui'
-import { useContext, useLayoutEffect, useRef } from 'react'
+import { useContext, useLayoutEffect, useMemo, useRef } from 'react'
 import { CurrentVisit, useVisitState } from './visits.tsx'
 import { indexForTime } from '../chart/geometry.ts'
 import type { Bar } from '../market/series.ts'
-import { type Profile, receiptUrl } from '../market/api.ts'
+import type { Profile } from '../market/api.ts'
+import { CsvButton } from '../market/CsvButton.tsx'
+import { filingList, filingTopics, filingsCsv, indexFilings } from './filingList.ts'
+import { FilingRow } from './FilingRow.tsx'
+import './filings.css'
 import { hasMoreFilings, resources, today } from '../market/data.ts'
 import { day, number } from '../market/format.ts'
 import { Notice } from '../market/Notice.tsx'
@@ -12,6 +16,7 @@ import { useResource } from '../market/useData.ts'
 const current = new Date(today).getUTCFullYear()
 const years = Array.from({ length: current - 1999 + 1 }, (_, i) => current - i)
 const size = 50
+const empty: Profile['filings'] = []
 
 export function Disclosures({
   code,
@@ -28,6 +33,8 @@ export function Disclosures({
 }) {
   const [query, setQuery] = useVisitState('query', '')
   const [year, setYear] = useVisitState('year', 0)
+  const [topic, setTopic] = useVisitState('filingTopic', '전체')
+  const [shown, setShown] = useVisitState('filingShown', {})
   const [limit, setLimit] = useVisitState('limit', size)
   const visit = useContext(CurrentVisit)
   const list = useRef<HTMLElement>(null)
@@ -35,11 +42,21 @@ export function Disclosures({
   const stock = resources(code)
   const full = !!year || hasMoreFilings(profile)
   const history = useResource(year ? stock.archive(year) : stock.filings, full)
-  const available = history.data?.data ?? (year ? [] : profile.filings)
-  const term = query.trim().toLowerCase()
-  const filtered = term
-    ? available.filter((row) => (row.title + ' ' + row.filer).toLowerCase().includes(term))
-    : available
+  const available = history.data?.data ?? (year ? empty : profile.filings)
+  const term = query.trim()
+  const index = useMemo(() => indexFilings(available), [available])
+  const {
+    rows: filtered,
+    groups,
+    counts,
+    matches,
+  } = useMemo(() => filingList(index, query, topic), [index, query, topic])
+  const activeTopic = filingTopics.find((t) => t.name === topic)
+  const narrowed = !!term || !!activeTopic
+  function resetList() {
+    setLimit(size)
+    setShown({})
+  }
   const loading = full && !history.data
   useLayoutEffect(() => {
     const receipt = visit?.get('filing')
@@ -64,9 +81,11 @@ export function Disclosures({
               )
             ) : (
               <>
-                {term && '검색 결과 '}
+                {narrowed && '검색 결과 '}
                 {number(filtered.length)}건
-                {loading ? ' · 일부 조회됨' : term && ' · 전체 ' + number(available.length) + '건'}
+                {loading
+                  ? ' · 일부 조회됨'
+                  : narrowed && ' · 전체 ' + number(available.length) + '건'}
               </>
             )}
           </small>
@@ -77,7 +96,7 @@ export function Disclosures({
           value={year}
           onChange={(e) => {
             setYear(Number(e.target.value))
-            setLimit(size)
+            resetList()
           }}
         >
           <option value={0}>최근 1년</option>
@@ -98,7 +117,7 @@ export function Disclosures({
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
-              setLimit(size)
+              resetList()
             }}
           />
           {query && (
@@ -108,33 +127,85 @@ export function Disclosures({
               label="검색어 지우기"
               onClick={() => {
                 setQuery('')
-                setLimit(size)
+                resetList()
                 search.current?.focus()
               }}
             />
           )}
         </div>
       </div>
+      <div className="row wrap filing-tools">
+        <Select
+          aria-label="공시 주제"
+          variant="compact"
+          value={topic}
+          onChange={(e) => {
+            setTopic(filingTopics.find((t) => t.name === e.target.value)?.name ?? '전체')
+            resetList()
+          }}
+        >
+          <option value="전체">전체 주제 · {number(matches)}</option>
+          {filingTopics.map(({ name }) => (
+            <option key={name} value={name}>
+              {name} · {number(counts.get(name) ?? 0)}
+            </option>
+          ))}
+        </Select>
+        <CsvButton
+          label="공시 목록"
+          title="현재 조건에 맞는 개별 공시와 원문 주소를 모두 저장해요."
+          disabled={loading || !filtered.length}
+          filename={
+            'StockDeck-' +
+            code +
+            '-' +
+            (year ? year + '년' : '최근1년') +
+            '-공시-' +
+            filtered.length +
+            '건.csv'
+          }
+          contents={() => filingsCsv(code, filtered)}
+        />
+      </div>
+      {activeTopic && (
+        <div className="filing-topic">
+          <Button
+            size="sm"
+            icon="close"
+            onClick={() => {
+              setTopic('전체')
+              resetList()
+            }}
+          >
+            주제 해제
+          </Button>
+          <small>
+            공시명에 {activeTopic.words.join(' · ')} 중 하나가 들어간 공시예요. 주제는 겹칠 수
+            있어요.
+          </small>
+        </div>
+      )}
       {full && <Notice state={history} source="OpenDART 전체 공시" />}
       {!loading && !filtered.length && (
-        <p>{term ? '일치하는 공시가 없어요.' : '이 기간에 접수된 공시가 없어요.'}</p>
+        <p>{narrowed ? '일치하는 공시가 없어요.' : '이 기간에 접수된 공시가 없어요.'}</p>
       )}
-      {filtered.slice(0, limit).map((f) => {
-        const index = indexForTime(bars, f.time, '일')
-        const target = index == null ? null : bars[index]
+      {filtered.length > groups.length && (
+        <small className="filing-help">
+          같은 날 같은 제목의 공시를 묶어 {number(groups.length)}줄로 표시해요. 제목을 눌러 개별
+          원문을 볼 수 있어요.
+        </small>
+      )}
+      {groups.slice(0, limit).map((group) => {
+        const f = group.first
+        const i = indexForTime(bars, f.time, '일')
+        const target = i == null ? null : bars[i]
         return (
-          <div className="filing-row row" key={f.receipt}>
-            <a
-              className="filing"
-              href={receiptUrl(f.receipt)}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <small>
-                {day(f.time)} · {f.filer}
-              </small>
-              <span>{f.title} ↗</span>
-            </a>
+          <FilingRow
+            key={f.receipt}
+            group={group}
+            shown={shown[f.receipt] ?? 0}
+            setShown={(n) => setShown({ ...shown, [f.receipt]: n })}
+          >
             {target ? (
               <Button
                 className="push"
@@ -155,12 +226,13 @@ export function Disclosures({
                 {pricesLoading ? '시세 조회 중' : bars.length ? '시세 기간 밖' : '시세 없음'}
               </small>
             )}
-          </div>
+          </FilingRow>
         )
       })}
-      {filtered.length > limit && (
+      {groups.length > limit && (
         <Button className="more-filings" onClick={() => setLimit((n) => n + size)}>
-          공시 더 보기 · {number(filtered.length - limit)}건 남음
+          공시 더 보기 · {number(groups.length - limit)}
+          {groups.length === filtered.length ? '건' : '줄'} 남음
         </Button>
       )}
     </section>

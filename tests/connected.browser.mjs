@@ -3486,3 +3486,64 @@ test('평소와 비교는 기준일을 별도 점으로 두고 선택한 거래�
   )
   assert.ok(await board.evaluate((el) => el.scrollWidth <= el.clientWidth))
 })
+
+test('제목별 공시 묶음은 제출인별 원문을 보존하고 주제·단어 검색과 CSV에 반영한다', async (t) => {
+  const p = await browser.newPage({ viewport: { width: 1380, height: 880 } })
+  t.after(() => p.close())
+  p.setDefaultTimeout(5500)
+  await p.route('**/api/v1/stocks/005930/company', async (r) => {
+    const json = await (await r.fetch()).json()
+    json.data.filings = Array.from({ length: 48 }, (_, i) => ({
+      time: latest,
+      receipt: String(20250901000001 + i),
+      title:
+        i === 45
+          ? '영업(잠정)실적'
+          : i === 46
+            ? '[기재정정]현금ㆍ현물배당결정'
+            : i === 47
+              ? '현금ㆍ현물배당결정'
+              : '소유상황보고서',
+      filer: '제출인' + i,
+    }))
+    json.data.filingCount = 48
+    await r.fulfill({ json })
+  })
+  await p.goto(root)
+  const tab = (name) => p.getByRole('tab', { name, exact: true })
+  await tab('공시').click()
+  const topic = p.getByLabel('공시 주제')
+  const query = p.getByLabel('공시 검색')
+  await p.getByText(/묶어 4줄/).waitFor()
+  assert.equal(await p.locator('.filing').count(), 4)
+  await p.getByRole('button', { name: /같은 제목 45건/ }).click()
+  const links = p.getByRole('group', { name: /소유상황보고서 원문 목록/ })
+  assert.equal(await links.getByRole('link').count(), 40)
+  await links.getByRole('button', { name: '원문 더 보기 · 5건 남음' }).click()
+  assert.equal(await links.getByRole('link').count(), 45)
+  await tab('개요').click()
+  await tab('공시').click()
+  await links.waitFor()
+  assert.equal(await links.getByRole('link').count(), 45)
+  const download = p.getByRole('button', { name: '공시 목록 CSV 저장' })
+  const [file] = await Promise.all([p.waitForEvent('download'), download.click()])
+  const text = await readFile(await file.path(), 'utf8')
+  assert.equal(text.split('\r\n').length, 49)
+  assert.match(text, /rcpNo=20250901000045/)
+  await topic.selectOption('실적·정기보고')
+  await query.fill('영업 실적 제출인45')
+  await p.getByText('검색 결과 1건 · 전체 48건').waitFor()
+  assert.equal(await links.count(), 0)
+  await topic.selectOption('배당·자사주')
+  await p.getByText('일치하는 공시가 없어요.').waitFor()
+  assert.ok(await download.isDisabled())
+  await query.clear()
+  await p.getByText('검색 결과 2건 · 전체 48건').waitFor()
+  await p.setViewportSize({ width: 320, height: 740 })
+  await p.locator('.desk > .pane').waitFor()
+  assert.equal(await topic.inputValue(), '배당·자사주')
+  assert.ok(await p.locator('.company-scroll').evaluate((el) => el.scrollWidth <= el.clientWidth))
+  await p.getByRole('button', { name: '주제 해제' }).click()
+  await p.getByRole('button', { name: /같은 제목 45건/ }).waitFor()
+  assert.equal(await links.count(), 0)
+})
