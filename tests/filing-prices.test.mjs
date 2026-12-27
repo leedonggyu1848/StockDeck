@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { dayMs } from '../src/market/series.ts'
+import { filingPricesCsv } from '../src/company/filingCsv.ts'
 import { filingEvents } from '../src/company/filingPrices.ts'
 
 const stamp = (i) => Date.UTC(2025, 0, 6) + i * dayMs
@@ -74,4 +75,24 @@ test('정지·거래일 누락·기준가 누락을 구분하고 지나간 날�
   assert.match(read(0).metrics[1].issue, /이전 시세 부족/)
   assert.equal(read(0).metrics[2].rate, 0)
   assert.equal(read(0, { basis: '직전 종가' }).metrics[2].rate, null)
+})
+
+test('공시 시세 CSV는 접수일당 한 줄로 다섯 구간의 날짜와 양쪽 종가·기준가 변경·미산출 사유를 보존한다', () => {
+  const rows = filingEvents(
+    [{ ...filing(10), title: '=표본' }, filing(10), filing(33)],
+    bars,
+    dates,
+    bounds,
+    '직전 종가',
+  )
+  const lines = filingPricesCsv('005930', '실적', rows, '직전 종가', bounds.latest).split('\r\n')
+  assert.equal(lines.length, 3)
+  assert.equal(lines[0].split(',').length, 46)
+  assert.equal(lines[1].split(',').length, 46)
+  assert.equal(lines[2].split(',').length, 46)
+  assert.match(lines[1], /이후 시세 부족/)
+  assert.match(lines[2], /"005930","2025-01-16",2,"'=표본"/)
+  assert.match(lines[2], /rcpNo=20250102000110/)
+  assert.match(lines[2], /"직전 종가",0,20,20,32,8,/)
+  assert.match(lines[2], /"2025-01-15",100,"2025-01-21",66,"2025-01-17 120→60"/)
 })

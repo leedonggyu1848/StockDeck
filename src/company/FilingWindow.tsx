@@ -14,6 +14,8 @@ import {
   type EventMetric,
   type FilingEvent,
 } from './filingPrices.ts'
+import { CsvButton } from '../market/CsvButton.tsx'
+import { filingPricesCsv } from './filingCsv.ts'
 import { FilingDays } from './FilingDays.tsx'
 import { useTableCursor } from './useTableCursor.ts'
 import { useVisitState } from './visits.tsx'
@@ -214,8 +216,24 @@ export function FilingWindow({ code, name, filters, filings, close, openChart }:
         <div className="row wrap">
           <b>{filters}</b>
           <small>
-            공시 {number(filings.length)}건 · 접수일 {number(events.length)}일
+            공시 {number(filings.length)}건{' '}
+            {events.length > 0 && ' · 접수일 ' + number(events.length) + '일'}
           </small>
+          <CsvButton
+            label="공시 전후 시세"
+            title="접수일별로 등락률과 계산 근거를 한 줄씩 저장해요. 개별 공시는 공시 목록 CSV에서 볼 수 있어요."
+            filename={
+              'StockDeck-' +
+              code +
+              '-공시전후-' +
+              basis.replace(' ', '') +
+              '-' +
+              events.length +
+              '일.csv'
+            }
+            disabled={!events.length}
+            contents={() => filingPricesCsv(code, filters, events, basis, bounds.latest)}
+          />
         </div>
         <div className="row wrap">
           <span>1·5·20일 뒤 비교 기준</span>

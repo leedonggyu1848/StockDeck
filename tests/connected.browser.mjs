@@ -3601,6 +3601,19 @@ test('공시 전후 시세는 접수일을 묶고 첫날 포함 여부를 바꾸
   await d.getByRole('button', { name: '직전 종가' }).click()
   await selected.getByText(rate(event - 1, event + 20), { exact: true }).waitFor()
   assert.equal(await graph.locator('.inside').count(), 21)
+  const [file] = await Promise.all([
+    p.waitForEvent('download'),
+    d.getByRole('button', { name: '공시 전후 시세 CSV 저장' }).click(),
+  ])
+  const lines = (await readFile(await file.path(), 'utf8')).split('\r\n')
+  assert.equal(lines.length, 3)
+  assert.match(lines[1], /이후 시세 부족/)
+  assert.match(lines[2], /현금배당결정/)
+  assert.match(lines[2], /직전 종가/)
+  assert.equal(
+    Number(lines[2].split(',')[11]).toFixed(2),
+    Number.parseFloat(rate(event - 1, event + 20)).toFixed(2),
+  )
   await p.setViewportSize({ width: 320, height: 740 })
   await p.locator('.desk > .pane').waitFor()
   await graph.getByText(date(event - 4), { exact: true }).waitFor()
