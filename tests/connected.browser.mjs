@@ -4554,3 +4554,68 @@ test('이틀 등락 비교는 양일 공통 종목을 세고 행과 열의 분�
     .getByText('시장 기준일 ' + date(2))
     .waitFor()
 })
+
+test('종목 요약은 시세일까지의 자료를 담고 크기를 바꿔도 단위와 인쇄 범위를 보존한다', async (t) => {
+  const p = await browser.newPage({ viewport: { width: 1380, height: 910 } })
+  t.after(() => p.close())
+  p.setDefaultTimeout(6500)
+  await p.route('**/api/v1/stocks/005930/financials', async (r) => {
+    const json = await (await r.fetch()).json()
+    const [first] = json.data
+    json.data = [
+      { ...first, year: 2023, sales: 400, profit: -20, margin: -5 },
+      {
+        ...first,
+        sales: 500,
+        profit: 50,
+        net: 30,
+        margin: 10,
+        details: { operating: 60, capex: 80 },
+      },
+      { ...first, year: 2025, time: latest + dayMs },
+    ]
+    await r.fulfill({ json })
+  })
+  await p.goto(root)
+  await p.getByRole('button', { name: '종목 요약', exact: true }).click()
+  const dlg = p.getByRole('dialog', { name: '삼성전자 · 종목 요약' })
+  const button = (name) => dlg.getByRole('button', { name, exact: true })
+  await dlg.getByText('흑자 전환').waitFor()
+  assert.equal(await dlg.getByRole('link').count(), 2)
+  await dlg.getByText('2024년까지의 연간 실적').waitFor()
+  await dlg.getByText('-4.00원').waitFor()
+  const slider = dlg.getByRole('slider')
+  await slider.press('Home')
+  assert.match(await slider.getAttribute('aria-valuetext'), / 0\.00%$/)
+  await slider.press('ArrowRight')
+  assert.equal(await slider.inputValue(), '1')
+  await button('종목 요약 기준일로').click()
+  assert.equal(await slider.inputValue(), '20')
+  await button('매출 100원당').click()
+  await p.setViewportSize({ width: 320, height: 740 })
+  await p.locator('.desk > .pane').waitFor()
+  assert.equal(await button('매출 100원당').getAttribute('aria-pressed'), 'true')
+  const row = dlg.locator('.company-accounts tbody tr').last()
+  assert.deepEqual(await row.locator('td').allTextContents(), [
+    '10.00',
+    '6.00',
+    '12.00',
+    '16.00',
+    '-4.00',
+  ])
+  assert.ok(await dlg.evaluate((e) => e.scrollWidth === e.clientWidth))
+  await p.evaluate(() => {
+    window.print = () => {
+      document.body.dataset.printed = 'yes'
+    }
+  })
+  await button('인쇄 · PDF').click()
+  assert.equal(await p.locator('body').getAttribute('data-printed'), 'yes')
+  await p.emulateMedia({ media: 'print' })
+  assert.ok(await p.locator('#root').isHidden())
+  assert.ok(await button('인쇄 · PDF').isHidden())
+  assert.ok(await row.isVisible())
+  await p.emulateMedia({ media: 'screen' })
+  await p.keyboard.press('Escape')
+  await dlg.waitFor({ state: 'hidden' })
+})
