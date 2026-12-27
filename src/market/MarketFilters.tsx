@@ -14,6 +14,7 @@ export function MarketFilters({
   showAllMarkets,
   comparing,
   toggleCompare,
+  changes,
   children,
 }: {
   options: ListOptions
@@ -22,6 +23,7 @@ export function MarketFilters({
   showAllMarkets: () => void
   comparing: boolean
   toggleCompare: () => void
+  changes: ReactNode
   children: ReactNode
 }) {
   const { table, sort, ascending, filter, order, query, onlyStars, band, size } = options
@@ -98,6 +100,7 @@ export function MarketFilters({
       </div>
       {(applied || compare) && (
         <div className="board-conditions row wrap">
+          {changes}
           {options.ranges.map((range) => (
             <Button
               icon="close"

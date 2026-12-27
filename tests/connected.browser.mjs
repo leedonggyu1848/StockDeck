@@ -3832,3 +3832,65 @@ test('저장한 수치 조건은 기준일·시장·검색어를 덮지 않고 �
   )
   await board.getByText('당일 등락률 -1% 이상 1% 이하').waitFor()
 })
+
+test('조건 변화는 이전일 오류와 보류를 구분하고 해당 거래일의 판정값과 차트를 연결한다', async (t) => {
+  const p = await browser.newPage({ viewport: { width: 320, height: 740 } })
+  t.after(() => p.close())
+  p.setDefaultTimeout(5400)
+  let fail = true
+  const prev = latest - dayMs
+  const history = []
+  await p.route('**/api/v1/market/context?*', async (r) => {
+    history.push(Number(new URL(r.request().url()).searchParams.get('latest')))
+    await r.continue()
+  })
+  await p.route('**/api/v1/market/day/*', async (r) => {
+    if (fail) {
+      fail = false
+      return r.fulfill({ status: 503, json: { message: '이전일 연결 실패' } })
+    }
+    const json = await (await r.fetch()).json()
+    for (const row of json) {
+      if (row.code === '005930') row.name = '옛이름'
+      if (row.code === '01999K' && row.time === prev) row.volume = 0
+    }
+    await r.fulfill({ json })
+  })
+  await p.goto(root)
+  const button = (name) => p.getByRole('button', { name, exact: true })
+  await button('시장 한눈에').click()
+  assert.equal(await button('조건 변화').count(), 0)
+  await button('수치 조건 설정').click()
+  const editor = p.getByRole('dialog', { name: '종목 수치 조건' })
+  await editor.getByRole('button', { name: '거래량', exact: true }).click()
+  await editor.getByLabel('거래량 하한', { exact: true }).fill('1201')
+  await button('목록에 적용').click()
+  await button('조건 변화').click()
+  const dlg = p.getByRole('dialog', { name: '수치 조건 변화' })
+  await dlg.getByRole('alert').waitFor()
+  await dlg.getByText('다시 시도').click()
+  await button('새로 충족 1').waitFor()
+  assert.ok(!history.includes(prev))
+  await button('비교 보류 1').click()
+  await dlg.getByText('이전일 미거래 · 기준일 일치').waitFor()
+  assert.ok(await button('이전일 차트').isDisabled())
+  assert.ok(await dlg.evaluate((el) => el.clientWidth === el.scrollWidth))
+  await button('5일').click()
+  await button('새로 충족 2').waitFor()
+  await dlg.getByRole('button', { name: '거래량 2', exact: true }).click()
+  await dlg.getByLabel('구분 안에서 종목 검색').fill('ㅇㅇㄹ')
+  await dlg.getByText('새로 충족 1종목').waitFor()
+  const region = dlg.getByRole('region', { name: '날짜별 판정' })
+  assert.match(await region.innerText(), /옛이름/)
+  assert.match(await region.innerText(), /1,180주/)
+  assert.match(await region.innerText(), /1,205주/)
+  assert.ok(await dlg.evaluate((el) => el.clientWidth === el.scrollWidth))
+  await p.setViewportSize({ width: 1280, height: 800 })
+  await button('이전일 차트').click()
+  const day = new Date(latest - 5 * dayMs).toISOString().slice(0, 10).replaceAll('-', '.')
+  await p
+    .locator('.target-caption')
+    .getByText('시장 기준일 ' + day)
+    .waitFor()
+  await p.locator('.chart-target').first().waitFor()
+})

@@ -8,6 +8,7 @@ import { live } from './mode.ts'
 import type { Market } from './rankings.ts'
 import { needsHistory } from './numericFilters.ts'
 import { RangeButton } from './RangeButton.tsx'
+import { RangeComparison } from './RangeComparison.tsx'
 import { MarketFilters } from './MarketFilters.tsx'
 import {
   markets,
@@ -300,6 +301,23 @@ export default function Board({
         showAllMarkets={() => setMarket('전체')}
         comparing={!!picks}
         toggleCompare={() => setPicks(picks ? null : [])}
+        changes={
+          live &&
+          !!options.ranges.length && (
+            <RangeComparison
+              key={time}
+              market={market}
+              time={time}
+              stocks={source}
+              options={options}
+              codes={codes}
+              source={historyRequest}
+              chart={(stock, date) =>
+                present(findListing(stock.code) ?? stock, 'chart', undefined, date)
+              }
+            />
+          )
+        }
       >
         {live && (
           <RangeButton

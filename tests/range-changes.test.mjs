@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { dayListings } from '../src/market/catalog.ts'
 import { listDefaults, listRows } from '../src/market/stockList.ts'
-import { rangeChanges } from '../src/market/rangeChanges.ts'
+import { changeValue, rangeChanges } from '../src/market/rangeChanges.ts'
 import { readLimits } from '../src/market/numericFilters.ts'
 
 function sample(time, values) {
@@ -134,4 +134,14 @@ test('다른 날짜로 채우지 않고 부족한 열과 등락률 미제공을 
     run({ ...older, history: before.history }).issue,
     '당일 등락률·거래량 배수 자료 부족',
   )
+})
+
+test('조건 반대편으로 반올림되거나 작은 값이 0으로 보일 때만 판정 정밀도까지 표기한다', () => {
+  const [amount, , ratio] = options.ranges
+  assert.equal(changeValue(1.995, ratio).label, '1.995배')
+  assert.equal(changeValue(2.00003, ratio).label, '2배')
+  assert.equal(changeValue(199.999, amount).label, '199.999억원')
+  assert.equal(changeValue(200.00001, amount).label, '200.00001억원')
+  assert.equal(changeValue(0.00000001, amount).label, '0.00000001억원')
+  assert.deepEqual(changeValue(3020.456, amount), { label: '3,020.46억원', exact: '3,020.456억원' })
 })

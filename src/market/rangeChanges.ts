@@ -1,6 +1,13 @@
 import type { Listing } from './catalog.ts'
+import { limits } from './breadth.ts'
 import type { MarketContext } from './context.ts'
-import { inRange, rangePrecision, readValue, type NumericRange } from './numericFilters.ts'
+import {
+  inRange,
+  numericUnit,
+  rangePrecision,
+  readValue,
+  type NumericRange,
+} from './numericFilters.ts'
 import type { Market } from './rankings.ts'
 import { listRows, type ListOptions } from './stockList.ts'
 
@@ -12,11 +19,37 @@ export type RangeDay = {
   history?: MarketContext
 }
 
+export function changeScope({ onlyStars, query, size, band, table, filter }: ListOptions) {
+  return [
+    onlyStars && '관심 종목',
+    query.trim() && '검색어 ‘' + query.trim() + '’',
+    size,
+    band !== null && '등락률 ' + limits[band],
+    table === '기간 비교' && filter !== '모든 종목' && filter,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
 function judgment(value: number, range: NumericRange) {
   if (!Number.isFinite(value)) return '자료 부족'
   if (inRange(value, range)) return '충족'
   if (range.min !== null && value < range.min) return '하한 미달'
   return value === range.max ? '상한과 같음' : '상한 초과'
+}
+
+const display = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 })
+const full = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 8 })
+
+// 화면에 보이는 반올림 값이 조건의 반대편에 놓이면 판정에 쓴 정밀도까지 보여준다.
+export function changeValue(value: number, range: NumericRange) {
+  const unit = numericUnit(range.field)
+  const short = display.format(value)
+  const rounded = Number(short.replaceAll(',', ''))
+  const exact = full.format(value) + unit
+  const precise =
+    judgment(rounded, range) !== judgment(value, range) || (rounded === 0 && value !== 0)
+  return { exact, label: precise ? exact : short + unit }
 }
 
 function review(

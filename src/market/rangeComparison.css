@@ -1,0 +1,187 @@
+.dialog.wide:has(.range-comparison) {
+  width: min(824px, calc(100vw - 16px));
+}
+.range-comparison {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-10);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.range-comparison small {
+  color: var(--dim);
+}
+.range-comparison input {
+  width: min(100%, 185px);
+}
+.range-comparison [data-bucket='새로 충족'] {
+  background: var(--mint);
+}
+.range-comparison [data-bucket='양일 충족'] {
+  background: var(--accent);
+}
+.range-comparison [data-bucket='조건 이탈'] {
+  background: var(--gold);
+}
+.range-comparison [data-bucket='비교 보류'] {
+  background: var(--muted);
+}
+.range-totals,
+.change-detail {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--space-12);
+}
+.range-totals {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-20);
+  align-items: center;
+}
+.range-totals strong {
+  font-size: var(--font-stat);
+}
+.range-totals > div {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--space-6) var(--space-12);
+}
+.range-total {
+  display: contents;
+}
+.range-total span {
+  display: flex;
+  height: 10px;
+  align-self: center;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--border);
+}
+.range-total b {
+  text-align: right;
+}
+.range-groups {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.range-groups button {
+  padding: var(--space-5);
+  white-space: normal;
+}
+.range-groups i {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: var(--radius-xs);
+}
+.range-groups b {
+  font-size: var(--font-lg);
+}
+.change-causes {
+  gap: var(--space-4);
+}
+.change-causes button {
+  border: 1px solid var(--border);
+}
+.change-causes button[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+.change-members {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: var(--space-14);
+  align-items: start;
+}
+.change-names {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  max-height: min(40vh, 316px);
+  overflow: auto;
+  overscroll-behavior-y: contain;
+  padding: var(--space-3);
+}
+.change-names button {
+  white-space: normal;
+  justify-content: space-between;
+  text-align: left;
+  padding: var(--space-7);
+}
+.change-names button small {
+  text-align: right;
+  flex-shrink: 0;
+  max-width: 55%;
+}
+.change-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-10);
+}
+.change-detail h3 {
+  font-size: var(--font-title);
+}
+.change-detail table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.change-detail th,
+.change-detail td {
+  padding: var(--space-6) var(--space-3);
+  text-align: right;
+  vertical-align: top;
+}
+.change-detail th:first-child {
+  text-align: left;
+}
+.change-detail tbody tr {
+  border-top: 1px solid var(--border);
+}
+.change-detail thead {
+  color: var(--dim);
+  font-size: var(--font-sm);
+}
+.change-detail table small {
+  display: block;
+  font-weight: var(--weight-regular);
+  color: var(--muted);
+}
+.change-detail [data-failed='true'] {
+  color: var(--gold);
+}
+.change-detail .row {
+  justify-content: flex-end;
+}
+@media (max-width: 675px) {
+  .change-members {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-7);
+  }
+  .change-names {
+    max-height: 135px;
+    overscroll-behavior-y: auto;
+  }
+  .range-totals {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+}
+@media (max-width: 515px) {
+  .range-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .change-detail,
+  .range-totals {
+    padding: var(--space-8);
+  }
+  .range-comparison .push {
+    margin-left: 0;
+  }
+  .change-detail table {
+    font-size: var(--font-sm);
+  }
+}
