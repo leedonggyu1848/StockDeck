@@ -1,3 +1,4 @@
+import { compareActivity, marketPosition } from '../src/market/activity.ts'
 import { marketSeries, multiple, priceChange } from '../src/market/context.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -57,4 +58,39 @@ test('시장 전체는 두 시장 상승 비율을 종목 수로 가중하고 �
   assert.equal(multiple(0, 12), 0)
   assert.ok(Number.isNaN(multiple(1, 0)))
   assert.ok(Number.isNaN(priceChange(100, null)))
+})
+
+test('종목 비교는 같은 날의 실제 거래만 포함하고 비교 불가 값은 정렬 끝에 둔다', () => {
+  const stocks = [110, 100, 80, 120, 115, 99].map((price, i) => ({
+    code: String(i),
+    market: 'KOSPI',
+    price,
+    quote: {
+      time: i === 4 ? 2 : 3,
+      volume: i === 3 ? 0 : 100,
+      amount: 200,
+      rate: i === 5 ? null : i === 2 ? -3 : 1,
+    },
+  }))
+  const base = {
+    close5: 100,
+    close20: 100,
+    close60: null,
+    meanVolume: 50,
+    meanAmount: 0,
+    high20: 100,
+    low20: 80,
+  }
+  const data = { days: [3], activity: { 0: base, 1: { ...base, meanVolume: 60 }, 2: base } }
+  const ids = (filter, asc = false) =>
+    compareActivity(stocks, data, '전체', '5일 등락률', asc, filter).map((s) => s.code)
+  assert.deepEqual(ids('모든 종목'), ['0', '1', '2', '5'])
+  assert.deepEqual(ids('모든 종목', true), ['2', '1', '0', '5'])
+  assert.deepEqual(ids('거래량 2배 이상'), ['0', '2'])
+  assert.deepEqual(ids('거래대금 2배 이상'), [])
+  assert.deepEqual(ids('20일 고가 돌파'), ['0'])
+  assert.deepEqual(ids('20일 저가 이탈'), [])
+  assert.deepEqual(marketPosition(stocks[0], stocks), { rank: 1, count: 3, ties: 2 })
+  assert.deepEqual(marketPosition(stocks[2], stocks), { rank: 3, count: 3, ties: 1 })
+  assert.equal(marketPosition(stocks[5], stocks), null)
 })

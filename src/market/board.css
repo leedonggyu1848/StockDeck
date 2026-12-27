@@ -266,3 +266,15 @@
     gap: var(--space-2);
   }
 }
+.board-filters .dialog-tabs button[aria-pressed='false'] {
+  background: transparent;
+  color: var(--dim);
+}
+.board-definitions {
+  line-height: 1.6;
+}
+.board-results .data-table th.compare-key,
+.board-results td.strong-ratio {
+  color: var(--accent);
+  font-weight: var(--weight-bold);
+}

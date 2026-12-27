@@ -17,7 +17,15 @@ import {
   type Market,
   type Ranking,
 } from './rankings.ts'
-import { contextSource } from './context.ts'
+import {
+  activityMetrics,
+  comparisons,
+  conditions,
+  compareActivity,
+  type Comparison,
+  type Condition,
+} from './activity.ts'
+import { contextSource, type MarketContext } from './context.ts'
 import { useResource } from './useData.ts'
 import { Notice } from './Notice.tsx'
 import { BreadthTrend } from './BreadthTrend.tsx'
@@ -89,7 +97,17 @@ function Distribution({
 }
 
 type OpenStock = (stock: Listing, kind: 'company' | 'chart') => void
-function Results({ rows, order, open }: { rows: Listing[]; order: Ranking; open: OpenStock }) {
+function Results({
+  rows,
+  order,
+  open,
+  context,
+}: {
+  rows: Listing[]
+  order: Ranking | Comparison
+  open: OpenStock
+  context?: MarketContext
+}) {
   const [limit, setLimit] = useState(25)
   return (
     <div className="board-results">
@@ -99,15 +117,26 @@ function Results({ rows, order, open }: { rows: Listing[]; order: Ranking; open:
             <th>종목</th>
             <th>종가</th>
             <th>등락률</th>
-            {live && <th>거래대금</th>}
-            <th>거래량</th>
-            <th>시가총액</th>
+            {context ? (
+              comparisons.map((k) => (
+                <th key={k} className={k === order ? 'compare-key' : ''}>
+                  {k.replace(' 등락률', '')}
+                </th>
+              ))
+            ) : (
+              <>
+                {live && <th>거래대금</th>}
+                <th>거래량</th>
+                <th>시가총액</th>
+              </>
+            )}
             <th>열기</th>
           </tr>
         </thead>
         <tbody>
           {rows.slice(0, limit).map((stock) => {
             const rate = listedChange(stock)
+            const values = context && activityMetrics(stock, context.activity[stock.code])
             const amount = rankValue(stock, '거래대금')
             const count = rankValue(stock, '거래량')
             return (
@@ -122,9 +151,23 @@ function Results({ rows, order, open }: { rows: Listing[]; order: Ranking; open:
                 </td>
                 <td>{won(stock.price)}</td>
                 <td className={tone(rate)}>{percent(rate)}</td>
-                {live && <td title={won(amount)}>{money(amount)}</td>}
-                <td title={number(count) + '주'}>{volume(count)}주</td>
-                <td>{eok(stock.capitalization)}원</td>
+                {values ? (
+                  comparisons.map((key) => {
+                    const v = values[key]
+                    const ratio = key.endsWith('배수')
+                    return (
+                      <td key={key} className={ratio ? (v >= 2 ? 'strong-ratio' : '') : tone(v)}>
+                        {ratio ? (Number.isFinite(v) ? v.toFixed(2) + '배' : '—') : percent(v)}
+                      </td>
+                    )
+                  })
+                ) : (
+                  <>
+                    {live && <td title={won(amount)}>{money(amount)}</td>}
+                    <td title={number(count) + '주'}>{volume(count)}주</td>
+                    <td>{eok(stock.capitalization)}원</td>
+                  </>
+                )}
                 <td>
                   <IconButton
                     label={stock.name + ' 차트 열기'}
@@ -149,7 +192,13 @@ function Results({ rows, order, open }: { rows: Listing[]; order: Ranking; open:
 
 function Board({ open }: { open: OpenStock }) {
   const [view, setView] = useState<'등락 분포' | '최근 흐름'>('등락 분포')
-  const context = useResource(contextSource, live && view === '최근 흐름')
+  const [table, setTable] = useState<'당일 시세' | '기간 비교'>('당일 시세')
+  const [sort, setSort] = useState<Comparison>('20일 등락률')
+  const [ascending, setAscending] = useState(false)
+  const [filter, setFilter] = useState<Condition>('모든 종목')
+  const compare = table === '기간 비교'
+  const context = useResource(contextSource, live && (view === '최근 흐름' || compare))
+  const history = compare ? context.data : undefined
   const [market, setMarket] = useState<Market>('전체')
   const [order, setOrder] = useState<Ranking>(live ? '거래대금' : '시가총액')
   const [query, setQuery] = useState('')
@@ -168,8 +217,10 @@ function Board({ open }: { open: OpenStock }) {
       (stock) =>
         stock.quote?.volume !== 0 && (band === null || bandIndex(listedChange(stock)) === band),
     )
+    if (compare)
+      return history ? compareActivity(eligible, history, market, sort, ascending, filter) : []
     return marketOverview(eligible, market, order).rows
-  }, [band, market, order, query])
+  }, [band, market, order, query, compare, history, sort, ascending, filter])
   return (
     <div className="market-board">
       <div className="row wrap">
@@ -230,6 +281,14 @@ function Board({ open }: { open: OpenStock }) {
         )}
       </div>
       <div className="board-filters row wrap">
+        {live && (
+          <Segmented
+            label="종목 목록 보기"
+            options={['당일 시세', '기간 비교'] as const}
+            value={table}
+            onChange={setTable}
+          />
+        )}
         <b role="status">{number(rows.length)}종목</b>
         {band !== null && (
           <Button
@@ -249,26 +308,73 @@ function Board({ open }: { open: OpenStock }) {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
-        <Select
-          aria-label="시장 목록 정렬"
-          value={order}
-          onChange={(event) => setOrder(event.target.value as Ranking)}
-        >
-          {rankingKeys
-            .filter((key) => live || key !== '거래대금')
-            .map((key) => (
-              <option key={key} value={key}>
-                {key} 순
-              </option>
-            ))}
-        </Select>
+        {compare ? (
+          <>
+            <Select
+              aria-label="비교 조건"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value as Condition)}
+            >
+              {conditions.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </Select>
+            <Select
+              aria-label="비교 정렬"
+              value={sort}
+              onChange={(e) => setSort(e.target.value as Comparison)}
+            >
+              {comparisons.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </Select>
+            <Button
+              aria-label={ascending ? '오름차순' : '내림차순'}
+              icon={ascending ? 'up' : 'down'}
+              onClick={() => setAscending(!ascending)}
+            >
+              {ascending ? '낮은 순' : '높은 순'}
+            </Button>
+          </>
+        ) : (
+          <Select
+            aria-label="시장 목록 정렬"
+            value={order}
+            onChange={(event) => setOrder(event.target.value as Ranking)}
+          >
+            {rankingKeys
+              .filter((key) => live || key !== '거래대금')
+              .map((key) => (
+                <option key={key} value={key}>
+                  {key} 순
+                </option>
+              ))}
+          </Select>
+        )}
       </div>
-      <Results
-        key={JSON.stringify([market, order, query, band])}
-        rows={rows}
-        open={open}
-        order={order}
-      />
+      {compare && view !== '최근 흐름' && <Notice source="저장된 시장 시세" state={context} />}
+      {history && (
+        <small className="board-definitions">
+          {([5, 20, 60] as const)
+            .map((n) =>
+              history.days[n] ? n + '일 전 ' + day(history.days[n]) : n + '일 자료 부족',
+            )
+            .join(' · ')}
+          <br />
+          원주가 기준이라 주식 분할·병합의 영향이 포함돼요. 배수는 기준일을 뺀 직전 20거래일 평균
+          대비예요. 고가·저가 돌파는 같은 기간의 고가·저가와 최근 종가를 비교해요. 자료가 부족하면
+          —로 표시해요.
+        </small>
+      )}
+      {(!compare || history) && (
+        <Results
+          key={JSON.stringify([market, order, query, band, table, sort, ascending, filter])}
+          rows={rows}
+          open={open}
+          order={compare ? sort : order}
+          context={history}
+        />
+      )}
       <small>
         종목명을 누르면 회사정보가 열려요.{' '}
         {live && '차트 아이콘은 같은 기준의 KRX 원주가 일봉을 열어요.'}
