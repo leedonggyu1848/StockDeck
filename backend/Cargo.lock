@@ -1640,6 +1640,7 @@ dependencies = [
  "dotenvy",
  "encoding_rs",
  "futures-util",
+ "percent-encoding",
  "postgres",
  "quick-xml",
  "r2d2",

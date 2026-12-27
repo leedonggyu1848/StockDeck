@@ -11,7 +11,7 @@ Docker와 Docker Compose v2.15.1 이상을 준비하세요. Compose가 React 화
 1. 프로젝트 루트에 `.env`가 있으면 그대로 사용합니다. 처음 설정하는 경우에만 [환경 변수 예시](.env.example)를 복사하고 아래 서비스의 인증 정보를 채웁니다.
    - Linux와 macOS에서는 `chmod 600 .env`로 읽기 권한을 본인에게만 부여하세요. 인증 기능이 없는 개인용 서버이므로 포트 포워딩과 공개 터널을 사용하지 마세요.
    - 별도 데이터 폴더나 백업을 만들 때는 저장소 밖에 두세요. 오류를 공유할 때는 `.env`, `data/`, 대화 기록과 인증 정보가 포함될 수 있는 `docker compose config` 출력은 제외하세요.
-2. 공공데이터포털에서 [금융위원회_주식시세정보](https://www.data.go.kr/data/15094808/openapi.do)를 **활용신청**합니다. 승인 후 일반 인증키(Decoding)를 프로젝트 루트의 `.env`에 `DATA_GO_KR_API_KEY=발급받은키` 형식으로 입력하세요. 최초 종목 목록과 일봉 갱신에 필요합니다. 기존 사용자는 키를 변경한 뒤 `docker compose up -d --build`로 앱을 갱신하세요. 저장된 시세는 유지됩니다.
+2. 공공데이터포털에서 [금융위원회_주식시세정보](https://www.data.go.kr/data/15094808/openapi.do)를 **활용신청**합니다. 승인 후 일반 인증키(Decoding 또는 Encoding)를 프로젝트 루트의 `.env`에 `DATA_GO_KR_API_KEY=발급받은키` 형식으로 입력하세요. 최초 종목 목록과 일봉 갱신에 필요합니다. 기존 사용자는 키를 변경한 뒤 `docker compose up -d --build`로 앱을 갱신하세요. 저장된 시세는 유지됩니다.
    - [OpenDART](https://opendart.fss.or.kr/)의 `OPENDART_API_KEY`로 기업 개요, 공시와 연간·분기 실적을 조회합니다.
    - [토스증권 Open API](https://openapi.tossinvest.com/)의 `TOSS_CLIENT_ID`와 `TOSS_CLIENT_SECRET`을 함께 설정하면 통합 시세, 분봉, 호가, 수급과 지수 비교가 열립니다. 토큰은 서버가 관리합니다. [같은 클라이언트로 토큰을 다시 발급하면 이전 토큰이 만료](https://openapi.tossinvest.com/openapi-docs/faq.md)되므로 같은 키를 쓰는 서버는 한 번에 하나만 실행하세요.
 3. 프로젝트 폴더에서 아래 명령을 실행합니다.

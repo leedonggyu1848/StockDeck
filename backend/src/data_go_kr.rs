@@ -135,8 +135,13 @@ impl Row {
 }
 
 fn request(client: &reqwest::Client, key: &str, day: &str, page: usize) -> reqwest::RequestBuilder {
+    // 포털에서 복사한 URL 인코딩 값은 한 번만 풀고, 원문에 있는 '+'는 그대로 둔다.
+    // 요청 전체를 조립할 때 reqwest가 인증키를 하나의 쿼리 값으로 인코딩한다.
+    let decoded = percent_encoding::percent_decode_str(key)
+        .decode_utf8()
+        .unwrap_or_else(|_| key.into());
     client.get(ENDPOINT).query(&[
-        ("serviceKey", key),
+        ("serviceKey", decoded.as_ref()),
         ("resultType", "xml"),
         ("basDt", day),
         ("numOfRows", "10000"),
@@ -238,6 +243,26 @@ mod tests {
             req.url().query().unwrap(),
             "serviceKey=a%2Bb%2Fc%3D%3D&resultType=xml&basDt=20260611&numOfRows=10000&pageNo=2"
         );
+    }
+
+    #[test]
+    fn accepts_encoded_keys_without_splitting_query_parameters() {
+        let client = reqwest::Client::new();
+        for (copied, expected) in [
+            ("a%2Bb%2fc%3D%3d", "a+b/c=="),
+            ("ab+c%2F==", "ab+c/=="),
+            ("a%26pageNo%3D5%23b", "a&pageNo=5#b"),
+            ("abc%252B", "abc%2B"),
+        ] {
+            let req = request(&client, copied, DAY, 1).build().unwrap();
+            let query = req
+                .url()
+                .query_pairs()
+                .collect::<std::collections::HashMap<_, _>>();
+            assert_eq!(query["serviceKey"], expected);
+            assert_eq!(query["pageNo"], "1");
+            assert_eq!(req.url().query_pairs().count(), 5);
+        }
     }
 
     #[tokio::test]
