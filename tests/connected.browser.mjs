@@ -3400,3 +3400,32 @@ test('기간 흐름은 조회 오류를 다시 시도하고 미거래일을 가�
   assert.equal(await sheet.locator('polyline').count(), 2)
   assert.equal(attempts, 2)
 })
+
+test('시장 분석 화면은 처음 열 때 불러오고 전송 실패가 기존 작업공간을 닫지 않는다', async (t) => {
+  const p = await browser.newPage()
+  t.after(() => p.close())
+  p.setDefaultTimeout(6000)
+  const errors = []
+  p.on('pageerror', (e) => errors.push(e.message))
+  const requests = new Set()
+  await p.route(/\/assets\/MarketContents-[\w-]+\.js$/, async (r) => {
+    requests.add(r.request().url())
+    await r.abort()
+  })
+  await p.goto(root)
+  const trigger = p.getByRole('button', { name: '시장 한눈에', exact: true })
+  await trigger.waitFor()
+  assert.equal(requests.size, 0)
+  await trigger.click()
+  const d = p.getByRole('dialog', { name: '시장 한눈에' })
+  await d
+    .getByRole('alert')
+    .getByText(/시장 화면을 불러오지 못했어요/)
+    .waitFor()
+  assert.equal(requests.size, 1)
+  await p.keyboard.press('Escape')
+  await d.waitFor({ state: 'detached' })
+  await p.getByRole('tab', { name: '재무', exact: true }).click()
+  await p.getByRole('button', { name: '실적 한눈에', exact: true }).waitFor()
+  assert.deepEqual(errors, [])
+})
