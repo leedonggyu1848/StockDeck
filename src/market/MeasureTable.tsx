@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react'
-import { Table } from '@/ui'
+import { useState, type ReactNode } from 'react'
+import { MeasureBar, MeasureFocus } from './MeasureFocus.tsx'
+import { Button, Icon, Table } from '@/ui'
 import { tone } from './format.ts'
 import { comparisonScale, exactAmount, measurement, type Measure } from './comparison.ts'
 import type { Listing } from './catalog.ts'
@@ -10,13 +11,16 @@ export function MeasureTable({
   label,
   showBars = true,
   children,
+  scopes,
 }: {
   stocks: Listing[]
   rows: Measure[]
   label: string
   showBars?: boolean
   children?: ReactNode
+  scopes?: string[]
 }) {
+  const [focus, setFocus] = useState<number | null>(null)
   const common = rows.every((r) => r.unit === 'perHundred')
     ? rows.flatMap((r) => r.values)
     : undefined
@@ -36,7 +40,9 @@ export function MeasureTable({
       >
         <thead>
           <tr>
-            <th scope="col">비교 항목</th>
+            <th scope="col">
+              비교 항목<small>눌러서 자세히</small>
+            </th>
             {stocks.map((s) => (
               <th scope="col" key={s.code}>
                 <b>{s.name}</b>
@@ -49,17 +55,23 @@ export function MeasureTable({
         </thead>
         <tbody>
           {children}
-          {rows.map((row) => {
+          {rows.map((row, index) => {
             const scale = comparisonScale(row, common)
             const comparable = showBars && row.values.filter(Number.isFinite).length > 1
             return (
               <tr key={row.name}>
                 <th scope="row">
-                  {row.name}
+                  <Button
+                    className="measure-label"
+                    aria-label={row.name + ' 자세히 비교'}
+                    onClick={() => setFocus(index)}
+                  >
+                    <span>{row.name}</span>
+                    <Icon name="help" size={13} />
+                  </Button>
                   {row.note && <small>{row.note}</small>}
                 </th>
                 {row.values.map((value, i) => {
-                  const bar = scale.bars[i]
                   return (
                     <td
                       key={stocks[i]!.code}
@@ -67,13 +79,8 @@ export function MeasureTable({
                       title={exactAmount(value, row.unit)}
                     >
                       <b>{measurement(value, row.unit)}</b>
-                      {comparable && bar && row.unit !== 'price' && row.unit !== 'perShare' && (
-                        <span
-                          aria-hidden="true"
-                          className={scale.centered ? 'measure-bar signed-bar' : 'measure-bar'}
-                        >
-                          <i style={bar} />
-                        </span>
+                      {comparable && row.unit !== 'price' && row.unit !== 'perShare' && (
+                        <MeasureBar scale={scale} index={i} />
                       )}
                     </td>
                   )
@@ -83,6 +90,13 @@ export function MeasureTable({
           })}
         </tbody>
       </Table>
+      {focus != null && (
+        <MeasureFocus
+          {...{ stocks, rows, label, showBars, scopes, common }}
+          initial={focus}
+          close={() => setFocus(null)}
+        />
+      )}
     </div>
   )
 }

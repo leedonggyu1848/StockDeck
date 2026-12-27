@@ -119,3 +119,52 @@
   padding: var(--space-8);
   color: var(--text);
 }
+.measure-scroll .measure-label {
+  display: flex;
+  padding: 0;
+  gap: var(--space-4);
+  color: var(--text);
+  font-size: inherit;
+  white-space: normal;
+  text-align: left;
+}
+.measure-label svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.measure-focus {
+  display: grid;
+  gap: var(--space-10);
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.measure-focus p {
+  margin: 0;
+  padding: var(--space-10);
+  background: var(--field);
+  line-height: 1.55;
+  border-radius: var(--radius-md);
+}
+.measure-focus ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.measure-focus li {
+  padding-block: var(--space-10);
+  border-top: 1px solid var(--line);
+}
+.measure-focus li > small {
+  display: block;
+  text-align: right;
+  margin-top: var(--space-4);
+}
+.measure-focus .measure-bar {
+  height: 10px;
+  margin-top: var(--space-8);
+  background: var(--border);
+}
+.measure-focus .mixed-scope {
+  color: var(--gold);
+}

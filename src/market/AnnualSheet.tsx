@@ -94,6 +94,17 @@ export function AnnualSheet({
         stocks={stocks}
         label={year + '년 연간 실적 비교'}
         showBars={!summary.mixed && summary.count > 1}
+        scopes={entries.map(({ report, error, loading }) =>
+          loading
+            ? '조회 중'
+            : error
+              ? '조회 오류'
+              : report
+                ? report.consolidated
+                  ? '연결'
+                  : '별도'
+                : '자료 없음',
+        )}
       >
         <tr>
           <th scope="row">
