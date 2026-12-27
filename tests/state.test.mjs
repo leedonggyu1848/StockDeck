@@ -190,7 +190,7 @@ test('부분 복구는 유효 탭과 초안, 테마, 배치를 보존하고 선�
   assert.deepEqual(planRecovery('broken').recover({}), initialWorkspace())
 })
 
-test('같은 주기의 원주가·수정주가 탭은 시세 기준별로 번호를 붙인다', async () => {
+test('같은 주기에서는 거래소와 주가 기준을 밝히고 중복된 탭에만 번호를 붙인다', async () => {
   const { tabTitles } = await import('../src/workspace/tabTitles.ts')
   const chart = initialWorkspace().panels['tab-chart']
   const variant = (adjusted, unified) => ({
@@ -208,10 +208,10 @@ test('같은 주기의 원주가·수정주가 탭은 시세 기준별로 번호
   assert.deepEqual(
     [...titles.values()].map((entry) => entry.title),
     [
-      '삼성전자 · 일봉 · 원주가 1',
-      '삼성전자 · 일봉 · 원주가 2',
-      '삼성전자 · 일봉 · 수정주가 1',
-      '삼성전자 · 일봉 · 수정주가 2',
+      '삼성전자 · 일봉 · KRX 원주가',
+      '삼성전자 · 일봉 · 토스 통합 원주가',
+      '삼성전자 · 일봉 · 토스 통합 수정주가 1',
+      '삼성전자 · 일봉 · 토스 통합 수정주가 2',
     ],
   )
   assert.equal(tabTitles(['tab-b'], panels).get('tab-b').title, '삼성전자 · 일봉')
