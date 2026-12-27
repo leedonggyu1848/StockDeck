@@ -5,6 +5,8 @@ import { Button, Dialog, Segmented } from '@/ui'
 import type { Listing } from './catalog.ts'
 import { contributions, type Contributions } from './contributions.ts'
 import ContributionSheet from './ContributionSheet.tsx'
+import { CsvButton } from './CsvButton.tsx'
+import { averageCsv } from './contributionExport.ts'
 import { day, number, tone } from './format.ts'
 import { HistoryGap, Notice } from './Notice.tsx'
 import { resource } from './resource.ts'
@@ -182,6 +184,7 @@ export default function WeightTrend(props: Props) {
     () => source.data && weightHistory(source.data, market, n),
     [market, n, source.data],
   )
+  const series = result?.data
   return (
     <div className="weight-trend">
       <div className="row wrap weight-controls">
@@ -194,13 +197,24 @@ export default function WeightTrend(props: Props) {
           ))}
         </div>
         <small className="push">기준일 {day(time)}</small>
+        {series && !source.error && (
+          <CsvButton
+            label="시장 평균 추이"
+            disabled={false}
+            title="표에서 고른 정렬과 관계없이 그래프에 사용한 모든 거래일의 하루·누적 평균을 저장해요."
+            filename={
+              'StockDeck-' + market + '-평균추이-' + series.rows.length + '일-' + day(time) + '.csv'
+            }
+            contents={() => averageCsv(series)}
+          />
+        )}
       </div>
       <Notice source="일별 시장 평균" state={source} />
       <HistoryGap data={source.data} period={n} />
       {!source.error &&
         result &&
-        (result.data ? (
-          <History key={market + n} {...props} series={result.data} />
+        (series ? (
+          <History key={market + n} {...props} series={series} />
         ) : (
           <p role="status">{result.issue}</p>
         ))}

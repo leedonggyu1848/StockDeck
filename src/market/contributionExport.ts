@@ -2,6 +2,7 @@ import { csv } from '../ui/csv.ts'
 import type { Listing } from './catalog.ts'
 import { contributionFields, type Contributions, type Contributor } from './contributions.ts'
 import { day } from './format.ts'
+import type { WeightSeries } from './weightHistory.ts'
 
 export function contributionCsv(data: Contributions) {
   const { time, base, market, rows, excluded, totals } = data
@@ -66,5 +67,47 @@ export function contributionCsv(data: Contributions) {
       ...rows.map((r) => line(r.stock, '', r)),
       ...excluded.map((r) => line(r.stock, r.reason)),
     ],
+  })
+}
+
+export function averageCsv(data: WeightSeries) {
+  const iso = (ms: number) => day(ms).replaceAll('.', '-')
+  return csv({
+    columns: [
+      '기준일(KST)',
+      '시총 기준일(KST)',
+      '시장 범위',
+      '대상 종목 수',
+      '상승',
+      '보합',
+      '하락',
+      '시총 가중 평균(%)',
+      '단순 평균(%)',
+      '하루 차이(%p)',
+      '당일 방향 반대',
+      '누적 시작일(KST)',
+      '시총 가중 누적(%)',
+      '단순 평균 누적(%)',
+      '누적 차이(%p)',
+      '출처',
+    ],
+    rows: data.rows.map((r) => [
+      iso(r.time),
+      iso(r.base),
+      data.market,
+      r.count,
+      r.up,
+      r.count - r.up - r.down,
+      r.down,
+      r.weighted,
+      r.equal,
+      r.gap,
+      r.opposite ? '예' : '아니요',
+      iso(data.base),
+      r.totalWeighted,
+      r.totalEqual,
+      r.totalGap,
+      '금융위원회 주식시세정보 · KRX 원주가 · StockDeck 자체 계산',
+    ]),
   })
 }
