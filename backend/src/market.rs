@@ -30,6 +30,8 @@ pub struct Progress {
     completed: usize,
     total: usize,
     error: Option<&'static str>,
+    // 처리 중인 기준일은 요청이나 DB 저장이 실패하면 진단을 위해 유지한다.
+    date: Option<i64>,
 }
 
 #[derive(Serialize)]
@@ -366,6 +368,7 @@ impl Market {
             if self.progress().stopped {
                 break;
             }
+            self.progress.write().unwrap().date = Some(stamp(date));
             let quotes = data_go_kr::quotes(&self.portal, date)
                 .await
                 .inspect_err(|error| warn!(%date,?error,"data.go.kr daily quotes failed"))?;
@@ -373,7 +376,11 @@ impl Market {
             self.db
                 .run(move |db| write_session(db, stamp(date), quotes))
                 .await?;
-            self.progress.write().unwrap().completed = i + 1;
+            {
+                let mut progress = self.progress.write().unwrap();
+                progress.completed = i + 1;
+                progress.date = None;
+            }
             if i % 25 == 0 || i < 3 {
                 info!(%date,count,completed=i+1,"data.go.kr daily quotes stored")
             } else {

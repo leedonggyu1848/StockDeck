@@ -1869,8 +1869,10 @@ test('첫 수집은 확인한 날짜 수와 저장 거래일을 나눠 표시하
   assert.equal(await p.getByRole('progressbar').count(), 0)
   sync.total = 35
   sync.completed = 12
+  sync.date = Date.UTC(2025, 2, 21)
   await p.clock.fastForward(1600)
   await status.getByText(/수집 대상 날짜 12\/35 확인/).waitFor()
+  await status.getByText(/2025.03.21/).waitFor()
   await p.getByText(/저장된 거래일 0일/).waitFor()
   assert.equal(await p.getByRole('progressbar').getAttribute('value'), '12')
   assert.equal(await p.getByRole('progressbar').getAttribute('max'), '35')
@@ -1888,7 +1890,7 @@ test('첫 수집은 확인한 날짜 수와 저장 거래일을 나눠 표시하
   sync.error = '수집 실패'
   const retry = p.getByRole('button', { name: '다시 연결' })
   await retry.click()
-  await p.getByRole('alert').getByText('수집 실패').waitFor()
+  await p.getByRole('alert').getByText('2025.03.21 · 수집 실패').waitFor()
   Object.assign(sync, { running: true, error: null, completed: 13 })
   await retry.click()
   await status.getByText(/13\/35 확인/).waitFor()

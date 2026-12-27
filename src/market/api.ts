@@ -19,6 +19,7 @@ export type Status = {
     running: boolean
     total: number
     completed: number
+    date?: number | null
     error: string | null
   }
 }

@@ -9,6 +9,9 @@ import { currentPeriod, initializeMarket, calendar, hasToss, today } from './dat
 import { day, clock } from './format.ts'
 import './connection.css'
 
+function progressDate(sync: Status['sync']) {
+  return sync.date == null ? '' : day(sync.date) + ' · '
+}
 const refresh = () => api<void>('sync', { method: 'POST' })
 
 export function Connection({ children }: { children: ReactNode }) {
@@ -29,7 +32,7 @@ export function Connection({ children }: { children: ReactNode }) {
         if (oldest === null || latest === null || !listings.length) {
           setWaiting(status)
           if (!sync.running) {
-            if (sync.error) throw Error(sync.error)
+            if (sync.error) throw Error(progressDate(sync) + sync.error)
             if (sync.stopped) throw Error('시세 수집을 중지했어요. 다시 연결하면 수집을 재개해요.')
             throw Error('표시할 종목이 없어요. 공공데이터포털 활용 승인과 수집 기간을 확인하세요.')
           }
@@ -62,7 +65,12 @@ export function Connection({ children }: { children: ReactNode }) {
           {sync?.stopped
             ? 'KRX 시세 수집을 중지하고 있어요…'
             : sync?.total
-              ? 'KRX 수집 대상 날짜 ' + sync.completed + '/' + sync.total + ' 확인'
+              ? progressDate(sync) +
+                'KRX 수집 대상 날짜 ' +
+                sync.completed +
+                '/' +
+                sync.total +
+                ' 확인'
               : 'KRX 수집 대상 날짜를 준비하고 있어요…'}
         </p>
       )}
@@ -142,7 +150,7 @@ export function MarketStatus() {
     }
   }, [attempt])
   const sync = status?.sync
-  const warning = error || sync?.error
+  const warning = error || (sync?.error && progressDate(sync) + sync.error)
   const changed = status?.oldest != null && (status.oldest < oldest || status.latest !== latest)
   const hint =
     warning ||
@@ -244,6 +252,12 @@ export function MarketStatus() {
             {warning && (
               <div role="alert" className="status-error">
                 {warning}
+                {sync?.error && sync.total > 0 && (
+                  <div>
+                    대상 {sync.total}일 중 {sync.completed}일 확인 · 시세 갱신을 누르면 저장된
+                    거래일을 건너뛰고 다시 시도해요.
+                  </div>
+                )}
               </div>
             )}
             {!warning && sync && (
@@ -253,7 +267,7 @@ export function MarketStatus() {
                     {sync.running
                       ? sync.stopped
                         ? '중지 중…'
-                        : '수집 중'
+                        : progressDate(sync) + '수집 중'
                       : sync.stopped
                         ? '수집을 중지했어요'
                         : sync.total
