@@ -1,3 +1,4 @@
+import { StockStar } from '../market/Watchlist.tsx'
 import { changeSeries, displayChange } from './transitions.ts'
 import { LivePrice, type CandleStatus } from '../market/LivePrice.tsx'
 import { MinutePeriod } from './MinutePeriod.tsx'
@@ -133,6 +134,7 @@ export function ChartHeader({
       stock={stock}
       onSelect={(stock) => update(changeSeries(state, { stock }))}
     >
+      <StockStar stock={stock} />
       <Timeframes options={intervals} value={interval} onChange={selectInterval} />
       {live && isIntraday(interval) && (
         <MinutePeriod

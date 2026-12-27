@@ -29,6 +29,7 @@ import { contextSource, type MarketContext } from './context.ts'
 import { useResource } from './useData.ts'
 import { Notice } from './Notice.tsx'
 import { BreadthTrend } from './BreadthTrend.tsx'
+import { Star, useWatchlist, WatchNotice, type Watchlist } from './Watchlist.tsx'
 import './board.css'
 
 type Summary = ReturnType<typeof breadth>
@@ -102,11 +103,13 @@ function Results({
   order,
   open,
   context,
+  watch,
 }: {
   rows: Listing[]
   order: Ranking | Comparison
   open: OpenStock
   context?: MarketContext
+  watch: Watchlist
 }) {
   const [limit, setLimit] = useState(25)
   return (
@@ -142,12 +145,15 @@ function Results({
             return (
               <tr key={stock.code}>
                 <td aria-label={stock.name}>
-                  <Button title={stock.name + ' 회사정보'} onClick={() => open(stock, 'company')}>
-                    <b>{stock.name}</b>
-                    <small>
-                      {stock.market} · {stock.code}
-                    </small>
-                  </Button>
+                  <div className="row">
+                    <Star watch={watch} stock={stock} />
+                    <Button title={stock.name + ' 회사정보'} onClick={() => open(stock, 'company')}>
+                      <b>{stock.name}</b>
+                      <small>
+                        {stock.market} · {stock.code}
+                      </small>
+                    </Button>
+                  </div>
                 </td>
                 <td>{won(stock.price)}</td>
                 <td className={tone(rate)}>{percent(rate)}</td>
@@ -199,6 +205,9 @@ function Board({ open }: { open: OpenStock }) {
   const compare = table === '기간 비교'
   const context = useResource(contextSource, live && (view === '최근 흐름' || compare))
   const history = compare ? context.data : undefined
+  const watch = useWatchlist()
+  const { codes } = watch
+  const [onlyStars, setOnlyStars] = useState(false)
   const [market, setMarket] = useState<Market>('전체')
   const [order, setOrder] = useState<Ranking>(live ? '거래대금' : '시가총액')
   const [query, setQuery] = useState('')
@@ -215,12 +224,14 @@ function Board({ open }: { open: OpenStock }) {
   const rows = useMemo(() => {
     const eligible = searchStocks(query).filter(
       (stock) =>
-        stock.quote?.volume !== 0 && (band === null || bandIndex(listedChange(stock)) === band),
+        (!onlyStars || codes.has(stock.code)) &&
+        stock.quote?.volume !== 0 &&
+        (band === null || bandIndex(listedChange(stock)) === band),
     )
     if (compare)
       return history ? compareActivity(eligible, history, market, sort, ascending, filter) : []
     return marketOverview(eligible, market, order).rows
-  }, [band, market, order, query, compare, history, sort, ascending, filter])
+  }, [band, market, order, query, compare, history, sort, ascending, filter, onlyStars, codes])
   return (
     <div className="market-board">
       <div className="row wrap">
@@ -289,6 +300,21 @@ function Board({ open }: { open: OpenStock }) {
             onChange={setTable}
           />
         )}
+        <Button
+          className="watch-toggle"
+          icon="star"
+          aria-label="관심 종목만 보기"
+          aria-pressed={onlyStars}
+          onClick={() => {
+            setOnlyStars(!onlyStars)
+            setQuery('')
+            setBand(null)
+            setFilter('모든 종목')
+            setMarket('전체')
+          }}
+        >
+          관심 {codes.size}
+        </Button>
         <b role="status">{number(rows.length)}종목</b>
         {band !== null && (
           <Button
@@ -352,6 +378,8 @@ function Board({ open }: { open: OpenStock }) {
           </Select>
         )}
       </div>
+      {watch.error && <small role="alert">관심 종목을 이 브라우저에 저장하지 못했어요.</small>}
+      {onlyStars && <WatchNotice watch={watch} />}
       {compare && view !== '최근 흐름' && <Notice source="저장된 시장 시세" state={context} />}
       {history && (
         <small className="board-definitions">
@@ -368,11 +396,22 @@ function Board({ open }: { open: OpenStock }) {
       )}
       {(!compare || history) && (
         <Results
-          key={JSON.stringify([market, order, query, band, table, sort, ascending, filter])}
+          key={JSON.stringify([
+            market,
+            order,
+            query,
+            band,
+            table,
+            sort,
+            ascending,
+            filter,
+            onlyStars,
+          ])}
           rows={rows}
           open={open}
           order={compare ? sort : order}
           context={history}
+          watch={watch}
         />
       )}
       <small>

@@ -104,7 +104,7 @@
 .board-results tr:hover td {
   background: var(--hover);
 }
-.board-results td:first-child button {
+.board-results td:first-child button:not(.watch-star) {
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-2);
@@ -277,4 +277,34 @@
 .board-results td.strong-ratio {
   color: var(--accent);
   font-weight: var(--weight-bold);
+}
+.board-filters .watch-toggle[aria-pressed='false'] {
+  background: var(--field);
+  color: var(--dim);
+}
+.board-filters .watch-toggle[aria-pressed='true'],
+button.watch-star[aria-pressed='true'] {
+  color: var(--gold);
+  background: var(--field);
+}
+.watch-toggle[aria-pressed='true'] svg,
+.watch-star[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+.board-results td:first-child .row {
+  gap: var(--space-4);
+}
+.watch-notice {
+  padding: var(--space-8);
+  background: var(--field);
+  color: var(--dim);
+  border-radius: var(--radius-md);
+}
+.watch-notice summary {
+  cursor: pointer;
+}
+@container (max-width:480px) {
+  .chart-tools .watch-star {
+    display: none;
+  }
 }

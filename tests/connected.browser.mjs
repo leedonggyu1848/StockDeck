@@ -2027,8 +2027,51 @@ test('현금흐름은 좌우로 유입과 유출을 구분하고 유형자산 �
       await details
         .locator('dd')
         .evaluateAll((nodes) =>
-          nodes.every((n) => n.scrollHeight <= parseFloat(getComputedStyle(n).lineHeight) + 1),
+          nodes.every((n) => n.scrollHeight <= Number.parseFloat(getComputedStyle(n).lineHeight) + 1),
         ),
     )
   }
+})
+
+test('관심 종목은 회사·시장·차트가 공유하며 재접속과 예시 모드, 미거래 종목을 구분한다', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1536, height: 920 } })
+  t.after(() => page.close())
+  page.setDefaultTimeout(5000)
+  await page.goto(root)
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'stockdeck.krx.watchlist',
+      JSON.stringify(['000003', '000003', '999999', null, 7, 'invalid']),
+    ),
+  )
+  await page.reload()
+  await page.locator('.company-tools .watch-star').click()
+  await page
+    .locator('.chart-tools')
+    .getByRole('button', { name: '삼성전자 관심 종목 해제' })
+    .waitFor()
+  await page.reload()
+  const open = () => page.getByRole('button', { name: '시장 한눈에', exact: true }).click()
+  await open()
+  const board = page.getByRole('dialog', { name: '시장 한눈에' })
+  await board.getByLabel('관심 종목만 보기').click()
+  await board.getByText(/거래 기록이 없는 관심 종목 2개/).click()
+  await board.getByLabel('999999 관심 종목 해제').click()
+  await board.getByText(/거래 기록이 없는 관심 종목 1개/).waitFor()
+  assert.equal(await board.locator('tbody tr').count(), 1)
+  await board.getByLabel('삼성전자 관심 종목 해제').click()
+  assert.equal(await board.locator('tbody tr').count(), 0)
+  await page.keyboard.press('Escape')
+  await page
+    .locator('.company-tools')
+    .getByRole('button', { name: '삼성전자 관심 종목 추가' })
+    .waitFor()
+  await page.goto(root + '?demo=1')
+  await open()
+  await board.getByLabel('관심 종목만 보기').click()
+  await board.getByText(/시장 목록의 별표/).waitFor()
+  assert.deepEqual(
+    await page.evaluate(() => JSON.parse(localStorage.getItem('stockdeck.krx.watchlist'))),
+    ['000003'],
+  )
 })

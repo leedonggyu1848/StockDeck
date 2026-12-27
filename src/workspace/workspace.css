@@ -322,3 +322,12 @@
   border-block: 1px solid var(--line);
   padding-block: var(--space-12);
 }
+@media (max-width: 345px) {
+  .topbar .brand {
+    font-size: var(--font-title);
+    gap: var(--space-4);
+  }
+  .topbar .push > .divider {
+    display: none;
+  }
+}

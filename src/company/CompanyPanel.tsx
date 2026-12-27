@@ -1,3 +1,4 @@
+import { StockStar } from '../market/Watchlist.tsx'
 import { FinancialBars } from './FinancialBars.tsx'
 import { Indicators } from './Indicators.tsx'
 import { LivePrice } from '../market/LivePrice.tsx'
@@ -294,6 +295,7 @@ export function CompanyPanel({
         stock={stock}
         onSelect={(stock) => update({ ...state, stock })}
       >
+        <StockStar stock={stock} />
         <Button icon="chart" className="push" onClick={() => openChart(stock)}>
           차트 열기
         </Button>
