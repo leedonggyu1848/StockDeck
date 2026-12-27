@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { monthlyCalendar, yearlyCalendar } from '../src/company/monthly.ts'
+import { yearlyCalendar } from '../src/market/calendarYears.ts'
+import { monthlyCalendar } from '../src/company/monthly.ts'
 import { dayMs } from '../src/market/series.ts'
 
 const t = Date.UTC(2025, 11, 30)

@@ -681,3 +681,15 @@
 .company-range .range-warning {
   color: var(--gold);
 }
+@container (max-width:510px) {
+  .company-tools .calendar-trigger span {
+    display: none;
+  }
+  .company-tools .calendar-trigger {
+    padding-inline: var(--space-4);
+  }
+  .company-tools .search {
+    min-width: 80px;
+    flex: 1;
+  }
+}

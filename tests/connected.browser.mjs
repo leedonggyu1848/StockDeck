@@ -2307,6 +2307,11 @@ test('월별 시세 달력은 선택한 달의 관측일과 거래대금 단위�
   const data = d.getByLabel('선택일 상세')
   await d.getByRole('button', { name: /2025.02.06 일별 등락률/ }).click()
   await data.getByText('2025.02.06 (목)').waitFor()
+  await p.keyboard.press('ArrowDown')
+  await data.getByText('2025.02.13 (목)').waitFor()
+  await d.locator('.calendar-days button:focus[aria-pressed=true]').waitFor()
+  await p.keyboard.press('ArrowUp')
+  await data.getByText('2025.02.06 (목)').waitFor()
   await d.getByLabel('거래대금 원 단위로 보기').click()
   const selected = daily[31]
   await data

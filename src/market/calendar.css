@@ -123,18 +123,6 @@
 .calendar-footnote {
   line-height: 1.55;
 }
-@container (max-width:510px) {
-  .company-tools .calendar-trigger span {
-    display: none;
-  }
-  .company-tools .calendar-trigger {
-    padding-inline: var(--space-4);
-  }
-  .company-tools .search {
-    min-width: 80px;
-    flex: 1;
-  }
-}
 @media (max-width: 780px) {
   .calendar-body {
     grid-template-columns: minmax(0, 1fr);

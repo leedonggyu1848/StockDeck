@@ -1,123 +1,23 @@
 import { useMemo, useState } from 'react'
-import { Button, Dialog, IconButton, Select } from '@/ui'
+import { Button, Dialog } from '@/ui'
 import type { Quote } from '../market/catalog.ts'
 import { currentPeriod } from '../market/connectionState.ts'
 import { compactWon, day, number, percent, tone, won } from '../market/format.ts'
 import { Notice } from '../market/Notice.tsx'
 import { storedSessions } from '../market/sessions.ts'
 import { useResource, type StockData } from '../market/useData.ts'
-import { monthlyCalendar, yearlyCalendar, type CalendarDay, type PriceMonth } from './monthly.ts'
-import './calendar.css'
+import { monthlyCalendar, type CalendarDay, type PriceMonth } from './monthly.ts'
+import {
+  calendarTint,
+  weekdays,
+  YearGrid,
+  MonthPicker,
+  MonthGrid,
+} from '../market/CalendarGrid.tsx'
 
-const weekdays = ['일', '월', '화', '수', '목', '금', '토']
 const change = (n: number) => (Number.isFinite(n) ? (n > 0 ? '+' : '') + n.toFixed(1) : '—')
-const heat = (rate: number, scale: number) => {
-  if (!Number.isFinite(rate) || !rate) return undefined
-  const amount = Math.min(45, 9 + Math.abs(rate) * scale)
-  return {
-    backgroundColor:
-      'color-mix(in srgb, var(' +
-      (rate > 0 ? '--red' : '--blue') +
-      ') ' +
-      amount +
-      '%, var(--field))',
-  }
-}
-function YearGrid({
-  months,
-  month,
-  select,
-}: {
-  months: PriceMonth[]
-  month: PriceMonth
-  select: (value: PriceMonth) => void
-}) {
-  const years = useMemo(() => yearlyCalendar(months), [months])
-  return (
-    <div className="calendar-years" aria-label="연도별 월간 등락률" role="group">
-      <div className="calendar-year calendar-months">
-        <span>%</span>
-        {Array.from({ length: 12 }, (_, i) => (
-          <span key={i}>{i + 1}월</span>
-        ))}
-      </div>
-      {years.map(([year, row]) => (
-        <div className="calendar-year" key={year}>
-          <b>{year}</b>
-          {row.map((item, i) =>
-            item ? (
-              <Button
-                key={i}
-                tabIndex={-1}
-                style={heat(item.rate, 1.8)}
-                aria-pressed={item === month}
-                title={item.key + ' · ' + percent(item.rate)}
-                aria-label={
-                  item.key +
-                  ' 월간 등락률 ' +
-                  (Number.isFinite(item.rate) ? percent(item.rate) : '자료 부족') +
-                  (item.partial ? ' · 일부 기간' : '')
-                }
-                onClick={() => select(item)}
-              >
-                <span>{i + 1}월</span>
-                <b>
-                  {change(item.rate)}
-                  {item.partial && '*'}
-                </b>
-              </Button>
-            ) : (
-              <span key={i} className="calendar-empty" />
-            ),
-          )}
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function MonthGrid({
-  month,
-  entry,
-  select,
-}: {
-  month: PriceMonth
-  entry: CalendarDay
-  select: (v: CalendarDay) => void
-}) {
-  const offset = new Date(month.start).getUTCDay()
-  return (
-    <div className="calendar-days" role="group" aria-label="거래일별 등락률">
-      {weekdays.map((w) => (
-        <small key={w}>{w}</small>
-      ))}
-      {month.days.map((item) => {
-        const n = new Date(item.time).getUTCDate()
-        const position = offset + n - 1
-        return (
-          <Button
-            key={item.time}
-            aria-pressed={item === entry}
-            style={{
-              ...heat(item.rate, 6),
-              gridColumn: (position % 7) + 1,
-              gridRow: Math.floor(position / 7) + 2,
-            }}
-            aria-label={
-              day(item.time) +
-              ' 일별 등락률 ' +
-              (Number.isFinite(item.rate) ? percent(item.rate) : '자료 부족')
-            }
-            onClick={() => select(item)}
-          >
-            <span>{n}</span>
-            <b>{change(item.rate)}</b>
-          </Button>
-        )
-      })}
-    </div>
-  )
-}
+const heat = (rate: number, scale: number) =>
+  calendarTint(rate > 0 ? 'red' : 'blue', Math.abs(rate) * scale)
 
 function DayDetail({
   entry,
@@ -197,7 +97,6 @@ function Calendar({ quote, candles, open }: Props) {
   const month = months.find((m) => m.key === day(time).slice(0, 7)) ?? months.at(-1)
   if (!month) return <p>저장된 거래일에 유효한 일봉이 없어요.</p>
   const entry = month.days.find((d) => d.time === time) ?? month.days.at(-1)!
-  const index = months.indexOf(month)
   const pick = (m: PriceMonth) => setTime((m.days.findLast((d) => d.bar) ?? m.days.at(-1)!).time)
   const missing = month.days.length - month.up - month.down - month.flat
   return (
@@ -215,31 +114,21 @@ function Calendar({ quote, candles, open }: Props) {
         </Button>
         <small className="push">KRX · {day(quote.time)}까지 · * 일부 기간 · — 자료 부족</small>
       </div>
-      <YearGrid months={months} month={month} select={pick} />
+      <YearGrid
+        months={months}
+        month={month}
+        select={pick}
+        unit="%"
+        label="연도별 월간 등락률"
+        cell={(item) => ({
+          label: '월간 등락률 ' + (Number.isFinite(item.rate) ? percent(item.rate) : '자료 부족'),
+          text: change(item.rate),
+          style: heat(item.rate, 1.8),
+        })}
+      />
       <div className="row wrap calendar-summary">
         <div className="row">
-          <IconButton
-            icon="forward"
-            className="calendar-prev"
-            label="이전 월"
-            disabled={index === 0}
-            onClick={() => pick(months[index - 1]!)}
-          />
-          <Select
-            aria-label="시세 달력 월 선택"
-            value={month.key}
-            onChange={(e) => pick(months.find((m) => m.key === e.target.value)!)}
-          >
-            {months.toReversed().map((m) => (
-              <option key={m.key}>{m.key}</option>
-            ))}
-          </Select>
-          <IconButton
-            icon="forward"
-            label="다음 월"
-            disabled={index === months.length - 1}
-            onClick={() => pick(months[index + 1]!)}
-          />
+          <MonthPicker label="시세 달력 월 선택" months={months} month={month} select={pick} />
           <strong className={tone(month.rate)}>{percent(month.rate)}</strong>
         </div>
         <span>
@@ -251,7 +140,20 @@ function Calendar({ quote, candles, open }: Props) {
         )}
       </div>
       <div className="calendar-body">
-        <MonthGrid month={month} entry={entry} select={(d) => setTime(d.time)} />
+        <MonthGrid
+          month={month}
+          entry={entry}
+          select={(d) => setTime(d.time)}
+          label="거래일별 등락률"
+          cell={(d) => ({
+            label:
+              day(d.time) +
+              ' 일별 등락률 ' +
+              (Number.isFinite(d.rate) ? percent(d.rate) : '자료 부족'),
+            text: change(d.rate),
+            style: heat(d.rate, 6),
+          })}
+        />
         <DayDetail entry={entry} open={open} format={format} />
       </div>
       <small className="calendar-footnote">
