@@ -198,3 +198,12 @@
     display: none;
   }
 }
+
+.chart-footer .range-basis {
+  color: var(--gold);
+}
+.chart-footer .range-basis > span::before {
+  content: '▼';
+  font-size: var(--font-2xs);
+  margin-right: var(--space-4);
+}

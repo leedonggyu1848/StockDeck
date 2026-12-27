@@ -1,4 +1,5 @@
 import { StockStar } from '../market/Watchlist.tsx'
+import type { BasisMark } from './basisMarkers.ts'
 import { changeSeries, displayChange } from './transitions.ts'
 import { LivePrice, type CandleStatus } from '../market/LivePrice.tsx'
 import { MinutePeriod } from './MinutePeriod.tsx'
@@ -269,6 +270,7 @@ export function ChartHeader({
 }
 
 export function ChartFooter({
+  basisMarks,
   controls,
   candleStatus,
   bars,
@@ -278,6 +280,7 @@ export function ChartFooter({
   candleStatus: CandleStatus
   bars: readonly Bar[]
   help: string
+  basisMarks: readonly BasisMark[]
 }) {
   const { state, changeView, show, comparing } = controls
   const currentScale = comparing ? '백분율' : state.display.scale
@@ -288,6 +291,16 @@ export function ChartFooter({
     first &&
     last &&
     dateTime(first.time, state.interval) + ' – ' + dateTime(barEnd(last), state.interval)
+  const basisHint = basisMarks.length
+    ? '직전 일봉 종가와 등락 기준가가 다른 날 ' +
+      number(basisMarks.length) +
+      '개 · ' +
+      basisMarks
+        .slice(0, 3)
+        .map((m) => day(m.time))
+        .join(', ') +
+      ' · 원주가와 일별 누적 비교'
+    : undefined
   const all = view.count === bars.length
   const latest = bars.at(-1)
   const minute = isIntraday(state.interval)
@@ -348,17 +361,26 @@ export function ChartFooter({
         <small className="push chart-range">{help} · Esc로 종료</small>
       ) : (
         <Button
-          className="push range-summary"
+          className={'push range-summary' + (basisHint ? ' range-basis' : '')}
           aria-label="화면 구간 분석"
-          title={(dates ? dates + ' · ' : '') + '수익률·낙폭·거래량 보기'}
+          aria-description={basisHint}
+          title={(dates ? dates + ' · ' : '') + (basisHint ?? '수익률·낙폭·거래량 보기')}
           onClick={controls.summary}
           disabled={!first || !last}
         >
           <small className="chart-range">{dates}</small>
-          <Icon name="range" size={14} />
-          <span>
-            <span>구간 </span>분석
-          </span>
+          {basisHint ? (
+            <span>
+              기준가<span> 차이 {number(basisMarks.length)}일 ·</span> 분석
+            </span>
+          ) : (
+            <>
+              <Icon name="range" size={14} />
+              <span>
+                <span>구간 </span>분석
+              </span>
+            </>
+          )}
         </Button>
       )}
       <Popover

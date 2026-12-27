@@ -25,6 +25,7 @@ export function palette(display: Display = standard) {
     red: display.rising || get('red'),
     blue: display.falling || get('blue'),
     muted: get('muted'),
+    gold: get('gold'),
     grid: get('grid'),
     border: get('border'),
     dim: get('dim'),

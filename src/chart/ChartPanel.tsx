@@ -1,4 +1,5 @@
 import { changeSeries, displayChange } from './transitions.ts'
+import { basisMarkers } from './basisMarkers.ts'
 import { definition } from './studies/registry.ts'
 import { priceSource, resources, sourceLabel } from '../market/data.ts'
 import { isIntraday, usesToss, resolvePriceBasis } from '../market/series.ts'
@@ -149,6 +150,33 @@ export function ChartPanel(props: Props) {
   )
 }
 
+function TargetCaption({
+  state: { target, interval },
+  barTime,
+  jump,
+  clear,
+}: {
+  state: ChartState
+  barTime?: number
+  jump: (time: number) => void
+  clear: () => void
+}) {
+  if (!target || (barTime == null && target.kind !== '시장 기준일')) return null
+  return (
+    <div className="row target-caption">
+      <Button size="sm" title="이 날짜를 다시 가운데로 이동" onClick={() => jump(target.time)}>
+        {target.kind} {dateTime(target.time, interval)}
+        {barTime == null && ' · 유효한 일봉 없음'}
+        {barTime != null &&
+          target.kind === '공시 접수' &&
+          target.time !== barTime &&
+          ' → ' + dateTime(barTime, interval) + ' 거래일'}
+      </Button>
+      <IconButton size={14} label="날짜 강조 해제" icon="close" onClick={clear} />
+    </div>
+  )
+}
+
 function ChartContent({
   state,
   data,
@@ -173,6 +201,12 @@ function ChartContent({
     update({ ...state, studies: next })
   }
   const view = viewport(state, bars.length)
+  const daily =
+    stock.quote && !usesToss(interval, state.display) ? data.candles.data?.get('일') : undefined
+  const basisMarks = useMemo(
+    () => basisMarkers(daily, raw, interval, { count: view.count, offset: view.offset }),
+    [daily, raw, interval, view.count, view.offset],
+  )
   const d = useDrawings(state, bars, update)
   const [range, setRange] = useState<[number, number] | null>(null)
   const [testFirst, setTestFirst] = useState(false)
@@ -413,28 +447,17 @@ function ChartContent({
           })
         }
       />
-      {target && (targetBar || target.kind === '시장 기준일') && (
-        <div className="row target-caption">
-          <Button size="sm" title="이 날짜를 다시 가운데로 이동" onClick={() => jump(target.time)}>
-            {target.kind} {dateTime(target.time, interval)}
-            {!targetBar && ' · 유효한 일봉 없음'}
-            {targetBar &&
-              target.kind === '공시 접수' &&
-              target.time !== targetBar.time &&
-              ' → ' + dateTime(targetBar.time, interval) + ' 거래일'}
-          </Button>
-          <IconButton
-            size={14}
-            label="날짜 강조 해제"
-            icon="close"
-            onClick={() => update({ ...state, target: undefined })}
-          />
-        </div>
-      )}
+      <TargetCaption
+        state={state}
+        barTime={targetBar?.time}
+        jump={jump}
+        clear={() => update({ ...state, target: undefined })}
+      />
       <div className="chart-body">
         <DrawingToolbar d={d} />
         <div className="chart-scroll">
           <ChartPlot
+            basisMarks={basisMarks}
             targetIndex={targetIndex}
             crosshair={crosshair}
             comparison={comparison}
@@ -448,6 +471,7 @@ function ChartContent({
         </div>
       </div>
       <ChartFooter
+        basisMarks={basisMarks}
         controls={controls}
         bars={bars}
         candleStatus={candleStatus}

@@ -2289,6 +2289,10 @@ test('KRX 일봉은 전일 대비 기준가로 등락을 표시하고 구간 분
   await legend.getByText(/등락 기준가 10,000원/).waitFor()
   const expected = ((daily.at(-1).close - 10000) / 100).toFixed(2) + '%'
   await legend.getByText(expected, { exact: true }).waitFor()
+  const summary = p.getByRole('button', { name: '화면 구간 분석' })
+  assert.match(await summary.innerText(), /기준가 차이 1일/)
+  assert.match(await summary.getAttribute('aria-description'), /원주가와 일별 누적 비교/)
+  assert.ok((await chartPng(p)).labels.some((title) => title.includes('기준가 차이 1일')))
   await p
     .locator('.company-range')
     .getByText(/등락 기준가가 다른 날이 1개/)

@@ -2,6 +2,7 @@ import { Button, useSize } from '@/ui'
 import { usePublishDate } from '../market/chartDate.ts'
 import { useResource } from '../market/useData.ts'
 import type { Bar } from '../market/series.ts'
+import type { BasisMark } from './basisMarkers.ts'
 import { requiredFlowKinds } from './studies/availability.ts'
 import { resources, hasToss } from '../market/data.ts'
 import type { Color } from '../workspace/links.ts'
@@ -33,6 +34,7 @@ import type { ChartState } from './model.ts'
 import type { Theme } from '../workspace/state.ts'
 
 type Props = {
+  basisMarks: readonly BasisMark[]
   crosshair?: Color
   comparison: ReturnType<typeof useComparisons>
   events: readonly ChartEvent[]
@@ -51,6 +53,7 @@ type Props = {
   changeView: (v: ViewChange) => void
 }
 export function ChartPlot({
+  basisMarks,
   crosshair,
   comparison,
   events,
@@ -98,6 +101,7 @@ export function ChartPlot({
         { offset, count },
         {
           display: state.display,
+          basisMarks,
           focus,
           events,
           comparisons,
@@ -116,6 +120,7 @@ export function ChartPlot({
       count,
       state.display,
       focus,
+      basisMarks,
       events,
       comparisons,
       basePrice,
