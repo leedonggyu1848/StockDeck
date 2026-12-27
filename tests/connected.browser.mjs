@@ -4668,3 +4668,66 @@ test('목록만 보기에서 작은 화면의 당일·기간 지표와 차트 �
   await click('삼성전자 차트 열기')
   await d.waitFor({ state: 'hidden' })
 })
+
+test('포털 원본 대조는 직접 요청할 때만 실행하고 0건·차이·일치 결과를 구별한다', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  t.after(() => page.close())
+  page.setDefaultTimeout(6000)
+  let requests = 0
+  await page.route('**/api/v1/market/verify', async (route) => {
+    assert.equal(route.request().method(), 'POST')
+    requests++
+    if (requests === 1)
+      return route.fulfill({ status: 502, json: { message: '활용 승인을 확인하세요.' } })
+    const json = {
+      day: latest,
+      checked: latest,
+      stored: 3,
+      portal: 3,
+      equal: 3,
+      different: 0,
+      onlyStored: [],
+      onlyPortal: [],
+      examples: [],
+    }
+    if (requests === 2)
+      Object.assign(json, { portal: 0, equal: 0, onlyStored: ['000001', '000002', '000003'] })
+    if (requests === 3)
+      Object.assign(json, {
+        equal: 1,
+        different: 1,
+        onlyStored: ['000001'],
+        onlyPortal: ['000003'],
+        examples: [
+          {
+            code: '000002',
+            field: '시가총액',
+            stored: '9007199254740993',
+            portal: '9007199254740992',
+          },
+        ],
+      })
+    await route.fulfill({ json })
+  })
+  await page.goto(root)
+  await page.getByRole('button', { name: '데이터 관리', exact: true }).click()
+  const panel = page.getByRole('region', { name: '포털 원본 대조' })
+  await panel.waitFor()
+  const button = panel.getByRole('button')
+  assert.equal(requests, 0)
+  await button.click()
+  await panel.getByRole('alert').waitFor()
+  await button.click()
+  await panel.getByText(/대조 보류/).waitFor()
+  await button.click()
+  await panel.getByText(/000002 시가총액 · 9007199254740993 → 9007199254740992/).waitFor()
+  for (const side of ['저장 자료', '포털'])
+    await panel.getByText(side + '에만 있는 종목 1개').click()
+  await page.setViewportSize({ width: 320, height: 820 })
+  assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  await button.click()
+  await panel.getByText('3종목 모두 일치').waitFor()
+  await panel.getByText('14개 항목과 비교 기준').click()
+  assert.equal(await panel.getByText(/시가총액 · 900/).count(), 0)
+  assert.equal(requests, 4)
+})

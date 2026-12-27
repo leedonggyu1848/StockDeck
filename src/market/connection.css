@@ -109,6 +109,9 @@
 .quality-report .quality-ok {
   color: var(--mint);
 }
+.portal-check {
+  overflow-wrap: anywhere;
+}
 .quality-report dl > div {
   display: flex;
   justify-content: space-between;
