@@ -191,3 +191,10 @@
     margin-left: 0;
   }
 }
+.period-exclusions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-12);
+  padding-left: var(--space-8);
+  border-left: 2px solid var(--gold);
+}

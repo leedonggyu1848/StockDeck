@@ -3387,7 +3387,7 @@ test('기간 흐름은 조회 오류를 다시 시도하고 미거래일을 가�
   await button('테스트기업 일봉 다시 시도').click()
   await sheet.getByText(/테스트기업 · .*거래 일봉 없음 · 비교 제외/).waitFor()
   assert.equal(await sheet.locator('polyline').count(), 1)
-  await button('5일').click()
+  await button('2종목 모두 5일로 비교').click()
   await sheet.getByText(/5거래일 · 2\/2종목/).waitFor()
   assert.equal(await sheet.locator('polyline').count(), 2)
   assert.equal(attempts, 2)

@@ -2,7 +2,13 @@ import { percentAxis } from '../src/market/percentAxis.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { dayMs } from '../src/market/series.ts'
-import { periodDates, periodLine, periodValues, widestGap } from '../src/market/periodComparison.ts'
+import {
+  periodDates,
+  periodLine,
+  periodValues,
+  shorterPeriod,
+  widestGap,
+} from '../src/market/periodComparison.ts'
 
 const t = (i) => Date.UTC(2024, 10, 4) + dayMs * i
 const times = [0, 1, 2, 3, 4, 7].map(t)
@@ -48,6 +54,11 @@ test('시세 일부나 등락 기준가가 빠지면 다른 거래일을 대신 
   const bars = series([20, 21, 22, 23, 24, 25])
   assert.match(build(bars.filter((_, i) => i !== 3)).issue, /2024.11.07 거래 일봉 없음/)
   assert.match(build(bars, 30).issue, /종가 불일치/)
+  assert.match(
+    build([...bars.slice(-1), { ...bars.at(-1), time: t(8) }]).issue,
+    /첫 거래 일봉 2024.11.11 · 기준일까지 1개/,
+  )
+  assert.match(build([{ ...bars.at(-1), time: t(8) }]).issue, /기준일까지 거래 일봉 없음/)
   assert.match(build([...bars, bars[5]]).issue, /일봉 중복/)
   assert.match(build([...bars, { ...bars[2], time: t(5) }]).issue, /날짜 불일치/)
   for (const missing of [
@@ -102,4 +113,24 @@ test('퍼센트 축은 표시 중인 모든 선과 0을 포함하고 범위에 �
     assert.ok(Math.abs(y(ticks[0]) - 100) < 1e-9)
     for (const rate of rates) assert.ok(y(rate) >= 0 && y(rate) <= 100)
   }
+})
+
+test('기간 제안은 더 짧은 선택지 중 모든 종목이 동일하게 비교되는 가장 긴 기간이다', () => {
+  const daily = Array.from({ length: 86 }, (_, i) => ({
+    time: t(i),
+    close: 100,
+    volume: 1,
+    reference: 100,
+  }))
+  const sessions = daily.map(({ time }) => ({ time, count: 2 }))
+  const quote = { time: t(85), price: 100 }
+  const compare = (other) =>
+    shorterPeriod(sessions, { oldest: t(0), latest: t(85) }, 120, [
+      { daily, quote },
+      { daily: other, quote },
+    ])
+  assert.equal(compare(daily), 60)
+  assert.equal(compare(daily.slice(26)), 20)
+  assert.equal(compare(daily.filter((_, i) => i !== 78)), 5)
+  assert.equal(compare(daily.slice(-5)), undefined)
 })

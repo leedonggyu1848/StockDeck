@@ -52,6 +52,13 @@ export function periodLine(
     if (byTime.has(bar.time)) return fail(day(bar.time) + ' 일봉 중복')
     byTime.set(bar.time, bar)
   }
+  if (!byTime.has(from)) {
+    const observed = daily.filter((b) => b.time <= through && b.volume > 0 && b.close > 0)
+    if (!observed.length) return fail('기준일까지 거래 일봉 없음')
+    const first = Math.min(...observed.map((r) => r.time))
+    if (first > from)
+      return fail('저장된 첫 거래 일봉 ' + day(first) + ' · 기준일까지 ' + observed.length + '개')
+  }
   const bars: Bar[] = []
   const prices: number[] = []
   let correction = 1
@@ -98,4 +105,19 @@ export function widestGap(lines: readonly PeriodLine[]) {
       widest = { index: i, gap, high: rates.indexOf(max), low: rates.indexOf(min) }
   }
   return widest
+}
+
+// 선택한 종목을 전부 유지할 수 있을 때만 짧은 기간을 제안한다.
+export function shorterPeriod(
+  records: readonly Session[],
+  bounds: Bounds,
+  count: number,
+  series: readonly { daily: readonly Bar[]; quote: Pick<Quote, 'time' | 'price'> }[],
+) {
+  if (!series.length) return
+  return horizons.findLast((n) => {
+    if (n >= count) return false
+    const { times, issue } = periodDates(records, bounds, n)
+    return !issue && series.every(({ daily, quote }) => periodLine(times, daily, quote).line)
+  })
 }
