@@ -15,6 +15,7 @@ import { loadDay, storedSessions } from './sessions.ts'
 import { useResource } from './useData.ts'
 import { WeightOverview } from './WeightSummary.tsx'
 import './dailyBrief.css'
+import '../ui/briefPrint.css'
 import './dailyPrint.css'
 
 type Props = {
@@ -191,7 +192,7 @@ export default function DailyBrief({ stocks, ...props }: Props) {
     (r) => !r.data && !r.error,
   )
   return (
-    <article className="daily-brief" aria-label={day(time) + ' 하루 요약'}>
+    <article className="daily-brief print-brief" aria-label={day(time) + ' 하루 요약'}>
       <header>
         <div className="row wrap">
           <b>KRX · {day(time)} 종가</b>

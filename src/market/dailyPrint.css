@@ -1,24 +1,4 @@
 @media print {
-  :root:has(.daily-brief) {
-    color-scheme: light;
-    --font-md: 10.5pt;
-    --shell: var(--on-solid);
-    --raised: var(--on-solid);
-    --panel: var(--on-solid);
-    --border: color-mix(in srgb, var(--on-link) 18%, var(--on-solid));
-    --text: var(--on-link);
-    --dim: var(--on-link);
-    --muted: color-mix(in srgb, var(--on-link) 72%, var(--on-solid));
-    --accent: var(--solid-hover);
-    --red: var(--stop);
-    --mint: var(--target);
-  }
-  body:has(.daily-brief) {
-    overflow: visible;
-  }
-  body:has(.daily-brief) > :not(dialog:has(.daily-brief)),
-  .dialog:has(.daily-brief)::backdrop,
-  .dialog:has(.daily-brief) > .dialog-heading,
   .market-board:has(.daily-brief) > .brief-controls,
   .daily-brief header button,
   .daily-brief .brief-guide button,
@@ -27,32 +7,6 @@
   .brief-leaders > div > small.push {
     display: none;
   }
-  .dialog.wide:has(.daily-brief) {
-    display: block;
-    position: static;
-    inset: auto;
-    box-shadow: none;
-    border: none;
-    margin: 0;
-    padding: 0;
-    max-width: none;
-    max-height: none;
-    width: 100%;
-    overflow: visible;
-    height: auto;
-  }
-  .dialog:has(.daily-brief) > .dialog-content {
-    padding: 0;
-  }
-  .daily-brief {
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-    gap: var(--space-14);
-  }
-  .daily-brief .down {
-    color: color-mix(in srgb, var(--on-link) 35%, var(--blue));
-  }
-
   .daily-brief > header::before {
     content: 'StockDeck  ·  하루 요약';
     font: var(--weight-bold) var(--font-heading) var(--font-family);
