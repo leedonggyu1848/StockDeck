@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { dayListings } from '../src/market/catalog.ts'
 import { describeWeight, impactText } from '../src/market/impactReading.ts'
+import { sameWeights, weightHistory } from '../src/market/weightHistory.ts'
 import { contributions, contributionFields, leaveOut } from '../src/market/contributions.ts'
 
 const stocks = (time, entries) =>
@@ -131,4 +132,63 @@ test('반대 방향의 평균과 작은 기여도, 0, 자료 부재를 구분해
   assert.equal(impactText(-0.00001), '−(0.0001%p 미만)')
   assert.equal(impactText(0.00001, '%', 2, false), '0.01% 미만')
   assert.equal(impactText(Number.NaN), '—')
+})
+
+const history = {
+  days: [40, 30, 20, 10],
+  points: [
+    { time: 20, count: 3, up: 2, down: 1, market: null, weighted: -4, equal: 10 },
+    { time: 20, count: 2, up: 1, down: 1, market: 'KOSPI', weighted: 20, equal: 10 },
+    { time: 30, count: 2, up: 2, down: 0, market: null, weighted: 10, equal: 5 },
+    { time: 40, count: 1, up: 0, down: 1, market: null, weighted: -10, equal: -10 },
+  ],
+}
+test('가중과 단순 평균은 매일 바뀐 표본으로 따로 복리 누적하며 차이는 두 누적값을 뺀다', () => {
+  const { data } = weightHistory(history, '전체', 20)
+  assert.deepEqual(data.dates, [10, 20, 30, 40])
+  assert.deepEqual(
+    data.widest.map((r) => r.time),
+    [20, 30, 40],
+  )
+  assert.deepEqual(
+    data.opposite.map((r) => r.time),
+    [20],
+  )
+  same(data.last.totalWeighted, -4.96)
+  same(data.last.totalEqual, 3.95)
+  same(data.last.totalGap, -8.91)
+  const breakdown = contributions(today, yesterday, '전체', 20, 10)
+  assert.ok(sameWeights(data.rows[0], breakdown))
+  for (const delta of [
+    { weighted: 1 },
+    { equal: 1 },
+    { count: 1 },
+    { up: 1 },
+    { down: 0 },
+    { base: 11 },
+    { time: 21 },
+  ]) {
+    assert.ok(!sameWeights({ ...data.rows[0], ...delta }, breakdown))
+  }
+})
+test('평균 시계열은 다른 시장이나 자료 없는 날을 이어 붙이지 않는다', () => {
+  assert.equal(weightHistory(history, 'KOSPI', 20).data, null)
+  assert.equal(weightHistory({ ...history, days: [10] }, '전체', 60).data, null)
+  assert.equal(
+    weightHistory({ ...history, points: history.points.slice(0, -1) }, '전체', 20).data,
+    null,
+  )
+  assert.equal(
+    weightHistory({ ...history, points: [...history.points, history.points[0]] }, '전체', 20).data,
+    null,
+  )
+  const data = {
+    days: Array.from({ length: 61 }, (_, i) => 60 - i),
+    points: Array.from({ length: 60 }, (_, i) => ({ ...history.points[0], time: 60 - i })),
+  }
+  const recent = weightHistory(data, '전체', 20).data
+  assert.equal(recent.rows.length, 20)
+  assert.equal(recent.base, 40)
+  assert.equal(recent.widest[0].time, 60)
+  assert.equal(weightHistory(data, '전체', 60).data.base, 0)
 })
