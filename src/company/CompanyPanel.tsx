@@ -3,6 +3,7 @@ import { FinancialBars } from './FinancialBars.tsx'
 import { Indicators } from './Indicators.tsx'
 import { LivePrice } from '../market/LivePrice.tsx'
 import { Metrics } from './Metrics.tsx'
+import { MonthlyCalendar } from './MonthlyCalendar.tsx'
 import type { RangeTarget } from './PriceRange.tsx'
 import { CompanyData } from './CompanyData.tsx'
 import { useResource, useStock } from '../market/useData.ts'
@@ -285,13 +286,18 @@ export function CompanyPanel({
     preferToss && !unified.error && (!unified.data || !!unified.data.get('일')?.length)
   const data = usingToss ? { ...base, candles: unified } : base
   const { scroll, visit } = useCompanyVisit(id, stock.code, section)
-  function openChart(item: Listing, time?: number, kind: RangeTarget | '공시 접수' = '공시 접수') {
+  function openChart(
+    item: Listing,
+    time?: number,
+    kind: RangeTarget | '공시 접수' | '시장 기준일' = '공시 접수',
+  ) {
     if (time === undefined) return open(createPanel('chart', item))
     const chart = chartState(item)
+    const useUnified = usingToss && kind === '공시 접수'
     open({
       ...chart,
-      ...atDate(data.candles.data?.get('일') ?? [], 60, time),
-      display: { ...chart.display, adjusted: false, unified: usingToss },
+      ...atDate((useUnified ? data : base).candles.data?.get('일') ?? [], 60, time),
+      display: { ...chart.display, adjusted: false, unified: useUnified },
       target: { kind, time },
     })
   }
@@ -304,6 +310,14 @@ export function CompanyPanel({
         onSelect={(stock) => update({ ...state, stock })}
       >
         <StockStar stock={stock} />
+        {stock.quote && (
+          <MonthlyCalendar
+            key={stock.code}
+            quote={stock.quote}
+            candles={base.candles}
+            open={(time) => openChart(stock, time, '시장 기준일')}
+          />
+        )}
         <Button icon="chart" className="push" onClick={() => openChart(stock)}>
           차트 열기
         </Button>

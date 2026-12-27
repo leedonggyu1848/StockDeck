@@ -1,0 +1,180 @@
+.dialog.wide:has(.monthly-calendar) {
+  width: min(910px, calc(100vw - 16px));
+}
+.monthly-calendar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-12);
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+}
+.calendar-years {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+  max-height: 32vh;
+  overflow: auto;
+}
+.calendar-year {
+  display: grid;
+  grid-template-columns: 44px repeat(12, minmax(0, 1fr));
+  gap: var(--space-3);
+  align-items: center;
+  text-align: center;
+  font-size: var(--font-sm);
+}
+.calendar-months {
+  font-size: var(--font-xs);
+  color: var(--dim);
+  position: sticky;
+  top: 0;
+  background: var(--raised);
+  padding-block: var(--space-3);
+}
+.calendar-year button,
+.calendar-days button {
+  min-width: 0;
+  padding: var(--space-5) 0;
+  font-size: inherit;
+  color: var(--text);
+  background: var(--field);
+  border-radius: var(--radius-sm);
+  outline-offset: -2px;
+}
+.calendar-year button:hover,
+.calendar-days button:hover {
+  outline: 1px solid var(--text);
+}
+.calendar-year button:is([aria-pressed='true'], :focus-visible),
+.calendar-days button:is([aria-pressed='true'], :focus-visible) {
+  outline: 2px solid var(--accent);
+  color: var(--text);
+}
+.calendar-year button span {
+  display: none;
+}
+.calendar-prev svg {
+  transform: rotate(180deg);
+}
+.calendar-summary {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-10);
+  font-size: var(--font-sm);
+}
+.calendar-summary select.input {
+  width: auto;
+}
+.calendar-summary strong {
+  font-size: var(--font-heading);
+}
+.calendar-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 246px;
+  gap: var(--space-16);
+}
+.calendar-days {
+  display: grid;
+  text-align: center;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: auto;
+  grid-auto-rows: minmax(40px, 1fr);
+  gap: var(--space-4);
+}
+.calendar-days button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-sm);
+}
+.calendar-days button span {
+  color: var(--dim);
+  font-size: var(--font-xs);
+}
+.calendar-detail {
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  display: grid;
+  align-content: start;
+  gap: var(--space-9);
+  padding: var(--space-14);
+  font-size: var(--font-sm);
+}
+.calendar-detail strong {
+  font-size: var(--font-xl);
+}
+.calendar-detail dl {
+  margin: 0;
+  display: grid;
+  gap: var(--space-7);
+}
+.calendar-detail dl div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.calendar-detail dt {
+  color: var(--dim);
+}
+.calendar-detail dd {
+  margin: 0;
+}
+.calendar-footnote {
+  line-height: 1.55;
+}
+@container (max-width:510px) {
+  .company-tools .calendar-trigger span {
+    display: none;
+  }
+  .company-tools .calendar-trigger {
+    padding-inline: var(--space-4);
+  }
+  .company-tools .search {
+    min-width: 80px;
+    flex: 1;
+  }
+}
+@media (max-width: 780px) {
+  .calendar-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .calendar-year {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .calendar-year:not(:has([aria-pressed='true'])),
+  .calendar-year > b {
+    display: none;
+  }
+  .calendar-year button {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .calendar-year button span {
+    display: block;
+    font-size: var(--font-xs);
+    color: var(--dim);
+  }
+  .calendar-summary .push {
+    margin-left: 0;
+  }
+  .calendar-detail dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-15);
+  }
+  .calendar-detail dl div:nth-last-child(-n + 2) {
+    grid-column: 1/-1;
+  }
+  .calendar-days {
+    gap: var(--space-2);
+  }
+  .calendar-days button {
+    font-size: var(--font-xs);
+  }
+}
+@media (max-width: 390px) {
+  .calendar-year button,
+  .calendar-days button {
+    font-size: var(--font-2xs);
+  }
+}
