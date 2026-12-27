@@ -110,6 +110,48 @@ export function Connection({ children }: { children: ReactNode }) {
   )
 }
 
+function SyncStatus({ warning, sync }: { warning?: string | null; sync?: Status['sync'] }) {
+  return (
+    <>
+      {' '}
+      {warning && (
+        <div role="alert" className="status-error">
+          {warning}
+          {sync?.error && sync.total > 0 && (
+            <div>
+              대상 {sync.total}일 중 {sync.completed}일 확인 · 시세 갱신을 누르면 저장된 거래일을
+              건너뛰고 다시 시도해요.
+            </div>
+          )}
+        </div>
+      )}
+      {!warning && sync && (
+        <>
+          <div className="field" role="status">
+            <span>
+              {sync.running
+                ? sync.stopped
+                  ? '중지 중…'
+                  : progressDate(sync) + '수집 중'
+                : sync.stopped
+                  ? '수집을 중지했어요'
+                  : sync.total
+                    ? '수집 완료'
+                    : '추가로 확인할 날짜가 없어요'}
+            </span>
+            <small>
+              최근 {sync.days}일 · {sync.completed}/{sync.total}일 확인
+            </small>
+          </div>
+          {sync.running && (
+            <progress className="sync-progress" max={sync.total || 1} value={sync.completed} />
+          )}
+        </>
+      )}
+    </>
+  )
+}
+
 export function MarketStatus() {
   const [status, setStatus] = useState<Status>()
   const [error, setError] = useState('')
@@ -249,44 +291,7 @@ export function MarketStatus() {
               2020년 1월 2일부터 제공되는 자료 중 아직 저장하지 않은 평일을 조회해요. 기간을 줄여도
               기존 자료는 유지돼요.
             </small>
-            {warning && (
-              <div role="alert" className="status-error">
-                {warning}
-                {sync?.error && sync.total > 0 && (
-                  <div>
-                    대상 {sync.total}일 중 {sync.completed}일 확인 · 시세 갱신을 누르면 저장된
-                    거래일을 건너뛰고 다시 시도해요.
-                  </div>
-                )}
-              </div>
-            )}
-            {!warning && sync && (
-              <>
-                <div className="field" role="status">
-                  <span>
-                    {sync.running
-                      ? sync.stopped
-                        ? '중지 중…'
-                        : progressDate(sync) + '수집 중'
-                      : sync.stopped
-                        ? '수집을 중지했어요'
-                        : sync.total
-                          ? '수집 완료'
-                          : '추가로 확인할 날짜가 없어요'}
-                  </span>
-                  <small>
-                    최근 {sync.days}일 · {sync.completed}/{sync.total}일 확인
-                  </small>
-                </div>
-                {sync.running && (
-                  <progress
-                    className="sync-progress"
-                    max={sync.total || 1}
-                    value={sync.completed}
-                  />
-                )}
-              </>
-            )}
+            <SyncStatus warning={warning} sync={sync} />
             <FormActions>
               {sync?.running ? (
                 <Button
