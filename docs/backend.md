@@ -80,6 +80,14 @@ docker exec stockdeck-postgres pg_dump -U stockdeck -Fc -n stockdeck stockdeck >
 - 저장 범위 안에서 조회 기록이 없는 평일과 조회 결과가 0건인 날을 구분합니다. 범위 바깥의 날짜는 판정하지 않습니다. 모든 종목의 최신 거래일 등락률 중 거래량이 양수인 행을 종가·전일 대비 금액으로 검산합니다. 공표 등락률이 보관되지 않은 과거일은 대상에서 제외합니다.
 - 검사에 통과해도 최신 영업일 자료가 모두 공개됐다는 보장은 없습니다. 실제 거래일과 마지막 조회일을 별도로 확인하세요.
 
+### 포털 원본 대조
+
+**데이터 관리 → 포털 원본 대조**를 누르면 [최신 거래일 대조](../backend/src/market_verify.rs)를 실행합니다. 시세가 있는 가장 최근 날짜의 저장 자료를 한 시점에 읽고, 같은 날짜의 금융위원회 주식시세정보를 요청합니다. 포털 호출 한도를 사용합니다. 시세, 조회 기록, 갱신 진행률은 바뀌지 않습니다.
+
+- 기준일과 종목코드를 맞춘 뒤 종목명·시장·시가·고가·저가·종가·전일 대비·등락률·거래량·거래대금·시가총액·상장주식 수를 비교합니다. KOSPI와 KOSDAQ의 미거래 종목을 포함하고 KONEX는 제외합니다.
+- 양쪽에 있는 종목은 일치 또는 값 차이로 집계합니다. 차이가 있으면 종목코드 순으로 최대 12개 항목의 저장값과 포털값을 보여줍니다. 한쪽에만 있는 코드는 별도로 나열합니다. 포털 응답이 0건이면 판정을 보류합니다.
+- 시세 갱신은 이미 수집한 거래일을 건너뜁니다. 따라서 인증키 변경 직후 저장분과 대조하면 새 키의 작동 여부도 확인할 수 있습니다. 차이가 있으면 기준일과 정정 여부를 먼저 확인하세요.
+
 ### 토스증권 통합 시세
 
 - [인증 처리](../backend/src/toss/client.rs)는 `client_credentials`로 토큰을 받아 서버 메모리에만 보관합니다. HTTP와 웹소켓이 토큰을 공유합니다. 401 응답을 받으면 같은 토큰을 무효화하고 한 번만 재발급을 시도합니다. GET 요청은 API 그룹별로 간격을 두고, 일시적인 통신 장애와 한도 초과에 최대 3회 시도합니다. [공식 REST 명세](https://openapi.tossinvest.com/openapi-docs/latest/openapi.json)와 [인증·시세 FAQ](https://openapi.tossinvest.com/openapi-docs/faq.md)를 참고하세요.
@@ -115,6 +123,7 @@ docker exec stockdeck-postgres pg_dump -U stockdeck -Fc -n stockdeck stockdeck >
 |---|---|
 | `GET /status` | 최초·최근 거래일, 저장 일수와 DB 바이트 수, 동기화 진행 상황, OpenDART와 토스증권 인증 정보 설정 여부(`dartConfigured`, `tossConfigured`) |
 | `GET /market/quality` | 전체 저장 내역의 날짜별 이상, 미확인 평일, 일봉 제외 내역과 최근 등락률 검산 결과 |
+| `POST /market/verify` | 최신 저장 거래일의 포털 원본을 다시 받아 대조합니다. 요청 본문은 없으며 동시 요청에 409를 반환합니다. |
 | `GET /market/calendar?oldest=…&latest=…` | 지정 기간의 거래일별·시장별 상승·보합·하락 수와 거래대금(원). 날짜·시장 오름차순 |
 | `GET /market/weights?oldest=…&latest=…` | 최근 최대 61거래일(`days`, 최신순)과 전체·KOSPI·KOSDAQ별 하루 시총 가중·단순 평균 등락률(%, `points`). 중간에 미확인 평일이 있으면 `missingWeekday` 포함 |
 | `GET /market/moves?oldest=…&latest=…` | 최대 60거래일(`days`, 최신순)과 코드·시장별 `rows[].bps`(0.01%p 단위). `null`은 해당 시장에 시세 없음, `idle`은 미거래, `unknown`은 등락률 미제공. `publishedDay`는 공표 등락률 기준일, `missingWeekday`는 비교를 멈춘 미확인 평일 |
