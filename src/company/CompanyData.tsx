@@ -182,7 +182,7 @@ export function CompanyData({
   if (section === '수급') return <Investors stock={stock} openChart={openChart} />
   if (section === '개요')
     return <Overview stock={stock} quote={quote} data={data} openChart={openChart} />
-  if (section === '재무') return <Statements data={data} />
+  if (section === '재무') return <Statements data={data} stock={stock} />
   const profile = data.profile.data?.data
   return (
     <>

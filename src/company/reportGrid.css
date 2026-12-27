@@ -1,0 +1,101 @@
+.dialog.wide:has(.report-grid) {
+  width: min(780px, calc(100vw - 16px));
+}
+.report-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-10);
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  line-height: 1.5;
+}
+.report-selected {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--space-10) var(--space-12);
+  display: grid;
+  gap: var(--space-7);
+}
+.report-selected a {
+  color: var(--accent);
+}
+.report-selected strong {
+  font-size: var(--font-heading);
+}
+.report-selected > :last-child {
+  font-size: var(--font-sm);
+  color: var(--dim);
+}
+.report-rows {
+  overflow: auto;
+  max-height: 46vh;
+  scroll-padding-top: 36px;
+}
+.report-rows table {
+  border-collapse: separate;
+  border-spacing: var(--space-2);
+  table-layout: fixed;
+  text-align: center;
+  line-height: 1.2;
+}
+.report-rows :is(td, th) {
+  padding: 0;
+  border: none;
+}
+.report-rows td > span {
+  color: var(--muted);
+}
+.report-rows tr th:first-child {
+  width: 4.2em;
+  text-align: center;
+}
+.report-rows thead th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  color: var(--dim);
+  background: var(--raised);
+  padding-block: var(--space-8);
+}
+.report-rows button {
+  width: 100%;
+  min-height: var(--control-lg);
+  padding: var(--space-4) 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  gap: 0;
+  color: var(--text);
+  background: var(--field);
+  outline-offset: -2px;
+}
+.report-rows button:is(:hover, :focus-visible, [aria-pressed='true']) {
+  outline: 2px solid var(--accent);
+}
+.report-rows button[aria-pressed='true'] {
+  font-weight: var(--weight-bold);
+}
+@media (max-width: 500px) {
+  .report-rows table {
+    font-size: var(--font-xs);
+  }
+  .report-rows tr th:first-child {
+    width: 3.1em;
+  }
+  .report-selected .push,
+  .report-tools .push {
+    margin-left: 0;
+  }
+  .report-tools .dialog-tabs button {
+    padding-inline: var(--space-5);
+  }
+}
+button.report-trigger {
+  color: var(--accent);
+  background: var(--tint);
+}
+@container (max-width:360px) {
+  button.report-trigger svg {
+    display: none;
+  }
+}

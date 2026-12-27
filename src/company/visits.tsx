@@ -33,6 +33,8 @@ type Settings = {
   statement: '연간' | '분기' | '최근 4분기'
   reportSelection: Partial<Record<Settings['statement'], string>>
   reportBasis: ReportBasis
+  reportOpen: boolean
+  reportView: '실적' | '전년 대비'
   profitOpen: boolean
   profitStep: number
   cashOpen: boolean

@@ -1,7 +1,10 @@
+import type { Listing } from '../market/catalog.ts'
+import { ReportGrid } from './ReportGrid.tsx'
+import { reportLabels as labels, measures, type ReportMetric } from './reportMatrix.ts'
 import { reportLabel, type Report as Row } from './earningsComparison.ts'
 import { EarningsComparison } from './EarningsComparison.tsx'
 import { FinancialBars } from './FinancialBars.tsx'
-import { Button, Table } from '@/ui'
+import { Button, Table, Dialog, Segmented } from '@/ui'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useVisitState } from './visits.tsx'
 import { receiptUrl } from '../market/api.ts'
@@ -10,7 +13,6 @@ import { trailingEarnings } from '../market/earnings.ts'
 import { Notice } from '../market/Notice.tsx'
 import type { StockData } from '../market/useData.ts'
 
-const labels = { sales: '매출액', profit: '영업이익', net: '순이익', margin: '영업이익률' } as const
 const metrics = ['sales', 'profit', 'net'] as const
 const periods = ['연간', '분기', '최근 4분기'] as const
 const amount = (n: number | null) =>
@@ -27,13 +29,16 @@ function Results({
   current,
   select,
   showChange,
+  metric,
+  setMetric,
 }: {
+  metric: ReportMetric
+  setMetric: (metric: ReportMetric) => void
   rows: Row[]
   current: Row
   select: (label: string) => void
   showChange: () => void
 }) {
-  const [metric, setMetric] = useVisitState('metric', 'sales')
   const scroll = useRef<HTMLDivElement>(null)
   const index = rows.indexOf(current)
   useLayoutEffect(() => {
@@ -57,7 +62,7 @@ function Results({
   return (
     <>
       <div className="row wrap period-switch income-metrics">
-        {([...metrics, 'margin'] as const).map((k) => (
+        {measures.map((k) => (
           <Button size="sm" key={k} aria-pressed={metric === k} onClick={() => setMetric(k)}>
             {labels[k]}
           </Button>
@@ -171,7 +176,9 @@ function IncomeTable({ rows, current }: { rows: Row[]; current: Row }) {
   )
 }
 
-export function Statements({ data }: { data: StockData }) {
+export function Statements({ data, stock }: { data: StockData; stock: Listing }) {
+  const [expanded, setExpanded] = useVisitState('reportOpen', false)
+  const [metric, setMetric] = useVisitState('metric', 'sales')
   const comparison = useRef<HTMLDivElement>(null)
   const [period, setPeriod] = useVisitState('statement', '연간')
   const [picks, setPicks] = useVisitState('reportSelection', {})
@@ -192,8 +199,43 @@ export function Statements({ data }: { data: StockData }) {
   return (
     <section>
       <h3>
-        {period} 실적 <small>OpenDART · 억 원</small>
+        {period} 실적
+        <Button icon="grid" size="sm" className="report-trigger" onClick={() => setExpanded(true)}>
+          실적 한눈에
+        </Button>
+        <small>OpenDART · 억 원</small>
       </h3>
+      {expanded && (
+        <Dialog title={stock.name + ' · 실적 한눈에'} close={() => setExpanded(false)} wide>
+          <div className="report-grid">
+            <div className="row wrap">
+              <Segmented
+                label="실적표 집계"
+                options={periods}
+                value={period}
+                onChange={setPeriod}
+              />
+              <small className="push">OpenDART · 사업연도 기준</small>
+            </div>
+            <Notice state={source} source={'OpenDART ' + period + ' 실적'} />
+            {source.data &&
+              (current ? (
+                <ReportGrid
+                  rows={rows}
+                  current={current}
+                  metric={metric}
+                  select={(r, k) => {
+                    select(r === rows.at(-1) ? '' : reportLabel(r))
+                    setMetric(k)
+                  }}
+                  rolling={period === '최근 4분기'}
+                />
+              ) : (
+                <p>표시할 {period} 실적이 없어요.</p>
+              ))}
+          </div>
+        </Dialog>
+      )}
       <div className="row period-switch">
         {periods.map((p) => (
           <Button key={p} aria-pressed={period === p} onClick={() => setPeriod(p)}>
@@ -217,6 +259,8 @@ export function Statements({ data }: { data: StockData }) {
               rows={rows}
               current={current}
               select={select}
+              metric={metric}
+              setMetric={setMetric}
               showChange={() => {
                 const panel = comparison.current
                 panel?.querySelector('select')?.focus({ preventScroll: true })
