@@ -251,6 +251,8 @@ export function RangeDialog({
         )}
         {exchange(chart) === 'KRX' ? (
           <PriceBasisNotice
+            key={a + '-' + b}
+            stock={chart.stock}
             daily={raw}
             from={first.time}
             through={through}

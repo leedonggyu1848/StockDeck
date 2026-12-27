@@ -1,4 +1,5 @@
-import { useMemo } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
+import type { Listing } from '../../market/catalog.ts'
 import { Button } from '@/ui'
 import { rangeChange } from '../../market/dailyChange.ts'
 import { day, number, percent, tone, won } from '../../market/format.ts'
@@ -7,7 +8,15 @@ import { storedSessions } from '../../market/sessions.ts'
 import { referenceChanges, type Bar } from '../../market/series.ts'
 import { useResource } from '../../market/useData.ts'
 
+const BasisChart = lazy(() =>
+  import('./BasisChart.tsx').catch(() => ({
+    default: () => <p role="alert">비교 그래프를 불러오지 못했어요. 페이지를 새로고침하세요.</p>,
+  })),
+)
+
 type Props = {
+  stock: Listing
+  focus?: number
   daily: readonly Bar[]
   from: number
   through: number
@@ -15,7 +24,8 @@ type Props = {
   jump: (time: number) => void
 }
 
-export function PriceBasisNotice({ daily, from, through, rawRate, jump }: Props) {
+export function PriceBasisNotice({ stock, focus, daily, from, through, rawRate, jump }: Props) {
+  const [expanded, setExpanded] = useState(focus != null)
   const sessions = useResource(storedSessions, true)
   const changes = useMemo(() => referenceChanges(daily, from, through), [daily, from, through])
   const report = useMemo(
@@ -44,14 +54,38 @@ export function PriceBasisNotice({ daily, from, through, rawRate, jump }: Props)
   return (
     <section aria-label="원주가와 일별 누적 비교" className="basis-comparison">
       <div className="row wrap">
+        <small>구간 전체</small>
         <span>
           원주가 단순 비교 <b className={tone(rawRate)}>{percent(rawRate)}</b>
         </span>
         <span>
           일별 누적 <b className={tone(report?.rate ?? 0)}>{report ? percent(report.rate) : '—'}</b>
         </span>
+        {!!changes.length && report?.path && (
+          <Button
+            size="sm"
+            variant="secondary"
+            className="push"
+            icon="chart"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((v) => !v)}
+          >
+            {expanded ? '비교 그래프 접기' : '비교 그래프'}
+          </Button>
+        )}
       </div>
       {status}
+      {!!changes.length && report?.path && expanded && (
+        <Suspense fallback={<small role="status">기준가 비교 그래프를 준비하고 있어요.</small>}>
+          <BasisChart
+            key={report.path.bars.length}
+            stock={stock}
+            path={report.path}
+            focus={focus}
+            jump={jump}
+          />
+        </Suspense>
+      )}
       {!!changes.length && (
         <details className="basis-alert">
           <summary>등락 기준가와 직전 일봉 종가가 다른 날 {number(changes.length)}개</summary>

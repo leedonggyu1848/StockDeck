@@ -2304,6 +2304,30 @@ test('KRX 일봉은 전일 대비 기준가로 등락을 표시하고 구간 분
   const period = (daily.at(-2).close / daily.at(-120).open) * (daily.at(-1).close / 10000)
   const result = ((period - 1) * 100).toFixed(2) + '%'
   await p.locator('.basis-comparison').getByText(result, { exact: true }).waitFor()
+  await p.getByRole('button', { name: '비교 그래프', exact: true }).click()
+  const graph = p.getByRole('region', { name: '기준가 비교 그래프' })
+  const slider = graph.getByRole('slider', { name: '기준가 비교 날짜' })
+  assert.equal(await slider.getAttribute('max'), '119')
+  assert.ok((await slider.getAttribute('aria-valuetext')).includes('기준가 연결 ' + result))
+  assert.equal(await graph.locator('.period-graph svg line').count(), 1)
+  await graph.getByText('하루 등락률', { exact: true }).click()
+  assert.ok((await slider.getAttribute('aria-valuetext')).includes('기준가 연결 ' + expected))
+  await graph.getByText('고점 대비', { exact: true }).click()
+  await slider.press('Home')
+  assert.equal(await slider.inputValue(), '0')
+  await slider.press('ArrowRight')
+  assert.equal(await slider.inputValue(), '1')
+  await graph.getByRole('button', { name: '고정 해제' }).click()
+  assert.equal(await slider.inputValue(), '119')
+  const [file] = await Promise.all([
+    p.waitForEvent('download'),
+    graph.getByRole('button', { name: '기준가 비교 CSV 저장' }).click(),
+  ])
+  const rows = (await readFile(await file.path(), 'utf8')).split('\r\n')
+  assert.equal(rows.length, 121)
+  assert.match(rows.at(-1), /,10000,"예",/)
+  assert.ok(Math.abs(Number(rows.at(-1).split(',')[11]) - (period - 1) * 100) < 1e-8)
+  await p.getByRole('button', { name: '비교 그래프 접기' }).click()
   await note.getByRole('button', { name: /등락 기준가 변경일로 이동/ }).click()
   const date = new Date(latest).toISOString().slice(0, 10).replaceAll('-', '.')
   await p
@@ -2325,6 +2349,7 @@ test('시장 거래일에 유효한 봉이 없으면 날짜를 설명하고 일�
   await page.getByRole('button', { name: '화면 구간 분석' }).click()
   const note = page.getByRole('region', { name: '원주가와 일별 누적 비교' })
   await note.getByText(/유효 일봉 없음 1일 · 일별 누적 계산 보류/).click()
+  assert.equal(await note.getByRole('button', { name: '비교 그래프' }).count(), 0)
   await note.getByText('—', { exact: true }).waitFor()
   const date = new Date(latest - dayMs).toISOString().slice(0, 10).replaceAll('-', '.')
   await note.getByText(date, { exact: true }).waitFor()

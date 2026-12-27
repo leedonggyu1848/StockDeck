@@ -1,0 +1,59 @@
+.basis-chart {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-7);
+  border-block: 1px solid var(--border);
+  padding-block: var(--space-10);
+  font-variant-numeric: tabular-nums;
+}
+.basis-chart small {
+  color: var(--dim);
+}
+.basis-chart .period-graph {
+  height: clamp(134px, 20vh, 200px);
+}
+.basis-chart .row {
+  gap: var(--space-4) var(--space-10);
+}
+.basis-readout i {
+  display: inline-block;
+  width: 17px;
+  margin-right: var(--space-4);
+  border-top: 2px solid var(--accent);
+  vertical-align: middle;
+}
+.basis-readout .raw {
+  border-top: 2px dashed var(--mint);
+}
+.basis-marker-key::before {
+  content: '';
+  display: inline-block;
+  height: 1em;
+  margin-right: var(--space-6);
+  vertical-align: middle;
+  border-left: 2px dashed var(--gold);
+}
+.basis-prices {
+  font-size: var(--font-sm);
+}
+@media (width<=540px) {
+  .basis-chart .dialog-tabs button {
+    padding-inline: var(--space-6);
+  }
+  .basis-chart .basis-readout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.86fr);
+    overflow-wrap: anywhere;
+  }
+  .basis-readout > span:last-child {
+    grid-area: 1 / 2;
+  }
+  .basis-prices > span {
+    flex-basis: 100%;
+  }
+}
+@media (width<=370px) {
+  .basis-readout span:not(:last-child) b {
+    display: block;
+  }
+}

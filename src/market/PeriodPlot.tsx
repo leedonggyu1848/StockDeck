@@ -17,6 +17,7 @@ export const displayRate = (value: number, gap: boolean) => percent(value) + (ga
 type Props = {
   times: number[]
   lines: PlotLine[]
+  markers?: readonly number[]
   active?: string
   title: string
   gap: boolean
@@ -25,7 +26,17 @@ type Props = {
   select: (index: number | null, pinned: boolean) => void
 }
 
-export function PeriodPlot({ title, times, lines, active, gap, index, pinned, select }: Props) {
+export function PeriodPlot({
+  title,
+  times,
+  lines,
+  markers,
+  active,
+  gap,
+  index,
+  pinned,
+  select,
+}: Props) {
   const end = times.length - 1
   const { axis, paths } = useMemo(() => {
     const axis = valueAxis(lines.flatMap((r) => r.values))
@@ -63,6 +74,19 @@ export function PeriodPlot({ title, times, lines, active, gap, index, pinned, se
           </span>
         ))}
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          {markers?.map((i) => (
+            <line
+              key={i}
+              x1={(100 * i) / end}
+              x2={(100 * i) / end}
+              y1="0"
+              y2="100"
+              stroke="var(--gold)"
+              strokeDasharray="4 3"
+              vectorEffect="non-scaling-stroke"
+              strokeWidth={2.5}
+            />
+          ))}
           {paths
             .toSorted((a, b) => order(a.id) - order(b.id))
             .map(({ id, dashed, color, points }) => (
