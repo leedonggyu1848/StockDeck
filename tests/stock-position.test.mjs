@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { peerSet, positionOf, positionFields } from '../src/company/stockPosition.ts'
+import { ownHistory } from '../src/company/positionHistory.ts'
+import { dayMs } from '../src/market/series.ts'
 
 const stock = (id, rate, capitalization = 10000, options = {}) => ({
   code: 'S' + id,
@@ -75,4 +77,82 @@ test('계산 오차는 공동 순위로 묶고 표시 자리보다 작은 실제
   assert.equal(noValue.rank, null)
   assert.equal(noValue.median, 2)
   assert.ok(Number.isNaN(noValue.midpoint))
+})
+
+function stored() {
+  const start = Date.UTC(2023, 0, 2)
+  const bars = Array.from({ length: 312 }, (_, i) => ({
+    time: start + i * dayMs,
+    open: 100,
+    low: 90,
+    high: 120,
+    close: 100,
+    reference: 100,
+    amount: i === 310 ? 3e8 : 1e8,
+    volume: 20,
+    cap: 1e12,
+    shares: 1000,
+  }))
+  const sessions = bars.map(({ time }) => ({ time, count: 1 }))
+  const last = bars[310]
+  const item = stock(1, 0, 1e4, {
+    quote: { ...last, price: last.close, previous: last.reference, capitalization: 1e4, rate: 0 },
+  })
+  return { bars, sessions, item, start }
+}
+
+test('과거 250일 위치는 기준일을 포함하고 더 이전의 60일을 계산에만 사용한다', () => {
+  const { bars, sessions, item, start } = stored()
+  bars[311].amount = 1e12
+  bars[0].close = 80
+  const { set, issue } = ownHistory(item, bars, sessions, start, 250)
+  assert.equal(issue, '')
+  assert.equal(set.readings.length, 250)
+  assert.equal(set.readings[0].time, bars[61].time)
+  assert.equal(set.selected.time, bars[310].time)
+  assert.equal(positionOf(set, '60일 등락률').count, 250)
+  assert.equal(positionOf(set, '거래대금').rank, 1)
+  assert.equal(positionOf(set, '거래대금 배수').value, 3)
+  assert.equal(positionOf(set, '시가총액').value, 1e4)
+  assert.equal(positionOf(set, '회전율').value, 2)
+})
+test('하루 등락률은 과거일 시세처럼 반올림하고 누적 등락률은 기준가 변경을 반영한다', () => {
+  const { bars, sessions, item, start } = stored()
+  Object.assign(bars[306], { reference: 20000, close: 19999 })
+  Object.assign(bars[307], { reference: 210, close: 231 })
+  const { set } = ownHistory(item, bars, sessions, start, 60)
+  assert.equal(set.readings.at(-5).metrics['당일 등락률'], -0.01)
+  assert.ok(Math.abs(set.selected.metrics['5일 등락률'] - 9.9945) < 1e-9)
+  assert.equal(set.selected.metrics['당일 등락률'], 0)
+})
+test('빈 거래일은 순위를 채우지 않고 미확인 평일에서는 관측을 끊는다', () => {
+  const { bars, sessions, item, start } = stored()
+  const missing = bars[308].time
+  const gaps = bars.filter((b) => b.time !== missing)
+  const { set } = ownHistory(item, gaps, sessions, start, 60)
+  assert.equal(set.readings.length, 60)
+  assert.equal(positionOf(set, '회전율').missing, 1)
+  assert.equal(positionOf(set, '거래대금 배수').missing, 3)
+  assert.equal(positionOf(set, '5일 등락률').rank, null)
+  const gap = ownHistory(
+    item,
+    gaps,
+    sessions.filter((s) => s.time !== missing),
+    start,
+    60,
+  )
+  assert.match(gap.issue, /거래 여부/)
+  assert.equal(gap.set.readings.length, 2)
+  const holiday = ownHistory(
+    item,
+    gaps,
+    sessions.map((s) => (s.time === missing ? { ...s, count: 0 } : s)),
+    start,
+    60,
+  )
+  assert.equal(holiday.set.readings.length, 60)
+  assert.equal(positionOf(holiday.set, '5일 등락률').count, 60)
+  assert.equal(ownHistory(item, bars.slice(0, 310), sessions, start, 60).set, null)
+  bars[310].amount += 10
+  assert.match(ownHistory(item, bars, sessions, start, 60).issue, /달라요/)
 })
