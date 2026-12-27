@@ -1,0 +1,77 @@
+.valuation {
+  font-variant-numeric: tabular-nums;
+}
+.valuation-items {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-12);
+}
+.valuation-items button,
+.valuation-detail > div,
+.valuation-detail dl div,
+.valuation-source {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+.valuation-items button {
+  border-bottom: 1px solid var(--line);
+  min-height: var(--control-lg);
+  padding: var(--space-5) 0;
+}
+.valuation-items button span {
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+}
+.valuation-items button[aria-expanded='true'] {
+  border-color: var(--accent);
+}
+.valuation-items button[aria-expanded='true'] span,
+.valuation-items button:hover span,
+.valuation-source a,
+.valuation-detail > b {
+  color: var(--accent);
+}
+.valuation-items button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.valuation-items button b,
+.valuation-detail dd {
+  overflow-wrap: anywhere;
+  margin-left: auto;
+}
+.valuation small,
+.valuation-source {
+  display: flex;
+  margin-top: var(--space-10);
+  color: var(--dim);
+  font-size: var(--font-xs);
+}
+.valuation [aria-live] {
+  scroll-margin-block: var(--control-lg);
+}
+.valuation-detail {
+  background: var(--field);
+  padding: var(--space-12);
+  margin-top: var(--space-10);
+  border-radius: var(--radius-md);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.valuation-detail dl div {
+  margin-top: var(--space-4);
+}
+.valuation-detail dt {
+  color: var(--muted);
+}
+.valuation-detail p:last-child {
+  margin-bottom: 0;
+}
+@container (max-width:365px) {
+  .valuation-items {
+    grid-template-columns: 1fr;
+  }
+}

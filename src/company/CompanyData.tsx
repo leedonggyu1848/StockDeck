@@ -1,3 +1,4 @@
+import { ValuationPanel } from './ValuationPanel.tsx'
 import { Button } from '@/ui'
 import { Statements } from './Statements.tsx'
 import { OrderBook } from './OrderBook.tsx'
@@ -29,8 +30,6 @@ function Overview({
   const latest = quote.time
   const bars = data.candles.data?.get('일')
   const annual = data.financials.data?.data.findLast((r) => r.time <= latest)
-  const multiple = (value: number | null) =>
-    value !== null && value > 0 ? (stock.price / value).toFixed(2) + '배' : '—'
   return (
     <div className="company-overview">
       <RelativePerformance stock={stock} />
@@ -74,34 +73,15 @@ function Overview({
         </h3>
         <Notice state={data.financials} />
         {annual ? (
-          <Metrics
-            items={[
-              ['PER', multiple(annual.eps)],
-              ['PBR', multiple(annual.bps)],
-              ['EPS', money(annual.eps)],
-              ['BPS', money(annual.bps)],
-              ['ROE', ratio(annual.roe)],
-              ['영업이익률', ratio(annual.margin)],
-              ['주당배당금', money(annual.dividend)],
-              [
-                '배당수익률',
-                ratio(
-                  annual.dividend === null || stock.price <= 0
-                    ? null
-                    : (annual.dividend * 100) / stock.price,
-                ),
-              ],
-            ]}
-          />
+          <ValuationPanel key={stock.code} annual={annual} quote={quote} />
         ) : (
-          data.financials.data && <p>해당 종목의 연간 재무자료가 없어요.</p>
+          data.financials.data && <p>시세 기준일까지 공시된 연간 재무자료가 없어요.</p>
         )}
       </div>
     </div>
   )
 }
 
-const money = (n: number | null) => (n === null ? '—' : won(n))
 const ratio = (n: number | null) => (n === null ? '—' : n.toFixed(2) + '%')
 function ListingDetails({ code }: { code: string }) {
   const { data, error, retry } = useResource(resources(code).info, true)

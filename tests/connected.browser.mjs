@@ -2387,3 +2387,64 @@ test('시총별 비교는 당시 금액으로 구간을 나누며 등락률 구�
   await d.getByLabel('시가총액 필터 해제').click()
   await d.getByText('테스트기업', { exact: true }).waitFor()
 })
+
+test('투자 지표는 기준일 이후 보고서를 제외하고 선택한 지표의 식·금액·원문을 보여준다', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1360, height: 850 } })
+  t.after(() => page.close())
+  page.setDefaultTimeout(5500)
+  await page.route('**/api/v1/stocks/005930/financials', async (route) => {
+    const json = await (await route.fetch()).json()
+    Object.assign(json.data[0], {
+      eps: -30,
+      dividend: null,
+      roe: 10,
+      equityBasis: {
+        parent: true,
+        current: 600000000000000,
+        previous: 400000000000000,
+        earnings: 50000000000000,
+        shares: 300,
+      },
+    })
+    json.data.push({
+      ...json.data[0],
+      year: 2025,
+      time: latest + dayMs,
+      eps: 150,
+      receipt: '20260102000001',
+    })
+    await route.fulfill({ json })
+  })
+  await page.goto(root)
+  const panel = page.getByRole('region', { name: '투자 지표 풀이' })
+  const metric = (name) => panel.getByRole('button', { name })
+  await metric(/PER/).click()
+  const detail = panel.locator('.valuation-detail')
+  await detail.getByText('주가수익비율').waitFor()
+  await detail.getByText(/EPS가 0원 이하/).waitFor()
+  await detail.getByText('-30원').waitFor()
+  assert.match(await panel.getByRole('link').getAttribute('href'), /rcpNo=20250303000001$/)
+  assert.ok(
+    await detail.evaluate(
+      (el) =>
+        el.getBoundingClientRect().bottom <=
+        el.closest('.company-scroll').getBoundingClientRect().bottom + 1,
+    ),
+  )
+  await metric(/배당수익률/).click()
+  await detail.getByText(/배당금 자료가 없어요/).waitFor()
+  await metric(/ROE/).press('Enter')
+  await detail.getByText('500,000,000,000,000원').waitFor()
+  assert.equal(await metric(/ROE/).getAttribute('aria-expanded'), 'true')
+  assert.equal(await metric(/PER/).getAttribute('aria-expanded'), 'false')
+  await metric(/ROE/).click()
+  await detail.waitFor({ state: 'detached' })
+  for (const width of [1360, 390, 320]) {
+    await page.setViewportSize({ width, height: 840 })
+    await metric(/ROE/).click()
+    await detail.getByText('500,000,000,000,000원').waitFor()
+    assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth))
+    await metric(/ROE/).click()
+    await detail.waitFor({ state: 'detached' })
+  }
+})
