@@ -1,6 +1,6 @@
 import { api } from './api.ts'
 import { median } from './breadth.ts'
-import type { Listing } from './catalog.ts'
+import type { Listing, Quote } from './catalog.ts'
 import { currentPeriod } from './connectionState.ts'
 import type { Market } from './rankings.ts'
 import { resource } from './resource.ts'
@@ -91,17 +91,28 @@ function summarizeRow(values: number[]) {
   return { count: available.length, positive: available.filter((v) => v > 0).length }
 }
 
+// 이전 저장소에서 옮긴 최신 목록에는 공표값 열이 통째로 없을 수 있다.
+// 이 경우에만 과거 시세와 같은 방식으로 소수점 두 자리까지 복원해 대조한다.
+function currentValue(q: Quote, published: boolean) {
+  if (q.volume === 0) return 'idle'
+  if (q.rate != null) return Math.round(q.rate * 100)
+  if (published || !(q.previous > 0)) return 'unknown'
+  const diff = q.price - q.previous
+  return Math.sign(diff) * Math.round((10000 * Math.abs(diff)) / q.previous)
+}
+
 // 표에 보이는 기준일 종목을 고정한다. 시세가 없는 종목은 해당 날짜의 분모에서만 빠진다.
 export function moveTable(
   history: MoveHistory,
   stocks: readonly Listing[],
   offset: number,
   span: number,
+  completeOnly = false,
 ) {
   const dates = history.dates.slice(offset, offset + span).reverse()
   if (!dates.length || !stocks.length || new Set(stocks.map((s) => s.code)).size !== stocks.length)
     throw Error(inconsistent)
-  const rows = stocks.map((stock) => {
+  const all = stocks.map((stock, position) => {
     const records = history.byCode.get(stock.code)
     const current = records?.[0],
       quote = stock.quote
@@ -110,22 +121,21 @@ export function moveTable(
       current.market !== stock.market ||
       !quote ||
       quote.time !== history.days[0] ||
-      current.value !==
-        (quote.volume === 0
-          ? 'idle'
-          : quote.rate == null
-            ? 'unknown'
-            : Math.round(quote.rate * 100))
+      current.value !== currentValue(quote, history.dates[0]!.published)
     )
       throw Error(inconsistent)
     const cells = dates.map((d) => readMove(records?.[d.index], d.market.value))
     return {
       stock,
+      position,
       cells,
       up: summarizeRow(cells.map((c) => c.rate)),
       above: summarizeRow(cells.map((c) => c.gap)),
     }
   })
+  const complete = all.filter((r) => r.up.count === dates.length)
+  const fixed = completeOnly && complete.length > 0 && complete.length < all.length
+  const rows = fixed ? complete : all
   const columns = dates.map((d, i) => {
     const sample = rows.map((row) => row.cells[i]!.rate).filter(Number.isFinite)
     const summary = summarize(sample)
@@ -134,6 +144,9 @@ export function moveTable(
   return {
     rows,
     columns,
+    fixed,
+    complete: complete.length,
+    size: all.length,
     market: history.market,
     latest: history.days[0]!,
     marketUp: summarizeRow(columns.map((d) => d.market.value)),

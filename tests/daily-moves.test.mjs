@@ -123,7 +123,7 @@ test('순서와 시장, 중복 및 시세가 일치하지 않는 등락표는 �
 
 test('등락표 파일은 기준일과 관측일의 시장, 분모와 차이를 따로 남긴다', () => {
   const [header, ...rows] = moveCsv(table, 10, '거래대금 순').slice(1).split('\r\n')
-  assert.equal(header.split(',').length, 23)
+  assert.equal(header.split(',').length, 25)
   assert.equal(rows.length, 8)
   assert.match(
     rows[0],
@@ -134,4 +134,42 @@ test('등락표 파일은 기준일과 관측일의 시장, 분모와 차이를 
   assert.match(rows[5], /,,,"시세 없음",/)
   assert.match(rows[6], /,1.01,,"KOSPI",2,1.005,0.005,/)
   assert.ok(rows.every((r) => !r.includes('NaN')))
+})
+
+test('관측일이 모두 있는 종목만 선택하면 표 중앙값과 분모만 다시 구하고 원래 목록 순서를 보존한다', () => {
+  const all = indexMoves(input, 4, '전체')
+  const stocks = [members[0], stock('D', -0.3, 'KOSDAQ'), members[1]]
+  const full = moveTable(all, stocks, 0, 4)
+  const fixed = moveTable(all, stocks, 0, 4, true)
+  assert.deepEqual([fixed.size, fixed.complete, fixed.fixed], [3, 1, true])
+  assert.deepEqual(
+    fixed.rows.map((r) => [r.stock.code, r.position]),
+    [['D', 1]],
+  )
+  assert.deepEqual(
+    fixed.columns.map((d) => d.rate),
+    [100, 0, -101, -30],
+  )
+  assert.deepEqual(
+    fixed.columns.map((d) => d.market),
+    full.columns.map((d) => d.market),
+  )
+  assert.ok(fixed.columns.every((c) => c.group.count === 1))
+  const csv = moveCsv(fixed, 10, '거래량 순')
+  assert.match(csv, /,12,"거래량 순","D",/)
+  assert.match(csv, /,"모든 날 등락률이 있는 종목",3,/)
+  assert.equal(moveTable(history, members, 0, 4, true).fixed, false)
+  assert.equal(moveTable(history, members, 0, 1, true).fixed, false)
+})
+
+test('공표 등락률 열 없이 옮긴 옛 시세는 종가·기준가를 대조하고 공표일의 결측값은 복원하지 않는다', () => {
+  const source = { days: [4], rows: [row('A', [-1])], publishedDay: null }
+  const member = stock('A', null)
+  Object.assign(member.quote, { price: 19999, previous: 20000 })
+  const table = (publishedDay) =>
+    moveTable(indexMoves({ ...source, publishedDay }, 4, '전체'), [member], 0, 1)
+  assert.equal(table(null).rows[0].cells[0].rate, -1)
+  assert.throws(() => table(4))
+  member.quote.price = 20001
+  assert.throws(() => table(null))
 })

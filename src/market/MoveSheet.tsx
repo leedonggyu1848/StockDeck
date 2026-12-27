@@ -100,36 +100,42 @@ function Control({ history, stocks, order, watch, chart, visit }: Prepared) {
     window.innerWidth < 660 ? '5일' : '10일',
   )
   const [view, setView] = useState<MoveView>('하루 등락률')
-  const [cell, setCell] = useState<CellIndex | null>(null)
+  const [choice, setChoice] = useState<{ code: string; time: number } | null>(null)
+  const [complete, setComplete] = useState(false)
   const node = useRef<HTMLDivElement>(null)
   const { width } = useSize(node)
   const span = Number.parseInt(period, 10)
   const start = Math.min(first, Math.floor((stocks.length - 1) / pageSize) * pageSize)
   const data = useMemo(() => {
     try {
-      return moveTable(history, stocks.slice(start, start + pageSize), offset, span)
+      return moveTable(history, stocks.slice(start, start + pageSize), offset, span, complete)
     } catch {
       return null
     }
-  }, [history, stocks, start, offset, span])
+  }, [history, stocks, start, offset, span, complete])
   if (!data)
     return <p role="alert">표와 기준일 시세가 일치하지 않아요. 시장 목록을 다시 열어 주세요.</p>
-  const active =
-    cell && cell.row < data.rows.length && cell.col < data.columns.length
-      ? cell
-      : { row: 0, col: data.columns.length - 1 }
+  const col = data.columns.findIndex((c) => c.time === choice?.time)
+  const active = {
+    row: Math.max(
+      0,
+      data.rows.findIndex((r) => r.stock.code === choice?.code),
+    ),
+    col: col < 0 ? data.columns.length - 1 : col,
+  }
+  const setCell = ({ row, col }: CellIndex) =>
+    setChoice({ code: data.rows[row]!.stock.code, time: data.columns[col]!.time })
   const pages = Math.ceil(stocks.length / pageSize)
   const group = (pos: number) =>
     number(pos + 1) + '–' + number(Math.min(pos + pageSize, stocks.length))
   const turn = (pos: number) => {
     setFirst(pos)
-    setCell(null)
+    setChoice(null)
+    setComplete(false)
   }
   const move = (pos: number) => {
     setOffset(pos)
-    setCell((prev) =>
-      prev ? { row: prev.row, col: Math.min(span, history.days.length - pos) - 1 } : null,
-    )
+    setComplete(false)
   }
   const end = data.columns.at(-1)!.time,
     begin = data.columns[0]!.time
@@ -193,6 +199,7 @@ function Control({ history, stocks, order, watch, chart, visit }: Prepared) {
             day(end) +
             '-' +
             group(start) +
+            (data.fixed ? '-매일관측' : '') +
             '.csv'
           }
           contents={() => moveCsv(data, start, order)}
@@ -207,7 +214,7 @@ function Control({ history, stocks, order, watch, chart, visit }: Prepared) {
           onChange={(p) => {
             setPeriod(p)
             setOffset(0)
-            setCell(null)
+            setComplete(false)
           }}
         />
         <div className="row push">
@@ -229,6 +236,23 @@ function Control({ history, stocks, order, watch, chart, visit }: Prepared) {
           />
         </div>
       </div>
+      {data.complete < data.size && (
+        <div className="row wrap move-sample">
+          <small>
+            {data.size}종목 중 {data.size - data.complete}종목은 등락률이 없는 날이 있어요.
+          </small>
+          {data.complete > 0 && (
+            <Button
+              size="sm"
+              variant="secondary"
+              aria-pressed={data.fixed}
+              onClick={() => setComplete(!data.fixed)}
+            >
+              매일 자료가 있는 {data.complete}종목만
+            </Button>
+          )}
+        </div>
+      )}
       <Readout {...{ data, active, chart, visit }} />
       <MoveGrid {...{ data, view, active, compact }} select={setCell} />
       <div className="row wrap move-summary">
