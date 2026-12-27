@@ -68,10 +68,12 @@ export function readValue(stock: Listing, field: NumericField, context?: MarketC
 export const needsHistory = (ranges: readonly NumericRange[]) =>
   ranges.some((r) => oneOf(r.field, comparisons))
 
+// 계산 오차로 10.000000000000002%가 10% 이하에서 빠지지 않도록 입력 해상도에 맞춘다.
+export const rangePrecision = (n: number) => Number(n.toFixed(8))
+
 // 하한은 포함한다. 막대가 서로 겹치지 않도록 분포의 상한은 '미만'으로 지정한다.
 export function inRange(raw: number, { min, max, exclusive }: NumericRange) {
-  // 계산 오차로 10.000000000000002%가 10% 이하에서 빠지지 않도록 입력 해상도에 맞춘다.
-  const value = Number(raw.toFixed(8))
+  const value = rangePrecision(raw)
   return (
     Number.isFinite(value) &&
     (min === null || value >= min) &&
@@ -85,7 +87,7 @@ function validate({ field, min, max, exclusive }: NumericRange) {
     if (n === null) continue
     if (!Number.isFinite(n) || Math.abs(n) > Number.MAX_SAFE_INTEGER)
       return '유효한 숫자를 입력하세요.'
-    if (Number(n.toFixed(8)) !== n) return '소수점 아래 여덟 자리까지 입력하세요.'
+    if (rangePrecision(n) !== n) return '소수점 아래 여덟 자리까지 입력하세요.'
     if (!field.endsWith('등락률') && n < 0) return field + '에는 0 이상을 입력하세요.'
     if ((unit === '주' || unit === '원') && !Number.isInteger(n))
       return field + '에는 정수를 입력하세요.'

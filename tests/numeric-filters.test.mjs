@@ -1,3 +1,4 @@
+import { rangeDistribution } from '../src/market/rangeDistribution.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { dayListings } from '../src/market/catalog.ts'
@@ -107,4 +108,34 @@ test('범위의 끝점·입력 오차와 쉼표를 구분하고 잘못된 위젯
     [{ ...rule, min: 5, max: 4 }],
   ])
     assert.equal(restoreRanges(bad), null)
+})
+
+test('분포 막대의 값은 겹치지 않고 각 막대를 선택한 결과 및 총 통과 수와 일치한다', () => {
+  for (const field of numericFields) {
+    const result = rangeDistribution(rows, field, null, context)
+    assert.equal(result.matched, result.valid)
+    assert.equal(
+      result.bins.reduce((sum, b) => sum + b.count, 0) + result.missing,
+      rows.length,
+      field,
+    )
+    for (const bin of result.bins) {
+      const filtered = applyRanges(rows, [bin.range], context).rows
+      assert.equal(bin.count, filtered.length, rangeText(bin.range))
+      const pick = rangeDistribution(rows, field, bin.range, context)
+      assert.equal(pick.matched, bin.count)
+      assert.equal(
+        pick.bins.reduce((sum, b) => sum + b.selected, 0),
+        bin.count,
+      )
+    }
+  }
+  const floor = rangeDistribution(rows, '거래대금', known('거래대금', '101', '200', false))
+  assert.equal(floor.median, 200)
+  assert.equal(floor.missing, 1)
+  assert.equal(floor.matched, 1)
+  assert.equal(floor.bins.find((b) => b.range.min === 100).count, 3)
+  const point = rangeDistribution([], '당일 등락률', null)
+  assert.equal(point.median, Number.NaN)
+  assert.equal(point.matched, 0)
 })
