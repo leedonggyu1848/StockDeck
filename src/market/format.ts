@@ -3,6 +3,10 @@ import { kstOffset, isIntraday, type Interval } from './series.ts'
 const integer = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 })
 export const number = (n: number) => integer.format(n)
 export const won = (n: number) => number(n) + '원'
+export const perShare = (n: number | null) =>
+  n != null && Number.isFinite(n)
+    ? n.toLocaleString('ko-KR', { maximumFractionDigits: 2 }) + '원'
+    : '—'
 export const signed = (n: number) => (n > 0 ? '+' : '') + number(n)
 export const percent = (p: number) =>
   Number.isFinite(p) ? (p > 0 ? '+' : '') + p.toFixed(2) + '%' : '—'

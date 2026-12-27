@@ -2621,3 +2621,63 @@ test('종목 비교표는 다른 검색에서 담은 종목을 같은 눈금으�
     .waitFor()
   assert.equal(await page.locator('dialog[open]').count(), 0)
 })
+
+test('비교표는 연간 실적을 선택할 때만 보고서를 조회하며 공시 기준과 기준일·오류를 구분한다', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1340, height: 850 } })
+  t.after(() => page.close())
+  page.setDefaultTimeout(5500)
+  const requests = []
+  let fail = true
+  await page.route(/\/stocks\/[^/]+\/financials\?year=\d+$/, async (route) => {
+    const url = new URL(route.request().url())
+    const year = +url.searchParams.get('year')
+    const second = url.pathname.includes('01999K')
+    requests.push([year, second])
+    if (year === 2024 && second && fail) {
+      fail = false
+      return route.fulfill({ status: 503, json: { message: '테스트 공시 조회 실패' } })
+    }
+    const json = await (await route.fetch({ url: url.origin + url.pathname + '?year=2024' })).json()
+    const row = json.data[0]
+    if (year === 2024) return route.fulfill({ json })
+    if (year === 2023) {
+      row.consolidated = !second
+      row.year = year
+      row.profit = second ? -20 : 50
+      if (second) json.warning = '이전 연도 캐시'
+    } else {
+      row.time = latest + dayMs
+      row.year = year
+      row.profit = 9999
+    }
+    await route.fulfill({ json })
+  })
+  const { sheet } = await openCompareSheet(page)
+  assert.deepEqual(requests, [])
+  await sheet.getByRole('button', { name: '연간 실적', exact: true }).click()
+  await sheet
+    .getByRole('alert')
+    .getByText(/테스트 공시 조회 실패/)
+    .waitFor()
+  await sheet.getByRole('button', { name: '테스트기업 실적 다시 시도' }).click()
+  await sheet.getByText(/공시 2\/2종목/).waitFor()
+  const report = sheet.getByRole('table', { name: '2024년 연간 실적 비교' })
+  assert.equal(await report.getByRole('link').count(), 2)
+  assert.match(await report.getByRole('link').first().getAttribute('href'), /rcpNo=20250303000001$/)
+  assert.ok((await report.locator('.measure-bar').count()) > 0)
+  const year = sheet.getByLabel('비교 사업연도')
+  await year.selectOption('2023')
+  await sheet.getByText(/연결과 별도 재무제표/).waitFor()
+  await sheet.getByText(/이전 연도 캐시/).waitFor()
+  assert.equal(await sheet.locator('.measure-bar').count(), 0)
+  await sheet.getByText('-20억원').waitFor()
+  await year.selectOption('2022')
+  await sheet.getByText('기준일 자료 없음').first().waitFor()
+  assert.equal(await sheet.getByRole('link').count(), 0)
+  assert.equal(await sheet.getByText(/9,999억/).count(), 0)
+  await year.selectOption('2024')
+  await sheet.getByText(/공시 2\/2종목/).waitFor()
+  assert.equal(requests.length, 7)
+  await page.setViewportSize({ width: 320, height: 830 })
+  assert.ok(await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth))
+})

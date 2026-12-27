@@ -108,3 +108,14 @@
     --measure-width: 91px;
   }
 }
+.measure-scroll td a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: var(--space-2);
+}
+.comparison-sheet .mixed-scope {
+  background: var(--field);
+  border-left: 2px solid var(--gold);
+  padding: var(--space-8);
+  color: var(--text);
+}

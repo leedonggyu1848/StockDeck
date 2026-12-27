@@ -1,5 +1,5 @@
 import type { Annual } from '../market/api.ts'
-import { number, won } from '../market/format.ts'
+import { number, perShare, won } from '../market/format.ts'
 
 export type ValuationMetric = {
   label: string
@@ -12,8 +12,7 @@ export type ValuationMetric = {
 }
 
 const available = (n: number | null | undefined): n is number => n != null && Number.isFinite(n)
-const money = (n: number | null) =>
-  available(n) ? n.toLocaleString('ko-KR', { maximumFractionDigits: 2 }) + '원' : '—'
+const money = (v: number | null) => (available(v) ? won(v) : '—')
 const ratio = (n: number | null) => (available(n) ? n.toFixed(2) + '%' : '—')
 const missingPrice = '유효한 종가가 없어 계산할 수 없어요.'
 const missingDividend = '보통주 현금배당금 자료가 없어요. 배당금이 0원인지도 확인할 수 없어요.'
@@ -32,7 +31,7 @@ function multiple(price: number, base: number | null, label: 'PER' | 'PBR'): Val
     formula: '종가 ÷ ' + unit,
     inputs: [
       ['종가', available(price) && price > 0 ? won(price) : '—'],
-      [unit, money(base)],
+      [unit, perShare(base)],
     ],
     value: '—',
   }
@@ -56,7 +55,7 @@ export function valuation(annual: Annual, price: number): ValuationMetric[] {
     {
       label: 'EPS',
       name: '주당순이익',
-      value: money(eps),
+      value: perShare(eps),
       description: '보통주 한 주에 해당하는 이익이에요. 음수이면 주당 손실을 뜻해요.',
       formula: '손익계산서에 공시된 기본주당이익',
       inputs: [],
@@ -65,7 +64,7 @@ export function valuation(annual: Annual, price: number): ValuationMetric[] {
     {
       label: 'BPS',
       name: '주당순자산',
-      value: money(bps),
+      value: perShare(bps),
       description: '결산 시점의 자본을 유통주식 한 주당 금액으로 환산했어요.',
       formula: '기말 자본 ÷ 유통주식 수',
       inputs: basis
@@ -120,7 +119,7 @@ export function valuation(annual: Annual, price: number): ValuationMetric[] {
     {
       label: '주당배당금',
       name: '주당 현금배당금',
-      value: money(dividend),
+      value: perShare(dividend),
       description: '해당 사업연도에 보통주 한 주에 배정된 현금배당금이에요.',
       formula: '배당에 관한 사항의 보통주 주당 현금배당금',
       inputs: [],
@@ -134,7 +133,7 @@ export function valuation(annual: Annual, price: number): ValuationMetric[] {
         '지난 결산의 보통주 현금배당금과 종가를 비교해요. 향후 배당금은 달라질 수 있어요.',
       formula: '주당배당금 ÷ 종가 × 100',
       inputs: [
-        ['주당배당금', money(dividend)],
+        ['주당배당금', perShare(dividend)],
         ['종가', validPrice ? won(price) : '—'],
       ],
       reason: !available(dividend) ? missingDividend : validPrice ? undefined : missingPrice,

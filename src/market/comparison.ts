@@ -1,10 +1,11 @@
 import type { Listing } from './catalog.ts'
 import type { MarketContext } from './context.ts'
-import { compactWon, day, number, percent, volume, won } from './format.ts'
+import { compactWon, day, number, percent, perShare, volume, won } from './format.ts'
 import { activityMetrics } from './activity.ts'
 import { listedChange } from './rankings.ts'
 
-type Unit = 'price' | 'amount' | 'volume' | 'percent' | 'change' | 'difference' | 'multiple'
+type Unit =
+  'perShare' | 'price' | 'amount' | 'volume' | 'percent' | 'change' | 'difference' | 'multiple'
 export type Measure = {
   name: string
   unit: Unit
@@ -15,6 +16,8 @@ export type Measure = {
 export function measurement(value: number, unit: Unit) {
   if (!Number.isFinite(value)) return '—'
   switch (unit) {
+    case 'perShare':
+      return perShare(value)
     case 'price':
       return won(value)
     case 'amount':

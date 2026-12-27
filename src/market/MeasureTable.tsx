@@ -8,11 +8,13 @@ export function MeasureTable({
   stocks,
   rows,
   label,
+  showBars = true,
   children,
 }: {
   stocks: Listing[]
   rows: Measure[]
   label: string
+  showBars?: boolean
   children?: ReactNode
 }) {
   return (
@@ -46,6 +48,7 @@ export function MeasureTable({
           {children}
           {rows.map((row) => {
             const scale = comparisonScale(row)
+            const comparable = showBars && row.values.filter(Number.isFinite).length > 1
             return (
               <tr key={row.name}>
                 <th scope="row">
@@ -61,7 +64,7 @@ export function MeasureTable({
                       title={exactAmount(value, row.unit)}
                     >
                       <b>{measurement(value, row.unit)}</b>
-                      {bar && row.unit !== 'price' && (
+                      {comparable && bar && row.unit !== 'price' && row.unit !== 'perShare' && (
                         <span
                           aria-hidden="true"
                           className={scale.centered ? 'measure-bar signed-bar' : 'measure-bar'}

@@ -51,8 +51,10 @@ function rankCache(code: string) {
 function stockResources(code: string) {
   const path = 'stocks/' + code + '/'
   const archives = new Map<number, Resource<Cached<Filing[]>>>()
+  const years = new Map<number, Resource<Cached<Annual[]>>>()
   return {
     archives,
+    years,
     candles: resource(async () => {
       const { oldest, latest } = currentPeriod()
       const bars = await api<Bar[]>(path + 'candles?oldest=' + oldest + '&latest=' + latest)
@@ -81,6 +83,14 @@ function stockResources(code: string) {
       }
       return value
     },
+    annual(year: number) {
+      let value = years.get(year)
+      if (!value) {
+        value = resource(() => api<Cached<Annual[]>>(path + 'financials?year=' + year))
+        years.set(year, value)
+      }
+      return value
+    },
     financials: resource(() =>
       api<Cached<Annual[]>>(path + 'financials', { signal: AbortSignal.timeout(180_000) }),
     ),
@@ -97,7 +107,11 @@ export function resources(code: string) {
     if (byCode.size >= 64)
       for (const [id, entry] of byCode) {
         if (byCode.size < 64) break
-        const sources = [...Object.values(entry), ...entry.archives.values()]
+        const sources = [
+          ...Object.values(entry),
+          ...entry.archives.values(),
+          ...entry.years.values(),
+        ]
         if (sources.every((v) => !('active' in v) || (!v.active() && !v.read().loading)))
           byCode.delete(id)
       }
