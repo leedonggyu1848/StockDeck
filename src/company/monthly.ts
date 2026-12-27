@@ -1,9 +1,10 @@
 import type { Bounds } from '../market/api.ts'
+import { calendarIndex, compoundChange, type CalendarDay } from '../market/dailyChange.ts'
 import { day } from '../market/format.ts'
 import type { Session } from '../market/sessions.ts'
 import { dayMs, type Bar } from '../market/series.ts'
 
-export type CalendarDay = { time: number; bar?: Bar; rate: number; unchecked: boolean }
+export type { CalendarDay }
 export type PriceMonth = {
   key: string
   start: number
@@ -22,8 +23,7 @@ function summarize(start: number, days: CalendarDay[], partial: boolean): PriceM
     up = 0,
     down = 0,
     flat = 0,
-    amount = 0,
-    factor = 1
+    amount = 0
   for (const entry of days) {
     const bar = entry.bar
     if (bar) {
@@ -31,13 +31,10 @@ function summarize(start: number, days: CalendarDay[], partial: boolean): PriceM
       count++
     }
     if (!bar || !Number.isFinite(entry.rate) || !bar.reference) continue
-    factor *= bar.close / bar.reference
     if (entry.rate > 0) up++
     else if (entry.rate < 0) down++
     else flat++
   }
-  const valid = days.length > 0 && up + down + flat === days.length
-  const change = (factor - 1) * 100
   return {
     key: day(start).slice(0, 7),
     start,
@@ -47,7 +44,7 @@ function summarize(start: number, days: CalendarDay[], partial: boolean): PriceM
     down,
     flat,
     amount: count && count === days.length ? amount : Number.NaN,
-    rate: valid ? (Math.abs(change) < 1e-10 ? 0 : change) : Number.NaN,
+    rate: compoundChange(days, 'reference'),
     partial,
   }
 }
@@ -59,8 +56,7 @@ export function monthlyCalendar(
   sessions: readonly Session[],
   period: Bounds,
 ) {
-  const market = new Map(sessions.map((s) => [s.time, s.count]))
-  const byTime = new Map(daily.map((b) => [b.time, b]))
+  const read = calendarIndex(daily, sessions)
   const first = daily.find((b) => b.time >= period.oldest && b.time <= period.latest)
   if (!first) return []
   const start = new Date(first.time)
@@ -72,20 +68,10 @@ export function monthlyCalendar(
     const days: CalendarDay[] = []
     let partial = false
     for (let time = from; time < end; time += dayMs) {
-      const weekday = new Date(time).getUTCDay()
-      const count = market.get(time)
-      if (count === 0 || (count == null && (weekday === 6 || weekday === 0))) continue
-      if (time < period.oldest || time > period.latest) {
-        partial = true
-        continue
-      }
-      const bar = count && byTime.get(time)
-      const valid = bar && bar.volume > 0 && bar.close > 0 ? bar : undefined
-      const rate =
-        valid?.reference && valid.reference > 0
-          ? (100 * (valid.close - valid.reference)) / valid.reference
-          : Number.NaN
-      days.push({ time, bar: valid, rate, unchecked: count == null })
+      const entry = read(time)
+      if (!entry) continue
+      if (time < period.oldest || time > period.latest) partial = true
+      else days.push(entry)
     }
     if (days.length) months.push(summarize(from, days, partial))
   }
