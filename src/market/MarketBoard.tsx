@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Button, Dialog, Input, Segmented, Select } from '@/ui'
+import { Button, Dialog, Segmented } from '@/ui'
 import type { TabId } from '../workspace/layout.ts'
 import { createPanel, newTab } from '../workspace/state.ts'
 import { changeSeries } from '../chart/transitions.ts'
@@ -9,14 +9,9 @@ import { bandIndex, bands, breadth, limits } from './breadth.ts'
 import { compactWon, day, number, percent, tone, won } from './format.ts'
 import { sampleEnd } from './mock.ts'
 import { live } from './mode.ts'
-import { listedChange, marketOverview, rankingKeys, type Market, type Ranking } from './rankings.ts'
-import {
-  comparisons,
-  conditions,
-  compareActivity,
-  type Comparison,
-  type Condition,
-} from './activity.ts'
+import { listedChange, marketOverview, type Market } from './rankings.ts'
+import { compareActivity } from './activity.ts'
+import { MarketFilters, listDefaults, type ListOptions } from './MarketFilters.tsx'
 import { currentPeriod } from './connectionState.ts'
 import { resource } from './resource.ts'
 import { loadDay } from './sessions.ts'
@@ -114,10 +109,12 @@ function Board({
     present(findListing(stock.code) ?? stock, kind, codes, past ? time : undefined)
 
   const [view, setView] = useState<'등락 분포' | '최근 흐름'>('등락 분포')
-  const [table, setTable] = useState<'당일 시세' | '기간 비교'>('당일 시세')
-  const [sort, setSort] = useState<Comparison>('20일 등락률')
-  const [ascending, setAscending] = useState(false)
-  const [filter, setFilter] = useState<Condition>('모든 종목')
+  const [options, setOptions] = useState<ListOptions>(listDefaults)
+  const { table, sort, ascending, filter, order, query, onlyStars, band } = options
+  function change(next: Partial<ListOptions>) {
+    setOptions((previous) => ({ ...previous, ...next }))
+  }
+  const setBand = (band: number | null) => change({ band })
   const compare = table === '기간 비교'
   const historyRequest = useMemo(() => (past ? historySource(time) : contextSource), [past, time])
   const context = useResource(
@@ -133,11 +130,7 @@ function Board({
   }
   const watch = useWatchlist()
   const { codes } = watch
-  const [onlyStars, setOnlyStars] = useState(false)
   const [market, setMarket] = useState<Market>(initial)
-  const [order, setOrder] = useState<Ranking>(live ? '거래대금' : '시가총액')
-  const [query, setQuery] = useState('')
-  const [band, setBand] = useState<number | null>(null)
   function selectDay(next: number) {
     if (next === time) return
     setTime(next)
@@ -253,102 +246,17 @@ function Board({
           </span>
         )}
       </div>
-      <div className="board-filters row wrap">
-        {live && (
-          <Segmented
-            label="종목 목록 보기"
-            options={['당일 시세', '기간 비교'] as const}
-            value={table}
-            onChange={setTable}
-          />
-        )}
-        <Button
-          className="watch-toggle"
-          icon="star"
-          aria-label="관심 종목만 보기"
-          aria-pressed={onlyStars}
-          onClick={() => {
-            setOnlyStars(!onlyStars)
-            setQuery('')
-            setBand(null)
-            setFilter('모든 종목')
-            setMarket('전체')
-          }}
-        >
-          관심 {codes.size}
-        </Button>
-        <Button
-          icon="compare"
-          className="watch-toggle"
-          aria-pressed={!!picks}
-          onClick={() => setPicks(picks ? null : [])}
-        >
-          차트 비교
-        </Button>
+      <MarketFilters
+        options={options}
+        change={change}
+        watchCount={codes.size}
+        showAllMarkets={() => setMarket('전체')}
+        comparing={!!picks}
+        toggleCompare={() => setPicks(picks ? null : [])}
+      >
         <b role="status">{number(rows.length)}종목</b>
         {live && <ExportList rows={rows} time={time} past={past} context={history} />}
-        {band !== null && (
-          <Button
-            size="sm"
-            icon="close"
-            aria-label="등락률 필터 해제"
-            onClick={() => setBand(null)}
-          >
-            {limits[band]}
-          </Button>
-        )}
-        <Input
-          aria-label="시장 목록 검색"
-          className="push"
-          placeholder="종목명 · 초성 · 코드"
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        {compare ? (
-          <>
-            <Select
-              aria-label="비교 조건"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value as Condition)}
-            >
-              {conditions.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </Select>
-            <Select
-              aria-label="비교 정렬"
-              value={sort}
-              onChange={(e) => setSort(e.target.value as Comparison)}
-            >
-              {comparisons.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </Select>
-            <Button
-              aria-label={ascending ? '오름차순' : '내림차순'}
-              icon={ascending ? 'up' : 'down'}
-              onClick={() => setAscending(!ascending)}
-            >
-              {ascending ? '낮은 순' : '높은 순'}
-            </Button>
-          </>
-        ) : (
-          <Select
-            aria-label="시장 목록 정렬"
-            value={order}
-            onChange={(event) => setOrder(event.target.value as Ranking)}
-          >
-            {rankingKeys
-              .filter((key) => live || key !== '거래대금')
-              .map((key) => (
-                <option key={key} value={key}>
-                  {key} 순
-                </option>
-              ))}
-          </Select>
-        )}
-      </div>
+      </MarketFilters>
       {watch.error && <small role="alert">관심 종목을 이 브라우저에 저장하지 못했어요.</small>}
       {onlyStars && <WatchNotice watch={watch} source={source} />}
       {compare && view !== '최근 흐름' && <Notice source="저장된 시장 시세" state={context} />}
@@ -356,17 +264,7 @@ function Board({
       {picks && <Selection picks={picks} toggle={toggle} open={open} />}
       {(!compare || history) && (
         <Results
-          key={JSON.stringify([
-            market,
-            order,
-            query,
-            band,
-            table,
-            sort,
-            ascending,
-            filter,
-            onlyStars,
-          ])}
+          key={JSON.stringify([market, time, options])}
           rows={rows}
           open={open}
           order={compare ? sort : order}
