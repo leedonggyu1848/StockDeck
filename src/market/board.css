@@ -75,6 +75,7 @@
   font-size: var(--font-xs);
 }
 .board-footnote {
+  word-break: keep-all;
   font-size: var(--font-sm);
   color: var(--dim);
   line-height: 1.55;
@@ -315,4 +316,24 @@ button.watch-star[aria-pressed='true'] {
 }
 .board-picks button:not(.primary) {
   background: var(--panel);
+}
+
+.session-picker {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 100%;
+  font-size: var(--font-sm);
+}
+.session-picker .previous-day svg {
+  transform: rotate(180deg);
+}
+.session-picker input.input {
+  width: 138px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.session-picker [role='status'],
+.past-day {
+  color: var(--gold);
+  line-height: 1.45;
 }

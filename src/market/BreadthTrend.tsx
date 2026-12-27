@@ -4,7 +4,15 @@ import { marketSeries, type MarketContext } from './context.ts'
 import { day, eok, number } from './format.ts'
 import type { Market } from './rankings.ts'
 
-export function BreadthTrend({ data, market }: { data: MarketContext; market: Market }) {
+export function BreadthTrend({
+  data,
+  market,
+  selectDay,
+}: {
+  data: MarketContext
+  market: Market
+  selectDay: (day: number) => void
+}) {
   const [windowSize, setWindowSize] = useState(20)
   const [index, setIndex] = useState<number | null>(null)
   const points = marketSeries(data, market).slice(-windowSize)
@@ -132,8 +140,16 @@ export function BreadthTrend({ data, market }: { data: MarketContext; market: Ma
             : '저장된 거래일이 더 필요해요.'}{' '}
           전일 대비 가격이 오른 종목을 세요.
         </small>
-        <Button size="sm" className="push" disabled={i === n - 1} onClick={() => setIndex(null)}>
-          최근일로
+        <Button
+          size="sm"
+          className="push"
+          disabled={i === n - 1}
+          onClick={() => selectDay(days[i]!)}
+        >
+          이 날짜 종목 보기
+        </Button>
+        <Button size="sm" disabled={i === n - 1} onClick={() => setIndex(null)}>
+          기준일로
         </Button>
       </div>
     </section>

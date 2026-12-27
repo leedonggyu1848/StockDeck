@@ -26,12 +26,16 @@ export type MarketContext = {
   breadth: Daily[]
   activity: Record<string, Activity>
 }
-export const contextSource = resource(async () => {
-  const { oldest, latest } = currentPeriod()
-  const data = await api<MarketContext>('market/context?oldest=' + oldest + '&latest=' + latest)
-  if (data.days[0] !== latest) throw Error('시세 기준일이 달라요. 새로고침 후 다시 시도하세요.')
-  return data
-})
+export function historySource(until?: number) {
+  return resource(async () => {
+    const { oldest, latest: applied } = currentPeriod()
+    const latest = until ?? applied
+    const data = await api<MarketContext>('market/context?oldest=' + oldest + '&latest=' + latest)
+    if (data.days[0] !== latest) throw Error('시세 기준일이 달라요. 새로고침 후 다시 시도하세요.')
+    return data
+  })
+}
+export const contextSource = historySource()
 
 export function marketSeries(data: MarketContext, market: Market) {
   const byDate = new Map<number, Omit<Daily, 'market'>>()

@@ -9,11 +9,56 @@ import { live } from './mode.ts'
 import { listedChange, rankValue, type Ranking } from './rankings.ts'
 import { comparisons, activityMetrics, type Comparison } from './activity.ts'
 
-export const pickLimit = comparisonColors.length + 1
+const pickLimit = comparisonColors.length + 1
 export const money = (value: number) =>
   Number.isFinite(value) ? (value < 1e8 ? won(value) : eok(value / 1e8) + '원') : '—'
 
 export type OpenStock = (stock: Listing, kind: 'company' | 'chart', codes?: string[]) => void
+export function Selection({
+  picks,
+  toggle,
+  open,
+}: {
+  picks: Listing[]
+  toggle: (stock: Listing) => void
+  open: OpenStock
+}) {
+  return (
+    <div className="board-picks row wrap">
+      {picks.length === 0 && (
+        <small>함께 볼 종목을 2~{pickLimit}개 고르세요. 첫 종목이 기준이 돼요.</small>
+      )}
+      {picks.map((stock, i) => (
+        <Button
+          icon="close"
+          key={stock.code}
+          size="sm"
+          aria-label={stock.name + ' 비교에서 제외'}
+          onClick={() => toggle(stock)}
+        >
+          {i === 0 && '기준 · '}
+          {stock.name}
+        </Button>
+      ))}
+      <Button
+        variant="primary"
+        className="push"
+        disabled={picks.length < 2}
+        onClick={() => {
+          if (picks[0])
+            open(
+              picks[0],
+              'chart',
+              picks.slice(1).map((s) => s.code),
+            )
+        }}
+      >
+        비교 차트 열기 · {picks.length}/{pickLimit}
+      </Button>
+    </div>
+  )
+}
+
 export function Results({
   rows,
   order,

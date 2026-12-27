@@ -12,7 +12,7 @@ import { RuleDialog } from './analysis/RuleDialog.tsx'
 import { CompareDialog, useComparisons } from './analysis/CompareDialog.tsx'
 import { findListing } from '../market/catalog.ts'
 import { useEvents } from './events/useEvents.tsx'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ChartHeader,
   ChartFooter,
@@ -230,7 +230,20 @@ function ChartContent({
   }
   const last = bars[bars.length - view.offset - 1]
   const target = state.target
-  const targetIndex = target ? indexForTime(bars, target.time, interval) : null
+  // 새 창의 일봉을 받은 뒤 한 번만 이동한다. 이후에는 사용자의 스크롤을 유지한다.
+  useLayoutEffect(() => {
+    if (!target?.pending) return
+    update({
+      ...state,
+      ...atDate(bars, view.count, target.time),
+      target: { kind: target.kind, time: target.time },
+    })
+  }, [target, state, bars, view.count, update])
+  const index = target ? indexForTime(bars, target.time, interval) : null
+  const targetIndex =
+    target?.kind === '시장 기준일' && index !== null && bars[index]?.time !== target.time
+      ? null
+      : index
   const targetBar = targetIndex !== null ? bars[targetIndex] : null
   return (
     // 자식 캔버스와 도형 도구가 보낸 단축키를 한 곳에서 처리한다.
@@ -398,11 +411,13 @@ function ChartContent({
           })
         }
       />
-      {target && targetBar && (
+      {target && (targetBar || target.kind === '시장 기준일') && (
         <div className="row target-caption">
           <Button size="sm" title="이 날짜를 다시 가운데로 이동" onClick={() => jump(target.time)}>
             {target.kind} {dateTime(target.time, interval)}
-            {target.kind === '공시 접수' &&
+            {!targetBar && ' · 유효한 일봉 없음'}
+            {targetBar &&
+              target.kind === '공시 접수' &&
               target.time !== targetBar.time &&
               ' → ' + dateTime(targetBar.time, interval) + ' 거래일'}
           </Button>

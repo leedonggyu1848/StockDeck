@@ -1,4 +1,5 @@
-import { coverage, recentSessions } from '../src/market/sessions.ts'
+import { dayListings, searchStocks, listings, findListing } from '../src/market/catalog.ts'
+import { coverage, recentSessions, tradingDates } from '../src/market/sessions.ts'
 import { compareActivity, marketPosition, peerReturns } from '../src/market/activity.ts'
 import { marketSeries, multiple, priceChange } from '../src/market/context.ts'
 import { test } from 'node:test'
@@ -139,4 +140,27 @@ test('수집 현황은 주말·오늘을 건너뛰며 미조회와 정상 0건�
     ['2026', { active: 1, empty: 1, rows: 100 }],
     ['2025', { active: 1, empty: 0, rows: 50 }],
   ])
+})
+
+test('과거 종목 목록은 그날 명칭과 시장으로 검색하며 최신 종목 상태를 바꾸지 않는다', () => {
+  const before = listings
+  const stock = findListing('005930')
+  const old = dayListings([
+    { code: '005930', name: '옛이름', market: 'KOSDAQ', price: 5000 },
+    { code: '00001K', name: '옛기업', market: 'KOSPI', price: 13000 },
+  ])
+  assert.deepEqual(searchStocks('ㅇㅇㄹ', old), [old[0]])
+  assert.deepEqual(searchStocks('코드없음', old), [])
+  assert.deepEqual(searchStocks('KOSPI', old), [old[1]])
+  assert.equal(searchStocks('옛기업').length, 0)
+  assert.equal(listings, before)
+  assert.equal(findListing('005930'), stock)
+  assert.equal(findListing('00001K'), undefined)
+  assert.deepEqual(
+    tradingDates(
+      [10, 8, 7, 6, 1].map((time) => ({ time, count: time === 7 ? 0 : 2 })),
+      { oldest: 6, latest: 8 },
+    ),
+    [6, 8],
+  )
 })

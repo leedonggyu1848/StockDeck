@@ -4,7 +4,7 @@ import type { TabId } from '../workspace/layout.ts'
 import { createPanel, newTab } from '../workspace/state.ts'
 import { changeSeries } from '../chart/transitions.ts'
 import { useCommands } from '../workspace/commands.tsx'
-import { listings, searchStocks, type Listing } from './catalog.ts'
+import { findListing, listings, searchStocks, type Listing } from './catalog.ts'
 import { bandIndex, bands, breadth, limits } from './breadth.ts'
 import { day, number, percent, tone, won } from './format.ts'
 import { sampleEnd } from './mock.ts'
@@ -17,12 +17,16 @@ import {
   type Comparison,
   type Condition,
 } from './activity.ts'
-import { contextSource } from './context.ts'
+import { currentPeriod } from './connectionState.ts'
+import { resource } from './resource.ts'
+import { loadDay } from './sessions.ts'
+import { SessionPicker } from './SessionPicker.tsx'
+import { contextSource, historySource } from './context.ts'
 import { useResource } from './useData.ts'
 import { Notice } from './Notice.tsx'
 import { BreadthTrend } from './BreadthTrend.tsx'
 import { useWatchlist, WatchNotice } from './Watchlist.tsx'
-import { Results, money, pickLimit, type OpenStock } from './MarketResults.tsx'
+import { Results, money, Selection, type OpenStock } from './MarketResults.tsx'
 import './board.css'
 
 type Summary = ReturnType<typeof breadth>
@@ -87,14 +91,34 @@ function Distribution({
   )
 }
 
-function Board({ open }: { open: OpenStock }) {
+const empty: Listing[] = []
+function Board({
+  present,
+}: {
+  present: (stock: Listing, kind: 'company' | 'chart', codes?: string[], time?: number) => void
+}) {
+  const latest = live ? currentPeriod().latest : sampleEnd
+  const [time, setTime] = useState(latest)
+  const past = time !== latest
+  const daily = useResource(
+    useMemo(() => resource(() => loadDay(time)), [time]),
+    past,
+  )
+  const source = past ? (daily.data ?? empty) : listings
+  const open: OpenStock = (stock, kind, codes) =>
+    present(findListing(stock.code) ?? stock, kind, codes, past ? time : undefined)
+
   const [view, setView] = useState<'등락 분포' | '최근 흐름'>('등락 분포')
   const [table, setTable] = useState<'당일 시세' | '기간 비교'>('당일 시세')
   const [sort, setSort] = useState<Comparison>('20일 등락률')
   const [ascending, setAscending] = useState(false)
   const [filter, setFilter] = useState<Condition>('모든 종목')
   const compare = table === '기간 비교'
-  const context = useResource(contextSource, live && (view === '최근 흐름' || compare))
+  const historyRequest = useMemo(() => (past ? historySource(time) : contextSource), [past, time])
+  const context = useResource(
+    historyRequest,
+    live && !!source.length && (view === '최근 흐름' || compare),
+  )
   const history = compare ? context.data : undefined
   const [picks, setPicks] = useState<Listing[] | null>(null)
   function toggle(stock: Listing) {
@@ -109,17 +133,25 @@ function Board({ open }: { open: OpenStock }) {
   const [order, setOrder] = useState<Ranking>(live ? '거래대금' : '시가총액')
   const [query, setQuery] = useState('')
   const [band, setBand] = useState<number | null>(null)
+  function selectDay(next: number) {
+    if (next === time) return
+    setTime(next)
+    setView('등락 분포')
+    setBand(null)
+    setPicks(null)
+  }
+  const picker = live && <SessionPicker key={time} time={time} select={selectDay} />
   const summaries = useMemo(
     () => ({
-      전체: breadth(listings, '전체'),
-      KOSPI: breadth(listings, 'KOSPI'),
-      KOSDAQ: breadth(listings, 'KOSDAQ'),
+      전체: breadth(source, '전체'),
+      KOSPI: breadth(source, 'KOSPI'),
+      KOSDAQ: breadth(source, 'KOSDAQ'),
     }),
-    [],
+    [source],
   )
   const s = summaries[market]
   const rows = useMemo(() => {
-    const eligible = searchStocks(query).filter(
+    const eligible = searchStocks(query, source).filter(
       (stock) =>
         (!onlyStars || codes.has(stock.code)) &&
         stock.quote?.volume !== 0 &&
@@ -128,7 +160,27 @@ function Board({ open }: { open: OpenStock }) {
     if (compare)
       return history ? compareActivity(eligible, history, market, sort, ascending, filter) : []
     return marketOverview(eligible, market, order).rows
-  }, [band, market, order, query, compare, history, sort, ascending, filter, onlyStars, codes])
+  }, [
+    source,
+    band,
+    market,
+    order,
+    query,
+    compare,
+    history,
+    sort,
+    ascending,
+    filter,
+    onlyStars,
+    codes,
+  ])
+  if (past && !daily.data)
+    return (
+      <div className="market-board">
+        {picker}
+        <Notice source={day(time) + ' 시세'} state={daily} />
+      </div>
+    )
   return (
     <div className="market-board">
       <div className="row wrap">
@@ -142,7 +194,7 @@ function Board({ open }: { open: OpenStock }) {
               <small
                 className="market-share"
                 aria-hidden="true"
-                title={m + ' 최근일 상승 종목 비율'}
+                title={m + ' 기준일 상승 종목 비율'}
               >
                 {share(summaries[m].advance)}
               </small>
@@ -162,21 +214,27 @@ function Board({ open }: { open: OpenStock }) {
             onChange={setView}
           />
         )}
-        <small className="push">
-          {live ? '금융위원회 · KRX' : '예시'} 종가 · {day(listings[0]?.quote?.time ?? sampleEnd)}
-        </small>
+        {picker}
       </div>
+      {past && (
+        <small className="past-day">
+          과거 시장 · {day(time)} 당시 종목과 이름이에요. 등락률은 종가와 전일 대비 금액으로
+          계산해요. 회사정보는 최신 자료로 열려요.
+        </small>
+      )}
       {view === '최근 흐름' ? (
         <>
           <Notice source="저장된 시장 시세" state={context} />
-          {context.data && <BreadthTrend data={context.data} market={market} />}
+          {context.data && (
+            <BreadthTrend data={context.data} market={market} selectDay={selectDay} />
+          )}
         </>
       ) : (
         <Distribution summary={s} band={band} select={setBand} />
       )}
       <div className="board-footnote row wrap">
         <span>
-          최근일 분포 {number(s.count)}종목
+          {live ? '금융위 KRX' : '예시'} · {day(time)} 종가 · {number(s.count)}종목
           {!!s.idle && ' · 미거래 ' + number(s.idle) + '종목 제외'}
           {!!s.missing && ' · 등락률 미제공 ' + number(s.missing) + '종목 제외'}
         </span>
@@ -284,7 +342,7 @@ function Board({ open }: { open: OpenStock }) {
         )}
       </div>
       {watch.error && <small role="alert">관심 종목을 이 브라우저에 저장하지 못했어요.</small>}
-      {onlyStars && <WatchNotice watch={watch} />}
+      {onlyStars && <WatchNotice watch={watch} source={source} />}
       {compare && view !== '최근 흐름' && <Notice source="저장된 시장 시세" state={context} />}
       {history && (
         <small className="board-definitions">
@@ -295,44 +353,11 @@ function Board({ open }: { open: OpenStock }) {
             .join(' · ')}
           <br />
           원주가 기준이라 주식 분할·병합의 영향이 포함돼요. 배수는 기준일을 뺀 직전 20거래일 평균
-          대비예요. 고가·저가 돌파는 같은 기간의 고가·저가와 최근 종가를 비교해요. 자료가 부족하면
+          대비예요. 고가·저가 돌파는 같은 기간의 고가·저가와 기준일 종가를 비교해요. 자료가 부족하면
           —로 표시해요.
         </small>
       )}
-      {picks && (
-        <div className="board-picks row wrap">
-          {picks.length === 0 && (
-            <small>함께 볼 종목을 2~{pickLimit}개 고르세요. 첫 종목이 기준이 돼요.</small>
-          )}
-          {picks.map((stock, i) => (
-            <Button
-              icon="close"
-              key={stock.code}
-              size="sm"
-              aria-label={stock.name + ' 비교에서 제외'}
-              onClick={() => toggle(stock)}
-            >
-              {i === 0 && '기준 · '}
-              {stock.name}
-            </Button>
-          ))}
-          <Button
-            variant="primary"
-            className="push"
-            disabled={picks.length < 2}
-            onClick={() => {
-              if (picks[0])
-                open(
-                  picks[0],
-                  'chart',
-                  picks.slice(1).map((s) => s.code),
-                )
-            }}
-          >
-            비교 차트 열기 · {picks.length}/{pickLimit}
-          </Button>
-        </div>
-      )}
+      {picks && <Selection picks={picks} toggle={toggle} open={open} />}
       {(!compare || history) && (
         <Results
           key={JSON.stringify([
@@ -380,17 +405,18 @@ export function MarketBoard({ anchor }: { anchor: TabId | null }) {
       {visible && (
         <Dialog title="시장 한눈에" wide close={() => setVisible(false)}>
           <Board
-            open={(stock, kind, codes) => {
-              const panel = createPanel(kind, stock)
+            present={(stock, kind, codes, time) => {
+              let panel = createPanel(kind, stock)
+              if (panel.kind === 'chart' && live) {
+                panel = changeSeries(panel, { basis: 'krx-raw' })
+                if (time !== undefined) panel.target = { kind: '시장 기준일', time, pending: true }
+              }
               if (panel.kind === 'chart' && codes) panel.compare = { codes, anchor: null }
               dispatch({
                 type: 'open',
                 anchor,
                 id: newTab(),
-                panel:
-                  panel.kind === 'chart' && live
-                    ? changeSeries(panel, { basis: 'krx-raw' })
-                    : panel,
+                panel,
               })
               setVisible(false)
             }}

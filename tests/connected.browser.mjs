@@ -2107,3 +2107,62 @@ test('시장 검색 조건을 바꿔도 비교 선택을 유지하며 첫 종목
   assert.equal(await compare.locator('.compare-picks button').count(), 1)
   assert.equal(await compare.locator('.compare-picks button').getAttribute('aria-pressed'), 'true')
 })
+
+test('과거 시장은 당시 종목과 기준일을 유지하고 해당 일봉에만 강조선을 표시한다', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 375, height: 810 } })
+  t.after(() => page.close())
+  page.setDefaultTimeout(5000)
+  const iso = (time) => new Date(time).toISOString().slice(0, 10)
+  const date = (time) => iso(time).replaceAll('-', '.')
+  const prior = start + 25 * dayMs
+  const holiday = prior - dayMs
+  await page.route('**/api/v1/market/sessions', async (r) => {
+    const json = await (await r.fetch()).json()
+    await r.fulfill({ json: json.map((v) => (v.time === holiday ? { ...v, count: 0 } : v)) })
+  })
+  let fail = true
+  await page.route('**/api/v1/market/day/' + prior, async (r) => {
+    if (fail) {
+      fail = false
+      return r.fulfill({ status: 503, json: { message: '과거 시세 오류' } })
+    }
+    const json = await (await r.fetch()).json()
+    for (const s of json) if (s.code === '005930') s.name = '당시종목'
+    await r.fulfill({ json })
+  })
+  await page.goto(root)
+  const open = () => page.getByRole('button', { name: '시장 한눈에', exact: true }).click()
+  await open()
+  const board = page.getByRole('dialog', { name: '시장 한눈에' })
+  const pick = board.getByLabel('시장 기준일')
+  await board.getByLabel('이전 거래일').click()
+  await board.getByText(new RegExp('과거 시장 · ' + date(latest - dayMs))).waitFor()
+  await board.getByLabel('다음 거래일').click()
+  await board.getByRole('button', { name: '최근 흐름' }).click()
+  await board.getByRole('slider', { name: '시장 추이 날짜' }).press('Home')
+  await board.getByRole('button', { name: '이 날짜 종목 보기' }).click()
+  await board.locator('.past-day').waitFor()
+  assert.equal(await pick.inputValue(), iso(latest - 19 * dayMs))
+  await pick.fill(iso(prior))
+  await board.getByRole('alert').waitFor()
+  assert.equal(await board.locator('tbody tr').count(), 0)
+  await board.getByRole('button', { name: '다시 시도' }).click()
+  await board.getByText('당시종목', { exact: true }).waitFor()
+  assert.ok(await board.evaluate((n) => n.scrollWidth <= n.clientWidth))
+  await pick.fill(iso(holiday))
+  await board.getByText(/저장된 거래일이 없어/).waitFor()
+  await board.getByRole('button', { name: '입력 취소' }).click()
+  assert.equal(await pick.inputValue(), iso(prior))
+  await board.getByRole('button', { name: '기간 비교' }).click()
+  await board.getByText(new RegExp('5일 전 ' + date(prior - 5 * dayMs))).waitFor()
+  await board.getByLabel('당시종목 차트 열기').click()
+  await page
+    .locator('.target-caption')
+    .getByText('시장 기준일 ' + date(prior))
+    .waitFor()
+  await page.locator('.chart-target').first().waitFor()
+  await open()
+  assert.equal(await pick.inputValue(), iso(latest))
+  await board.getByText('삼성전자', { exact: true }).waitFor()
+  assert.equal(await board.getByText('당시종목', { exact: true }).count(), 0)
+})

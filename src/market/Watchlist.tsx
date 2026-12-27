@@ -48,11 +48,9 @@ export function StockStar({ stock }: { stock: Listing }) {
   )
 }
 
-export function WatchNotice({ watch }: { watch: Watchlist }) {
-  const hidden = [...watch.codes].filter((code) => {
-    const stock = findListing(code)
-    return !stock || stock.archived || stock.quote?.volume === 0
-  })
+export function WatchNotice({ watch, source }: { watch: Watchlist; source: readonly Listing[] }) {
+  const active = new Set(source.filter((s) => s.quote?.volume !== 0).map((s) => s.code))
+  const hidden = [...watch.codes].filter((code) => !active.has(code))
   if (!watch.codes.size)
     return (
       <div className="watch-notice">
@@ -62,7 +60,7 @@ export function WatchNotice({ watch }: { watch: Watchlist }) {
   if (!hidden.length) return null
   return (
     <details className="watch-notice">
-      <summary>최근일에 거래 기록이 없는 관심 종목 {hidden.length}개</summary>
+      <summary>기준일에 거래 기록이 없는 관심 종목 {hidden.length}개</summary>
       <div className="row wrap">
         {hidden.map((code) => (
           <Button
