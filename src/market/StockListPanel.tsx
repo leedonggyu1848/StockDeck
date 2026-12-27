@@ -9,6 +9,7 @@ import { currentPeriod } from './connectionState.ts'
 import { contextSource, type Activity } from './context.ts'
 import { compactWon, day, eok, number, percent, tone, volume, won } from './format.ts'
 import { needsHistory } from './numericFilters.ts'
+import { RangeButton } from './RangeButton.tsx'
 import { ListControls } from './ListControls.tsx'
 import { live } from './mode.ts'
 import { HistoryGap, Notice } from './Notice.tsx'
@@ -111,12 +112,21 @@ export function StockListPanel({ state, update, open, linked }: Props) {
           update({ ...state, market: scope, page: 0, options: { ...options, ...next } })
         }
       />
-      <div className="row list-stamp">
+      <div className="row wrap list-stamp">
         <small>
           KRX {day(currentPeriod().latest)} · 거래 {number(rows.length)}종목
         </small>
+        <RangeButton
+          compact
+          market={market}
+          time={currentPeriod().latest}
+          stocks={listings}
+          options={options}
+          codes={watch.codes}
+          source={contextSource}
+          apply={(ranges) => update({ ...state, page: 0, options: { ...options, ranges } })}
+        />
         <Button
-          className="push"
           size="sm"
           onClick={() => update({ ...state, page: 0, market: '전체', options: listDefaults })}
         >

@@ -159,3 +159,12 @@
     padding-inline: var(--space-6);
   }
 }
+
+.list-stamp .range-trigger {
+  color: var(--accent);
+  background: var(--tint);
+  margin-left: auto;
+}
+.list-stamp {
+  gap: var(--space-4);
+}

@@ -27,7 +27,7 @@ const guide: Record<string, string> = {
     '사업보고서에 기재된 보통주 한 주당 현금배당금이에요. 값이 없으면 배당 여부를 판단할 수 없어요.',
 }
 
-export function measureGuide(row: Measure, first: string) {
+export function measureGuide(row: Pick<Measure, 'name' | 'unit' | 'note'>, first: string) {
   if (row.unit === 'difference')
     return (
       '각 종목의 같은 기간 등락률에서 ' +

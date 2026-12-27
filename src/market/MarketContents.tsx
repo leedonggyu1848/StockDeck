@@ -7,6 +7,7 @@ import { sampleEnd } from './mock.ts'
 import { live } from './mode.ts'
 import type { Market } from './rankings.ts'
 import { needsHistory } from './numericFilters.ts'
+import { RangeButton } from './RangeButton.tsx'
 import { MarketFilters } from './MarketFilters.tsx'
 import {
   markets,
@@ -300,6 +301,17 @@ export default function Board({
         comparing={!!picks}
         toggleCompare={() => setPicks(picks ? null : [])}
       >
+        {live && (
+          <RangeButton
+            market={market}
+            time={time}
+            stocks={source}
+            options={options}
+            codes={codes}
+            source={historyRequest}
+            apply={(ranges) => change({ ranges })}
+          />
+        )}
         <b role="status">{number(rows.length)}종목</b>
         {live && !past && !picks && (
           <Button

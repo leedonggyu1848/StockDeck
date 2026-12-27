@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Button, Input, Segmented, Select } from '@/ui'
 import type { ListOptions } from './stockList.ts'
+import { rangeText } from './numericFilters.ts'
 import { live } from './mode.ts'
 import { limits } from './breadth.ts'
 import { rankingKeys, type Ranking } from './rankings.ts'
@@ -71,31 +72,43 @@ export function MarketFilters({
         {live ? '종목 비교' : '차트 비교'}
       </Button>
       {children}
-      <Input
-        aria-label="시장 목록 검색"
-        className="push"
-        placeholder="종목명 · 초성 · 코드"
-        type="search"
-        value={query}
-        onChange={(event) => change({ query: event.target.value })}
-      />
-      {!compare && (
-        <Select
-          aria-label="시장 목록 정렬"
-          value={order}
-          onChange={(e) => change({ order: e.target.value as Ranking })}
-        >
-          {rankingKeys
-            .filter((key) => live || key !== '거래대금')
-            .map((key) => (
-              <option key={key} value={key}>
-                {key} 순
-              </option>
-            ))}
-        </Select>
-      )}
+      <div className="row board-lookup">
+        <Input
+          aria-label="시장 목록 검색"
+          placeholder="종목명 · 초성 · 코드"
+          type="search"
+          value={query}
+          onChange={(event) => change({ query: event.target.value })}
+        />
+        {!compare && (
+          <Select
+            aria-label="시장 목록 정렬"
+            value={order}
+            onChange={(e) => change({ order: e.target.value as Ranking })}
+          >
+            {rankingKeys
+              .filter((key) => live || key !== '거래대금')
+              .map((key) => (
+                <option key={key} value={key}>
+                  {key} 순
+                </option>
+              ))}
+          </Select>
+        )}
+      </div>
       {(applied || compare) && (
         <div className="board-conditions row wrap">
+          {options.ranges.map((range) => (
+            <Button
+              icon="close"
+              size="sm"
+              key={range.field}
+              aria-label={range.field + ' 수치 조건 해제'}
+              onClick={() => change({ ranges: options.ranges.filter((r) => r !== range) })}
+            >
+              {rangeText(range)}
+            </Button>
+          ))}
           {size && (
             <Button
               icon="close"

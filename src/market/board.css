@@ -88,8 +88,14 @@
   width: auto;
   max-width: 100%;
 }
-.board-filters input.input {
-  width: 164px;
+.board-lookup {
+  flex: 1 1 218px;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.board-lookup input.input {
+  flex: 1;
+  max-width: 175px;
 }
 .board-filters button {
   color: var(--accent);
@@ -148,9 +154,8 @@
   .board-bins small {
     font-size: var(--font-2xs);
   }
-  .board-filters input.input {
-    flex: 1;
-    min-width: 110px;
+  .board-lookup input.input {
+    max-width: none;
   }
   .board-results td:first-child b {
     max-width: 120px;
@@ -524,4 +529,9 @@ button.size-columns[aria-pressed='true'] {
     align-content: space-between;
     text-align: left;
   }
+}
+
+.board-conditions button {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
