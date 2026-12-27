@@ -10,7 +10,7 @@ import { contextSource, type Activity } from './context.ts'
 import { compactWon, day, eok, number, percent, tone, volume, won } from './format.ts'
 import { ListControls } from './ListControls.tsx'
 import { live } from './mode.ts'
-import { Notice } from './Notice.tsx'
+import { HistoryGap, Notice } from './Notice.tsx'
 import { listedChange } from './rankings.ts'
 import { listDefaults, listRows, type ListOptions, type StockListState } from './stockList.ts'
 import { useResource } from './useData.ts'
@@ -124,6 +124,7 @@ export function StockListPanel({ state, update, open, linked }: Props) {
       {watch.error && <small role="alert">관심 종목을 저장하지 못했어요.</small>}
       {options.onlyStars && <WatchNotice watch={watch} source={listings} />}
       <Notice state={history} source="기간 시세" />
+      <HistoryGap data={history.data} period={options.table === '당일 시세' ? 20 : 60} />
       <div className="list-head">
         <span>종목 · {metric}</span>
         <span title="종목별로 눈금이 달라요. 숫자는 20거래일 누적 등락률이에요.">20일 흐름</span>

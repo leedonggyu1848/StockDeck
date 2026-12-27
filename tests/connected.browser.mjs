@@ -3660,3 +3660,48 @@ test('공시 전후 시세는 접수일을 묶고 첫날 포함 여부를 바꾸
     .getByText('시장 기준일 ' + date(event))
     .waitFor()
 })
+
+test('같은 시장과 종목 목록은 확인된 날짜까지 비교하고 끊긴 평일을 표시한다', async (t) => {
+  const p = await browser.newPage()
+  t.after(() => p.close())
+  p.setDefaultTimeout(5400)
+  const gap = latest - 11 * dayMs
+  await p.route('**/api/v1/market/context?*', async (r) => {
+    const json = await (await r.fetch()).json()
+    json.missingWeekday = gap
+    json.days = json.days.slice(0, 11)
+    json.breadth = json.breadth.filter((row) => row.time > gap)
+    for (const a of Object.values(json.activity)) {
+      a.changes[20] = a.changes[60] = null
+      for (const k of [
+        'meanVolume',
+        'meanAmount',
+        'close20',
+        'close60',
+        'high20',
+        'low20',
+        'trend20Bps',
+      ])
+        a[k] = null
+    }
+    await r.fulfill({ json })
+  })
+  await p.goto(root)
+  const date = new Date(gap).toISOString().slice(0, 10)
+  const message = date.replaceAll('-', '.') + ' 조회 기록이 없어 이후 11거래일만 비교해요.'
+  await p.locator('.relative-detail').getByText(message, { exact: false }).waitFor()
+  await p.getByRole('button', { name: '시장 한눈에', exact: true }).click()
+  const board = p.getByRole('dialog', { name: '시장 한눈에' })
+  await board.getByText(message, { exact: false }).waitFor()
+  await board.getByRole('button', { name: '기간 비교', exact: true }).click()
+  await board.getByText(/5일 전 .*20일 자료 부족.*60일 자료 부족/).waitFor()
+  const [file] = await Promise.all([
+    p.waitForEvent('download'),
+    board.getByLabel('시장 목록 CSV 저장').click(),
+  ])
+  const csv = await readFile(await file.path(), 'utf8')
+  assert.ok(csv.includes('미확인 평일'))
+  assert.ok(csv.endsWith('"' + date + '"'))
+  await board.getByRole('button', { name: '목록 창 열기' }).click()
+  await p.locator('.stock-list').getByText(message, { exact: false }).waitFor()
+})

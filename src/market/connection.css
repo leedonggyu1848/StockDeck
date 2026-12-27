@@ -128,3 +128,13 @@
 .quality-report details div {
   margin-top: var(--space-4);
 }
+
+.history-gap {
+  display: block;
+  padding: var(--space-6) var(--space-8);
+  color: var(--dim);
+  background: var(--field);
+  border-left: 2px solid var(--accent);
+  line-height: 1.5;
+  word-break: keep-all;
+}

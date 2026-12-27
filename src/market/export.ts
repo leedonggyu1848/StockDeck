@@ -42,6 +42,7 @@ export function marketCsv(rows: readonly Listing[], past: boolean, context?: Mar
       '최근 60거래일 중 마지막 기준가 변경일',
       '변경 전일 종가(원)',
       '변경일 등락 기준가(원)',
+      '기간 비교 중단일(미확인 평일)',
     )
   return csv({
     columns,
@@ -74,6 +75,7 @@ export function marketCsv(rows: readonly Listing[], past: boolean, context?: Mar
           iso(changed?.time),
           changed?.previous ?? null,
           changed?.base ?? null,
+          iso(context.missingWeekday),
         )
       }
       return fields

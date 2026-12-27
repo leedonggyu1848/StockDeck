@@ -33,6 +33,13 @@ test('시세 비교 CSV에는 담은 순서, 기준 종목과 %p를 포함하고
   assert.match(data, /"시가총액","원",281000000,281000000,/)
   assert.match(data, /기준가 변경일","","2026-04-08",,/)
   assert.doesNotMatch(data, /NaN|Infinity|undefined/)
+  const gap = comparisonCsv(stocks, rows, {
+    kind: '시세',
+    past: true,
+    context: { ...context, missingWeekday: time - 86400000 },
+  })
+  assert.match(gap, /미확인 평일.*2026-04-07/)
+  assert.doesNotMatch(gap, /조회 완료/)
   assert.throws(() =>
     comparisonCsv(stocks, rows, {
       kind: '시세',

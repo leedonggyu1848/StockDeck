@@ -3,7 +3,7 @@ import { listings, type Listing } from '../market/catalog.ts'
 import { marketPosition, peerReturns } from '../market/activity.ts'
 import { contextSource, multiple, priceChange } from '../market/context.ts'
 import { day, number, percent, tone, won } from '../market/format.ts'
-import { Notice } from '../market/Notice.tsx'
+import { HistoryGap, Notice } from '../market/Notice.tsx'
 import { useResource } from '../market/useData.ts'
 import './performance.css'
 
@@ -104,6 +104,7 @@ export function RelativePerformance({ stock }: { stock: Listing }) {
             <Turnover value={quote.amount} mean={history.meanAmount} unit="원" />
           </>
         )}
+        <HistoryGap data={context} />
         <small>배수는 직전 20거래일 평균 대비예요.</small>
         {changed && (
           <details className="rebase-note">

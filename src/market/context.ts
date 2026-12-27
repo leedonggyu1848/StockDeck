@@ -26,6 +26,7 @@ export type Daily = {
   amount: number
 }
 export type MarketContext = {
+  missingWeekday?: number
   days: number[]
   breadth: Daily[]
   activity: Record<string, Activity>

@@ -65,7 +65,15 @@ export function comparisonCsv(stocks: Listing[], rows: Measure[], source: Source
     )
     if (rows.some((r) => r.unit === 'difference'))
       field('차이 기준', first.name + ' (' + first.code + ')')
-    field('기간 자료', context ? '조회 완료' : '조회 불가')
+    field(
+      '기간 자료',
+      context?.missingWeekday
+        ? '확인된 ' + context.days.length + '거래일'
+        : context
+          ? '조회 완료'
+          : '조회 불가',
+    )
+    if (context?.missingWeekday) field('기간 비교 중단일(미확인 평일)', iso(context.missingWeekday))
     if (context)
       field(
         '최근 60거래일 중 마지막 기준가 변경일',

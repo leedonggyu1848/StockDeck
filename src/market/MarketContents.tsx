@@ -26,7 +26,7 @@ import { TradingCalendar } from './TradingCalendar.tsx'
 import { SessionPicker } from './SessionPicker.tsx'
 import { contextSource, historySource, marketSeries, pointDifference } from './context.ts'
 import { useResource } from './useData.ts'
-import { Notice } from './Notice.tsx'
+import { HistoryGap, Notice } from './Notice.tsx'
 import { BreadthTrend } from './BreadthTrend.tsx'
 import { WatchNotice, WatchSummary } from './Watchlist.tsx'
 import { useWatchlist } from './useWatchlist.ts'
@@ -235,6 +235,7 @@ export default function Board({
         )}
         {picker}
       </div>
+      <HistoryGap data={context.data} period={view === '최근 흐름' ? 79 : 60} />
       {past && (
         <small className="past-day">
           과거 시장 · {day(time)} 당시 종목과 이름이에요. 등락률은 종가와 전일 대비 금액으로

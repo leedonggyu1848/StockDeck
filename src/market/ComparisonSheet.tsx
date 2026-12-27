@@ -13,7 +13,7 @@ import { MeasureTable } from './MeasureTable.tsx'
 import type { MarketContext } from './context.ts'
 import type { Resource } from './resource.ts'
 import { useResource } from './useData.ts'
-import { Notice } from './Notice.tsx'
+import { HistoryGap, Notice } from './Notice.tsx'
 import './comparison.css'
 
 function QuoteComparison({
@@ -53,6 +53,7 @@ function QuoteComparison({
         />
         {relative && <small>각 등락률에서 {stocks[0]!.name}의 같은 기간 등락률을 빼요.</small>}
       </div>
+      <HistoryGap data={context.data} />
       <Notice state={context} source="기간 비교" />
       <MeasureTable stocks={stocks} rows={rows} label="선택 종목 시세 비교" />
       <small>5·20·60일은 일별 등락률을 누적했어요. 배수는 직전 20거래일 평균과 비교해요.</small>
