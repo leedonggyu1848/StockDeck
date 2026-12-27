@@ -2027,7 +2027,9 @@ test('현금흐름은 좌우로 유입과 유출을 구분하고 유형자산 �
       await details
         .locator('dd')
         .evaluateAll((nodes) =>
-          nodes.every((n) => n.scrollHeight <= Number.parseFloat(getComputedStyle(n).lineHeight) + 1),
+          nodes.every(
+            (n) => n.scrollHeight <= Number.parseFloat(getComputedStyle(n).lineHeight) + 1,
+          ),
         ),
     )
   }
@@ -2074,4 +2076,27 @@ test('관심 종목은 회사·시장·차트가 공유하며 재접속과 예�
     await page.evaluate(() => JSON.parse(localStorage.getItem('stockdeck.krx.watchlist'))),
     ['000003'],
   )
+})
+
+test('시장 검색 조건을 바꿔도 비교 선택을 유지하며 첫 종목의 일봉 차트를 연다', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1500, height: 860 } })
+  t.after(() => page.close())
+  page.setDefaultTimeout(5000)
+  await page.goto(root)
+  await page.getByLabel('시장 한눈에', { exact: true }).click()
+  const board = page.getByRole('dialog')
+  await board.getByLabel('테스트기업 관심 종목 추가').click()
+  await board.getByRole('button', { name: '차트 비교' }).click()
+  await board.getByLabel('삼성전자 비교 선택').check()
+  const open = board.getByRole('button', { name: /비교 차트 열기/ })
+  assert.ok(await open.isDisabled())
+  await board.getByLabel('시장 목록 검색').fill('테스트')
+  await board.getByLabel('테스트기업 비교 선택').check()
+  await open.click()
+  await page.locator('.quick-compare[aria-pressed=true]').first().click()
+  const compare = page.getByRole('dialog', { name: '삼성전자 종목 비교' })
+  await compare.locator('.compare-table tbody button').first().waitFor()
+  await compare.getByRole('button', { name: '관심 종목만 보기' }).click()
+  assert.equal(await compare.locator('.compare-picks button').count(), 1)
+  assert.equal(await compare.locator('.compare-picks button').getAttribute('aria-pressed'), 'true')
 })

@@ -1,43 +1,33 @@
 import { useMemo, useState } from 'react'
-import { Button, Dialog, IconButton, Input, Segmented, Select, Table } from '@/ui'
+import { Button, Dialog, Input, Segmented, Select } from '@/ui'
 import type { TabId } from '../workspace/layout.ts'
 import { createPanel, newTab } from '../workspace/state.ts'
 import { changeSeries } from '../chart/transitions.ts'
 import { useCommands } from '../workspace/commands.tsx'
 import { listings, searchStocks, type Listing } from './catalog.ts'
 import { bandIndex, bands, breadth, limits } from './breadth.ts'
-import { day, eok, number, percent, tone, volume, won } from './format.ts'
+import { day, number, percent, tone, won } from './format.ts'
 import { sampleEnd } from './mock.ts'
 import { live } from './mode.ts'
+import { listedChange, marketOverview, rankingKeys, type Market, type Ranking } from './rankings.ts'
 import {
-  listedChange,
-  marketOverview,
-  rankingKeys,
-  rankValue,
-  type Market,
-  type Ranking,
-} from './rankings.ts'
-import {
-  activityMetrics,
   comparisons,
   conditions,
   compareActivity,
   type Comparison,
   type Condition,
 } from './activity.ts'
-import { contextSource, type MarketContext } from './context.ts'
+import { contextSource } from './context.ts'
 import { useResource } from './useData.ts'
 import { Notice } from './Notice.tsx'
 import { BreadthTrend } from './BreadthTrend.tsx'
-import { Star, useWatchlist, WatchNotice, type Watchlist } from './Watchlist.tsx'
+import { useWatchlist, WatchNotice } from './Watchlist.tsx'
+import { Results, money, pickLimit, type OpenStock } from './MarketResults.tsx'
 import './board.css'
 
 type Summary = ReturnType<typeof breadth>
 const markets = ['전체', 'KOSPI', 'KOSDAQ'] as const
 const share = (value: number) => (Number.isFinite(value) ? value.toFixed(1) + '%' : '—')
-const money = (value: number) =>
-  Number.isFinite(value) ? (value < 1e8 ? won(value) : eok(value / 1e8) + '원') : '—'
-
 function Distribution({
   summary: s,
   band,
@@ -97,105 +87,6 @@ function Distribution({
   )
 }
 
-type OpenStock = (stock: Listing, kind: 'company' | 'chart') => void
-function Results({
-  rows,
-  order,
-  open,
-  context,
-  watch,
-}: {
-  rows: Listing[]
-  order: Ranking | Comparison
-  open: OpenStock
-  context?: MarketContext
-  watch: Watchlist
-}) {
-  const [limit, setLimit] = useState(25)
-  return (
-    <div className="board-results">
-      <Table variant="sticky" aria-label="조건에 맞는 종목">
-        <thead>
-          <tr>
-            <th>종목</th>
-            <th>종가</th>
-            <th>등락률</th>
-            {context ? (
-              comparisons.map((k) => (
-                <th key={k} className={k === order ? 'compare-key' : ''}>
-                  {k.replace(' 등락률', '')}
-                </th>
-              ))
-            ) : (
-              <>
-                {live && <th>거래대금</th>}
-                <th>거래량</th>
-                <th>시가총액</th>
-              </>
-            )}
-            <th>열기</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.slice(0, limit).map((stock) => {
-            const rate = listedChange(stock)
-            const values = context && activityMetrics(stock, context.activity[stock.code])
-            const amount = rankValue(stock, '거래대금')
-            const count = rankValue(stock, '거래량')
-            return (
-              <tr key={stock.code}>
-                <td aria-label={stock.name}>
-                  <div className="row">
-                    <Star watch={watch} stock={stock} />
-                    <Button title={stock.name + ' 회사정보'} onClick={() => open(stock, 'company')}>
-                      <b>{stock.name}</b>
-                      <small>
-                        {stock.market} · {stock.code}
-                      </small>
-                    </Button>
-                  </div>
-                </td>
-                <td>{won(stock.price)}</td>
-                <td className={tone(rate)}>{percent(rate)}</td>
-                {values ? (
-                  comparisons.map((key) => {
-                    const v = values[key]
-                    const ratio = key.endsWith('배수')
-                    return (
-                      <td key={key} className={ratio ? (v >= 2 ? 'strong-ratio' : '') : tone(v)}>
-                        {ratio ? (Number.isFinite(v) ? v.toFixed(2) + '배' : '—') : percent(v)}
-                      </td>
-                    )
-                  })
-                ) : (
-                  <>
-                    {live && <td title={won(amount)}>{money(amount)}</td>}
-                    <td title={number(count) + '주'}>{volume(count)}주</td>
-                    <td>{eok(stock.capitalization)}원</td>
-                  </>
-                )}
-                <td>
-                  <IconButton
-                    label={stock.name + ' 차트 열기'}
-                    icon="chart"
-                    onClick={() => open(stock, 'chart')}
-                  />
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </Table>
-      {!rows.length && <p className="empty-message">조건에 맞는 종목이 없어요.</p>}
-      {limit < rows.length && (
-        <Button className="board-more" onClick={() => setLimit(limit + 50)}>
-          {order} 순으로 더 보기 · {number(rows.length - limit)}개 남음
-        </Button>
-      )}
-    </div>
-  )
-}
-
 function Board({ open }: { open: OpenStock }) {
   const [view, setView] = useState<'등락 분포' | '최근 흐름'>('등락 분포')
   const [table, setTable] = useState<'당일 시세' | '기간 비교'>('당일 시세')
@@ -205,6 +96,12 @@ function Board({ open }: { open: OpenStock }) {
   const compare = table === '기간 비교'
   const context = useResource(contextSource, live && (view === '최근 흐름' || compare))
   const history = compare ? context.data : undefined
+  const [picks, setPicks] = useState<Listing[] | null>(null)
+  function toggle(stock: Listing) {
+    setPicks((current) =>
+      current?.includes(stock) ? current.filter((s) => s !== stock) : [...(current ?? []), stock],
+    )
+  }
   const watch = useWatchlist()
   const { codes } = watch
   const [onlyStars, setOnlyStars] = useState(false)
@@ -315,6 +212,14 @@ function Board({ open }: { open: OpenStock }) {
         >
           관심 {codes.size}
         </Button>
+        <Button
+          icon="compare"
+          className="watch-toggle"
+          aria-pressed={!!picks}
+          onClick={() => setPicks(picks ? null : [])}
+        >
+          차트 비교
+        </Button>
         <b role="status">{number(rows.length)}종목</b>
         {band !== null && (
           <Button
@@ -394,6 +299,40 @@ function Board({ open }: { open: OpenStock }) {
           —로 표시해요.
         </small>
       )}
+      {picks && (
+        <div className="board-picks row wrap">
+          {picks.length === 0 && (
+            <small>함께 볼 종목을 2~{pickLimit}개 고르세요. 첫 종목이 기준이 돼요.</small>
+          )}
+          {picks.map((stock, i) => (
+            <Button
+              icon="close"
+              key={stock.code}
+              size="sm"
+              aria-label={stock.name + ' 비교에서 제외'}
+              onClick={() => toggle(stock)}
+            >
+              {i === 0 && '기준 · '}
+              {stock.name}
+            </Button>
+          ))}
+          <Button
+            variant="primary"
+            className="push"
+            disabled={picks.length < 2}
+            onClick={() => {
+              if (picks[0])
+                open(
+                  picks[0],
+                  'chart',
+                  picks.slice(1).map((s) => s.code),
+                )
+            }}
+          >
+            비교 차트 열기 · {picks.length}/{pickLimit}
+          </Button>
+        </div>
+      )}
       {(!compare || history) && (
         <Results
           key={JSON.stringify([
@@ -412,6 +351,8 @@ function Board({ open }: { open: OpenStock }) {
           order={compare ? sort : order}
           context={history}
           watch={watch}
+          picks={picks}
+          toggle={toggle}
         />
       )}
       <small>
@@ -439,8 +380,9 @@ export function MarketBoard({ anchor }: { anchor: TabId | null }) {
       {visible && (
         <Dialog title="시장 한눈에" wide close={() => setVisible(false)}>
           <Board
-            open={(stock, kind) => {
+            open={(stock, kind, codes) => {
               const panel = createPanel(kind, stock)
+              if (panel.kind === 'chart' && codes) panel.compare = { codes, anchor: null }
               dispatch({
                 type: 'open',
                 anchor,

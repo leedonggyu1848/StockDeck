@@ -308,3 +308,11 @@ button.watch-star[aria-pressed='true'] {
     display: none;
   }
 }
+.board-picks {
+  padding: var(--space-8);
+  border-radius: var(--radius-lg);
+  background: var(--field);
+}
+.board-picks button:not(.primary) {
+  background: var(--panel);
+}
