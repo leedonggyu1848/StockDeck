@@ -78,7 +78,7 @@ function Readout({
       </div>
       <div className="row wrap">
         <span>
-          표 중앙값 <b>{moveText(col.rate)}</b>
+          표 중앙값 <b>{moveText(col.rate)}</b> · 시장과 <b>{moveText(col.gap, '%p')}</b> 차이
         </span>
         <small>
           상승 {col.group.up} · 보합 {col.group.flat} · 하락 {col.group.down}

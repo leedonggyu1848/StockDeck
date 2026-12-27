@@ -170,7 +170,7 @@ export function MoveGrid(props: Props) {
         </tbody>
         <tfoot>
           <tr>
-            <th scope="row">표 중앙값</th>
+            <th scope="row">{gap ? '표와 시장 차이' : '표 중앙값'}</th>
             {data.columns.map((d, i) => {
               const v = moveValue(d, view)
               return (
