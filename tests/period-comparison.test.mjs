@@ -2,9 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { percentAxis } from '../src/market/percentAxis.ts'
 import { periodCsv } from '../src/market/periodExport.ts'
+import { periodDates } from '../src/market/sessions.ts'
 import { dayMs } from '../src/market/series.ts'
 import {
-  periodDates,
   periodLine,
   periodValues,
   shorterPeriod,

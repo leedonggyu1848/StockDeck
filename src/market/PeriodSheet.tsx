@@ -4,12 +4,11 @@ import { comparisonColors } from '../ui/tokens/chart.ts'
 import type { Listing } from './catalog.ts'
 import { currentPeriod } from './connectionState.ts'
 import { Notice } from './Notice.tsx'
-import { storedSessions } from './sessions.ts'
+import { periodDates, storedSessions } from './sessions.ts'
 import { resources } from './stockResources.ts'
 import { useResource, useResourceVersion } from './useData.ts'
 import {
   horizons,
-  periodDates,
   periodLine,
   periodViews,
   shorterPeriod,
