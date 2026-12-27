@@ -12,6 +12,7 @@ mod market;
 mod market_calendar;
 mod market_context;
 mod market_quality;
+mod market_weights;
 mod migration;
 mod net;
 mod toss;
