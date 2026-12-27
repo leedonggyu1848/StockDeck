@@ -21,7 +21,7 @@ function sum(rows: Report[], read: (r: Report) => Amount | undefined): Amount {
     if (value == null || !Number.isFinite(value)) return null
     total += value
   }
-  return total
+  return Number(total.toFixed(8))
 }
 
 function period(rows: Report[], end: number, span: CashSpan) {
@@ -44,7 +44,8 @@ function period(rows: Report[], end: number, span: CashSpan) {
   const net = sum(records, (r) => r.net)
   const operating = sum(records, (r) => r.details?.operating)
   const capex = sum(records, (r) => r.details?.capex)
-  const { free } = cashSummary({ operating, capex })
+  const remainder = cashSummary({ operating, capex }).free
+  const free = remainder === null ? null : Number(remainder.toFixed(8))
   const totals = { net, operating, capex, free }
   const per = (v: Amount) => (v !== null && sales !== null && sales > 0 ? (100 * v) / sales : null)
   const per100 = { net: per(net), operating: per(operating), capex: per(capex), free: per(free) }

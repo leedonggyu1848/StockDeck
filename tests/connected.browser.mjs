@@ -3902,3 +3902,84 @@ test('조건 변화는 이전일 오류와 보류를 구분하고 해당 거래�
     .waitFor()
   await p.locator('.chart-target').first().waitFor()
 })
+
+test('이익과 현금은 연결 기준이 같은 연도만 합산하고 선택 연도와 표시 단위를 보존한다', async (t) => {
+  const p = await browser.newPage({ viewport: { width: 1360, height: 870 } })
+  t.after(() => p.close())
+  p.setDefaultTimeout(5500)
+  await p.route('**/api/v1/stocks/005930/financials', async (r) => {
+    const json = await (await r.fetch()).json(),
+      first = json.data[0]
+    json.data = [
+      [2018, 100, 1, 50, null],
+      [2020, 0, 1, -2, 10],
+      [2021, 300, 100, 70, 55],
+      [2022, 200, 20, 60, 40],
+      [2023, 300, 25, 15, 40],
+      [2024, 500, -5, 65, 10],
+    ].map(([year, sales, net, operating, capex]) => ({
+      ...first,
+      year,
+      receipt: year + 1 + '0301000001',
+      sales,
+      net,
+      consolidated: year !== 2021,
+      details: { operating, capex },
+    }))
+    await r.fulfill({ json })
+  })
+  await p.goto(root)
+  await p.getByRole('tab', { name: '재무', exact: true }).click()
+  const trigger = p.getByRole('button', { name: '실적 한눈에', exact: true })
+  await trigger.click()
+  const dlg = p.getByRole('dialog', { name: /삼성전자 · 실적 한눈에/ })
+  const choose = (name) => dlg.getByRole('button', { name, exact: true }).click()
+  await choose('이익과 현금')
+  const panel = dlg.getByRole('region', { name: '연간 이익과 현금' })
+  const pick = (year) => panel.getByLabel('종료 연도').selectOption({ label: year + '년' })
+  const bridge = panel.locator('.cash-bridge')
+  const values = () => bridge.locator('button b').allTextContents()
+  await panel.getByText(/순손실.*11.00원/).waitFor()
+  await choose('3년')
+  assert.deepEqual(await values(), ['4.00원', '14.00원', '9.00원', '5.00원'])
+  assert.equal(await panel.getByRole('link').count(), 3)
+  await choose('총액')
+  assert.deepEqual(await values(), ['40억원', '140억원', '90억원', '50억원'])
+  await pick(2023)
+  await panel.getByText(/연결·별도 기준이 달라요/).waitFor()
+  assert.equal(await bridge.count(), 0)
+  await choose('1년')
+  await panel.getByText(/유형자산 취득액이.*25억원/).waitFor()
+  const [op, capex, free] = await bridge
+    .locator('[data-metric]')
+    .evaluateAll((nodes) => nodes.slice(1).map((el) => el.getBoundingClientRect().toJSON()))
+  assert.ok(Math.abs(op.right - capex.right) < 0.03)
+  assert.ok(Math.abs(free.left - capex.left) < 0.03)
+  assert.ok(Math.abs(free.right - op.left) < 0.03)
+  await choose('매출 100원당')
+  await pick(2020)
+  await panel.getByText(/매출 합계가 0 이하/).waitFor()
+  await choose('총액')
+  await panel.getByText(/흑자.*순유출/).waitFor()
+  await pick(2019)
+  await panel.getByText(/2019년 연간 자료 없음/).waitFor()
+  await pick(2018)
+  await panel.getByText(/유형자산 취득 자료가 부족/).waitFor()
+  await choose('영업현금흐름 추이 보기')
+  await p.setViewportSize({ width: 320, height: 750 })
+  const bars = panel.getByRole('region', { name: '영업현금흐름 추이' })
+  await bars.locator('[aria-pressed=true]').press('End')
+  await bars.locator('[aria-pressed=true]').press('ArrowLeft')
+  await panel.getByText('2023년 · 연결').waitFor()
+  assert.ok(await dlg.evaluate((e) => e.scrollWidth <= e.clientWidth))
+  await p.keyboard.press('Escape')
+  assert.equal(await p.getByLabel('비교할 실적').inputValue(), '2023년')
+  await trigger.click()
+  await bars.waitFor()
+  assert.equal(
+    await panel.getByRole('button', { name: '총액' }).getAttribute('aria-pressed'),
+    'true',
+  )
+  await choose('분기')
+  await dlg.getByRole('table', { name: '분기별 실적표' }).waitFor()
+})

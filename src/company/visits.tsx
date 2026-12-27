@@ -14,6 +14,7 @@ import type { EventPeriod, AfterBasis } from './filingPrices.ts'
 import type { FilingTopic } from './filingList.ts'
 import type { CompanyState } from './model.ts'
 import type { Basis as ReportBasis } from './earningsComparison.ts'
+import type { CashMetric, CashSpan } from './cashWindows.ts'
 import type { Basis, Key } from './indicators.ts'
 
 type Settings = {
@@ -47,6 +48,10 @@ type Settings = {
   profitOpen: boolean
   profitStep: number
   cashOpen: boolean
+  cashView: boolean
+  cashMetric: CashMetric
+  cashSpan: CashSpan
+  cashUnit: '매출 100원당' | '총액'
   period: number
   scope: '종목' | 'KOSPI' | 'KOSDAQ' | '금액 순위'
   detail: boolean

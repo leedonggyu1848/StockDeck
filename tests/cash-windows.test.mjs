@@ -1,4 +1,5 @@
 import { test } from 'node:test'
+import { cashReading, cashValue } from '../src/company/cashReading.ts'
 import assert from 'node:assert/strict'
 import { cashWindows, cashBars, cashPeriod } from '../src/company/cashWindows.ts'
 
@@ -88,4 +89,18 @@ test('유형자산 취득 막대는 영업현금의 끝에서 잉여현금까지
     [0, undefined, undefined, undefined],
   )
   assert.equal(none.zero, 50)
+})
+
+test('영업활동 자체의 순유출과 취득액 초과를 구분하고 소액을 0으로 해석하지 않는다', () => {
+  const read = (net, op, capex) =>
+    cashReading(cashWindows([report(2025, 100, net, op, capex)], 1)[0].per100, true)
+  assert.match(read(1, -2, 3), /흑자.*2.00원이 순유출/)
+  assert.match(read(1, 1, 3), /유형자산 취득액.*2.00원 많아요/)
+  assert.match(read(-1, 4, 2), /순손실.*2.00원/)
+  assert.match(read(1, 3, 3), /같아요/)
+  assert.equal(read(1, null, 3), '')
+  assert.match(read(1, 1.00001, 1), /0.01원 미만/)
+  assert.equal(cashValue(0, true), '0.00원')
+  assert.equal(cashValue(null, true), '—')
+  assert.equal(cashWindows([report(2025, 100, 1, 0.1 + 0.2, 0.3)], 1)[0].totals.free, 0)
 })
