@@ -27,54 +27,6 @@
   font-size: var(--font-sm);
   color: var(--dim);
 }
-.report-rows {
-  overflow: auto;
-  max-height: 46vh;
-  scroll-padding-top: 36px;
-}
-.report-rows table {
-  border-collapse: separate;
-  border-spacing: var(--space-2);
-  table-layout: fixed;
-  text-align: center;
-  line-height: 1.2;
-}
-.report-rows :is(td, th) {
-  padding: 0;
-  border: none;
-}
-.report-rows td > span {
-  color: var(--muted);
-}
-.report-rows tr th:first-child {
-  width: 4.2em;
-  text-align: center;
-}
-.report-rows thead th {
-  position: sticky;
-  z-index: 1;
-  top: 0;
-  color: var(--dim);
-  background: var(--raised);
-  padding-block: var(--space-8);
-}
-.report-rows button {
-  width: 100%;
-  min-height: var(--control-lg);
-  padding: var(--space-4) 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  gap: 0;
-  color: var(--text);
-  background: var(--field);
-  outline-offset: -2px;
-}
-.report-rows button:is(:hover, :focus-visible, [aria-pressed='true']) {
-  outline: 2px solid var(--accent);
-}
-.report-rows button[aria-pressed='true'] {
-  font-weight: var(--weight-bold);
-}
 @media (max-width: 500px) {
   .report-rows table {
     font-size: var(--font-xs);

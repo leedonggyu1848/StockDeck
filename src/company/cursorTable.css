@@ -1,0 +1,56 @@
+.cursor-table {
+  overflow: auto;
+  isolation: isolate;
+  max-height: 46vh;
+  scroll-padding-top: 36px;
+}
+.cursor-table table {
+  border-collapse: separate;
+  border-spacing: var(--space-2);
+  table-layout: fixed;
+  text-align: center;
+  line-height: 1.2;
+}
+.cursor-table :is(td, th) {
+  padding: 0;
+  border: none;
+}
+.cursor-table td > span {
+  color: var(--muted);
+}
+.cursor-table tr th:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--raised);
+  width: 4.2em;
+  text-align: center;
+}
+.cursor-table thead th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  color: var(--dim);
+  background: var(--raised);
+  padding-block: var(--space-8);
+}
+.cursor-table button {
+  width: 100%;
+  min-height: var(--control-lg);
+  padding: var(--space-4) 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  gap: 0;
+  color: var(--text);
+  background: var(--field);
+  outline-offset: -2px;
+}
+.cursor-table button:is(:hover, :focus-visible, [aria-pressed='true']) {
+  outline: 2px solid var(--accent);
+}
+.cursor-table button[aria-pressed='true'] {
+  font-weight: var(--weight-bold);
+}
+
+.cursor-table thead th:first-child {
+  z-index: 2;
+}

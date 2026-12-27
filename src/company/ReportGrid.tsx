@@ -124,7 +124,7 @@ export function ReportGrid({ rows, current, metric, select, rolling }: Props) {
         </small>
       </div>
       {active && <Selected cell={active} rolling={rolling} />}
-      <div className="report-rows" ref={grid}>
+      <div className="report-rows cursor-table" ref={grid}>
         <Table aria-label={matrix.quarterly ? '분기별 실적표' : '연도별 실적표'}>
           <thead>
             <tr>

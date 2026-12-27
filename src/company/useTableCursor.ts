@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type KeyboardEvent } from 'react'
+import './cursorTable.css'
 
 // 양옆은 읽는 순서로, 위아래와 Home·End는 같은 열에서 빈 칸을 건너뛴다.
 // 선택한 단추가 고정된 열이나 표 머리글 뒤에 가리지 않게 표시한다.
@@ -8,10 +9,16 @@ export function useTableCursor<T extends object>(
   select: (cell: T) => void,
 ) {
   const grid = useRef<HTMLDivElement>(null)
+  const moving = useRef(false)
   useLayoutEffect(() => {
     const element = grid.current
     const button = element?.querySelector<HTMLElement>('tbody button[aria-pressed=true]')
     if (!element || !button) return
+    // 연속된 방향키도 갱신된 칸에서 받도록 그리기 전에 초점을 옮긴다.
+    if (moving.current) {
+      moving.current = false
+      button.focus({ preventScroll: true })
+    }
     const reveal = () => {
       const box = element.getBoundingClientRect()
       const cell = button.getBoundingClientRect()
@@ -46,12 +53,8 @@ export function useTableCursor<T extends object>(
     } else return
     e.preventDefault()
     if (!next) return
+    moving.current = true
     select(next)
-    requestAnimationFrame(() =>
-      grid.current
-        ?.querySelector<HTMLButtonElement>('tbody button[aria-pressed=true]')
-        ?.focus({ preventScroll: true }),
-    )
   }
   return { grid, move }
 }
