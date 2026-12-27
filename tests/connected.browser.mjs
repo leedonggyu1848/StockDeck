@@ -4185,6 +4185,7 @@ test('종목 위치는 시장·시총·과거 분모를 구별하고 미거래�
   const selected = matrix.locator('button[aria-pressed=true]')
   const reading = dlg.getByRole('region', { name: '선택 지표 해석' })
   await dlg.getByRole('alert').waitFor()
+  assert.ok(await dlg.getByLabel('종목 위치 CSV 저장').isDisabled())
   assert.match(
     await selected.getAttribute('aria-label'),
     /거래대금 .*같은 시장 2종목 중 2위.*같은 시총 구간 2종목 중 2위.*과거 자료 부족/,
@@ -4208,4 +4209,13 @@ test('종목 위치는 시장·시총·과거 분모를 구별하고 미거래�
   await p.getByRole('button', { name: '종목 위치', exact: true }).click()
   await reading.getByText(/기록 59일 중/).waitFor()
   assert.equal(calls, 2)
+  const [file] = await Promise.all([
+    p.waitForEvent('download'),
+    dlg.getByLabel('종목 위치 CSV 저장').click(),
+  ])
+  const lines = (await readFile(await file.path(), 'utf8')).split('\r\n')
+  assert.equal(lines.length, 25)
+  assert.match(lines[0], /큰 순위.*같음.*중앙값.*출처/)
+  assert.match(lines[1], /당일 등락률.*같은 시장.*1.2,2,0,1,0,2,0,50,/)
+  assert.match(lines[12], /60일 등락률.*이 종목의 과거.*거래일.*,59,1,/)
 })

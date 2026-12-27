@@ -6,6 +6,8 @@ import { listings, type Listing } from '../market/catalog.ts'
 import type { MarketContext } from '../market/context.ts'
 import { currentPeriod, resources } from '../market/data.ts'
 import { day, number, tone } from '../market/format.ts'
+import { CsvButton } from '../market/CsvButton.tsx'
+import { positionCsv } from './positionExport.ts'
 import { Notice, HistoryGap } from '../market/Notice.tsx'
 import { storedSessions, tradingDates } from '../market/sessions.ts'
 import { useResource } from '../market/useData.ts'
@@ -226,6 +228,25 @@ export default function PositionSheet({
             onChange={setPeriod}
           />
         </div>
+        <CsvButton
+          label="종목 위치"
+          disabled={!own}
+          title={
+            own
+              ? '여덟 지표의 순위, 비교 대상 수와 분포를 저장해요.'
+              : '종목 과거 기록을 확인한 뒤 저장할 수 있어요.'
+          }
+          filename={
+            'StockDeck-' +
+            stock.code +
+            '-종목위치-' +
+            own?.readings.length +
+            '일-' +
+            day(peers.selected.time) +
+            '.csv'
+          }
+          contents={() => positionCsv(rows, sets)}
+        />
       </div>
       <HistoryGap data={context} />
       <Notice source="KRX 거래일" state={sessions} />
