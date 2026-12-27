@@ -39,6 +39,7 @@ pub fn router(app: App) -> Router {
         .route("/market/day/{day}", get(market_day))
         .route("/market/context", get(market_context))
         .route("/market/weights", get(market_weights))
+        .route("/market/moves", get(market_moves))
         .route("/market/calendar", get(market_calendar))
         .route("/benchmarks", get(benchmarks))
         .route("/backtest", post(simulate))
@@ -255,6 +256,21 @@ async fn market_weights(
             cache
                 .weights
                 .cached(db, bounds, |tx| crate::market_weights::read(tx, bounds))
+        })
+        .await
+        .map(Json)
+}
+
+async fn market_moves(
+    State(app): State<App>,
+    Query(bounds): Query<Bounds>,
+) -> Result<Json<crate::market_moves::Moves>> {
+    let cache = app.cache.clone();
+    app.db
+        .run(move |db| {
+            cache
+                .moves
+                .cached(db, bounds, |tx| crate::market_moves::read(tx, bounds))
         })
         .await
         .map(Json)
@@ -504,6 +520,8 @@ mod tests {
             ("market/calendar?oldest=2&latest=1", 400),
             ("market/weights?oldest=2&latest=1", 400),
             ("market/weights?oldest=0&latest=1", 409),
+            ("market/moves?oldest=2&latest=1", 400),
+            ("market/moves?oldest=0&latest=1", 409),
             ("stocks/005930/non-bar-prices?oldest=0&latest=1", 200),
             ("stocks/005930/non-bar-prices?oldest=2&latest=1", 400),
             ("stocks/invalid/non-bar-prices?oldest=0&latest=1", 400),

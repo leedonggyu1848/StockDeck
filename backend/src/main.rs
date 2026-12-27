@@ -11,6 +11,7 @@ mod error;
 mod market;
 mod market_calendar;
 mod market_context;
+mod market_moves;
 mod market_quality;
 mod market_weights;
 mod migration;

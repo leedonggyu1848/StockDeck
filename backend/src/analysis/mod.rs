@@ -80,6 +80,7 @@ pub struct Cache {
     pub catalog: Mutex<Option<Catalog>>,
     pub context: crate::market_context::HistoryCache,
     pub weights: crate::market_context::HistoryCache<crate::market_weights::Weights>,
+    pub moves: crate::market_context::HistoryCache<crate::market_moves::Moves>,
     pub calendar: crate::market_calendar::CalendarCache,
     universe: Mutex<Option<patterns::Universe>>,
 }
