@@ -4249,6 +4249,22 @@ test('하루 요약은 비교할 두 시장과 날짜를 맞추고 상세 근거
   const date = new Date(latest - dayMs).toISOString().slice(0, 10)
   await sheet.getByText('KRX · ' + date.replaceAll('-', '.') + ' 종가').waitFor()
   await sheet.locator('.brief-measure svg').nth(3).waitFor()
+  await sheet.getByRole('button', { name: '수치 읽는 법 보기' }).click()
+  assert.match(await sheet.locator('.brief-guide dl').innerText(), /50%.*60%.*10%p/)
+  await sheet.getByRole('button', { name: '수치 읽는 법 접기' }).click()
+  await p.evaluate(() => {
+    window.print = () => {
+      document.body.dataset.printed = 'yes'
+    }
+  })
+  await click('인쇄 · PDF')
+  assert.equal(await p.locator('body').getAttribute('data-printed'), 'yes')
+  await p.emulateMedia({ media: 'print' })
+  assert.ok(await p.locator('#root').isHidden())
+  assert.ok(await sheet.locator('.brief-guide dl').isVisible())
+  assert.ok(await board.getByRole('button', { name: '인쇄 · PDF' }).isHidden())
+  await p.emulateMedia({ media: 'screen' })
+  assert.ok(await p.locator('#root').isVisible())
   await click('KOSPI 평소와 비교')
   await p
     .getByRole('dialog', { name: 'KOSPI · 평소와 비교' })

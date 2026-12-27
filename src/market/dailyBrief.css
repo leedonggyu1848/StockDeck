@@ -179,3 +179,30 @@
     grid-template-columns: minmax(76px, 1fr) minmax(45px, 1fr) minmax(76px, 1fr);
   }
 }
+
+.brief-guide button {
+  color: var(--accent);
+  padding-inline: 0;
+}
+.brief-guide dl {
+  display: grid;
+  gap: var(--space-5);
+  margin-block: var(--space-6) var(--space-9);
+  line-height: 1.5;
+  color: var(--dim);
+  font-size: var(--font-sm);
+}
+.brief-guide dl div {
+  display: grid;
+  grid-template-columns: 6em minmax(0, 1fr);
+  gap: var(--space-5);
+}
+.brief-guide dt {
+  color: var(--text);
+  font-weight: var(--weight-semibold);
+}
+@media screen {
+  .brief-guide button[aria-expanded='false'] + dl {
+    display: none;
+  }
+}

@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Button } from '@/ui'
 import { BaselineSummary } from './BaselineSummary.tsx'
 import { BriefTrend } from './BriefTrend.tsx'
@@ -15,6 +15,7 @@ import { loadDay, storedSessions } from './sessions.ts'
 import { useResource } from './useData.ts'
 import { WeightOverview } from './WeightSummary.tsx'
 import './dailyBrief.css'
+import './dailyPrint.css'
 
 type Props = {
   time: number
@@ -118,6 +119,39 @@ function Column(props: ColumnProps) {
   )
 }
 
+function ReadingGuide() {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="brief-guide">
+      <Button size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
+        수치 읽는 법 {open ? '접기' : '보기'}
+      </Button>
+      <dl>
+        <div>
+          <dt>상승 비율</dt>
+          <dd>
+            등락률이 있는 거래 종목 중 오른 종목의 비율이에요. 50%에서 60%로 커지면 차이는 10%p예요.
+          </dd>
+        </div>
+        <div>
+          <dt>거래대금</dt>
+          <dd>
+            하루 거래 금액을 더한 값이에요. 평균보다 20% 적다면 평소 100원어치가 거래될 때
+            80원어치가 거래된 셈이에요.
+          </dd>
+        </div>
+        <div>
+          <dt>가중치</dt>
+          <dd>
+            시총 가중 평균은 전 거래일 시가총액이 클수록 비중이 커요. 단순 평균은 종목마다 비중이
+            같아요.
+          </dd>
+        </div>
+      </dl>
+    </div>
+  )
+}
+
 export default function DailyBrief({ stocks, ...props }: Props) {
   const { time, history } = props
   const context = useResource(history, true)
@@ -153,6 +187,9 @@ export default function DailyBrief({ stocks, ...props }: Props) {
     ...columns.flatMap((c) => c.reference?.baseline?.points.map((p) => p.amount) ?? []),
   )
   const hasTrend = columns.some((c) => c.reference?.baseline)
+  const busy = [sessions, context, ...(base != null ? [prior] : [])].some(
+    (r) => !r.data && !r.error,
+  )
   return (
     <article className="daily-brief" aria-label={day(time) + ' 하루 요약'}>
       <header>
@@ -162,6 +199,16 @@ export default function DailyBrief({ stocks, ...props }: Props) {
             전체 {number(s.count)}종목 중 {number(s.up)}종목 상승
           </span>
           <span>거래대금 {compactWon(s.amount)}</span>
+          <Button
+            size="sm"
+            className="push"
+            variant="secondary"
+            disabled={busy}
+            title="시장 요약만 인쇄해요. 인쇄 창에서 PDF로 저장할 수 있어요."
+            onClick={() => window.print()}
+          >
+            인쇄 · PDF
+          </Button>
         </div>
         <h2>{data.heading}</h2>
       </header>
@@ -181,6 +228,7 @@ export default function DailyBrief({ stocks, ...props }: Props) {
         ))}
       </div>
       <footer>
+        <ReadingGuide />
         <small>
           금융위원회 주식시세정보 · KRX 일별 시세 · 미거래 {number(s.idle)}종목 제외
           {s.missing > 0
