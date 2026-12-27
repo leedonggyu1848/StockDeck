@@ -52,6 +52,9 @@ test('KRX 일봉과 시장 기준의 거래일을 대조해 누락된 날짜를 
     return Response.json(bars)
   })
   const item = await read('candles')
+  assert.match(project(initialWorkspace(), stock).context.charts[0].source, /^KRX 원주가/)
+  assert.equal(item.data.result.venue, 'KRX')
+  assert.match(item.data.result.source, /^원주가/)
   assert.match(
     sourceLabel(item.query, item.data, stock),
     /KRX · 원주가.*일봉 3개 · 2024-01-02 ~ 2024-01-04/,
