@@ -11,7 +11,7 @@ import { sampleEnd } from './mock.ts'
 import { live } from './mode.ts'
 import type { Market } from './rankings.ts'
 import { MarketFilters } from './MarketFilters.tsx'
-import { listDefaults, listRows, type ListOptions } from './stockList.ts'
+import { markets, listDefaults, listRows, type ListOptions } from './stockList.ts'
 import { currentPeriod } from './connectionState.ts'
 import { resource } from './resource.ts'
 import { loadDay } from './sessions.ts'
@@ -36,7 +36,6 @@ import './board.css'
 
 type Summary = ReturnType<typeof breadth>
 const views = ['등락 분포', '종목 지도', '최근 흐름', '시총별'] as const
-const markets = ['전체', 'KOSPI', 'KOSDAQ'] as const
 const share = (value: number) => (Number.isFinite(value) ? value.toFixed(1) + '%' : '—')
 function Distribution({
   summary: s,

@@ -1,10 +1,17 @@
+import { isRecord, oneOf } from '../validation.ts'
 import { searchStocks, type Listing } from './catalog.ts'
-import { bandIndex } from './breadth.ts'
-import { compareActivity, type Comparison, type Condition } from './activity.ts'
+import { bands, bandIndex } from './breadth.ts'
+import {
+  comparisons,
+  conditions,
+  compareActivity,
+  type Comparison,
+  type Condition,
+} from './activity.ts'
 import type { MarketContext } from './context.ts'
 import { live } from './mode.ts'
-import { marketOverview, listedChange, type Market, type Ranking } from './rankings.ts'
-import { capGroup, type CapGroup } from './size.ts'
+import { rankingKeys, marketOverview, listedChange, type Market, type Ranking } from './rankings.ts'
+import { capGroups, capGroup, type CapGroup } from './size.ts'
 
 export type ListOptions = {
   table: '당일 시세' | '기간 비교'
@@ -48,4 +55,59 @@ export function listRows(
   if (table === '기간 비교')
     return history ? compareActivity(eligible, history, market, sort, ascending, filter) : []
   return marketOverview(eligible, market, order).rows
+}
+
+export const markets = ['전체', 'KOSPI', 'KOSDAQ'] as const
+export type StockListState = {
+  kind: 'market'
+  stock: Listing
+  market: Market
+  options: ListOptions
+  page: number
+}
+
+export function newStockList(
+  stock: Listing,
+  market: Market = '전체',
+  options: ListOptions = listDefaults,
+): StockListState {
+  return { kind: 'market', stock, market, options, page: 0 }
+}
+
+export function restoreStockList(
+  value: Record<string, unknown>,
+  stock: Listing,
+): StockListState | null {
+  const { options: o, market, page } = value
+  if (
+    !isRecord(o) ||
+    !oneOf(market, markets) ||
+    typeof page !== 'number' ||
+    !Number.isSafeInteger(page) ||
+    page < 0
+  )
+    return null
+  const { table, sort, ascending, order, filter, query, onlyStars, band, size } = o
+  if (
+    (table !== '당일 시세' && table !== '기간 비교') ||
+    !oneOf(sort, comparisons) ||
+    !oneOf(order, rankingKeys) ||
+    !oneOf(filter, conditions) ||
+    typeof query !== 'string' ||
+    typeof onlyStars !== 'boolean' ||
+    typeof ascending !== 'boolean' ||
+    !(size === null || oneOf(size, capGroups)) ||
+    !(
+      band === null ||
+      (typeof band === 'number' && Number.isInteger(band) && band >= 0 && band < bands.length)
+    )
+  )
+    return null
+  return {
+    kind: 'market',
+    stock,
+    market,
+    page,
+    options: { table, sort, ascending, order, filter, query, onlyStars, band, size },
+  }
 }
