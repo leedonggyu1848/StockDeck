@@ -305,6 +305,11 @@ test('React에서 Rust 시세·공시·재무·비교·백테스트·패턴·채
   assert.equal(await button('5분').count(), 0)
   await button('사용 방법').click()
   await page.getByText(/토스증권 인증 정보를 설정하세요/).waitFor()
+  const help = page.locator('.help')
+  await page.keyboard.press('ArrowRight')
+  await help.getByText('공시 전후 시세', { exact: true }).waitFor()
+  await page.keyboard.press('End')
+  await help.getByText(/시장 탐색/).waitFor()
   await page.keyboard.press('Escape')
   await page.evaluate(() =>
     localStorage.setItem(
@@ -835,6 +840,10 @@ test('토스증권 체결·호가를 창끼리 공유하고 수급 단위 및 �
   assert.equal(reads, 1)
   await button('사용 방법').click()
   await page.getByText(/수정주가로 열려요/).waitFor()
+  await page
+    .locator('.help')
+    .getByText(/시장에서 연 차트는 KRX 원주가/)
+    .waitFor()
   await page.keyboard.press('Escape')
   await tab('호가').click()
   await page.locator('.book-table').waitFor()
