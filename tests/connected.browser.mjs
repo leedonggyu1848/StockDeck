@@ -4360,3 +4360,98 @@ test('기준가 표시를 누르면 주·월봉에 묶인 날짜도 일별 그�
     .getByText('등락 기준가 변경 ' + last)
     .waitFor()
 })
+
+test('일별 등락표에서 관심 종목과 같은 날을 키보드로 비교하고 이전 날짜 시장과 차트를 연다', async (t) => {
+  const p = await browser.newPage({ viewport: { width: 375, height: 835 } })
+  t.after(() => p.close())
+  p.setDefaultTimeout(7000)
+  await p.goto(root)
+  await p.getByRole('button', { name: '시장 한눈에', exact: true }).click()
+  const board = p.getByRole('dialog', { name: '시장 한눈에' })
+  const button = (name) => board.getByRole('button', { name, exact: true })
+  for (const s of ['삼성전자', '테스트기업']) await button(s + ' 관심 종목 추가').click()
+  await button('관심 종목만 보기').click()
+  await button('일별 등락표').click()
+  const dialog = p.getByRole('dialog', { name: '일별 등락표' })
+  const grid = dialog.getByRole('table')
+  const pressed = grid.locator('tbody button[aria-pressed=true]')
+  const iso = (i) => new Date(latest - dayMs * i).toISOString().slice(0, 10)
+  const date = (i) => iso(i).replaceAll('-', '.')
+  const db = (name) => dialog.getByRole('button', { name, exact: true })
+  await grid.waitFor()
+  assert.equal(await grid.locator('tbody tr').count(), 2)
+  assert.equal(await grid.locator('tbody button').count(), 10)
+  await db('20일').click()
+  await db('시장과 차이').click()
+  await db('삼성전자 ' + date(0)).click()
+  await pressed.press('Home')
+  assert.equal(await pressed.getAttribute('aria-label'), '삼성전자 ' + date(19))
+  await pressed.press('ArrowRight')
+  await pressed.press('ArrowDown')
+  assert.equal(await pressed.getAttribute('aria-label'), '테스트기업 ' + date(18))
+  assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  assert.ok(
+    await pressed.evaluate(
+      (e) =>
+        e.getBoundingClientRect().left >=
+        e.closest('tr').querySelector('th').getBoundingClientRect().right,
+    ),
+  )
+  await db('앞선 거래일 묶음').click()
+  assert.equal(await pressed.getAttribute('aria-label'), '테스트기업 ' + date(20))
+  await db('이날 시장').click()
+  await board.locator('.past-day').waitFor()
+  assert.equal(await board.getByLabel('시장 기준일').inputValue(), iso(20))
+  assert.equal(await button('관심 종목만 보기').getAttribute('aria-pressed'), 'true')
+  await button('일별 등락표').click()
+  await db('삼성전자 ' + date(21)).click()
+  await db('이날 차트').click()
+  await p
+    .locator('.target-caption')
+    .getByText('시장 기준일 ' + date(21))
+    .waitFor()
+})
+
+test('일별 등락표의 빈칸 사유와 표본 고정, 파일 내보내기를 확인한다', async (t) => {
+  const p = await browser.newPage()
+  t.after(() => p.close())
+  p.setDefaultTimeout(6000)
+  let attempts = 0
+  await p.route('**/api/v1/market/moves?*', async (r) => {
+    attempts++
+    if (attempts === 1) return r.fulfill({ status: 503, json: { message: '등락표 테스트 오류' } })
+    const data = await (await r.fetch()).json()
+    const row = data.rows.find((v) => v.code === '01999K')
+    row.bps[1] = 'idle'
+    row.bps[2] = null
+    row.bps[3] = 'unknown'
+    await r.fulfill({ json: data })
+  })
+  await p.goto(root)
+  await p.getByRole('button', { name: '시장 한눈에', exact: true }).click()
+  await p.getByRole('button', { name: '일별 등락표', exact: true }).click()
+  const dialog = p.getByRole('dialog', { name: '일별 등락표' })
+  const db = (name) => dialog.getByRole('button', { name, exact: true })
+  await dialog.getByText(/등락표 테스트 오류/).waitFor()
+  await db('다시 시도').click()
+  const date = (i) => new Date(latest - dayMs * i).toISOString().slice(0, 10).replaceAll('-', '.')
+  for (const [i, reason] of ['미거래', '시세 없음', '등락률 미제공'].entries()) {
+    await db('테스트기업 ' + date(i + 1)).click()
+    await dialog.locator('.move-stats').getByText(reason, { exact: true }).waitFor()
+    assert.ok(await db('이날 차트').isDisabled())
+  }
+  await db('매일 자료가 있는 1종목만').click()
+  assert.equal(await dialog.locator('tbody tr').count(), 1)
+  await dialog.locator('.move-readout').getByText(date(3)).waitFor()
+  const [file] = await Promise.all([p.waitForEvent('download'), db('일별 등락표 CSV 저장').click()])
+  const lines = (await readFile(await file.path(), 'utf8')).split('\r\n')
+  assert.equal(lines.length, 11)
+  assert.ok(
+    lines
+      .slice(1)
+      .every((line) => line.includes('"005930"') && line.includes('모든 날 등락률이 있는 종목')),
+  )
+  await db('매일 자료가 있는 1종목만').click()
+  assert.equal(await dialog.locator('tbody tr').count(), 2)
+  assert.equal(attempts, 2)
+})
