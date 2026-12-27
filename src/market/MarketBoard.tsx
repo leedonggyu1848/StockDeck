@@ -23,7 +23,8 @@ import { contextSource, historySource, marketSeries, pointDifference } from './c
 import { useResource } from './useData.ts'
 import { Notice } from './Notice.tsx'
 import { BreadthTrend } from './BreadthTrend.tsx'
-import { useWatchlist, WatchNotice } from './Watchlist.tsx'
+import { WatchNotice } from './Watchlist.tsx'
+import { useWatchlist } from './useWatchlist.ts'
 import {
   Results,
   ExportList,

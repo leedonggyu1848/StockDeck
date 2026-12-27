@@ -1,4 +1,4 @@
-import { useWatchlist } from '../../market/Watchlist.tsx'
+import { useWatchlist } from '../../market/useWatchlist.ts'
 import { isSector, sectorList, sectorLine } from '../../market/sectors.ts'
 import { useResource, usePrices } from '../../market/useData.ts'
 import { hasToss } from '../../market/data.ts'
