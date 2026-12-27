@@ -5,7 +5,15 @@ import { activityMetrics } from './activity.ts'
 import { listedChange } from './rankings.ts'
 
 type Unit =
-  'perShare' | 'price' | 'amount' | 'volume' | 'percent' | 'change' | 'difference' | 'multiple'
+  | 'perHundred'
+  | 'perShare'
+  | 'price'
+  | 'amount'
+  | 'volume'
+  | 'percent'
+  | 'change'
+  | 'difference'
+  | 'multiple'
 export type Measure = {
   name: string
   unit: Unit
@@ -16,6 +24,10 @@ export type Measure = {
 export function measurement(value: number, unit: Unit) {
   if (!Number.isFinite(value)) return '—'
   switch (unit) {
+    case 'perHundred':
+      return (
+        value.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '원'
+      )
     case 'perShare':
       return perShare(value)
     case 'price':
@@ -41,9 +53,9 @@ export function exactAmount(value: number, unit: Unit) {
   return unit === 'amount' ? won(value) : undefined
 }
 
-// 한 행에서만 축을 공유한다. 등락률 및 음수가 있는 행은 0을 가운데 놓는다.
-export function comparisonScale({ unit, values }: Measure) {
-  const valid = values.filter(Number.isFinite)
+// 단위가 같은 매출 100원당 표는 행 간에도 축을 공유한다. 등락률 및 음수가 있는 행은 0을 가운데 놓는다.
+export function comparisonScale({ unit, values }: Measure, axis = values) {
+  const valid = axis.filter(Number.isFinite)
   const peak = Math.max(0, ...valid.map(Math.abs))
   const centered = unit === 'change' || unit === 'difference' || valid.some((v) => v < 0)
   const start = centered ? 50 : 0

@@ -87,7 +87,8 @@ export function ComparisonSheet({
           <QuoteComparison stocks={stocks} source={source} />
         )}
         <small>
-          막대 길이는 같은 행 안에서만 비교해요. 값이 없거나 계산할 수 없으면 —로 표시해요.
+          {mode === '시세' && '막대 길이는 같은 행 안에서만 비교해요. '}값이 없거나 계산할 수 없으면
+          —로 표시해요.
         </small>
       </div>
     </Dialog>

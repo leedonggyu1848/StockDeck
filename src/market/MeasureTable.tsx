@@ -17,6 +17,9 @@ export function MeasureTable({
   showBars?: boolean
   children?: ReactNode
 }) {
+  const common = rows.every((r) => r.unit === 'perHundred')
+    ? rows.flatMap((r) => r.values)
+    : undefined
   return (
     <div
       className="measure-scroll"
@@ -47,7 +50,7 @@ export function MeasureTable({
         <tbody>
           {children}
           {rows.map((row) => {
-            const scale = comparisonScale(row)
+            const scale = comparisonScale(row, common)
             const comparable = showBars && row.values.filter(Number.isFinite).length > 1
             return (
               <tr key={row.name}>

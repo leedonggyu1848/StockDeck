@@ -100,3 +100,27 @@ test('사업보고서 금액은 억원에서 원으로만 변환하며 분모가
   assert.deepEqual(values('부채비율'), [150, n, n])
   assert.equal(measurement(values('BPS')[0], 'perShare'), '320.15원')
 })
+
+test('매출 100원 환산은 실제 매출액과 같은 단위의 금액을 사용하고 모든 행에서 축을 공유한다', () => {
+  const { rows } = annualComparison(
+    [
+      { sales: 250, profit: 75, net: -25, details: { operating: 50, capex: 30 } },
+      { sales: 0, profit: 9, net: 0 },
+      { sales: -5, profit: 2 },
+      undefined,
+    ],
+    true,
+  )
+  assert.equal(rows.length, 6)
+  assert.deepEqual(
+    rows.map((r) => r.values[0]),
+    [100, 30, -10, 20, 12, 8],
+  )
+  assert.ok(rows.every((r) => r.values.slice(1).every(Number.isNaN)))
+  const axis = rows.flatMap((r) => r.values)
+  assert.equal(comparisonScale(rows[1], axis).bars[0].width, '15%')
+  assert.equal(comparisonScale(rows[2], axis).bars[0].left, '45%')
+  assert.equal(measurement(12.357, 'perHundred'), '12.36원')
+  const large = annualComparison([{ sales: 20, profit: 30 }], true)
+  assert.equal(large.rows[1].values[0], 150)
+})

@@ -1,5 +1,5 @@
-import { useEffect, useMemo } from 'react'
-import { Button, Select } from '@/ui'
+import { useEffect, useMemo, useState } from 'react'
+import { Button, Select, Segmented } from '@/ui'
 import { annualComparison, publishedAnnual } from '../company/annualComparison.ts'
 import { receiptUrl } from './api.ts'
 import type { Listing } from './catalog.ts'
@@ -31,7 +31,12 @@ export function AnnualSheet({
     const report = publishedAnnual(data?.data ?? [], year, time)
     return { stock: stocks[i]!, source, report, data, error, loading: loading || (!data && !error) }
   })
-  const summary = annualComparison(entries.map((e) => e.report))
+  const [mode, setMode] = useState<'공시 수치' | '매출 100원당'>('공시 수치')
+  const normalized = mode === '매출 100원당'
+  const summary = annualComparison(
+    entries.map((e) => e.report),
+    normalized,
+  )
   return (
     <>
       <div className="row wrap">
@@ -47,10 +52,22 @@ export function AnnualSheet({
             </option>
           ))}
         </Select>
+        <Segmented
+          label="금액 표시"
+          options={['공시 수치', '매출 100원당'] as const}
+          value={mode}
+          onChange={setMode}
+        />
         <small role="status">
           OpenDART · 기준일까지 공시 {summary.count}/{stocks.length}종목
         </small>
       </div>
+      {normalized && (
+        <small>
+          매출을 100원으로 맞춰 이익과 현금흐름을 비교해요. 항목끼리 겹치는 금액이 있어 모두 더하면
+          안 돼요. 매출이 0원 이하이면 계산하지 않아요.
+        </small>
+      )}
       {summary.mixed && (
         <small className="mixed-scope" role="status">
           연결과 별도 재무제표가 섞여 있어 비교 막대를 숨겼어요. 각 회사의 공시 기준을 확인하세요.
@@ -72,7 +89,7 @@ export function AnnualSheet({
         return null
       })}
       <MeasureTable
-        key={year}
+        key={String(year) + mode}
         rows={summary.rows}
         stocks={stocks}
         label={year + '년 연간 실적 비교'}
@@ -115,8 +132,10 @@ export function AnnualSheet({
       </MeasureTable>
       <small>
         시세 기준일까지 접수된 해당 연도 보고서만 사용해요. 잉여현금흐름은 영업현금흐름에서 유형자산
-        취득액을 뺀 값이에요. 부채비율은 부채를 자본으로 나눈 비율로, 자본이 0 이하면 표시하지
-        않아요.
+        취득액을 뺀 값이에요.{' '}
+        {normalized
+          ? '모든 행에 같은 눈금을 쓰고, 계산이 끝난 뒤에 반올림해요.'
+          : '부채비율은 자본 대비 부채의 비율로, 자본이 0 이하면 표시하지 않아요. 막대 길이는 같은 행에서만 비교해요.'}
       </small>
     </>
   )
