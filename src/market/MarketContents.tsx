@@ -22,6 +22,7 @@ import { currentPeriod } from './connectionState.ts'
 import { resource } from './resource.ts'
 import { loadDay } from './sessions.ts'
 import { MarketMap } from './MarketMap.tsx'
+import { MoveButton } from './MoveButton.tsx'
 import { SizeSummary } from './SizeSummary.tsx'
 import { WeightSummary } from './WeightSummary.tsx'
 import { BreadthStrip } from './MarketSummary.tsx'
@@ -125,6 +126,7 @@ function BoardToolbar({
   selectDay,
   picker,
   showBrief,
+  moves,
   historyRequest,
 }: {
   time: number
@@ -136,6 +138,7 @@ function BoardToolbar({
   selectDay: (t: number) => void
   picker: ReactNode
   showBrief: () => void
+  moves: ReactNode
   historyRequest: typeof contextSource
 }) {
   return (
@@ -158,6 +161,7 @@ function BoardToolbar({
         }}
       />
       {live && <Segmented label="시장 요약 보기" options={views} value={view} onChange={setView} />}
+      {moves}
       {live && (
         <Button size="sm" icon="report" className="brief-button" onClick={() => showBrief()}>
           하루 요약
@@ -187,6 +191,10 @@ function BoardToolbar({
       {picker}
     </div>
   )
+}
+
+function listOrder({ table, sort, ascending, order }: ListOptions) {
+  return table === '기간 비교' ? sort + (ascending ? ' 오름차순' : ' 내림차순') : order + ' 순'
 }
 const empty: Listing[] = []
 export default function Board({
@@ -315,6 +323,20 @@ export default function Board({
         selectDay={selectDay}
         picker={picker}
         showBrief={() => setBrief(true)}
+        moves={
+          live && (
+            <MoveButton
+              key={time}
+              market={market}
+              time={time}
+              watch={onlyStars}
+              stocks={rows}
+              order={listOrder(options)}
+              chart={openChart}
+              visit={selectDay}
+            />
+          )
+        }
         historyRequest={historyRequest}
       />
       <HistoryGap data={context.data} period={view === '최근 흐름' ? 79 : 60} />
@@ -399,9 +421,7 @@ export default function Board({
               options={options}
               codes={codes}
               source={historyRequest}
-              chart={(stock, date) =>
-                present(findListing(stock.code) ?? stock, 'chart', undefined, date)
-              }
+              chart={openChart}
             />
           )
         }

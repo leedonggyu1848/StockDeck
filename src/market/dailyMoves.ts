@@ -136,6 +136,7 @@ export function moveTable(
     columns,
     market: history.market,
     latest: history.days[0]!,
+    marketUp: summarizeRow(columns.map((d) => d.market.value)),
     up: summarizeRow(columns.map((d) => d.rate)),
     above: summarizeRow(columns.map((d) => d.gap)),
   }
