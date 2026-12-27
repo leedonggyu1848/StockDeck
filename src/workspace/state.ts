@@ -1,3 +1,4 @@
+import { dockList } from './dockList.ts'
 import { unlinked, linkedEdit, linkChange, type Links, type LinkAction } from './links.ts'
 import { type ChartState, chartState } from '../chart/model.ts'
 import { newStockList, type StockListState } from '../market/stockList.ts'
@@ -74,6 +75,7 @@ export type Action =
   | { type: 'restore'; state: Workspace }
   | { type: 'select' | 'close' | 'maximize'; id: TabId }
   | { type: 'edit'; id: TabId; panel: Panel }
+  | { type: 'dockList'; id: TabId; panel: StockListState }
   | { type: 'open'; id: TabId; anchor: TabId | null; panel: Panel }
   | { type: 'move'; id: TabId; anchor: TabId; where: Destination }
   | { type: 'resize'; path: string; ratio: number }
@@ -134,6 +136,8 @@ export function reduceWorkspace(state: Workspace, action: Action): Workspace {
     case 'edit':
       if (state.panels[action.id]?.kind !== action.panel.kind) return state
       return linkedEdit(state, action.id, action.panel)
+    case 'dockList':
+      return dockList(state, action.id, action.panel)
     case 'open': {
       const anchor = action.anchor && state.panels[action.anchor]
       let panel = action.panel

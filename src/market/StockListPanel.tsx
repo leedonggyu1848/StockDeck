@@ -23,7 +23,7 @@ type Props = {
   state: StockListState
   update: (next: StockListState) => void
   open: (panel: Panel) => void
-  linked: boolean
+  linked: string
 }
 
 function column({ table, sort, order }: ListOptions) {
@@ -204,7 +204,7 @@ export function StockListPanel({ state, update, open, linked }: Props) {
           }
           onClick={find}
         >
-          선택 위치
+          {selected < 0 ? '목록 밖' : '선택 위치'}
         </Button>
       </div>
       <div className="list-detail">
@@ -236,7 +236,7 @@ export function StockListPanel({ state, update, open, linked }: Props) {
         </div>
         <small>
           {linked
-            ? '선택하면 연결한 창도 바뀌어요.'
+            ? '종목 연결 · ' + linked + ' /'
             : '창 연결에서 같은 색을 고르면 종목을 공유해요.'}{' '}
           선은 종목별 눈금이에요.
         </small>

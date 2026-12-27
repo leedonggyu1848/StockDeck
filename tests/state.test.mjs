@@ -268,3 +268,34 @@ test('시장 탐색 배치는 종목만 공유하며 저장 후에도 KRX 일봉
   assert.equal(chart.display.adjusted, false)
   assert.equal(chart.display.unified, false)
 })
+
+test('시장 필터에서 목록을 열어도 기존 탭·시세 기준·연결 설정은 유지한다', () => {
+  const initial = initialWorkspace()
+  const id = 'tab-list'
+  const panel = createPanel('market', listings[3])
+  const open = { type: 'dockList', id, panel }
+  const first = reduceWorkspace(initial, open)
+  assert.equal(first.current, id)
+  assert.equal(first.layout.second, initial.layout)
+  assert.equal(first.panels[id].stock, initial.panels['tab-chart'].stock)
+  assert.equal(first.panels['tab-chart'], initial.panels['tab-chart'])
+  assert.equal(first.links.members[id], first.links.members['tab-chart'])
+  assert.deepEqual(first.links.groups[first.links.members[id]], ['종목'])
+  const another = reduceWorkspace(first, { ...open, id: 'tab-another' })
+  assert.equal(another.layout.first.kind, 'group')
+  assert.deepEqual(another.layout.first.tabs, [id, 'tab-another'])
+  assert.equal(another.panels[id], first.panels[id])
+  assert.equal(another.links.members['tab-another'], first.links.members[id])
+  assert.deepEqual(deserialize(serialize(another)), another)
+
+  const custom = {
+    ...initial,
+    links: { members: { 'tab-chart': '초록' }, groups: { 초록: ['도형'] } },
+  }
+  const detached = reduceWorkspace(custom, open)
+  assert.equal(detached.links, custom.links)
+  assert.equal(detached.panels[id].stock, panel.stock)
+  const empty = reduceWorkspace({ ...initial, current: null, panels: {}, layout: null }, open)
+  assert.deepEqual(tabIds(empty.layout), [id])
+  assert.deepEqual(deserialize(serialize(empty)), empty)
+})

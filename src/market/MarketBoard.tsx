@@ -11,7 +11,14 @@ import { sampleEnd } from './mock.ts'
 import { live } from './mode.ts'
 import type { Market } from './rankings.ts'
 import { MarketFilters } from './MarketFilters.tsx'
-import { markets, listDefaults, listRows, type ListOptions } from './stockList.ts'
+import {
+  markets,
+  listDefaults,
+  listRows,
+  newStockList,
+  type StockListState,
+  type ListOptions,
+} from './stockList.ts'
 import { currentPeriod } from './connectionState.ts'
 import { resource } from './resource.ts'
 import { loadDay } from './sessions.ts'
@@ -105,9 +112,11 @@ function Distribution({
 const empty: Listing[] = []
 function Board({
   present,
+  dock,
   initial,
 }: {
   initial: Market
+  dock: (list: StockListState) => void
   present: (stock: Listing, kind: 'company' | 'chart', codes?: string[], time?: number) => void
 }) {
   const latest = live ? currentPeriod().latest : sampleEnd
@@ -173,6 +182,7 @@ function Board({
         <Notice source={day(time) + ' 시세'} state={daily} />
       </div>
     )
+  const first = rows[0]
   const selection = picks && (
     <Selection source={historyRequest} picks={picks} toggle={toggle} open={open} />
   )
@@ -268,6 +278,17 @@ function Board({
         toggleCompare={() => setPicks(picks ? null : [])}
       >
         <b role="status">{number(rows.length)}종목</b>
+        {live && !past && !picks && (
+          <Button
+            size="sm"
+            icon="market"
+            title="현재 조건으로 종목 목록 창을 열어요. 연결할 수 있으면 차트나 기존 목록과 종목을 공유해요."
+            disabled={!first}
+            onClick={() => first && dock(newStockList(first, market, options))}
+          >
+            목록 창 열기
+          </Button>
+        )}
         {live && <ExportList rows={rows} time={time} past={past} context={history} />}
       </MarketFilters>
       {watch.error && <small role="alert">관심 종목을 이 브라우저에 저장하지 못했어요.</small>}
@@ -325,6 +346,10 @@ export function MarketBoard({ anchor }: { anchor: TabId | null }) {
         <Dialog title="시장 한눈에" wide close={() => setSelected(null)}>
           <Board
             initial={selected}
+            dock={(panel) => {
+              dispatch({ type: 'dockList', id: newTab(), panel })
+              setSelected(null)
+            }}
             present={(stock, kind, codes, time) => {
               let panel = createPanel(kind, stock)
               if (panel.kind === 'chart' && live) {

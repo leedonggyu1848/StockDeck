@@ -10,7 +10,7 @@ import type { TabId } from './layout.ts'
 import { newTab, type Panel, type Theme } from './state.ts'
 
 type Props = {
-  linked: boolean
+  linked: string
   canMaximize: boolean
   crosshair?: Color
   id: TabId
