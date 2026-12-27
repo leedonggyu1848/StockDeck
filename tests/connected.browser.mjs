@@ -1959,4 +1959,11 @@ test('시장 한눈에는 미거래를 빼고 분포·시장·초성 조건으�
   await board.getByText('테스트기업', { exact: true }).click()
   await board.waitFor({ state: 'hidden' })
   await p.locator('.company-price').filter({ hasText: '테스트기업' }).first().waitFor()
+  const relative = p
+    .locator('.company-panel')
+    .filter({ hasText: '테스트기업' })
+    .locator('.relative-performance')
+    .first()
+  await relative.getByText('기준일과 비교 종목 수').click()
+  await relative.getByText(/5일 · .* 대비 · 1종목/).waitFor()
 })

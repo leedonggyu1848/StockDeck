@@ -11,6 +11,7 @@ import { day, eok, number, won } from '../market/format.ts'
 import { dayMs } from '../market/series.ts'
 import { Notice } from '../market/Notice.tsx'
 import type { CompanyState } from './model.ts'
+import { RelativePerformance } from './RelativePerformance.tsx'
 import { Metrics } from './Metrics.tsx'
 
 function Overview({ stock, quote, data }: { stock: Listing; quote: Quote; data: StockData }) {
@@ -25,6 +26,7 @@ function Overview({ stock, quote, data }: { stock: Listing; quote: Quote; data: 
     value !== null && value > 0 ? (stock.price / value).toFixed(2) + '배' : '—'
   return (
     <div className="company-overview">
+      <RelativePerformance stock={stock} />
       <div className="company-block">
         <h3>
           거래 정보{' '}

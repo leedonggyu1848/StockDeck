@@ -1,4 +1,4 @@
-import { compareActivity, marketPosition } from '../src/market/activity.ts'
+import { compareActivity, marketPosition, peerReturns } from '../src/market/activity.ts'
 import { marketSeries, multiple, priceChange } from '../src/market/context.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -93,4 +93,32 @@ test('종목 비교는 같은 날의 실제 거래만 포함하고 비교 불가
   assert.deepEqual(marketPosition(stocks[0], stocks), { rank: 1, count: 3, ties: 2 })
   assert.deepEqual(marketPosition(stocks[2], stocks), { rank: 3, count: 3, ties: 1 })
   assert.equal(marketPosition(stocks[5], stocks), null)
+})
+
+test('비교 기간마다 실제 양 끝 가격이 있는 같은 시장 종목으로 중앙값을 계산한다', () => {
+  const list = [110, 120, 90, 900, 990].map((price, i) => ({
+    code: String(i),
+    price,
+    market: i === 3 ? 'KOSDAQ' : 'KOSPI',
+    quote: { time: 100, volume: i === 4 ? 0 : 200, rate: i === 2 ? null : i + 1 },
+  }))
+  const data = {
+    days: [100],
+    activity: {
+      0: { close5: 100, close20: 100 },
+      1: { close5: 100 },
+      2: { close5: 100 },
+      3: { close5: 100 },
+      4: { close5: 100 },
+    },
+  }
+  const rows = peerReturns(list[0], list, data)
+  assert.deepEqual(
+    rows.map((r) => r.count),
+    [2, 3, 1, 0],
+  )
+  assert.equal(rows[0].gap, -0.5)
+  assert.equal(rows[1].median, 10)
+  assert.ok(Number.isNaN(rows[3].gap))
+  assert.deepEqual(peerReturns(list[4], list, data), [])
 })

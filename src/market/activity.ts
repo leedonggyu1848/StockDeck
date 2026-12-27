@@ -1,3 +1,4 @@
+import { median } from './breadth.ts'
 import type { Listing } from './catalog.ts'
 import { multiple, priceChange, type Activity, type MarketContext } from './context.ts'
 import { listedChange, type Market } from './rankings.ts'
@@ -95,4 +96,24 @@ export function marketPosition(stock: Listing, list: readonly Listing[]) {
   }
   if (!ties) return null
   return { rank: higher + 1, count: higher + lower + ties, ties }
+}
+
+// 각 기간의 표본을 독립적으로 계산해 신규 상장 종목이 단기 집계에서 빠지지 않게 한다.
+export function peerReturns(stock: Listing, list: readonly Listing[], context: MarketContext) {
+  if (stock.archived || !stock.quote?.volume || stock.quote.time !== context.days[0]) return []
+  const peers = list.filter(
+    (s) =>
+      !s.archived &&
+      s.market === stock.market &&
+      s.quote?.time === stock.quote?.time &&
+      !!s.quote?.volume,
+  )
+  return ([1, 5, 20, 60] as const).map((n) => {
+    const value = (s: Listing) =>
+      n === 1 ? listedChange(s) : priceChange(s.price, context.activity[s.code]?.[`close${n}`])
+    const rates = peers.map(value).filter(Number.isFinite)
+    const rate = value(stock)
+    const mid = median(rates)
+    return { n, base: context.days[n], rate, median: mid, count: rates.length, gap: rate - mid }
+  })
 }
