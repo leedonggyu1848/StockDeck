@@ -6,7 +6,7 @@ import { changeSeries } from '../chart/transitions.ts'
 import { useCommands } from '../workspace/commands.tsx'
 import { findListing, listings, searchStocks, type Listing } from './catalog.ts'
 import { bandIndex, bands, breadth, limits } from './breadth.ts'
-import { day, number, percent, tone, won } from './format.ts'
+import { compactWon, day, number, percent, tone, won } from './format.ts'
 import { sampleEnd } from './mock.ts'
 import { live } from './mode.ts'
 import { listedChange, marketOverview, rankingKeys, type Market, type Ranking } from './rankings.ts'
@@ -28,7 +28,6 @@ import { BreadthTrend } from './BreadthTrend.tsx'
 import { useWatchlist, WatchNotice } from './Watchlist.tsx'
 import {
   Results,
-  money,
   ExportList,
   Selection,
   ComparisonNotes,
@@ -248,7 +247,9 @@ function Board({
         {live && (
           <span className="push">
             거래대금{' '}
-            <b title={Number.isFinite(s.amount) ? won(s.amount) : undefined}>{money(s.amount)}</b>
+            <b title={Number.isFinite(s.amount) ? won(s.amount) : undefined}>
+              {compactWon(s.amount)}
+            </b>
             {Number.isFinite(s.concentration) && ' · 상위 5개 비중 ' + share(s.concentration)}
           </span>
         )}

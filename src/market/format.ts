@@ -19,6 +19,13 @@ export function eok(value: number) {
   if (Math.abs(value) < 10000) return number(value) + '억'
   return (value / 10000).toLocaleString('ko-KR', { maximumFractionDigits: 1 }) + '조'
 }
+export function compactWon(value: number) {
+  if (!Number.isFinite(value)) return '—'
+  if (Math.abs(value) < 1e8) return won(value)
+  if (Math.abs(value) < 1e10)
+    return (value / 1e8).toLocaleString('ko-KR', { maximumFractionDigits: 2 }) + '억원'
+  return eok(value / 1e8) + '원'
+}
 export const day = (time: number) =>
   new Date(time + kstOffset).toISOString().slice(0, 10).replaceAll('-', '.')
 export function dateTime(time: number, interval: Interval) {

@@ -4,15 +4,13 @@ import { comparisonColors } from '../ui/tokens/chart.ts'
 import type { Listing } from './catalog.ts'
 import type { MarketContext } from './context.ts'
 import { Star, type Watchlist } from './Watchlist.tsx'
-import { day, eok, number, percent, tone, volume, won } from './format.ts'
+import { compactWon, day, eok, number, percent, tone, volume, won } from './format.ts'
 import { marketCsv } from './export.ts'
 import { live } from './mode.ts'
 import { listedChange, rankValue, type Ranking } from './rankings.ts'
 import { comparisons, activityMetrics, type Comparison } from './activity.ts'
 
 const pickLimit = comparisonColors.length + 1
-export const money = (value: number) =>
-  Number.isFinite(value) ? (value < 1e8 ? won(value) : eok(value / 1e8) + '원') : '—'
 
 export type OpenStock = (stock: Listing, kind: 'company' | 'chart', codes?: string[]) => void
 export function Selection({
@@ -192,7 +190,7 @@ export function Results({
                   })
                 ) : (
                   <>
-                    {live && <td title={won(amount)}>{money(amount)}</td>}
+                    {live && <td title={won(amount)}>{compactWon(amount)}</td>}
                     <td title={number(count) + '주'}>{volume(count)}주</td>
                     <td>{eok(stock.capitalization)}원</td>
                   </>

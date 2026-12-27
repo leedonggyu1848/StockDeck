@@ -7,7 +7,7 @@ import { Disclosures } from './Disclosures.tsx'
 import type { Profile } from '../market/api.ts'
 import type { Listing, Quote } from '../market/catalog.ts'
 import { resources, hasToss } from '../market/data.ts'
-import { day, eok, number, won } from '../market/format.ts'
+import { compactWon, day, eok, number, won } from '../market/format.ts'
 import { PriceRange, type RangeTarget } from './PriceRange.tsx'
 import { Notice } from '../market/Notice.tsx'
 import type { CompanyState } from './model.ts'
@@ -45,7 +45,7 @@ function Overview({
           items={[
             ['시가총액', eok(stock.capitalization) + '원'],
             ['거래량', number(quote.volume) + '주'],
-            ['거래대금', eok(quote.amount / 1e8) + '원'],
+            ['거래대금', compactWon(quote.amount)],
             ['상장주식', number(quote.shares) + '주'],
             ['시총 순위', quote.capRank ? number(quote.capRank) + '위' : '—'],
             ['거래대금 순위', quote.amountRank ? number(quote.amountRank) + '위' : '—'],
