@@ -4044,6 +4044,15 @@ test('종목별 기여도는 전날 시총으로 계산하고 비중을 바꾸�
   await selection.getByText('삼성전자').waitFor()
   await selection.getByText(/≈ -3.0000%p/).waitFor()
   assert.equal(await ranks.getByRole('button').count(), 1)
+  const [file] = await Promise.all([
+    p.waitForEvent('download'),
+    d.getByLabel('종목별 기여도 CSV 저장').click(),
+  ])
+  const lines = (await readFile(await file.path(), 'utf8')).split('\r\n')
+  assert.equal(lines.length, 4)
+  assert.match(lines[1], /삼성전자.*80,50,-8,-5,-3,2,-4,5,-9,/)
+  assert.match(lines[2], /테스트기업.*20,50,4,10,-6,2,-4,5,-9,/)
+  assert.match(lines[3], /거래정지종목.*미거래/)
   assert.equal(requests, 2)
   await p.setViewportSize({ width: 320, height: 765 })
   assert.ok(await d.evaluate((el) => el.scrollWidth <= el.clientWidth))

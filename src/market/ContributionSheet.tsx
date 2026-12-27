@@ -10,6 +10,8 @@ import {
 } from './contributions.ts'
 import { averageText, describeWeight, impactText, weightText } from './impactReading.ts'
 import { ContributionList } from './ContributionList.tsx'
+import { CsvButton } from './CsvButton.tsx'
+import { contributionCsv } from './contributionExport.ts'
 import './contributions.css'
 
 function Concentration({ data, field }: { data: Contributions; field: ContributionField }) {
@@ -115,6 +117,13 @@ export default function ContributionSheet({
         <span className="up">상승 {number(data.up)}</span>
         <span>보합 {number(count - data.up - data.down)}</span>
         <span className="down">하락 {number(data.down)}</span>
+        <CsvButton
+          label="종목별 기여도"
+          title="검색과 관계없이 선택한 시장의 모든 기여도와 계산 제외 사유를 저장해요."
+          disabled={false}
+          filename={'StockDeck-' + data.market + '-기여도-' + day(data.time) + '.csv'}
+          contents={() => contributionCsv(data)}
+        />
       </div>
       <h3>{describeWeight(data)}</h3>
       <Segmented
