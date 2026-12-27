@@ -2,7 +2,7 @@ import type { Listing } from './catalog.ts'
 import type { MarketContext } from './context.ts'
 import { compactWon, day, number, percent, perShare, volume, won } from './format.ts'
 import { activityMetrics } from './activity.ts'
-import { listedChange } from './rankings.ts'
+import { listedChange, turnover } from './rankings.ts'
 
 type Unit =
   | 'perHundred'
@@ -106,9 +106,7 @@ export function priceMeasures(
       name: '회전율',
       unit: 'percent',
       note: '거래량 ÷ 상장주식',
-      values: stocks.map((s) =>
-        s.quote && s.quote.shares > 0 ? (100 * s.quote.volume) / s.quote.shares : Number.NaN,
-      ),
+      values: stocks.map((s) => turnover(s.quote)),
     },
   ]
 }

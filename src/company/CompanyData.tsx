@@ -1,3 +1,4 @@
+import { turnover } from '../market/rankings.ts'
 import { ValuationPanel } from './ValuationPanel.tsx'
 import { Button } from '@/ui'
 import { Statements } from './Statements.tsx'
@@ -48,7 +49,7 @@ function Overview({
             ['상장주식', number(quote.shares) + '주'],
             ['시총 순위', quote.capRank ? number(quote.capRank) + '위' : '—'],
             ['거래대금 순위', quote.amountRank ? number(quote.amountRank) + '위' : '—'],
-            ['거래량 회전율', quote.shares > 0 ? ratio((100 * quote.volume) / quote.shares) : '—'],
+            ['거래량 회전율', quote.shares > 0 ? ratio(turnover(quote)) : '—'],
             ['평균 체결가', quote.volume > 0 ? won(quote.amount / quote.volume) : '—'],
           ]}
         />

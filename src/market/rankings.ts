@@ -1,10 +1,13 @@
-import type { Listing } from './catalog.ts'
+import type { Listing, Quote } from './catalog.ts'
 import { change } from './format.ts'
 import { getBars } from './mock.ts'
 
 export const rankingKeys = ['시가총액', '거래대금', '거래량', '상승률', '하락률'] as const
 export type Ranking = (typeof rankingKeys)[number]
 export type Market = '전체' | Listing['market']
+
+export const turnover = (q: Quote | undefined) =>
+  q && q.shares > 0 ? (100 * q.volume) / q.shares : Number.NaN
 
 // 보합(0)과 KRX가 등락률을 제공하지 않은 종목을 구분한다.
 export function listedChange(stock: Listing) {
