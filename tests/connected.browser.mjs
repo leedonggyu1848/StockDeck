@@ -1990,3 +1990,45 @@ test('재무 변화는 회계 기준이 다른 보고서를 제외하고 같은 
   await summary.getByLabel('비교할 실적').selectOption('2024년 3분기')
   await summary.getByText('+50.0%').waitFor()
 })
+
+test('현금흐름은 좌우로 유입과 유출을 구분하고 유형자산 취득만 차감한다', async (t) => {
+  const page = await browser.newPage()
+  t.after(() => page.close())
+  page.setDefaultTimeout(5000)
+  await page.route('**/api/v1/stocks/005930/financials', async (route) => {
+    const json = await (await route.fetch()).json()
+    json.data[0].details = {
+      operating: 853151.48,
+      investing: -685122.06,
+      financing: -134780.4,
+      capex: 475221.79,
+      assets: 5669421.1,
+      equity: 4363203.37,
+      liabilities: 1306217.73,
+    }
+    await route.fulfill({ json })
+  })
+  await page.goto(root)
+  await page.getByRole('tab', { name: '재무', exact: true }).click()
+  await page.getByText('2024년 현금흐름과 재무상태').click()
+  const details = page.locator('.annual-details')
+  await details.getByText('377,929.69억').waitFor()
+  await details.getByText('29.9%').waitFor()
+  assert.deepEqual(
+    await details
+      .locator('.annual-flow i i')
+      .evaluateAll((bars) => bars.map((b) => b.style.left === '50%')),
+    [true, false, false],
+  )
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    assert.ok(await details.evaluate((el) => el.clientWidth >= el.scrollWidth))
+    assert.ok(
+      await details
+        .locator('dd')
+        .evaluateAll((nodes) =>
+          nodes.every((n) => n.scrollHeight <= parseFloat(getComputedStyle(n).lineHeight) + 1),
+        ),
+    )
+  }
+})

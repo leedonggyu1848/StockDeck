@@ -16,14 +16,14 @@
 .earnings-dates a {
   color: var(--accent);
 }
-.earnings-comparison dl > div {
+.earnings-comparison > dl > div {
   display: grid;
   align-items: center;
   grid-template-columns: minmax(65px, 1fr) minmax(0, 2.4fr) minmax(75px, 1fr);
   padding-block: var(--space-6);
   border-top: 1px solid var(--border);
 }
-.earnings-comparison dd {
+.earnings-comparison > dl dd {
   text-align: right;
 }
 .earnings-pair {
@@ -35,16 +35,16 @@
 .earnings-pair span {
   color: var(--muted);
 }
-.earnings-comparison dd small {
+.earnings-comparison > dl dd small {
   display: block;
   font-size: var(--font-xs);
 }
 @container (max-width:430px) {
-  .earnings-comparison dl > div {
+  .earnings-comparison > dl > div {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--space-3);
   }
-  .earnings-comparison dt {
+  .earnings-comparison > dl dt {
     font-size: var(--font-xs);
     color: var(--dim);
   }
@@ -53,7 +53,71 @@
     display: flex;
     flex-wrap: wrap;
   }
-  .earnings-comparison dd:last-child {
+  .earnings-comparison > dl dd:last-child {
     grid-area: 1 / 2 / 3 / 3;
   }
+}
+.annual-details {
+  margin-top: var(--space-8);
+  line-height: 1.6;
+}
+.annual-details summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+.annual-columns {
+  display: grid;
+  gap: var(--space-14);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+}
+.annual-columns h4,
+.cash-formula > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-6);
+  margin: var(--space-9) 0 var(--space-6);
+}
+.annual-columns h4 small {
+  font-weight: var(--weight-regular);
+}
+.annual-flow {
+  display: grid;
+  grid-template-columns: 5em minmax(30px, 1fr) 7em;
+  align-items: center;
+  gap: var(--space-5);
+  margin-block: var(--space-6);
+}
+.annual-flow > b {
+  text-align: right;
+}
+.annual-flow > i {
+  background: var(--line);
+  position: relative;
+  height: 10px;
+}
+.annual-flow > i::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  height: 100%;
+  width: 1px;
+  background: var(--muted);
+}
+.annual-flow > i > i {
+  position: absolute;
+  height: 100%;
+  border-radius: var(--radius-xs);
+}
+.cash-formula {
+  padding: var(--space-1) var(--space-12);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  margin-block: var(--space-10);
+}
+.cash-formula > div:last-child {
+  padding-top: var(--space-7);
+  border-top: 1px solid var(--border);
+}
+.annual-columns .metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
 }

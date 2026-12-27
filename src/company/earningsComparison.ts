@@ -1,5 +1,5 @@
-import type { Earnings, Quarter } from '../market/api.ts'
-export type Report = Earnings & { quarter?: Quarter['quarter'] }
+import type { Annual, Earnings, Quarter } from '../market/api.ts'
+export type Report = Earnings & Pick<Annual, 'details'> & { quarter?: Quarter['quarter'] }
 export type Basis = '전년 동기' | '직전 분기'
 export function previousReport(rows: readonly Report[], target: Report, basis: Basis) {
   const previousQuarter = basis === '직전 분기' && target.quarter != null
@@ -32,4 +32,13 @@ export function earningsChange(
   }
   if (previous <= 0) return result('증감률 제외')
   return result((diff > 0 ? '+' : '') + ((diff * 100) / previous).toFixed(1) + '%')
+}
+
+export function cashSummary(details: NonNullable<Annual['details']>) {
+  const { operating, capex, liabilities, equity } = details
+  return {
+    free: operating != null && capex != null ? operating - capex : null,
+    liabilityRatio:
+      liabilities != null && equity != null && equity > 0 ? (100 * liabilities) / equity : null,
+  }
 }

@@ -1,3 +1,4 @@
+import { AnnualDetails } from './AnnualDetails.tsx'
 import { useState, type ChangeEvent } from 'react'
 import { Select, Segmented } from '@/ui'
 import { day, number, tone } from '../market/format.ts'
@@ -108,6 +109,7 @@ export function EarningsComparison({ rows, rolling }: { rows: Report[]; rolling:
           )}
         </>
       )}
+      {!current.quarter && <AnnualDetails report={current} />}
     </section>
   )
 }

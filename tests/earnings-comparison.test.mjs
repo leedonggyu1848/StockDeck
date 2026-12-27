@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { previousReport, earningsChange } from '../src/company/earningsComparison.ts'
+import { previousReport, earningsChange, cashSummary } from '../src/company/earningsComparison.ts'
 
 test('실적 변화는 직전 분기의 연도 경계와 전년 동기를 각각 찾고 빠진 기간을 대체하지 않는다', () => {
   const q = { year: 2025, quarter: 1 }
@@ -30,4 +30,16 @@ test('손실과 0원 기저는 변화 방향을 이름으로 나타내고 이익
   assert.equal(earningsChange(null, 1, 'profit'), null)
   assert.equal(earningsChange(7, 3, 'margin').label, '+4.00%p')
   assert.equal(earningsChange(4, 0, 'sales').label, '증감률 제외')
+})
+
+test('현금흐름은 중복 차감 없이 유형자산 취득액만 빼고 자본잠식과 미제공은 구분한다', () => {
+  assert.deepEqual(
+    cashSummary({ operating: 10, investing: -9, capex: 6, equity: 40, liabilities: 80 }),
+    { free: 4, liabilityRatio: 200 },
+  )
+  assert.deepEqual(cashSummary({ operating: 0, capex: 3, equity: -10, liabilities: 5 }), {
+    free: -3,
+    liabilityRatio: null,
+  })
+  assert.deepEqual(cashSummary({ operating: 200 }), { free: null, liabilityRatio: null })
 })
