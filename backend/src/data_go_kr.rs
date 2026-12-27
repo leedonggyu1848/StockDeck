@@ -120,9 +120,12 @@ impl Row {
         {
             return Err(Error::InvalidData);
         }
-        // 거래정지일에는 시가·고가·저가가 모두 0인 응답도 정상이다.
+        // 2025-03-21 145210처럼 거래량과 종가가 있어도 시·고·저가가 모두
+        // 0인 원본이 있다. 목록에는 남기고 일봉·패턴에는 사용하지 않는다.
+        let no_range = quote.open == 0 && quote.high == 0 && quote.low == 0 && quote.close > 0;
         let range = quote.low..=quote.high;
         if quote.volume > 0
+            && !no_range
             && (quote.low == 0 || !range.contains(&quote.open) || !range.contains(&quote.close))
         {
             return Err(Error::InvalidData);
@@ -258,6 +261,29 @@ mod tests {
         assert_eq!(rows[1].delta, -1);
         assert_eq!(rows[1].cap, 999_999_999_999_999);
         assert_eq!(rows[1].division, None);
+    }
+
+    #[tokio::test]
+    async fn keeps_volume_and_close_without_fabricating_a_range() {
+        let missing = HALT
+            .replace("<trqu>0", "<trqu>1015")
+            .replace("<trPrc>0", "<trPrc>1252510");
+        let rows = collect_day(DAY, async |_| Ok(page(1, 2, &format!("{STOCK}{missing}"))))
+            .await
+            .unwrap();
+        let q = &rows[1];
+        assert_eq!((q.open, q.high, q.low), (0, 0, 0));
+        assert_eq!((q.close, q.volume, q.amount), (1234, 1015, 1_252_510));
+        for invalid in [
+            missing.replace("<clpr>1234", "<clpr>0"),
+            missing.replace("<hipr>0", "<hipr>1234"),
+        ] {
+            assert!(
+                collect_day(DAY, async |_| Ok(page(1, 2, &format!("{STOCK}{invalid}"))))
+                    .await
+                    .is_err()
+            );
+        }
     }
 
     #[tokio::test]
