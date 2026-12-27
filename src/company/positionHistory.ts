@@ -1,6 +1,11 @@
 import type { Listing } from '../market/catalog.ts'
 import { multiple } from '../market/context.ts'
-import { calendarIndex, compoundChange, type CalendarDay } from '../market/dailyChange.ts'
+import {
+  calendarIndex,
+  compoundChange,
+  type CalendarDay,
+  type NonBarPrice,
+} from '../market/dailyChange.ts'
 import { day } from '../market/format.ts'
 import { dayMs, type Bar } from '../market/series.ts'
 import type { Session } from '../market/sessions.ts'
@@ -25,10 +30,17 @@ function dailyRate(bar: Bar | undefined) {
   return (Math.sign(delta) * Math.round((Math.abs(delta) * 10000) / bar.reference)) / 100
 }
 
-function rates(stock: Listing, days: CalendarDay[], i: number): Reading {
+function rates(
+  stock: Listing,
+  days: CalendarDay[],
+  i: number,
+  middle: Map<number, NonBarPrice>,
+): Reading {
   const { time, bar } = days[i]!
   const change = (n: number) =>
-    days[i - n]?.bar ? compoundChange(days.slice(i - n + 1, i + 1), 'reference') : Number.NaN
+    days[i - n]?.bar
+      ? compoundChange(days.slice(i - n + 1, i + 1), 'reference', middle)
+      : Number.NaN
   const today = time === stock.quote?.time
   return {
     time,
@@ -54,6 +66,7 @@ export function ownHistory(
   sessions: readonly Session[],
   oldest: number,
   n: 60 | 250,
+  nonBars: readonly NonBarPrice[] = [],
 ): Result {
   const quote = stock.quote
   const fail = (issue: string) => ({ set: null, issue })
@@ -85,7 +98,10 @@ export function ownHistory(
   if (!days.length) return fail('기준일의 거래 기록이 없어요.')
   days.reverse()
   const offset = Math.max(0, days.length - n)
-  const readings = days.slice(offset).map((_, i) => rates(stock, days, i + offset))
+  const middle = new Map(nonBars.map((p) => [p.time, p]))
+  if (days.some((d) => d.bar && middle.has(d.time)))
+    return fail('일봉과 미거래일 기록이 겹쳐요. 새로고침 후 다시 확인하세요.')
+  const readings = days.slice(offset).map((_, i) => rates(stock, days, i + offset, middle))
   const selected = readings.at(-1)!
   return {
     set: {

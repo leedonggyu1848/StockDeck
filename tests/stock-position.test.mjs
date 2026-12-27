@@ -156,3 +156,26 @@ test('빈 거래일은 순위를 채우지 않고 미확인 평일에서는 관�
   bars[310].amount += 10
   assert.match(ownHistory(item, bars, sessions, start, 60).issue, /달라요/)
 })
+
+test('미거래일 공표 가격은 기간 중간에서만 연결하고 양 끝과 거래대금 평균에서는 제외한다', () => {
+  const { bars, sessions, item, start } = stored()
+  const price = { time: bars[308].time, close: 110, reference: 100 }
+  const gaps = bars.filter((b) => b.time !== price.time)
+  const { set } = ownHistory(item, gaps, sessions, start, 60, [price])
+  assert.ok(Math.abs(set.selected.metrics['5일 등락률'] - 10) < 1e-9)
+  assert.ok(Number.isNaN(set.readings.at(-3).metrics['5일 등락률']))
+  assert.equal(positionOf(set, '거래대금 배수').missing, 3)
+  assert.equal(positionOf(set, '당일 등락률').missing, 1)
+  assert.equal(positionOf(set, '5일 등락률').missing, 1)
+  const first = bars[305].time
+  const startGap = ownHistory(
+    item,
+    bars.filter((b) => b.time !== first),
+    sessions,
+    start,
+    60,
+    [{ ...price, time: first }],
+  )
+  assert.equal(positionOf(startGap.set, '5일 등락률').rank, null)
+  assert.match(ownHistory(item, bars, sessions, start, 60, [price]).issue, /겹쳐요/)
+})
