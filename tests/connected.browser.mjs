@@ -163,7 +163,7 @@ before(async () => {
       STOCKDECK_DATABASE_URL: pg.url,
       STOCKDECK_PORT: '0',
       STOCKDECK_LOG: 'debug',
-      KRX_API_KEY: '',
+      DATA_GO_KR_API_KEY: '',
       OPENDART_API_KEY: '',
       TOSS_CLIENT_ID: '',
       TOSS_CLIENT_SECRET: '',
@@ -213,7 +213,7 @@ test('로컬 서버는 캐시만으로 일·주·월봉 전략과 패턴을 계�
   for (const query of ['?oldest=1', '?oldest=2&latest=1'])
     assert.equal((await fetch(ranks + query)).status, 400)
   assert.equal(status.latest, latest)
-  assert.match(status.sync.error, /인증키/)
+  assert.match(status.sync.error, /공공데이터포털 인증키.*DATA_GO_KR_API_KEY/)
   const post = async (path, data) =>
     fetch(api + path, {
       method: 'POST',
@@ -338,6 +338,7 @@ test('React에서 Rust 시세·공시·재무·비교·백테스트·패턴·채
   await button('데이터 관리').click()
   const settings = page.locator('dialog')
   await settings.getByText(/240거래일/).waitFor()
+  await settings.getByText(/금융위원회 주식시세정보/).waitFor()
   await settings.getByLabel('시세 수집 기간').selectOption('1095')
   await button('데이터 관리 닫기').click()
   await page.getByRole('tab', { name: '공시', exact: true }).click()

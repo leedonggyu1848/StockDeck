@@ -30,7 +30,7 @@ export function Connection({ children }: { children: ReactNode }) {
           if (!sync.running) {
             if (sync.error) throw Error(sync.error)
             if (sync.stopped) throw Error('시세 수집을 중지했어요. 다시 연결하면 수집을 재개해요.')
-            throw Error('표시할 종목이 없어요. KRX 이용 승인과 수집 기간을 확인하세요.')
+            throw Error('표시할 종목이 없어요. 공공데이터포털 활용 승인과 수집 기간을 확인하세요.')
           }
           timer = window.setTimeout(load, 1500)
           return
@@ -145,7 +145,9 @@ export function MarketStatus() {
   const changed = status?.oldest != null && (status.oldest < oldest || status.latest !== latest)
   const hint =
     warning ||
-    (status?.dartConfigured === false ? 'OpenDART 인증키 미설정' : 'KRX 일별매매정보 · 비수정 종가')
+    (status?.dartConfigured === false
+      ? 'OpenDART 인증키 미설정'
+      : '금융위원회 주식시세정보 · KRX 비수정 종가')
   async function syncRequest(path: string) {
     setBusy(true)
     try {
@@ -216,8 +218,8 @@ export function MarketStatus() {
               </>
             )}
             <small>
-              코스피·코스닥 일별매매정보를 저장해요. 차트를 그리거나 백테스트하는 동안에는 적용된
-              기간이 바뀌지 않아요.
+              공공데이터포털의 금융위원회 주식시세정보를 사용해요. 코스피·코스닥 일봉은 다음 영업일
+              오후 1시 이후에 공개돼요.
             </small>
             <hr />
             <Select
@@ -235,8 +237,8 @@ export function MarketStatus() {
               ))}
             </Select>
             <small>
-              저장하지 않은 평일마다 KRX에 두 시장을 각각 요청해요. 긴 기간은 시간이 더 걸리고 API
-              호출 한도를 사용할 수 있어요. 기간을 줄여도 기존 자료는 유지돼요.
+              2020년 1월 2일부터 제공되는 자료 중 아직 저장하지 않은 평일을 조회해요. 기간을 줄여도
+              기존 자료는 유지돼요.
             </small>
             {warning && (
               <div role="alert" className="status-error">

@@ -45,7 +45,7 @@ services:
       STOCKDECK_AI_SOCKET: /run/stockdeck-ai/chat.sock
       STOCKDECK_HISTORY_DAYS: ${STOCKDECK_HISTORY_DAYS:-3650}
       STOCKDECK_LOG: ${STOCKDECK_LOG:-info}
-      KRX_API_KEY: ${KRX_API_KEY:-}
+      DATA_GO_KR_API_KEY: ${DATA_GO_KR_API_KEY:-}
       OPENDART_API_KEY: ${OPENDART_API_KEY:-}
       TOSS_CLIENT_ID: ${TOSS_CLIENT_ID:-}
       TOSS_CLIENT_SECRET: ${TOSS_CLIENT_SECRET:-}
@@ -63,7 +63,6 @@ services:
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:4173/api/v1/status"]
       interval: 30s
-      start_interval: 2s
       start_period: 60s
       timeout: 5s
       retries: 3
