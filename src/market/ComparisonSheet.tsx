@@ -5,6 +5,9 @@ import { Dialog, Segmented } from '@/ui'
 import type { Listing } from './catalog.ts'
 import { day } from './format.ts'
 import { priceMeasures } from './comparison.ts'
+import { CsvButton } from './CsvButton.tsx'
+import { comparisonCsv } from './comparisonExport.ts'
+import { currentPeriod } from './connectionState.ts'
 import { MeasureTable } from './MeasureTable.tsx'
 import type { MarketContext } from './context.ts'
 import type { Resource } from './resource.ts'
@@ -22,6 +25,8 @@ function QuoteComparison({
   const context = useResource(source, true)
   const [view, setView] = useState<'등락률' | '첫 종목과 차이'>('등락률')
   const relative = view === '첫 종목과 차이'
+  const time = stocks[0]!.quote!.time
+  const rows = priceMeasures(stocks, context.data, relative)
   const rebased = stocks.filter((s) => context.data?.activity[s.code]?.rebase)
   return (
     <>
@@ -32,14 +37,23 @@ function QuoteComparison({
           value={view}
           onChange={setView}
         />
+        <CsvButton
+          label="시세 비교표"
+          title="현재 표시 방식과 등락 기준가 변경일을 함께 저장해요."
+          disabled={context.loading || (!context.data && !context.error)}
+          filename={`StockDeck-${day(time)}-${relative ? '등락률차이' : '시세'}비교-${stocks.length}종목.csv`}
+          contents={() =>
+            comparisonCsv(stocks, rows, {
+              kind: '시세',
+              past: currentPeriod().latest !== time,
+              context: context.data,
+            })
+          }
+        />
         {relative && <small>각 등락률에서 {stocks[0]!.name}의 같은 기간 등락률을 빼요.</small>}
       </div>
       <Notice state={context} source="기간 비교" />
-      <MeasureTable
-        stocks={stocks}
-        rows={priceMeasures(stocks, context.data, relative)}
-        label="선택 종목 시세 비교"
-      />
+      <MeasureTable stocks={stocks} rows={rows} label="선택 종목 시세 비교" />
       <small>5·20·60일은 일별 등락률을 누적했어요. 배수는 직전 20거래일 평균과 비교해요.</small>
       {!!rebased.length && (
         <small>

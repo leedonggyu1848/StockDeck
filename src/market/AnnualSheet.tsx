@@ -6,6 +6,8 @@ import type { Listing } from './catalog.ts'
 import { day } from './format.ts'
 import { resources } from './stockResources.ts'
 import { useResourceVersion } from './useData.ts'
+import { CsvButton } from './CsvButton.tsx'
+import { comparisonCsv } from './comparisonExport.ts'
 import { MeasureTable } from './MeasureTable.tsx'
 
 export function AnnualSheet({
@@ -57,6 +59,13 @@ export function AnnualSheet({
           options={['공시 수치', '매출 100원당'] as const}
           value={mode}
           onChange={setMode}
+        />
+        <CsvButton
+          label="실적 비교표"
+          title="현재 표시 방식과 사업보고서 접수일·원문 링크를 함께 저장해요."
+          disabled={entries.some((e) => e.loading)}
+          filename={`StockDeck-${day(time)}-${year}년-${normalized ? '매출100원당' : '연간실적'}비교-${stocks.length}종목.csv`}
+          contents={() => comparisonCsv(stocks, summary.rows, { kind: '연간 실적', year, entries })}
         />
         <small role="status">
           OpenDART · 기준일까지 공시 {summary.count}/{stocks.length}종목

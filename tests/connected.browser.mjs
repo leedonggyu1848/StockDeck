@@ -2863,3 +2863,42 @@ test('종목 지도는 등락률과 면적을 따로 바꾸고 검색한 종목�
   await map.getByRole('button', { name: '일봉' }).click()
   await p.locator('.chart-legend').getByText('테스트기업', { exact: true }).waitFor()
 })
+
+test('비교표 CSV는 기간 차이와 매출 100원당 수치, 자료 유무와 공시 링크를 추가 조회 없이 저장한다', async (t) => {
+  const p = await browser.newPage()
+  p.setDefaultTimeout(5500)
+  t.after(() => p.close())
+  let calls = 0
+  await p.route(/\/stocks\/[^/]+\/financials\?year=\d+$/, async (route) => {
+    calls++
+    if (route.request().url().includes('01999K'))
+      return route.fulfill({ status: 503, json: { message: '부가 오류 정보' } })
+    await route.continue()
+  })
+  const { sheet } = await openCompareSheet(p)
+  async function get(label) {
+    const [file] = await Promise.all([
+      p.waitForEvent('download'),
+      sheet.getByLabel(label + ' 비교표 CSV 저장').click(),
+    ])
+    const text = await readFile(await file.path(), 'utf8')
+    return [file.suggestedFilename(), text]
+  }
+  await sheet.getByRole('button', { name: '첫 종목과 차이' }).click()
+  const [quoteFile, quote] = await get('시세')
+  assert.equal(calls, 0)
+  assert.match(quoteFile, /등락률차이비교-2종목.csv$/)
+  assert.match(quote, /"당일 등락률 구분","","미제공","미제공"/)
+  assert.match(quote, /"당일 차이","%p",,,/)
+  assert.match(quote, /"5일 차이","%p",0,0,/)
+  await sheet.getByRole('button', { name: '연간 실적', exact: true }).click()
+  await sheet.getByText(/공시 1\/2종목/).waitFor()
+  await sheet.getByRole('button', { name: '매출 100원당' }).click()
+  const [filename, annual] = await get('실적')
+  assert.match(filename, /2024년-매출100원당비교-2종목.csv$/)
+  assert.match(annual, /"영업이익","원\/매출 100원",18\.96[\d]*,,/)
+  assert.match(annual, /rcpNo=20250303000001/)
+  assert.match(annual, /조회 오류/)
+  assert.doesNotMatch(annual, /부가 오류 정보/)
+  assert.equal(calls, 2)
+})
