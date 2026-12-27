@@ -86,7 +86,7 @@ export function MarketFilters({
         aria-pressed={comparing}
         onClick={toggleCompare}
       >
-        차트 비교
+        {live ? '종목 비교' : '차트 비교'}
       </Button>
       {children}
       <Input

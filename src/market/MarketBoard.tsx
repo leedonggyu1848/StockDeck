@@ -296,7 +296,7 @@ function Board({
       )}
       {compare && view !== '최근 흐름' && <Notice source="저장된 시장 시세" state={context} />}
       {history && <ComparisonNotes history={history} sort={sort} rows={rows} />}
-      {picks && <Selection picks={picks} toggle={toggle} open={open} />}
+      {picks && <Selection source={historyRequest} picks={picks} toggle={toggle} open={open} />}
       {(!compare || history) && (
         <Results
           key={JSON.stringify([market, time, options])}

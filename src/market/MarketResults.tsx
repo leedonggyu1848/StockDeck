@@ -1,3 +1,5 @@
+import { ComparisonSheet } from './ComparisonSheet.tsx'
+import type { Resource } from './resource.ts'
 import { useState } from 'react'
 import { Button, Checkbox, IconButton, Table, download } from '@/ui'
 import { comparisonColors } from '../ui/tokens/chart.ts'
@@ -18,11 +20,31 @@ export function Selection({
   picks,
   toggle,
   open,
+  source,
 }: {
+  source: Resource<MarketContext>
   picks: Listing[]
   toggle: (stock: Listing) => void
   open: OpenStock
 }) {
+  const [sheet, setSheet] = useState(false)
+  const chart = (
+    <Button
+      variant="primary"
+      className={live ? undefined : 'push'}
+      disabled={picks.length < 2}
+      onClick={() => {
+        if (picks[0])
+          open(
+            picks[0],
+            'chart',
+            picks.slice(1).map((s) => s.code),
+          )
+      }}
+    >
+      비교 차트 열기 · {picks.length}/{pickLimit}
+    </Button>
+  )
   return (
     <div className="board-picks row wrap">
       {picks.length === 0 && (
@@ -40,21 +62,22 @@ export function Selection({
           {stock.name}
         </Button>
       ))}
-      <Button
-        variant="primary"
-        className="push"
-        disabled={picks.length < 2}
-        onClick={() => {
-          if (picks[0])
-            open(
-              picks[0],
-              'chart',
-              picks.slice(1).map((s) => s.code),
-            )
-        }}
-      >
-        비교 차트 열기 · {picks.length}/{pickLimit}
-      </Button>
+      {live && (
+        <Button
+          className="push"
+          variant="secondary"
+          disabled={picks.length < 2}
+          onClick={() => setSheet(true)}
+        >
+          비교표 보기
+        </Button>
+      )}
+      {chart}
+      {sheet && (
+        <ComparisonSheet stocks={picks} source={source} close={() => setSheet(false)}>
+          {chart}
+        </ComparisonSheet>
+      )}
     </div>
   )
 }

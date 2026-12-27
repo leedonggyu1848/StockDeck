@@ -2097,7 +2097,7 @@ test('시장 검색 조건을 바꿔도 비교 선택을 유지하며 첫 종목
   await page.getByLabel('시장 한눈에', { exact: true }).click()
   const board = page.getByRole('dialog')
   await board.getByLabel('테스트기업 관심 종목 추가').click()
-  await board.getByRole('button', { name: '차트 비교' }).click()
+  await board.getByRole('button', { name: '종목 비교' }).click()
   await board.getByLabel('삼성전자 비교 선택').check()
   const open = board.getByRole('button', { name: /비교 차트 열기/ })
   assert.ok(await open.isDisabled())
@@ -2351,7 +2351,7 @@ test('시장 목록 조건을 한 번에 초기화해도 기준일과 비교 선
   await d.getByLabel('이전 거래일').click()
   await d.locator('.past-day').waitFor()
   const date = await d.getByLabel('시장 기준일').inputValue()
-  await d.getByRole('button', { name: '차트 비교', exact: true }).click()
+  await d.getByRole('button', { name: '종목 비교', exact: true }).click()
   await d.getByLabel('삼성전자 비교 선택').check()
   await d.getByRole('button', { name: '기간 비교', exact: true }).click()
   await d.getByLabel('시장 목록 검색').fill('공란')
@@ -2565,4 +2565,59 @@ test('관심 종목 요약은 검색·기간을 따라가고 기준 시장은 �
   assert.ok(await group.evaluate((el) => el.scrollWidth <= el.clientWidth))
   await board.getByLabel('관심 종목만 보기').click()
   await group.waitFor({ state: 'detached' })
+})
+
+async function openCompareSheet(page) {
+  await page.goto(root)
+  await page.getByRole('button', { name: '시장 한눈에', exact: true }).click()
+  const board = page.getByRole('dialog', { name: '시장 한눈에' })
+  await board.getByRole('button', { name: '종목 비교', exact: true }).click()
+  const show = board.getByRole('button', { name: '비교표 보기' })
+  await board.getByLabel('삼성전자 비교 선택').check()
+  assert.ok(await show.isDisabled())
+  await board.getByLabel('시장 목록 검색').fill('테스트')
+  await board.getByLabel('테스트기업 비교 선택').check()
+  await show.click()
+  const sheet = page.getByRole('dialog', { name: '종목 비교표' })
+  await sheet.getByRole('table', { name: '선택 종목 시세 비교' }).waitFor()
+  return { sheet, board, show }
+}
+
+test('종목 비교표는 다른 검색에서 담은 종목을 같은 눈금으로 비교하고 닫아도 목록을 유지한다', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1390, height: 840 } })
+  t.after(() => page.close())
+  page.setDefaultTimeout(5500)
+  await page.route('**/api/v1/market', async (route) => {
+    const json = await (await route.fetch()).json()
+    for (const row of json.listings) row.rate = row.code === '005930' ? 1 : -2.5
+    await route.fulfill({ json })
+  })
+  const { sheet, board, show } = await openCompareSheet(page)
+  const table = sheet.getByRole('table', { name: '선택 종목 시세 비교' })
+  await table.getByText('-2.50%').waitFor()
+  await table.getByText('1.05배').first().waitFor()
+  await sheet.getByRole('button', { name: '첫 종목과 차이' }).click()
+  await table.getByText('-3.50%p').waitFor()
+  for (const width of [1390, 375, 320]) {
+    await page.setViewportSize({ width, height: 830 })
+    const widths = await table
+      .getByRole('columnheader')
+      .evaluateAll((heads) => heads.map((el) => el.getBoundingClientRect().width))
+    assert.ok(Math.abs(widths[1] - widths[2]) < 1)
+    assert.ok(await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth))
+    assert.ok(
+      await sheet.locator('.measure-scroll').evaluate((el) => el.scrollWidth <= el.clientWidth),
+    )
+  }
+  await page.keyboard.press('Escape')
+  await sheet.waitFor({ state: 'hidden' })
+  assert.equal(await board.getByLabel('시장 목록 검색').inputValue(), '테스트')
+  await show.click()
+  await sheet.getByRole('button', { name: /비교 차트 열기/ }).click()
+  await page
+    .locator('.chart-legend')
+    .getByText(/테스트기업/)
+    .first()
+    .waitFor()
+  assert.equal(await page.locator('dialog[open]').count(), 0)
 })
