@@ -1,4 +1,5 @@
 import { drawdownPath } from './drawdown.ts'
+import { linkedCloses } from './dailyChange.ts'
 import { day } from './format.ts'
 import { referenceChanges, type Bar } from './series.ts'
 import { periodDates, type Session } from './sessions.ts'
@@ -11,8 +12,6 @@ export type PeriodView = (typeof periodViews)[number]
 
 const clean = (v: number) => (Math.abs(v) < 1e-10 ? 0 : v)
 
-// 기준가 변경 시점에만 배율을 갱신한다. 매일 반올림한 등락률을 곱하지 않으며
-// 종가가 같은 고점으로 돌아왔을 때는 미세한 누적 오차 때문에 회복을 놓치지 않는다.
 export function periodLine(
   times: readonly number[],
   daily: readonly Bar[],
@@ -37,24 +36,14 @@ export function periodLine(
       return fail('저장된 첫 거래 일봉 ' + day(first) + ' · 기준일까지 ' + observed.length + '개')
   }
   const bars: Bar[] = []
-  const prices: number[] = []
-  let correction = 1
   for (const time of times) {
     const bar = byTime.get(time)
-    if (!bar || !(bar.volume > 0) || !(bar.close > 0) || !Number.isFinite(bar.close))
-      return fail(day(time) + ' 거래 일봉 없음')
-    const previous = bars.at(-1)
-    if (previous) {
-      const base = bar.reference
-      if (!base || base <= 0 || !Number.isFinite(base)) return fail(day(time) + ' 등락 기준가 없음')
-      if (previous.close !== base) correction *= previous.close / base
-    }
-    const value = correction * bar.close
-    if (!Number.isFinite(value) || value <= 0) return fail(day(time) + ' 누적 등락 계산 불가')
+    if (!bar) return fail(day(time) + ' 거래 일봉 없음')
     bars.push(bar)
-    prices.push(value)
   }
   if (byTime.size !== bars.length) return fail('시장 거래일과 일봉 날짜 불일치')
+  const { prices, issue } = linkedCloses(bars)
+  if (!prices) return fail(issue)
   if (bars.at(-1)?.close !== quote.price) return fail('기준일 종가 불일치')
   const start = prices[0]!
   const changes = prices.map((v) => clean((100 * (v - start)) / start))

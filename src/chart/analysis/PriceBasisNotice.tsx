@@ -27,6 +27,7 @@ export function PriceBasisNotice({ daily, from, through, rawRate, jump }: Props)
         ['유효 일봉 없음', report.absent],
         ['거래일 미확인', report.unchecked],
         ['등락 기준가 없음', report.noBase],
+        ['일봉 중복', report.duplicate],
       ] as const)
     : []
   const missing = gaps.filter(([, dates]) => dates.length)

@@ -59,3 +59,26 @@ test('등락 기준가가 모두 전일 종가와 같을 때는 장기간에도 
   const sessions = rows.map(({ time }) => ({ time, count: 1 }))
   assert.ok(Math.abs(rangeChange(rows, sessions, t(0), t(1999)).rate - 20) < 1e-8)
 })
+
+test('구간의 모든 일봉과 기준가를 검증한 뒤에만 같은 단위의 종가 경로를 돌려준다', () => {
+  assert.deepEqual(range().path, { bars, prices: [110, 108, 120] })
+  const duplicated = range([...bars, bars[1], bars[1]])
+  assert.deepEqual(duplicated.duplicate, [t(3)])
+  for (const report of [
+    duplicated,
+    range([bars[0], bars[2]]),
+    range(
+      bars,
+      sessions.filter((s) => s.time !== t(4)),
+    ),
+    range([{ ...bars[0], open: 0 }, ...bars.slice(1)]),
+    range([bars[0], { ...bars[1], reference: Infinity }, bars[2]]),
+    range([bars[0], { ...bars[1], close: Infinity }, bars[2]]),
+  ]) {
+    assert.equal(report.path, null)
+    assert.ok(Number.isNaN(report.rate))
+  }
+  const back = range([...bars.slice(0, 2), { ...bars[2], reference: 108, close: 100 }])
+  assert.equal(back.rate, 0)
+  assert.deepEqual(back.path.prices, [110, 108, 100])
+})

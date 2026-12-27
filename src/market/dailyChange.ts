@@ -1,4 +1,5 @@
 import { dayMs, type Bar } from './series.ts'
+import { day } from './format.ts'
 import type { Session } from './sessions.ts'
 
 export type CalendarDay = { time: number; bar?: Bar; rate: number; unchecked: boolean }
@@ -50,6 +51,29 @@ export function compoundChange(
   return Math.abs(change) < 1e-10 ? 0 : change
 }
 
+// 기준가가 달라지는 날에만 배율을 바꾼다. 같은 종가로 돌아왔을 때
+// 전일 대비 등락률의 누적 오차로 고점 회복을 놓치지 않도록 한다.
+export function linkedCloses(bars: readonly Bar[]) {
+  const fail = (issue: string) => ({ issue, prices: null })
+  const prices: number[] = []
+  let correction = 1
+  for (const [i, bar] of bars.entries()) {
+    if (!(bar.volume > 0) || !(bar.close > 0) || !Number.isFinite(bar.close))
+      return fail(day(bar.time) + ' 거래 일봉 없음')
+    if (i > 0) {
+      const base = bar.reference
+      if (!base || base <= 0 || !Number.isFinite(base))
+        return fail(day(bar.time) + ' 등락 기준가 없음')
+      const previous = bars[i - 1]!.close
+      if (previous !== base) correction *= previous / base
+    }
+    const price = correction * bar.close
+    if (!Number.isFinite(price) || price <= 0) return fail(day(bar.time) + ' 누적 등락 계산 불가')
+    prices.push(price)
+  }
+  return { issue: '', prices }
+}
+
 export function rangeChange(
   daily: readonly Bar[],
   sessions: readonly Session[],
@@ -57,25 +81,43 @@ export function rangeChange(
   through: number,
 ) {
   const read = calendarIndex(daily, sessions)
-  const days: CalendarDay[] = []
+  const bars: Bar[] = []
   const unchecked: number[] = []
   const absent: number[] = []
   const noBase: number[] = []
+  const duplicate: number[] = []
+  const seen = new Set<number>()
+  for (const { time } of daily) {
+    if (time < from || time > through) continue
+    if (seen.has(time)) duplicate.push(time)
+    seen.add(time)
+  }
   for (let time = from; time <= through; time += dayMs) {
     const entry = read(time)
     if (!entry) continue
-    days.push(entry)
     if (entry.unchecked) unchecked.push(time)
     else if (!entry.bar) absent.push(time)
     else if (time !== from && !Number.isFinite(entry.rate)) noBase.push(time)
+    else bars.push(entry.bar)
   }
+  const first = bars[0]
+  const complete =
+    first?.time === from &&
+    bars.at(-1)?.time === through &&
+    !unchecked.length &&
+    !absent.length &&
+    !noBase.length &&
+    !duplicate.length &&
+    first.open > 0 &&
+    Number.isFinite(first.open)
+  const prices = complete ? linkedCloses(bars).prices : null
+  const rate = prices ? 100 * (prices.at(-1)! / first!.open - 1) : Number.NaN
   return {
     unchecked,
     absent,
     noBase,
-    rate:
-      days[0]?.time === from && days.at(-1)?.time === through
-        ? compoundChange(days, 'open')
-        : Number.NaN,
+    duplicate: [...new Set(duplicate)],
+    rate: Math.abs(rate) < 1e-10 ? 0 : rate,
+    path: prices && Number.isFinite(rate) ? { bars, prices } : null,
   }
 }
