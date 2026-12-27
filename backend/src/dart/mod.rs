@@ -1,3 +1,4 @@
+mod annual;
 mod archive;
 mod directory;
 pub mod filings;

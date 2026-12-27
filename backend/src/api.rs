@@ -324,14 +324,14 @@ async fn company(
 }
 
 #[derive(Deserialize)]
-struct FilingQuery {
+struct YearQuery {
     year: Option<i32>,
 }
 
 async fn filings(
     State(app): State<App>,
     Path(code): Path<String>,
-    Query(query): Query<FilingQuery>,
+    Query(query): Query<YearQuery>,
 ) -> Result<Json<Cached<Vec<Filing>>>> {
     app.dart.filings(&code, query.year).await.map(Json)
 }
@@ -346,8 +346,12 @@ async fn quarters(
 async fn financials(
     State(app): State<App>,
     Path(code): Path<String>,
+    Query(query): Query<YearQuery>,
 ) -> Result<Json<Cached<Vec<Annual>>>> {
-    app.dart.financials(&code).await.map(Json)
+    match query.year {
+        Some(year) => app.dart.annual_for(&code, year).await.map(Json),
+        None => app.dart.financials(&code).await.map(Json),
+    }
 }
 
 #[cfg(test)]
@@ -436,6 +440,10 @@ mod tests {
             ("stocks/005930/filings?year=1800", 400),
             ("stocks/005930/filings", 503),
             ("stocks/005930/quarters", 503),
+            ("stocks/005930/financials?year=2020", 503),
+            ("stocks/005930/financials?year=2014", 400),
+            ("stocks/005930/financials?year=9999", 400),
+            ("stocks/INVALID/financials?year=2020", 400),
             ("markets/KOSPI/investors", 503),
             ("calendar", 503),
             ("sectors", 503),
