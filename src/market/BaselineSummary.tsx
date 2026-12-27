@@ -13,6 +13,7 @@ import { useResource } from './useData.ts'
 import './baseline.css'
 
 type Props = {
+  compact?: boolean
   time: number
   market: Market
   summary: DailyCounts
@@ -79,7 +80,7 @@ function Reading({ data, open }: { data: Baseline; open: Props['open'] }) {
   )
 }
 
-export function BaselineSummary({ time, market, summary, source, open }: Props) {
+export function BaselineSummary({ time, market, summary, source, open, compact }: Props) {
   const context = useResource(source, false)
   const sessions = useResource(storedSessions, false)
   const [show, setShow] = useState(false)
@@ -101,12 +102,12 @@ export function BaselineSummary({ time, market, summary, source, open }: Props) 
       <Button
         size="sm"
         className="baseline-trigger"
-        aria-label="평소와 비교"
+        aria-label={compact ? market + ' 평소와 비교' : '평소와 비교'}
         aria-haspopup="dialog"
         onClick={() => setShow(true)}
       >
         <b>평소와 비교</b>
-        {result?.baseline && <span>{result.baseline.summary}</span>}
+        {!compact && result?.baseline && <span>{result.baseline.summary}</span>}
       </Button>
       {show && (
         <Dialog wide title={market + ' · 평소와 비교'} close={() => setShow(false)}>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react'
 import { Button, Segmented } from '@/ui'
 import { findListing, listings, type Listing } from './catalog.ts'
 import { bands, breadth, limits } from './breadth.ts'
@@ -43,6 +43,11 @@ import {
 } from './MarketResults.tsx'
 
 type Summary = ReturnType<typeof breadth>
+const DailyBrief = lazy(() =>
+  import('./DailyBrief.tsx').catch(() => ({
+    default: () => <p role="alert">하루 요약을 열지 못했어요. 새로고침 후 다시 시도하세요.</p>,
+  })),
+)
 const views = ['등락 분포', '종목 지도', '최근 흐름', '시총별'] as const
 const share = (value: number) => (Number.isFinite(value) ? value.toFixed(1) + '%' : '—')
 function Distribution({
@@ -110,18 +115,94 @@ function Distribution({
   )
 }
 
+function BoardToolbar({
+  time,
+  market,
+  view,
+  setView,
+  summaries,
+  selectMarket,
+  selectDay,
+  picker,
+  showBrief,
+  historyRequest,
+}: {
+  time: number
+  market: Market
+  view: (typeof views)[number]
+  setView: (v: (typeof views)[number]) => void
+  summaries: Record<Market, Summary>
+  selectMarket: (m: Market) => void
+  selectDay: (t: number) => void
+  picker: ReactNode
+  showBrief: () => void
+  historyRequest: typeof contextSource
+}) {
+  return (
+    <div className="row wrap">
+      <small>상승 비율</small>
+      <Segmented
+        label="시장 선택"
+        options={markets}
+        renderLabel={(m) => (
+          <>
+            {m}
+            <small className="market-share" aria-hidden="true" title={m + ' 기준일 상승 종목 비율'}>
+              {share(summaries[m].advance)}
+            </small>
+          </>
+        )}
+        value={market}
+        onChange={(v) => {
+          selectMarket(v)
+        }}
+      />
+      {live && <Segmented label="시장 요약 보기" options={views} value={view} onChange={setView} />}
+      {live && (
+        <Button size="sm" icon="report" className="brief-button" onClick={() => showBrief()}>
+          하루 요약
+        </Button>
+      )}
+      {live && (
+        <TradingCalendar
+          time={time}
+          market={market}
+          open={(next, scope) => {
+            if (scope !== market) {
+              selectMarket(scope)
+            }
+            selectDay(next)
+          }}
+        />
+      )}
+      {live && (
+        <BaselineSummary
+          time={time}
+          market={market}
+          source={historyRequest}
+          summary={summaries[market]}
+          open={selectDay}
+        />
+      )}
+      {picker}
+    </div>
+  )
+}
 const empty: Listing[] = []
 export default function Board({
   present,
   dock,
   initial,
+  initialBrief,
 }: {
   initial: Market
+  initialBrief: boolean
   dock: (list: StockListState) => void
   present: (stock: Listing, kind: 'company' | 'chart', codes?: string[], time?: number) => void
 }) {
   const latest = live ? currentPeriod().latest : sampleEnd
   const [time, setTime] = useState(latest)
+  const [brief, setBrief] = useState(initialBrief)
   const past = time !== latest
   const daily = useResource(
     useMemo(() => resource(() => loadDay(time)), [time]),
@@ -185,62 +266,57 @@ export default function Board({
         <Notice source={day(time) + ' 시세'} state={daily} />
       </div>
     )
+  const openChart = (stock: Listing, date: number) =>
+    present(findListing(stock.code) ?? stock, 'chart', undefined, date)
+  if (brief && live)
+    return (
+      <div className="market-board">
+        <div className="row wrap brief-controls">
+          <Button icon="grid" size="sm" variant="secondary" onClick={() => setBrief(false)}>
+            시장 목록
+          </Button>
+          <b>하루 요약</b>
+          {picker}
+        </div>
+        <Suspense fallback={<p role="status">하루 요약을 준비하고 있어요.</p>}>
+          <DailyBrief
+            key={time}
+            stocks={source}
+            time={time}
+            history={historyRequest}
+            chart={openChart}
+            selectDay={selectDay}
+            openMarket={(scope) => {
+              setMarket(scope)
+              setBand(null)
+              setView('등락 분포')
+              setBrief(false)
+            }}
+          />
+        </Suspense>
+      </div>
+    )
   const first = rows[0]
   const selection = picks && (
     <Selection source={historyRequest} picks={picks} toggle={toggle} open={open} />
   )
   return (
     <div className="market-board">
-      <div className="row wrap">
-        <small>상승 비율</small>
-        <Segmented
-          label="시장 선택"
-          options={markets}
-          renderLabel={(m) => (
-            <>
-              {m}
-              <small
-                className="market-share"
-                aria-hidden="true"
-                title={m + ' 기준일 상승 종목 비율'}
-              >
-                {share(summaries[m].advance)}
-              </small>
-            </>
-          )}
-          value={market}
-          onChange={(v) => {
-            setMarket(v)
-            setBand(null)
-          }}
-        />
-        {live && (
-          <Segmented label="시장 요약 보기" options={views} value={view} onChange={setView} />
-        )}
-        {live && (
-          <TradingCalendar
-            time={time}
-            market={market}
-            open={(next, scope) => {
-              if (scope !== market) {
-                setMarket(scope)
-                setBand(null)
-              }
-              selectDay(next)
-            }}
-          />
-        )}
-        {live && (
-          <BaselineSummary
-            time={time}
-            market={market}
-            source={historyRequest}
-            summary={s}
-            open={selectDay}
-          />
-        )}
-        {picker}
-      </div>
+      <BoardToolbar
+        time={time}
+        market={market}
+        view={view}
+        setView={setView}
+        summaries={summaries}
+        selectMarket={(scope) => {
+          setMarket(scope)
+          setBand(null)
+        }}
+        selectDay={selectDay}
+        picker={picker}
+        showBrief={() => setBrief(true)}
+        historyRequest={historyRequest}
+      />
       <HistoryGap data={context.data} period={view === '최근 흐름' ? 79 : 60} />
       {past && (
         <small className="past-day">
@@ -269,9 +345,7 @@ export default function Board({
             time={time}
             history={context.data}
             market={market}
-            chart={(stock, date) =>
-              present(findListing(stock.code) ?? stock, 'chart', undefined, date)
-            }
+            chart={openChart}
           />
           <SizeSummary stocks={s.stocks} selected={size} select={(size) => change({ size })} />
         </>

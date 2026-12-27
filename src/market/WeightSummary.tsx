@@ -33,7 +33,7 @@ type Props = {
   chart: (stock: Listing, time: number) => void
 }
 
-function Overview({ data, chart }: { data: Contributions; chart: Props['chart'] }) {
+export function WeightOverview({ data, chart }: { data: Contributions; chart: Props['chart'] }) {
   const [show, setShow] = useState(false)
   const [trend, setTrend] = useState(false)
   return (
@@ -97,7 +97,7 @@ function Load({ stocks, market, time, base, chart }: Props) {
   if (!data || previous.error) return <Notice state={previous} source={day(base) + ' 시가총액'} />
   if (!data.rows.length)
     return <small role="status">전 거래일 시총과 당일 등락을 함께 확인할 종목이 없어요.</small>
-  return <Overview data={data} chart={chart} />
+  return <WeightOverview data={data} chart={chart} />
 }
 
 export function WeightSummary({

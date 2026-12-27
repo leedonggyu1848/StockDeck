@@ -4220,3 +4220,61 @@ test('종목 위치는 시장·시총·과거 분모를 구별하고 미거래�
   assert.match(lines[1], /당일 등락률.*같은 시장.*1.2,2,0,1,0,2,0,50,/)
   assert.match(lines[12], /60일 등락률.*이 종목의 과거.*거래일.*,59,1,/)
 })
+
+test('하루 요약은 비교할 두 시장과 날짜를 맞추고 상세 근거·목록·해당일 차트로 이동한다', async (t) => {
+  const p = await browser.newPage({ viewport: { width: 1340, height: 910 } })
+  t.after(() => p.close())
+  p.setDefaultTimeout(6500)
+  await p.route('**/api/v1/market', async (r) => {
+    const json = await (await r.fetch()).json()
+    for (const s of json.listings) s.rate = s.previous > 0 ? 100 * (s.price / s.previous - 1) : null
+    await r.fulfill({ json })
+  })
+  let calls = 0
+  await p.route('**/api/v1/market/day/' + (latest - dayMs), async (r) => {
+    if (++calls === 1) return r.fulfill({ status: 503, json: { message: '전일 시총 조회 실패' } })
+    await r.continue()
+  })
+  await p.goto(root)
+  await p.locator('.topbar').getByRole('button', { name: '하루 요약' }).click()
+  const board = p.getByRole('dialog', { name: '시장 한눈에' })
+  const click = (name) => board.getByRole('button', { name, exact: true }).click()
+  const sheet = board.locator('.daily-brief')
+  const main = sheet.getByRole('region', { name: 'KOSPI 하루 요약' })
+  await sheet.getByRole('alert').waitFor()
+  assert.equal(await sheet.locator('.weight-summary').count(), 0)
+  await click('다시 시도')
+  await main.getByText('단순 평균', { exact: true }).waitFor()
+  await click('이전 거래일')
+  const date = new Date(latest - dayMs).toISOString().slice(0, 10)
+  await sheet.getByText('KRX · ' + date.replaceAll('-', '.') + ' 종가').waitFor()
+  await sheet.locator('.brief-measure svg').nth(3).waitFor()
+  await click('KOSPI 평소와 비교')
+  await p
+    .getByRole('dialog', { name: 'KOSPI · 평소와 비교' })
+    .locator('.scatter-day')
+    .first()
+    .waitFor()
+  await p.keyboard.press('Escape')
+  await main.getByRole('button', { name: '종목별 기여도' }).click()
+  await p
+    .getByRole('dialog', { name: '종목별 등락 기여도' })
+    .getByText('KOSPI · ' + date.replaceAll('-', '.'))
+    .waitFor()
+  await p.keyboard.press('Escape')
+  await p.setViewportSize({ width: 320, height: 770 })
+  assert.ok(await board.evaluate((el) => el.scrollWidth === el.clientWidth))
+  await click('KOSDAQ 등락 분포 보기')
+  assert.equal(await board.getByLabel('시장 기준일').inputValue(), date)
+  assert.equal(
+    await board.getByRole('button', { name: 'KOSDAQ', exact: true }).getAttribute('aria-pressed'),
+    'true',
+  )
+  await click('하루 요약')
+  await main.getByRole('button', { name: /삼성전자.*기준일 차트/ }).click()
+  await p
+    .locator('.target-caption')
+    .getByText('시장 기준일 ' + date.replaceAll('-', '.'))
+    .waitFor()
+  assert.equal(await p.getByRole('dialog').count(), 0)
+})

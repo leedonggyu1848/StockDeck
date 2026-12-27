@@ -22,7 +22,8 @@ const Board = lazy(() =>
 
 export function MarketBoard({ anchor }: { anchor: TabId | null }) {
   const dispatch = useCommands()
-  const [selected, setSelected] = useState<Market | null>(null)
+  const [selected, setSelected] = useState<{ market: Market; brief: boolean } | null>(null)
+  const showMarket = (market: Market) => setSelected({ market, brief: false })
   return (
     <>
       <Button
@@ -30,16 +31,29 @@ export function MarketBoard({ anchor }: { anchor: TabId | null }) {
         className="board-trigger"
         aria-label="시장 한눈에"
         title="시장 한눈에"
-        onClick={() => setSelected('전체')}
+        onClick={() => showMarket('전체')}
       >
         <span>시장 한눈에</span>
       </Button>
-      {live && <MarketSummary select={setSelected} />}
+      {live && (
+        <>
+          <Button
+            icon="report"
+            className="daily-trigger"
+            aria-haspopup="dialog"
+            onClick={() => setSelected({ market: '전체', brief: true })}
+          >
+            하루 요약
+          </Button>
+          <MarketSummary select={showMarket} />
+        </>
+      )}
       {selected && (
         <Dialog title="시장 한눈에" wide close={() => setSelected(null)}>
           <Suspense fallback={<p role="status">시장 화면을 준비하고 있어요.</p>}>
             <Board
-              initial={selected}
+              initial={selected.market}
+              initialBrief={selected.brief}
               dock={(panel) => {
                 dispatch({ type: 'dockList', id: newTab(), panel })
                 setSelected(null)

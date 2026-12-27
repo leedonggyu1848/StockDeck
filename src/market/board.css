@@ -535,3 +535,14 @@ button.size-columns[aria-pressed='true'] {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.topbar .daily-trigger,
+.market-board .brief-button {
+  color: var(--accent);
+  background: var(--tint);
+}
+@media (max-width: 1150px) {
+  .topbar .daily-trigger {
+    display: none;
+  }
+}
