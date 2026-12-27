@@ -1,0 +1,273 @@
+import { useMemo, useState } from 'react'
+import { Button, Dialog, IconButton, Input, Segmented, Select, Table } from '@/ui'
+import type { TabId } from '../workspace/layout.ts'
+import { createPanel, newTab } from '../workspace/state.ts'
+import { changeSeries } from '../chart/transitions.ts'
+import { useCommands } from '../workspace/commands.tsx'
+import { listings, searchStocks, type Listing } from './catalog.ts'
+import { bandIndex, bands, breadth, limits } from './breadth.ts'
+import { day, eok, number, percent, tone, volume, won } from './format.ts'
+import { sampleEnd } from './mock.ts'
+import { live } from './mode.ts'
+import {
+  listedChange,
+  marketOverview,
+  rankingKeys,
+  rankValue,
+  type Market,
+  type Ranking,
+} from './rankings.ts'
+import './board.css'
+
+type Summary = ReturnType<typeof breadth>
+const markets = ['전체', 'KOSPI', 'KOSDAQ'] as const
+const share = (value: number) => (Number.isFinite(value) ? value.toFixed(1) + '%' : '—')
+const money = (value: number) =>
+  Number.isFinite(value) ? (value < 1e8 ? won(value) : eok(value / 1e8) + '원') : '—'
+
+function Distribution({
+  summary: s,
+  band,
+  select,
+}: {
+  summary: Summary
+  band: number | null
+  select: (bin: number | null) => void
+}) {
+  const max = Math.max(1, ...s.bins)
+  return (
+    <div className="board-overview">
+      <section className="board-breadth">
+        <h3>상승 종목 비율</h3>
+        <strong>{share(s.advance)}</strong>
+        <span>
+          등락률 중앙값 <b className={tone(s.median)}>{percent(s.median)}</b>
+        </span>
+        <div className="board-strip" aria-hidden="true">
+          <i className="up" style={{ flex: s.up }} />
+          <i style={{ flex: s.flat }} />
+          <i className="down" style={{ flex: s.down }} />
+        </div>
+        <div className="row wrap">
+          <span className="up">상승 {number(s.up)}</span>
+          <span>보합 {number(s.flat)}</span>
+          <span className="down">하락 {number(s.down)}</span>
+        </div>
+      </section>
+      <section className="board-distribution">
+        <div className="row wrap">
+          <h3>
+            등락률 분포 <small>단위 %</small>
+          </h3>
+          <small className="push">막대를 눌러 종목 보기</small>
+        </div>
+        <div className="board-bins">
+          {s.bins.map((count, i) => (
+            <Button
+              key={bands[i]}
+              aria-label={limits[i] + ' · ' + number(count) + '종목'}
+              title={limits[i]}
+              aria-pressed={band === i}
+              disabled={!count}
+              onClick={() => select(i === band ? null : i)}
+            >
+              <span className={tone(i - 3)}>
+                <b>{number(count)}</b>
+                <i style={{ height: count ? Math.max(2, Math.round((62 * count) / max)) : 0 }} />
+              </span>
+              <small>{bands[i]}</small>
+            </Button>
+          ))}
+        </div>
+      </section>
+    </div>
+  )
+}
+
+type OpenStock = (stock: Listing, kind: 'company' | 'chart') => void
+function Results({ rows, order, open }: { rows: Listing[]; order: Ranking; open: OpenStock }) {
+  const [limit, setLimit] = useState(25)
+  return (
+    <div className="board-results">
+      <Table variant="sticky" aria-label="조건에 맞는 종목">
+        <thead>
+          <tr>
+            <th>종목</th>
+            <th>종가</th>
+            <th>등락률</th>
+            {live && <th>거래대금</th>}
+            <th>거래량</th>
+            <th>시가총액</th>
+            <th>열기</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.slice(0, limit).map((stock) => {
+            const rate = listedChange(stock)
+            const amount = rankValue(stock, '거래대금')
+            const count = rankValue(stock, '거래량')
+            return (
+              <tr key={stock.code}>
+                <td aria-label={stock.name}>
+                  <Button title={stock.name + ' 회사정보'} onClick={() => open(stock, 'company')}>
+                    <b>{stock.name}</b>
+                    <small>
+                      {stock.market} · {stock.code}
+                    </small>
+                  </Button>
+                </td>
+                <td>{won(stock.price)}</td>
+                <td className={tone(rate)}>{percent(rate)}</td>
+                {live && <td title={won(amount)}>{money(amount)}</td>}
+                <td title={number(count) + '주'}>{volume(count)}주</td>
+                <td>{eok(stock.capitalization)}원</td>
+                <td>
+                  <IconButton
+                    label={stock.name + ' 차트 열기'}
+                    icon="chart"
+                    onClick={() => open(stock, 'chart')}
+                  />
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </Table>
+      {!rows.length && <p className="empty-message">조건에 맞는 종목이 없어요.</p>}
+      {limit < rows.length && (
+        <Button className="board-more" onClick={() => setLimit(limit + 50)}>
+          {order} 순으로 더 보기 · {number(rows.length - limit)}개 남음
+        </Button>
+      )}
+    </div>
+  )
+}
+
+function Board({ open }: { open: OpenStock }) {
+  const [market, setMarket] = useState<Market>('전체')
+  const [order, setOrder] = useState<Ranking>(live ? '거래대금' : '시가총액')
+  const [query, setQuery] = useState('')
+  const [band, setBand] = useState<number | null>(null)
+  const s = useMemo(() => breadth(listings, market), [market])
+  const rows = useMemo(() => {
+    const eligible = searchStocks(query).filter(
+      (stock) =>
+        stock.quote?.volume !== 0 && (band === null || bandIndex(listedChange(stock)) === band),
+    )
+    return marketOverview(eligible, market, order).rows
+  }, [band, market, order, query])
+  return (
+    <div className="market-board">
+      <div className="row wrap">
+        <Segmented
+          label="시장 선택"
+          options={markets}
+          value={market}
+          onChange={(v) => {
+            setMarket(v)
+            setBand(null)
+          }}
+        />
+        <small className="push">
+          {live ? '금융위원회 · KRX' : '예시'} 종가 · {day(listings[0]?.quote?.time ?? sampleEnd)}
+        </small>
+      </div>
+      <Distribution summary={s} band={band} select={setBand} />
+      <div className="board-footnote row wrap">
+        <span>
+          분포 {number(s.count)}종목
+          {!!s.idle && ' · 미거래 ' + number(s.idle) + '종목 제외'}
+          {!!s.missing && ' · 등락률 미제공 ' + number(s.missing) + '종목 제외'}
+        </span>
+        {live && (
+          <span className="push">
+            거래대금{' '}
+            <b title={Number.isFinite(s.amount) ? won(s.amount) : undefined}>{money(s.amount)}</b>
+            {Number.isFinite(s.concentration) && ' · 상위 5개 비중 ' + share(s.concentration)}
+          </span>
+        )}
+      </div>
+      <div className="board-filters row wrap">
+        <b role="status">{number(rows.length)}종목</b>
+        {band !== null && (
+          <Button
+            size="sm"
+            icon="close"
+            aria-label="등락률 필터 해제"
+            onClick={() => setBand(null)}
+          >
+            {limits[band]}
+          </Button>
+        )}
+        <Input
+          aria-label="시장 목록 검색"
+          className="push"
+          placeholder="종목명 · 초성 · 코드"
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        <Select
+          aria-label="시장 목록 정렬"
+          value={order}
+          onChange={(event) => setOrder(event.target.value as Ranking)}
+        >
+          {rankingKeys
+            .filter((key) => live || key !== '거래대금')
+            .map((key) => (
+              <option key={key} value={key}>
+                {key} 순
+              </option>
+            ))}
+        </Select>
+      </div>
+      <Results
+        key={JSON.stringify([market, order, query, band])}
+        rows={rows}
+        open={open}
+        order={order}
+      />
+      <small>
+        종목명을 누르면 회사정보가 열려요.{' '}
+        {live && '차트 아이콘은 같은 기준의 KRX 원주가 일봉을 열어요.'}
+      </small>
+    </div>
+  )
+}
+
+export function MarketBoard({ anchor }: { anchor: TabId | null }) {
+  const dispatch = useCommands()
+  const [visible, setVisible] = useState(false)
+  return (
+    <>
+      <Button
+        icon="grid"
+        className="board-trigger"
+        aria-label="시장 한눈에"
+        title="시장 한눈에"
+        onClick={() => setVisible(true)}
+      >
+        <span>시장 한눈에</span>
+      </Button>
+      {visible && (
+        <Dialog title="시장 한눈에" wide close={() => setVisible(false)}>
+          <Board
+            open={(stock, kind) => {
+              const panel = createPanel(kind, stock)
+              dispatch({
+                type: 'open',
+                anchor,
+                id: newTab(),
+                panel:
+                  panel.kind === 'chart' && live
+                    ? changeSeries(panel, { basis: 'krx-raw' })
+                    : panel,
+              })
+              setVisible(false)
+            }}
+          />
+        </Dialog>
+      )}
+    </>
+  )
+}

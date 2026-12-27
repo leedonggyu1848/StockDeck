@@ -1,5 +1,6 @@
 import { ChatRuntime } from './chat/runtime.tsx'
 import { CompanyVisits } from './company/visits.tsx'
+import { MarketBoard } from './market/MarketBoard.tsx'
 import { MarketStatus } from './market/Connection.tsx'
 import { live } from './market/mode.ts'
 import { hasToss } from './market/data.ts'
@@ -66,7 +67,7 @@ function WorkspaceView({ state: initial, blocked }: Startup) {
             StockDeck
           </div>
           <span className="divider" />
-          <span className="workspace-title">투자 워크스페이스</span>
+          <MarketBoard anchor={state.current} />
           <div className="push row">
             <AddButton anchor={state.current} active={active} global />
             <LayoutMenu state={state} />

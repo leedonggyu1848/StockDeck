@@ -16,7 +16,7 @@
   font: var(--weight-bold) var(--font-brand) var(--font-numeric);
   letter-spacing: var(--tracking-brand);
 }
-.workspace-title {
+.board-trigger {
   color: var(--dim);
   font-size: var(--font-md);
   font-weight: var(--weight-medium);
@@ -223,7 +223,7 @@
   left: 50%;
 }
 @media (max-width: 760px) {
-  .workspace-title,
+  .board-trigger span,
   .topbar > .divider,
   .layout-button span {
     display: none;
