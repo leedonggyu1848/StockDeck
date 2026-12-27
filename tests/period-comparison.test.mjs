@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { percentAxis } from '../src/market/percentAxis.ts'
+import { valueAxis } from '../src/market/valueAxis.ts'
 import { periodCsv } from '../src/market/periodExport.ts'
 import { periodDates } from '../src/market/sessions.ts'
 import { dayMs } from '../src/market/series.ts'
@@ -106,7 +106,7 @@ test('퍼센트 축은 표시 중인 모든 선과 0을 포함하고 범위에 �
     [-7.87, 8.45, 0],
     [-0.037, 0.09],
   ]) {
-    const { ticks, y } = percentAxis(rates)
+    const { ticks, y } = valueAxis(rates)
     assert.ok(ticks.includes(0))
     assert.ok(ticks.length >= 3 && ticks.length <= 7)
     assert.equal(new Set(ticks).size, ticks.length)

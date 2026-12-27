@@ -1,7 +1,7 @@
 import { useMemo, type PointerEvent } from 'react'
 import { Slider } from '@/ui'
 import { day, percent } from './format.ts'
-import { percentAxis } from './percentAxis.ts'
+import { valueAxis } from './valueAxis.ts'
 import type { PeriodLine } from './periodComparison.ts'
 import type { Listing } from './catalog.ts'
 
@@ -27,7 +27,7 @@ type Props = {
 export function PeriodPlot({ times, lines, active, gap, index, pinned, select }: Props) {
   const end = times.length - 1
   const { axis, paths } = useMemo(() => {
-    const axis = percentAxis(lines.flatMap((r) => r.values))
+    const axis = valueAxis(lines.flatMap((r) => r.values))
     const paths = lines.map(({ stock, color, values }) => ({
       stock,
       color,

@@ -1,5 +1,5 @@
-// 비교 선 전체를 같은 축에 놓고, 등락이 한 방향뿐이어도 0선을 남긴다.
-export function percentAxis(values: readonly number[]) {
+// 비교할 모든 값을 같은 축에 놓고, 등락이 한 방향뿐이어도 0선을 남긴다.
+export function valueAxis(values: readonly number[]) {
   let low = 0
   let high = 0
   for (const v of values) {
