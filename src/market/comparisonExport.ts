@@ -3,6 +3,7 @@ import { type Annual, receiptUrl } from './api.ts'
 import type { Listing } from './catalog.ts'
 import type { Measure } from './comparison.ts'
 import type { MarketContext } from './context.ts'
+import { rateSource } from './export.ts'
 import { day } from './format.ts'
 import { measureGuide } from './measureGuide.ts'
 
@@ -58,7 +59,10 @@ export function comparisonCsv(stocks: Listing[], rows: Measure[], source: Source
     const { context, past } = source
     if (context && context.days[0] !== time) throw Error('기간 자료의 기준일이 다릅니다.')
     field('출처', '금융위원회 주식시세정보 · KRX 원주가')
-    field('당일 등락률 구분', past ? '전일 대비 금액으로 계산' : '공표값')
+    field(
+      '당일 등락률 구분',
+      stocks.map((s) => rateSource(s, past)),
+    )
     if (rows.some((r) => r.unit === 'difference'))
       field('차이 기준', first.name + ' (' + first.code + ')')
     field('기간 자료', context ? '조회 완료' : '조회 불가')

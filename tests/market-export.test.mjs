@@ -28,7 +28,7 @@ test('시장 CSV는 목록 전체와 순서를 보존하고 원 단위, 결측, 
     rows[1],
     /"2025-08-11","KOSDAQ","000035","주식35",1100,1200,-100,-8.33,"공표값",12347,10,1234567891,112233/,
   )
-  assert.match(rows.at(-1), /"000000","' \+이름,""예시""",1100,1200,-100,,/)
+  assert.match(rows.at(-1), /"000000","' \+이름,""예시""",1100,1200,-100,,"미제공",/)
   assert.doesNotMatch(rows.join(''), /NaN|undefined|null/)
   assert.throws(() => marketCsv([...stocks, { ...stocks[1], quote: { time: time - dayMs } }], true))
 })

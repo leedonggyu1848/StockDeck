@@ -7,6 +7,11 @@ import { listedChange } from './rankings.ts'
 
 const iso = (time: number | undefined) => (time == null ? null : day(time).replaceAll('.', '-'))
 
+export function rateSource(stock: Listing, past: boolean) {
+  if (!Number.isFinite(listedChange(stock))) return '미제공'
+  return past ? '전일 대비 금액으로 계산' : '공표값'
+}
+
 // 표의 접힌 행까지 같은 정렬 순서로 저장한다. 요약 단위(억·조)로 반올림하기 전 값이다.
 export function marketCsv(rows: readonly Listing[], past: boolean, context?: MarketContext) {
   const time = context?.days[0] ?? rows[0]?.quote?.time
@@ -52,7 +57,7 @@ export function marketCsv(rows: readonly Listing[], past: boolean, context?: Mar
         stock.previous,
         stock.price - stock.previous,
         listedChange(stock),
-        past ? '전일 대비 금액으로 계산' : '공표값',
+        rateSource(stock, past),
         q.amount,
         q.volume,
         Math.round(stock.capitalization * 1e8),
