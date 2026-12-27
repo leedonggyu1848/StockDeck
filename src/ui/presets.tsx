@@ -49,6 +49,7 @@ export function useLocal<T>(id: string, decode: (data: unknown) => T) {
 
 type PresetProps<T> = {
   storageKey: string
+  saveDisabled?: boolean
   current: T
   decode: (value: unknown) => T | null
   apply: (v: T) => void
@@ -62,6 +63,7 @@ export function Presets<T>({
   apply,
   label,
   defaults = [],
+  saveDisabled = false,
 }: PresetProps<T>) {
   const [name, setName] = useState('')
   const {
@@ -86,7 +88,7 @@ export function Presets<T>({
         layout="row"
         onSubmit={(e) => {
           e.preventDefault()
-          if (!title) return
+          if (!title || saveDisabled) return
           save([{ name: title, data: current }, ...list.filter((item) => item.name !== title)])
           setName('')
         }}
@@ -99,7 +101,7 @@ export function Presets<T>({
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
-        <Button variant="primary" type="submit" disabled={!title}>
+        <Button variant="primary" type="submit" disabled={!title || saveDisabled}>
           {duplicate ? '덮어쓰기' : '저장'}
         </Button>
       </Form>

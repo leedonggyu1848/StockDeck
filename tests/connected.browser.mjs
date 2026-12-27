@@ -3776,3 +3776,59 @@ test('수치 조건은 분포와 명시한 상·하한을 결합하고 취소·�
   await choose('목록에 적용')
   assert.equal(await list.locator('.list-stock').count(), 2)
 })
+
+test('저장한 수치 조건은 기준일·시장·검색어를 덮지 않고 예시와 잘못된 설정을 구분한다', async (t) => {
+  const p = await browser.newPage({ viewport: { width: 360, height: 740 } })
+  t.after(() => p.close())
+  p.setDefaultTimeout(5400)
+  await p.goto(root)
+  const button = (name) => p.getByRole('button', { name, exact: true })
+  await p.evaluate(() =>
+    localStorage.setItem(
+      'stockdeck.krx.market.ranges',
+      JSON.stringify([{ name: '잘못된 조건', data: [{ field: '알 수 없음' }] }]),
+    ),
+  )
+  await button('시장 한눈에').click()
+  const board = p.getByRole('dialog', { name: '시장 한눈에' })
+  const d = p.getByRole('dialog', { name: '종목 수치 조건' })
+  const presets = d.locator('.range-presets')
+  const toggle = presets.locator('summary')
+  await board.getByLabel('시장 목록 검색').fill('ㅌㅅㅌ')
+  await button('수치 조건 설정').click()
+  await toggle.click()
+  const title = '하루 변동 작음'
+  await d.getByLabel('수치 조건 이름').fill(title)
+  assert.ok(await button('저장').isDisabled())
+  assert.ok(await d.evaluate((el) => el.clientWidth === el.scrollWidth))
+  assert.equal(await button('잘못된 조건').count(), 0)
+  await presets.getByRole('button', { name: /시가총액 .*당일 등락률/ }).click()
+  await d.getByText('0종목 일치').waitFor()
+  await button('시가총액 조건 삭제').click()
+  await toggle.click()
+  await button('저장').click()
+  await presets.getByRole('button', { name: title, exact: true }).waitFor()
+  await button('취소').click()
+  await board.getByLabel('시장 목록 검색').fill('삼성')
+  await p.setViewportSize({ width: 1360, height: 850 })
+  await board.getByRole('button', { name: 'KOSPI', exact: true }).click()
+  await board.getByLabel('이전 거래일').click()
+  await board.locator('.past-day').waitFor()
+  const date = await board.getByLabel('시장 기준일').inputValue()
+  await button('수치 조건 설정').click()
+  await toggle.click()
+  await button(title).click()
+  assert.equal(await d.getByLabel('당일 등락률 하한').inputValue(), '-1')
+  assert.equal(await d.getByLabel('당일 등락률 상한').inputValue(), '1')
+  await toggle.click()
+  await button(title + ' 삭제').click()
+  assert.equal(await button(title).count(), 0)
+  await button('목록에 적용').click()
+  assert.equal(await board.getByLabel('시장 기준일').inputValue(), date)
+  assert.equal(await board.getByLabel('시장 목록 검색').inputValue(), '삼성')
+  assert.equal(
+    await board.getByRole('button', { name: 'KOSPI', exact: true }).getAttribute('aria-pressed'),
+    'true',
+  )
+  await board.getByText('당일 등락률 -1% 이상 1% 이하').waitFor()
+})

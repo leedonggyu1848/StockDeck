@@ -208,3 +208,29 @@
     gap: var(--space-3);
   }
 }
+.range-presets summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: var(--font-sm);
+}
+.range-presets[open] {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--space-10);
+}
+.range-presets > small {
+  display: block;
+  margin-top: var(--space-6);
+}
+.range-presets > .form-stack {
+  margin-top: var(--space-10);
+  gap: var(--space-6);
+}
+.range-presets button.menu-item {
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  padding: var(--space-6);
+  min-width: 0;
+}

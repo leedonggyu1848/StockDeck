@@ -19,6 +19,7 @@ import {
   type NumericRange,
 } from './numericFilters.ts'
 import { rangeDistribution } from './rangeDistribution.ts'
+import { RangePresets } from './RangePresets.tsx'
 import { RangeHistogram } from './RangeHistogram.tsx'
 import type { Market } from './rankings.ts'
 import type { Resource } from './resource.ts'
@@ -125,6 +126,14 @@ export default function RangeEditor({
               : number(rows.length) + '종목 일치'}
         </strong>
       </div>
+      <RangePresets
+        ranges={rules}
+        invalid={!!invalid}
+        load={(next) => {
+          setField(next[0]!.field)
+          setDrafts(next.map(draftOf))
+        }}
+      />
       <div className="numeric-fields" role="group" aria-label="수치 조건 지표">
         {[dailyFields, comparisons].map((fields, i) => (
           <div key={i} className="row wrap">
