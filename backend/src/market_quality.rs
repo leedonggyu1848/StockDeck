@@ -67,17 +67,9 @@ pub fn inspect(db: &mut Client) -> Result<Quality> {
         let mut codes: Vec<String> = row.try_get(7)?;
         let invalid: i64 = row.try_get(8)?;
         if let Some(last) = result.through {
-            // 휴장이나 공표 대기로 0건이었던 날은 이미 확인한 날이다.
-            let mut date = dates::from_millis(last)?.date();
-            while let Some(next) = date.next_day() {
-                if dates::stamp(next) >= time {
-                    break;
-                }
-                if next.weekday().number_from_monday() <= 5 {
-                    result.unchecked.push(dates::stamp(next));
-                }
-                date = next;
-            }
+            result
+                .unchecked
+                .extend(dates::weekdays_between(last, time)?);
         }
         result.first.get_or_insert(time);
         result.through = Some(time);

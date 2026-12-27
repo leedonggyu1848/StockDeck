@@ -14,6 +14,8 @@ use std::{
 #[derive(Clone, Serialize)]
 pub struct Context {
     days: Vec<i64>,
+    #[serde(rename = "missingWeekday", skip_serializing_if = "Option::is_none")]
+    missing_weekday: Option<i64>,
     breadth: Vec<Breadth>,
     activity: BTreeMap<String, Activity>,
 }
@@ -147,15 +149,29 @@ fn read(db: &mut Client, bounds: Bounds) -> Result<Context> {
     }
     // 시장 추이 60일의 첫날에도 그 직전 20일 거래대금 평균을 계산할 수 있게 한다.
     // 개별 종목의 거래 정지로 비교일을 이동시키지 않는다.
-    let days: Vec<i64> = db
-        .query(
-            "SELECT day FROM sessions WHERE count>0 AND day BETWEEN $1 AND $2
-             ORDER BY day DESC LIMIT 80",
-            &[&bounds.oldest, &bounds.latest],
-        )?
-        .into_iter()
-        .map(|row| row.get(0))
-        .collect();
+    let mut days = Vec::with_capacity(80);
+    let mut missing_weekday = None;
+    let mut last = None;
+    for row in db.query(
+        "SELECT day,count FROM sessions WHERE day BETWEEN $1 AND $2 ORDER BY day DESC",
+        &[&bounds.oldest, &bounds.latest],
+    )? {
+        let day: i64 = row.try_get(0)?;
+        // 누락된 평일을 휴장으로 취급하면 그 전의 날짜가 N번째 거래일로 잘못 쓰인다.
+        if let Some(later) = last
+            && let Some(gap) = crate::dates::weekdays_between(day, later)?.last()
+        {
+            missing_weekday = Some(gap);
+            break;
+        }
+        last = Some(day);
+        if row.try_get::<_, i64>(1)? > 0 {
+            days.push(day);
+            if days.len() == 80 {
+                break;
+            }
+        }
+    }
     if days.first() != Some(&bounds.latest) {
         return Err(Error::Changed);
     }
@@ -222,6 +238,7 @@ fn read(db: &mut Client, bounds: Bounds) -> Result<Context> {
         .collect();
     Ok(Context {
         days,
+        missing_weekday,
         breadth,
         activity,
     })
@@ -252,6 +269,55 @@ pub fn sessions(db: &mut Client) -> Result<Vec<Session>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn refuses_to_cross_an_unchecked_weekday_but_accepts_a_verified_holiday() {
+        let mut db = crate::db::test_client();
+        let monday = crate::dates::stamp(crate::dates::parse("20250106").unwrap());
+        let day = |i: i64| monday + i * 86_400_000;
+        // 5주 동안 목요일 하루의 조회 기록이 없다. 비교일을 하루 앞당기면 안 된다.
+        db.execute(
+            "INSERT INTO sessions SELECT $1::bigint + i::bigint * 86400000,1,1
+                 FROM generate_series(0,32) i WHERE i%7<5 AND i<>17",
+            &[&monday],
+        )
+        .unwrap();
+        db.batch_execute("INSERT INTO prices SELECT '000001',day,'KOSPI','A',100,100,100,100,0,1,100,100,1 FROM sessions;").unwrap();
+        let bounds = Bounds {
+            oldest: monday,
+            latest: day(32),
+        };
+        let cache = HistoryCache::default();
+        let first = cache.load(&mut db, bounds).unwrap();
+        assert_eq!(first.days.len(), 11);
+        assert_eq!(first.missing_weekday, Some(day(17)));
+        assert_eq!(
+            serde_json::to_value(&first).unwrap()["missingWeekday"],
+            day(17)
+        );
+        assert_eq!(first.days.last(), Some(&day(18)));
+        assert_eq!(first.breadth.len(), 11);
+        let activity = &first.activity["000001"];
+        assert_eq!(activity.changes[&5], Some(0.));
+        assert_eq!(activity.changes[&20], None);
+        assert_eq!(activity.close20, None);
+        assert_eq!(activity.mean_amount, None);
+        assert_eq!(activity.trend_20_bps, None);
+        db.execute("INSERT INTO sessions VALUES($1,0,2)", &[&day(17)])
+            .unwrap();
+        db.execute(
+            "UPDATE revisions SET version=version+1 WHERE kind='krx'",
+            &[],
+        )
+        .unwrap();
+        let second = cache.load(&mut db, bounds).unwrap();
+        assert_eq!(second.days.len(), 24);
+        assert_eq!(second.missing_weekday, None);
+        let recovered = &second.activity["000001"];
+        assert_eq!(recovered.changes[&20], Some(0.));
+        assert_eq!(recovered.mean_amount, Some(100.));
+        assert_eq!(recovered.trend_20_bps, Some([0; 21]));
+    }
+
     #[test]
     fn daily_snapshot_preserves_past_codes_and_zero_denominators() {
         let mut db = crate::db::test_client();

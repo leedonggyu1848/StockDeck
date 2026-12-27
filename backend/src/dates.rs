@@ -32,6 +32,15 @@ pub fn stamp(date: Date) -> i64 {
     date.midnight().assume_utc().unix_timestamp() * 1000
 }
 
+// 두 조회 기록 사이에서 주말을 뺀 날짜만 찾는다. 0건 응답도 조회 기록이다.
+pub fn weekdays_between(after: i64, before: i64) -> Result<impl Iterator<Item = i64>> {
+    let start = from_millis(after)?.date();
+    Ok(std::iter::successors(start.next_day(), |d| d.next_day())
+        .map(|date| (date, stamp(date)))
+        .take_while(move |(_, t)| *t < before)
+        .filter_map(|(date, t)| (date.weekday().number_from_monday() <= 5).then_some(t)))
+}
+
 pub fn compact(date: Date) -> String {
     format!(
         "{:04}{:02}{:02}",
