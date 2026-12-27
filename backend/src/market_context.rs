@@ -2,6 +2,7 @@
 use crate::{
     error::{Error, Result},
     market::Bounds,
+    market_calendar::Breadth,
 };
 use postgres::Client;
 use serde::Serialize;
@@ -15,16 +16,6 @@ pub struct Context {
     days: Vec<i64>,
     breadth: Vec<Breadth>,
     activity: BTreeMap<String, Activity>,
-}
-
-#[derive(Clone, Serialize)]
-struct Breadth {
-    time: i64,
-    market: String,
-    up: i64,
-    flat: i64,
-    down: i64,
-    amount: i64,
 }
 
 #[derive(Clone, Serialize)]
@@ -168,24 +159,13 @@ fn read(db: &mut Client, bounds: Bounds) -> Result<Context> {
     if days.first() != Some(&bounds.latest) {
         return Err(Error::Changed);
     }
-    let breadth = db
-        .query(
-            "SELECT day, market, count(*) FILTER (WHERE delta>0), count(*) FILTER (WHERE delta=0),
-         count(*) FILTER (WHERE delta<0), sum(amount)::bigint
-         FROM prices WHERE day=ANY($1) AND volume>0
-         GROUP BY day, market ORDER BY day, market",
-            &[&days],
-        )?
-        .into_iter()
-        .map(|row| Breadth {
-            time: row.get(0),
-            market: row.get(1),
-            up: row.get(2),
-            flat: row.get(3),
-            down: row.get(4),
-            amount: row.get(5),
-        })
-        .collect();
+    let breadth = crate::market_calendar::breadth(
+        db,
+        Bounds {
+            oldest: *days.last().ok_or(Error::Changed)?,
+            latest: bounds.latest,
+        },
+    )?;
     // 현재 거래 종목의 이력만 집계한다. 20일 평균과 고저는 기준일을 제외한다.
     let activity_days = &days[..days.len().min(61)];
     let activity = db

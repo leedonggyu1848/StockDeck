@@ -79,6 +79,7 @@ pub struct Cache {
     series: Mutex<Option<(SeriesKey, Loaded)>>,
     pub catalog: Mutex<Option<Catalog>>,
     pub context: crate::market_context::HistoryCache,
+    pub calendar: crate::market_calendar::CalendarCache,
     universe: Mutex<Option<patterns::Universe>>,
 }
 

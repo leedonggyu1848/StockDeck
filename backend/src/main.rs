@@ -9,6 +9,7 @@ mod dates;
 mod db;
 mod error;
 mod market;
+mod market_calendar;
 mod market_context;
 mod market_quality;
 mod migration;

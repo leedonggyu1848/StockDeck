@@ -38,6 +38,7 @@ pub fn router(app: App) -> Router {
         .route("/market/quality", get(market_quality))
         .route("/market/day/{day}", get(market_day))
         .route("/market/context", get(market_context))
+        .route("/market/calendar", get(market_calendar))
         .route("/benchmarks", get(benchmarks))
         .route("/backtest", post(simulate))
         .route("/backtest/verify", post(verify_selection))
@@ -207,6 +208,17 @@ async fn market_day(
 ) -> Result<Json<Vec<market::Listing>>> {
     app.db
         .run(move |db| market::on_day(db, day))
+        .await
+        .map(Json)
+}
+
+async fn market_calendar(
+    State(app): State<App>,
+    Query(bounds): Query<Bounds>,
+) -> Result<Json<Vec<crate::market_calendar::Breadth>>> {
+    let cache = app.cache.clone();
+    app.db
+        .run(move |db| cache.calendar.load(db, bounds))
         .await
         .map(Json)
 }
@@ -451,6 +463,8 @@ mod tests {
         }
         for (path, expected) in [
             ("market/quality", 200),
+            ("market/calendar?oldest=0&latest=1", 200),
+            ("market/calendar?oldest=2&latest=1", 400),
             ("stocks/invalid/price", 400),
             ("stocks/005930/price", 503),
             ("stocks/005930/orderbook", 503),
