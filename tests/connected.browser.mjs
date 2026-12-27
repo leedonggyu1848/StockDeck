@@ -3346,6 +3346,14 @@ test('기간 흐름은 등락 기준가를 반영하고 고정 날짜와 기준 
   await sheet.locator('.period-story button').first().click()
   assert.equal(await changed.locator('td.active').innerText(), '0.00%p')
   assert.match(await slider.getAttribute('aria-valuetext'), /삼성전자 \+\d+\.\d+%p/)
+  const [file] = await Promise.all([
+    p.waitForEvent('download'),
+    button('기간 흐름 CSV 저장').click(),
+  ])
+  const csv = await readFile(await file.path(), 'utf8')
+  assert.match(file.suggestedFilename(), /20일-기간흐름-2종목/)
+  assert.equal(csv.split('\r\n').length, 43)
+  assert.match(csv, /"005930","삼성전자","KOSPI","01999K","테스트기업"/)
   await button('60일').click()
   assert.equal(await button('테스트기업 기준으로 비교').getAttribute('aria-pressed'), 'true')
   assert.equal(await slider.inputValue(), '60')

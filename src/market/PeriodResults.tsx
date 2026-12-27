@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Button, Table } from '@/ui'
+import { CsvButton } from './CsvButton.tsx'
+import { periodCsv } from './periodExport.ts'
 import { day, percent, tone, won } from './format.ts'
 import { periodValues, widestGap, type PeriodView } from './periodComparison.ts'
 import { displayRate, PeriodPlot, type PlotLine } from './PeriodPlot.tsx'
@@ -54,6 +56,25 @@ export function PeriodResults({ rows, times, view, total, basis }: Props) {
               ? active.name + '의 누적 등락률을 각각 빼요. 종목명을 눌러 기준을 바꿀 수 있어요.'
               : day(times[0]!) + ' 종가에서 출발해요. 종목명을 눌러 기준을 바꿀 수 있어요.'}
         </small>
+        <CsvButton
+          label="기간 흐름"
+          title={
+            '그래프의 ' +
+            rows.length +
+            '종목 전체 거래일을 저장해요. 비교에서 제외한 종목은 빠져요.'
+          }
+          disabled={false}
+          filename={
+            'StockDeck-' +
+            day(times[count]!) +
+            '-' +
+            count +
+            '일-기간흐름-' +
+            rows.length +
+            '종목.csv'
+          }
+          contents={() => periodCsv(rows, active.code)}
+        />
       </div>
       <PeriodPlot
         times={times}

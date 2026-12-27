@@ -4,6 +4,10 @@
 .period-tools .dialog-tabs button {
   padding-inline: var(--space-8);
 }
+.period-subtitle {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+}
 .period-subtitle b {
   font-size: var(--font-md);
 }
@@ -149,6 +153,14 @@
   color: var(--accent);
 }
 @media (max-width: 760px) {
+  .period-subtitle {
+    grid-template-columns: 1fr auto;
+    row-gap: var(--space-3);
+  }
+  .period-subtitle > small {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
   .period-table .period-price {
     display: none;
   }

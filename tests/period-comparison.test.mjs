@@ -1,6 +1,7 @@
-import { percentAxis } from '../src/market/percentAxis.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { percentAxis } from '../src/market/percentAxis.ts'
+import { periodCsv } from '../src/market/periodExport.ts'
 import { dayMs } from '../src/market/series.ts'
 import {
   periodDates,
@@ -133,4 +134,25 @@ test('기간 제안은 더 짧은 선택지 중 모든 종목이 동일하게 �
   assert.equal(compare(daily.slice(26)), 20)
   assert.equal(compare(daily.filter((_, i) => i !== 78)), 5)
   assert.equal(compare(daily.slice(-5)), undefined)
+})
+
+test('기간 흐름 CSV는 거래일 순으로 선택한 기준과 차이를 쓰고 해당일 이후의 낙폭을 반영하지 않는다', () => {
+  const prices = series([100, 120, 45, 50, 60, 66])
+  prices[2].reference = 60
+  const rows = [
+    { stock: { code: '01000A', name: '+첫째', market: 'KOSPI' }, line: build(prices).line },
+    {
+      stock: { code: '003321', name: '둘째', market: 'KOSDAQ' },
+      line: build(series([10, 10, 10, 10, 11, 12])).line,
+    },
+  ]
+  const data = periodCsv(rows, '003321').split('\r\n')
+  assert.equal(data.length, 13)
+  assert.match(data[1], /"01000A","'\+첫째","KOSPI","003321","둘째",100,,,10,,0,0,0,0,/)
+  assert.match(data[3], /120,100,"동일",10,,20,20,0,0,/)
+  assert.match(data[5], /45,60,"변경",10,,-10,-10,-25,-25,/)
+  assert.match(data[11], /66,60,"동일",10,,32,12,0,-25,/)
+  assert.throws(() => periodCsv(rows, '000001'))
+  rows[0].line.bars[2].time = t(3)
+  assert.throws(() => periodCsv(rows, '003321'))
 })
