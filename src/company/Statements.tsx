@@ -1,36 +1,64 @@
-import { reportLabel } from './earningsComparison.ts'
+import { reportLabel, type Report as Row } from './earningsComparison.ts'
 import { EarningsComparison } from './EarningsComparison.tsx'
 import { FinancialBars } from './FinancialBars.tsx'
 import { Button, Table } from '@/ui'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useVisitState } from './visits.tsx'
-import { receiptUrl, type Earnings } from '../market/api.ts'
+import { receiptUrl } from '../market/api.ts'
 import { day, number, tone } from '../market/format.ts'
 import { trailingEarnings } from '../market/earnings.ts'
 import { Notice } from '../market/Notice.tsx'
 import type { StockData } from '../market/useData.ts'
 
-type Row = Earnings & { quarter?: number }
-const labels = { sales: '매출액', profit: '영업이익', net: '순이익' } as const
+const labels = { sales: '매출액', profit: '영업이익', net: '순이익', margin: '영업이익률' } as const
 const metrics = ['sales', 'profit', 'net'] as const
 const periods = ['연간', '분기', '최근 4분기'] as const
-const amount = (n: number | null) => (n === null ? '—' : number(n))
+const amount = (n: number | null) =>
+  n == null ? '—' : n !== 0 && Math.abs(n) < 1 ? n.toFixed(2) : number(n)
+const valueLabel = (r: Row, key: keyof typeof labels, unit = false) => {
+  if (key === 'margin') return r.margin == null ? '—' : r.margin.toFixed(2) + '%'
+  return amount(r[key]) + (unit && r[key] != null ? '억' : '')
+}
 const label = (row: Row) =>
   row.quarter ? String(row.year).slice(2) + '.' + row.quarter + 'Q' : String(row.year)
 
-function Results({ rows }: { rows: Row[] }) {
+function Results({
+  rows,
+  current,
+  select,
+  showChange,
+}: {
+  rows: Row[]
+  current: Row
+  select: (label: string) => void
+  showChange: () => void
+}) {
   const [metric, setMetric] = useVisitState('metric', 'sales')
   const scroll = useRef<HTMLDivElement>(null)
-  const lastTime = rows.at(-1)?.time
+  const index = rows.indexOf(current)
   useLayoutEffect(() => {
     const area = scroll.current
-    if (area) area.scrollLeft = area.scrollWidth
-  }, [rows.length, lastTime])
+    const column = area?.querySelector<HTMLElement>('[aria-pressed=true]')
+    if (!area || !column) return
+    function reveal(view: HTMLElement, active: HTMLElement) {
+      const n = Math.max(1, Math.floor(view.clientWidth / 82))
+      view.style.setProperty('--column-width', view.clientWidth / n + 'px')
+      const left = active.offsetLeft
+      const right = left + active.offsetWidth
+      if (left < view.scrollLeft) view.scrollLeft = left
+      else if (right > view.scrollLeft + view.clientWidth)
+        view.scrollLeft = right - view.clientWidth
+    }
+    reveal(area, column)
+    const observer = new ResizeObserver(() => reveal(area, column))
+    observer.observe(area)
+    return () => observer.disconnect()
+  }, [rows.length, index, metric])
   return (
     <>
-      <div className="row period-switch">
-        {metrics.map((k) => (
-          <Button key={k} aria-pressed={metric === k} onClick={() => setMetric(k)}>
+      <div className="row wrap period-switch income-metrics">
+        {([...metrics, 'margin'] as const).map((k) => (
+          <Button size="sm" key={k} aria-pressed={metric === k} onClick={() => setMetric(k)}>
             {labels[k]}
           </Button>
         ))}
@@ -41,14 +69,43 @@ function Results({ rows }: { rows: Row[] }) {
         role="region"
         aria-label={labels[metric] + ' 추이'}
       >
-        <FinancialBars entries={rows.map((row) => ({ label: label(row), value: row[metric] }))} />
+        <FinancialBars
+          entries={rows.map((row) => ({
+            label: label(row),
+            value: row[metric],
+            text: valueLabel(row, metric),
+            title:
+              reportLabel(row) +
+              ' · ' +
+              (row.consolidated ? '연결' : '별도') +
+              ' · ' +
+              labels[metric] +
+              ' ' +
+              valueLabel(row, metric, true),
+          }))}
+          choice={{
+            index,
+            select: (i) => select(i === rows.length - 1 ? '' : reportLabel(rows[i]!)),
+          }}
+        />
       </div>
-      <IncomeTable rows={rows} />
+      <div className="row wrap income-selected">
+        <span>
+          {reportLabel(current)} · {current.consolidated ? '연결' : '별도'}
+        </span>
+        <b>
+          {labels[metric]} {valueLabel(current, metric, true)}
+        </b>
+        <Button icon="up" className="push" size="sm" onClick={showChange}>
+          실적 변화 보기
+        </Button>
+      </div>
+      <IncomeTable rows={rows} current={current} />
     </>
   )
 }
 
-function IncomeTable({ rows }: { rows: Row[] }) {
+function IncomeTable({ rows, current }: { rows: Row[]; current: Row }) {
   const area = useRef<HTMLDivElement>(null)
   const [overflow, setOverflow] = useState(false)
   useLayoutEffect(() => {
@@ -88,7 +145,7 @@ function IncomeTable({ rows }: { rows: Row[] }) {
           </thead>
           <tbody>
             {rows.toReversed().map((r) => (
-              <tr key={label(r)}>
+              <tr key={label(r)} aria-current={r === current ? true : undefined}>
                 <td>
                   <a
                     title={day(r.time) + ' 기준 · 보고서 열기'}
@@ -104,7 +161,7 @@ function IncomeTable({ rows }: { rows: Row[] }) {
                     {amount(r[key])}
                   </td>
                 ))}
-                <td>{r.margin === null ? '—' : r.margin.toFixed(2) + '%'}</td>
+                <td>{valueLabel(r, 'margin')}</td>
               </tr>
             ))}
           </tbody>
@@ -115,6 +172,7 @@ function IncomeTable({ rows }: { rows: Row[] }) {
 }
 
 export function Statements({ data }: { data: StockData }) {
+  const comparison = useRef<HTMLDivElement>(null)
   const [period, setPeriod] = useVisitState('statement', '연간')
   const [picks, setPicks] = useVisitState('reportSelection', {})
   const annual = period === '연간'
@@ -147,13 +205,24 @@ export function Statements({ data }: { data: StockData }) {
       {source.data &&
         (current ? (
           <>
-            <EarningsComparison
+            <div ref={comparison}>
+              <EarningsComparison
+                rows={rows}
+                current={current}
+                select={select}
+                rolling={period === '최근 4분기'}
+              />
+            </div>
+            <Results
               rows={rows}
               current={current}
               select={select}
-              rolling={period === '최근 4분기'}
+              showChange={() => {
+                const panel = comparison.current
+                panel?.querySelector('select')?.focus({ preventScroll: true })
+                panel?.scrollIntoView({ block: 'start' })
+              }}
             />
-            <Results rows={rows} />
           </>
         ) : (
           <p>표시할 {period} 실적이 없어요.</p>

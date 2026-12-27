@@ -29,7 +29,7 @@ type Settings = {
   comparison: string
   custom: Key[]
   demoMetric: 'sales' | 'profit'
-  metric: 'sales' | 'profit' | 'net'
+  metric: 'sales' | 'profit' | 'net' | 'margin'
   statement: '연간' | '분기' | '최근 4분기'
   reportSelection: Partial<Record<Settings['statement'], string>>
   reportBasis: ReportBasis

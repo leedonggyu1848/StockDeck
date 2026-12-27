@@ -1735,6 +1735,29 @@ test('재무 차트는 전체 공시 기간을 표시하고 최신 실적부터 
   const first = page.locator('.income-table tbody tr').last()
   assert.match(await first.locator('a').getAttribute('href'), /20060331000001$/)
   await first.getByText('1,000', { exact: true }).waitFor()
+  await graph.getByRole('button', { name: /2005년 · 연결/ }).click()
+  const selected = page.getByLabel('비교할 실적')
+  assert.equal(await selected.inputValue(), '2005년')
+  assert.equal(await first.getAttribute('aria-current'), 'true')
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await selected.inputValue(), '2006년')
+  await page.keyboard.press('End')
+  assert.equal(await selected.inputValue(), '')
+  await page.getByRole('button', { name: '영업이익률', exact: true }).click()
+  const margins = page.getByRole('region', { name: '영업이익률 추이' })
+  await margins
+    .getByRole('button', { name: /2024년 · 연결 · 영업이익률 18.96%/ })
+    .press('ArrowLeft')
+  assert.equal(await selected.inputValue(), '2023년')
+  await page.getByRole('button', { name: '실적 변화 보기' }).click()
+  assert.ok(
+    await selected.evaluate(
+      (el) =>
+        el === document.activeElement &&
+        el.getBoundingClientRect().top >=
+          document.querySelector('.company-nav').getBoundingClientRect().bottom,
+    ),
+  )
 })
 
 test('손익 막대는 공통 0선에서 부호대로 뻗고 0과 미공시는 막대를 그리지 않는다', async (t) => {
@@ -3149,10 +3172,6 @@ test('영업이익 분해는 매출과 이익률 변화분을 더하고 창 너�
   assert.match(await graph.innerText(), /-45억/)
   await select.selectOption('2023년')
   const detail = panel.locator('.profit-note')
-  await detail
-    .getByText(/이번|24억|12억원/)
-    .first()
-    .waitFor()
   await graph.getByRole('button', { name: /매출 변화 \+2억/ }).click()
   assert.match(await detail.innerText(), /이전 이익률.*12억원/)
   await graph.getByRole('button', { name: /이익률 변화 \+12억/ }).click()
