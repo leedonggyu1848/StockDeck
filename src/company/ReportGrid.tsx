@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type KeyboardEvent } from 'react'
+import { useTableCursor } from './useTableCursor.ts'
 import { Button, Segmented, Table } from '@/ui'
 import { receiptUrl } from '../market/api.ts'
 import { day, tone } from '../market/format.ts'
@@ -65,47 +65,11 @@ export function ReportGrid({ rows, current, metric, select, rolling }: Props) {
   const delta = view === '전년 대비'
   const matrix = reportMatrix(rows, metric, current.consolidated)
   const active = matrix.slots.find((c) => c.report === current && c.metric === metric)
-  const grid = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const table = grid.current
-    const button = table?.querySelector<HTMLElement>('button[aria-pressed=true]')
-    if (!table || !button) return
-    // 처음에는 부모 dialog가 아직 닫혀 있어 크기가 0이다.
-    const reveal = () => {
-      const box = table.getBoundingClientRect()
-      const cell = button.getBoundingClientRect()
-      const header = table.querySelector('thead')?.clientHeight ?? 0
-      if (cell.top < box.top + header) table.scrollTop += cell.top - box.top - header
-      else if (cell.bottom > box.bottom) table.scrollTop += cell.bottom - box.bottom
-    }
-    reveal()
-    const observer = new ResizeObserver(reveal)
-    observer.observe(table)
-    return () => observer.disconnect()
-  }, [current, metric, view])
-  function move(e: KeyboardEvent<HTMLButtonElement>, cell: ReportCell, i: number, j: number) {
-    let next: ReportCell | null | undefined
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      next = matrix.slots[matrix.slots.indexOf(cell) + (e.key === 'ArrowLeft' ? -1 : 1)]
-    } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-      const step = e.key === 'ArrowUp' ? -1 : 1
-      for (let k = i + step; matrix.rows[k]; k += step) {
-        next = matrix.rows[k]?.cells[j]
-        if (next) break
-      }
-    } else if (e.key === 'Home' || e.key === 'End') {
-      const axis = e.key === 'Home' ? matrix.rows : matrix.rows.toReversed()
-      next = axis.find((row) => row.cells[j])?.cells[j]
-    } else return
-    e.preventDefault()
-    if (!next) return
-    select(next.report, next.metric)
-    requestAnimationFrame(() =>
-      grid.current
-        ?.querySelector<HTMLButtonElement>('button[aria-pressed=true]')
-        ?.focus({ preventScroll: true }),
-    )
-  }
+  const { grid, move } = useTableCursor(
+    matrix.rows.map((r) => r.cells),
+    reportLabel(current) + metric + view,
+    (next) => select(next.report, next.metric),
+  )
   function render(cell: ReportCell, i: number, j: number) {
     const { report, metric: key, value, change, reason } = cell
     const selected = cell === active
