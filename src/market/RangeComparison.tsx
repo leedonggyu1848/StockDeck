@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Button, Dialog, Segmented } from '@/ui'
+import { currentPeriod } from './connectionState.ts'
+import { CsvButton } from './CsvButton.tsx'
+import { rangeChangeCsv } from './rangeChangeExport.ts'
 import type { Listing } from './catalog.ts'
 import { historySource, type MarketContext } from './context.ts'
 import { day, number, signed } from './format.ts'
@@ -160,7 +163,34 @@ function PreviousDay({
           <HistoryGap data={context.data} />
         </>
       )}
-      {data && <Breakdown data={data} previous={previous} time={time} chart={chart} />}
+      {data && (
+        <>
+          <Breakdown data={data} previous={previous} time={time} chart={chart} />
+          {!!data.rows.length && (
+            <div className="row wrap">
+              <small className="push">모든 구분 · {number(data.rows.length)}종목</small>
+              <CsvButton
+                label="전체 조건 변화"
+                title="이전일과 기준일 중 한 번이라도 일치한 종목의 조건값과 판정을 모두 저장해요."
+                disabled={false}
+                filename={
+                  'StockDeck-조건변화-' + market + '-' + day(previous) + '-' + day(time) + '.csv'
+                }
+                contents={() =>
+                  rangeChangeCsv({
+                    rows: data.rows,
+                    market,
+                    options,
+                    previous,
+                    time,
+                    past: time !== currentPeriod().latest,
+                  })
+                }
+              />
+            </div>
+          )}
+        </>
+      )}
     </>
   )
 }

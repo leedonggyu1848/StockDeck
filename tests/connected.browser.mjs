@@ -3885,6 +3885,14 @@ test('조건 변화는 이전일 오류와 보류를 구분하고 해당 거래�
   assert.match(await region.innerText(), /1,180주/)
   assert.match(await region.innerText(), /1,205주/)
   assert.ok(await dlg.evaluate((el) => el.clientWidth === el.scrollWidth))
+  const [file] = await Promise.all([
+    p.waitForEvent('download'),
+    button('전체 조건 변화 CSV 저장').click(),
+  ])
+  const lines = (await readFile(await file.path(), 'utf8')).split('\r\n')
+  assert.equal(lines.length, 3)
+  assert.ok(lines.some((line) => /옛이름.*1180.*삼성전자.*1205/.test(line)))
+  assert.ok(lines.some((line) => /테스트기업.*1180.*테스트기업.*1205/.test(line)))
   await p.setViewportSize({ width: 1280, height: 800 })
   await button('이전일 차트').click()
   const day = new Date(latest - 5 * dayMs).toISOString().slice(0, 10).replaceAll('-', '.')

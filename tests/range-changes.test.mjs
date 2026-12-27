@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { dayListings } from '../src/market/catalog.ts'
 import { listDefaults, listRows } from '../src/market/stockList.ts'
 import { changeValue, rangeChanges } from '../src/market/rangeChanges.ts'
+import { rangeChangeCsv } from '../src/market/rangeChangeExport.ts'
 import { readLimits } from '../src/market/numericFilters.ts'
 
 function sample(time, values) {
@@ -144,4 +145,26 @@ test('조건 반대편으로 반올림되거나 작은 값이 0으로 보일 때
   assert.equal(changeValue(200.00001, amount).label, '200.00001억원')
   assert.equal(changeValue(0.00000001, amount).label, '0.00000001억원')
   assert.deepEqual(changeValue(3020.456, amount), { label: '3,020.46억원', exact: '3,020.456억원' })
+})
+
+test('변화 CSV에 전체 합집합을 한 번씩 기록하고 조건값 0, 부재, 양일 종목명, 판정 사유를 보존한다', () => {
+  const market = 'KOSPI'
+  const { rows } = rangeChanges(before, after, market, options, none)
+  const params = { rows, options, market, previous: 1, time: 2, past: false }
+  const file = rangeChangeCsv(params)
+  const [header, ...lines] = file.slice(1).split('\r\n')
+  assert.equal(lines.length, 8)
+  assert.equal(new Set(lines.map((line) => line.split(',')[0])).size, 8)
+  assert.match(header, /이전일 거래량 배수\(배\)/)
+  assert.match(header, /기준일 당일 등락률 판정/)
+  assert.match(lines[0], /"D","비교 보류".*"거래량 배수 자료 부족".*,,"자료 부족"/)
+  assert.match(lines[1], /"G".*,,"아니요","시세 없음"/)
+  assert.match(lines[2], /"종목B".*"이름 변경".*"공표값"/)
+  assert.match(lines[3], /"하한 미달".*,0,"충족",2,"충족"/)
+  assert.ok(!file.includes('NaN'))
+  assert.ok(!rangeChangeCsv({ ...params, past: true }).includes('공표값'))
+  assert.throws(() => rangeChangeCsv({ ...params, time: 3 }))
+  assert.throws(() =>
+    rangeChangeCsv({ ...params, options: { ...options, ranges: options.ranges.toReversed() } }),
+  )
 })
