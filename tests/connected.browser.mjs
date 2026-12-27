@@ -1967,3 +1967,26 @@ test('시장 한눈에는 미거래를 빼고 분포·시장·초성 조건으�
   await relative.getByText('기준일과 비교 종목 수').click()
   await relative.getByText(/5일 · .* 대비 · 1종목/).waitFor()
 })
+
+test('재무 변화는 회계 기준이 다른 보고서를 제외하고 같은 분기와 직전 분기를 구분한다', async (t) => {
+  const page = await browser.newPage()
+  t.after(() => page.close())
+  page.setDefaultTimeout(5000)
+  await page.route('**/api/v1/stocks/005930/quarters', async (route) => {
+    const json = await (await route.fetch()).json()
+    json.data.push({ ...json.data[0], year: 2025, quarter: 1, profit: -20, consolidated: true })
+    json.data[3].consolidated = false
+    await route.fulfill({ json })
+  })
+  await page.goto(root)
+  await page.getByRole('tab', { name: '재무', exact: true }).click()
+  await page.getByRole('button', { name: '분기', exact: true }).click()
+  const summary = page.getByRole('region', { name: '실적 변화' })
+  await summary.getByText('적자 전환').waitFor()
+  assert.equal(await summary.getByRole('link').count(), 2)
+  await summary.getByRole('button', { name: '직전 분기' }).click()
+  await summary.getByText(/연결·별도 기준이 달라/).waitFor()
+  assert.equal(await summary.getByRole('link').count(), 0)
+  await summary.getByLabel('비교할 실적').selectOption('2024년 3분기')
+  await summary.getByText('+50.0%').waitFor()
+})

@@ -1,0 +1,59 @@
+.earnings-comparison {
+  padding: var(--space-12);
+  background: var(--field);
+  border-radius: var(--radius-card);
+  font-variant-numeric: tabular-nums;
+  margin: var(--space-10) 0;
+}
+.earnings-comparison .input-compact {
+  width: auto;
+}
+.earnings-dates {
+  margin-block: var(--space-12) var(--space-7);
+  font-size: var(--font-xs);
+  color: var(--muted);
+}
+.earnings-dates a {
+  color: var(--accent);
+}
+.earnings-comparison dl > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(65px, 1fr) minmax(0, 2.4fr) minmax(75px, 1fr);
+  padding-block: var(--space-6);
+  border-top: 1px solid var(--border);
+}
+.earnings-comparison dd {
+  text-align: right;
+}
+.earnings-pair {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-4);
+}
+.earnings-pair span {
+  color: var(--muted);
+}
+.earnings-comparison dd small {
+  display: block;
+  font-size: var(--font-xs);
+}
+@container (max-width:430px) {
+  .earnings-comparison dl > div {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-3);
+  }
+  .earnings-comparison dt {
+    font-size: var(--font-xs);
+    color: var(--dim);
+  }
+  .earnings-pair {
+    grid-area: 2 / 1;
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .earnings-comparison dd:last-child {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+}

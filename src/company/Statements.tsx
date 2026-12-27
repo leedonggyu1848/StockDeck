@@ -1,3 +1,4 @@
+import { EarningsComparison } from './EarningsComparison.tsx'
 import { FinancialBars } from './FinancialBars.tsx'
 import { Button, Table } from '@/ui'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -140,7 +141,14 @@ export function Statements({ data }: { data: StockData }) {
       </div>
       <Notice state={source} source={'OpenDART ' + period + ' 실적'} />
       {source.data &&
-        (rows.length ? <Results rows={rows} /> : <p>표시할 {period} 실적이 없어요.</p>)}
+        (rows.length ? (
+          <>
+            <EarningsComparison key={period} rows={rows} rolling={period === '최근 4분기'} />
+            <Results rows={rows} />
+          </>
+        ) : (
+          <p>표시할 {period} 실적이 없어요.</p>
+        ))}
       <p>
         {annual &&
           rows.some((r) => r.year < 2015) &&
