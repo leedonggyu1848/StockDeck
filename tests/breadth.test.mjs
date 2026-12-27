@@ -1,6 +1,11 @@
 import { dayListings, searchStocks, listings, findListing } from '../src/market/catalog.ts'
 import { coverage, recentSessions, tradingDates } from '../src/market/sessions.ts'
-import { compareActivity, marketPosition, peerReturns } from '../src/market/activity.ts'
+import {
+  activityMetrics,
+  compareActivity,
+  marketPosition,
+  peerReturns,
+} from '../src/market/activity.ts'
 import { marketSeries, multiple, priceChange } from '../src/market/context.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -83,7 +88,14 @@ test('종목 비교는 같은 날의 실제 거래만 포함하고 비교 불가
     high20: 100,
     low20: 80,
   }
-  const data = { days: [3], activity: { 0: base, 1: { ...base, meanVolume: 60 }, 2: base } }
+  const data = {
+    days: [3],
+    activity: {
+      0: { ...base, changes: { 5: 10, 20: 10 } },
+      1: { ...base, meanVolume: 60, changes: { 5: 0, 20: 0 } },
+      2: { ...base, changes: { 5: -20, 20: -20 } },
+    },
+  }
   const ids = (filter, asc = false) =>
     compareActivity(stocks, data, '전체', '5일 등락률', asc, filter).map((s) => s.code)
   assert.deepEqual(ids('모든 종목'), ['0', '1', '2', '5'])
@@ -107,11 +119,11 @@ test('비교 기간마다 실제 양 끝 가격이 있는 같은 시장 종목�
   const data = {
     days: [100],
     activity: {
-      0: { close5: 100, close20: 100 },
-      1: { close5: 100 },
-      2: { close5: 100 },
-      3: { close5: 100 },
-      4: { close5: 100 },
+      0: { changes: { 5: 10, 20: 10 } },
+      1: { changes: { 5: 20 } },
+      2: { changes: { 5: -10 } },
+      3: { changes: { 5: 800 } },
+      4: { changes: { 5: 890 } },
     },
   }
   const rows = peerReturns(list[0], list, data)
@@ -163,4 +175,28 @@ test('과거 종목 목록은 그날 명칭과 시장으로 검색하며 최신 
     ),
     [6, 8],
   )
+})
+
+test('기준가가 달라진 종목은 누적 등락률로 순위를 매기고 결측 시 단순 원주가로 대체하지 않는다', () => {
+  const stock = { code: 'A', market: 'KOSDAQ', price: 1100, quote: { volume: 130, time: 65 } }
+  const other = { ...stock, code: 'B', price: 122 }
+  const row = {
+    changes: { 5: 10, 20: null },
+    close5: 100,
+    close20: 100,
+    rebase: { time: 63, previous: 100, base: 1000 },
+  }
+  const context = { days: [65], activity: { A: row, B: { changes: { 5: 22 } } } }
+  const metrics = activityMetrics(stock, row)
+  assert.equal(metrics['5일 등락률'], 10)
+  assert.ok(Number.isNaN(metrics['20일 등락률']))
+  assert.deepEqual(
+    compareActivity([stock, other], context, '전체', '5일 등락률', false, '모든 종목'),
+    [other, stock],
+  )
+  assert.deepEqual(
+    compareActivity([stock, other], context, '전체', '5일 등락률', false, '기준가 변경 이력'),
+    [stock],
+  )
+  assert.equal(peerReturns(stock, [stock, other], context)[1].gap, -6)
 })

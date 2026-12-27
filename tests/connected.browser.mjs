@@ -2185,3 +2185,33 @@ test('개요의 가격 범위는 일봉 수와 고가·저가 기록일을 보�
     .waitFor()
   await page.locator('.chart-target').first().waitFor()
 })
+
+test('등락 기준가 변경이 기간 순위에 반영되고 회사정보에서 원주가 차이를 확인한다', async (t) => {
+  const p = await browser.newPage()
+  t.after(() => p.close())
+  p.setDefaultTimeout(5000)
+  await p.route('**/api/v1/market/context?*', async (r) => {
+    const json = await (await r.fetch()).json()
+    const activity = json.activity['005930']
+    assert.ok(Number.isFinite(activity.changes[20]))
+    activity.rebase = { time: latest - dayMs, previous: 100, base: 1000 }
+    activity.changes[20] = 10
+    activity.meanVolume = null
+    await r.fulfill({ json })
+  })
+  await p.goto(root)
+  const note = p.locator('.relative-detail .rebase-note')
+  await note.getByText(/기준가 변경/).click()
+  await note.getByText(/20일 · 일별 누적 \+10.00% · 원주가 단순 비교/).waitFor()
+  await p.getByLabel('시장 한눈에', { exact: true }).click()
+  const board = p.getByRole('dialog', { name: '시장 한눈에' })
+  await board.getByRole('button', { name: '기간 비교' }).click()
+  await board.getByLabel('비교 조건').selectOption('기준가 변경 이력')
+  await board
+    .locator('tbody')
+    .getByText(/기준가 변경/)
+    .waitFor()
+  assert.equal(await board.locator('tbody tr').count(), 1)
+  await board.getByText('20일 등락률 계산 가능 1/1종목', { exact: false }).waitFor()
+  await board.getByRole('cell', { name: '+10.00%', exact: true }).waitFor()
+})

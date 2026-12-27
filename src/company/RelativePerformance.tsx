@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { listings, type Listing } from '../market/catalog.ts'
 import { marketPosition, peerReturns } from '../market/activity.ts'
-import { contextSource, multiple } from '../market/context.ts'
+import { contextSource, multiple, priceChange } from '../market/context.ts'
 import { day, number, percent, tone, won } from '../market/format.ts'
 import { Notice } from '../market/Notice.tsx'
 import { useResource } from '../market/useData.ts'
@@ -46,6 +46,7 @@ export function RelativePerformance({ stock }: { stock: Listing }) {
     )
   if (!context) return <Notice source="시장 비교" state={state} />
   const history = context.activity[stock.code]
+  const changed = history?.rebase
   const extent = Math.max(1, ...rows.map((r) => Math.abs(r.gap)).filter(Number.isFinite))
   return (
     <section className="company-block relative-performance">
@@ -104,12 +105,31 @@ export function RelativePerformance({ stock }: { stock: Listing }) {
           </>
         )}
         <small>배수는 직전 20거래일 평균 대비예요.</small>
+        {changed && (
+          <details className="rebase-note">
+            <summary>기준가 변경 · {day(changed.time)}</summary>
+            <p>
+              전일 종가 {won(changed.previous)} → 등락 기준가 {won(changed.base)}. 이 날짜를 포함한
+              기간은 원주가 두 개만 비교했을 때와 등락률이 달라질 수 있어요.
+            </p>
+            {rows.map((r) => {
+              if (r.n === 1 || !r.base || changed.time <= r.base || !Number.isFinite(r.rate))
+                return null
+              const raw = priceChange(stock.price, history[`close${r.n}`])
+              return (
+                <div key={r.n}>
+                  {r.n}일 · 일별 누적 {percent(r.rate)} · 원주가 단순 비교 {percent(raw)}
+                </div>
+              )
+            })}
+          </details>
+        )}
         <details>
           <summary>기준일과 비교 종목 수</summary>
           <p>
-            1일은 공표 등락률, 나머지는 저장된 거래일의 원주가 종가로 계산해요. 주식 분할·병합의
-            영향이 포함돼요. 중앙값은 같은 시장에서 값을 계산할 수 있는 종목을 순서대로 놓았을 때
-            가운데 값이에요. 차이는 반올림 전 등락률에서 중앙값을 뺀 값이에요.
+            1일은 공표 등락률이에요. 나머지는 각 거래일 종가를 그날의 등락 기준가로 나눈 비율을 곱해
+            계산해요. 현금배당은 포함하지 않아요. 중앙값은 같은 시장에서 값을 계산할 수 있는 종목을
+            순서대로 놓았을 때 가운데 값이에요. 차이는 반올림 전 등락률에서 중앙값을 뺀 값이에요.
           </p>
           {rows.map((r) => (
             <div key={r.n}>
@@ -117,7 +137,10 @@ export function RelativePerformance({ stock }: { stock: Listing }) {
               {number(r.count)}종목
             </div>
           ))}
-          <p>직전 20거래일 중 하루라도 거래 기록이 없으면 배수를 표시하지 않아요.</p>
+          <p>
+            직전 20거래일 중 하루라도 거래 기록이 없으면 배수를 표시하지 않아요. 기준가가 바뀐
+            구간은 거래량 배수도 제외해요.
+          </p>
         </details>
       </div>
     </section>

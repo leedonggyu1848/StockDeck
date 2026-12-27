@@ -26,7 +26,7 @@ import { useResource } from './useData.ts'
 import { Notice } from './Notice.tsx'
 import { BreadthTrend } from './BreadthTrend.tsx'
 import { useWatchlist, WatchNotice } from './Watchlist.tsx'
-import { Results, money, Selection, type OpenStock } from './MarketResults.tsx'
+import { Results, money, Selection, ComparisonNotes, type OpenStock } from './MarketResults.tsx'
 import './board.css'
 
 type Summary = ReturnType<typeof breadth>
@@ -344,19 +344,7 @@ function Board({
       {watch.error && <small role="alert">관심 종목을 이 브라우저에 저장하지 못했어요.</small>}
       {onlyStars && <WatchNotice watch={watch} source={source} />}
       {compare && view !== '최근 흐름' && <Notice source="저장된 시장 시세" state={context} />}
-      {history && (
-        <small className="board-definitions">
-          {([5, 20, 60] as const)
-            .map((n) =>
-              history.days[n] ? n + '일 전 ' + day(history.days[n]) : n + '일 자료 부족',
-            )
-            .join(' · ')}
-          <br />
-          원주가 기준이라 주식 분할·병합의 영향이 포함돼요. 배수는 기준일을 뺀 직전 20거래일 평균
-          대비예요. 고가·저가 돌파는 같은 기간의 고가·저가와 기준일 종가를 비교해요. 자료가 부족하면
-          —로 표시해요.
-        </small>
-      )}
+      {history && <ComparisonNotes history={history} sort={sort} rows={rows} />}
       {picks && <Selection picks={picks} toggle={toggle} open={open} />}
       {(!compare || history) && (
         <Results

@@ -4,7 +4,7 @@ import { comparisonColors } from '../ui/tokens/chart.ts'
 import type { Listing } from './catalog.ts'
 import type { MarketContext } from './context.ts'
 import { Star, type Watchlist } from './Watchlist.tsx'
-import { eok, number, percent, tone, volume, won } from './format.ts'
+import { day, eok, number, percent, tone, volume, won } from './format.ts'
 import { live } from './mode.ts'
 import { listedChange, rankValue, type Ranking } from './rankings.ts'
 import { comparisons, activityMetrics, type Comparison } from './activity.ts'
@@ -59,6 +59,44 @@ export function Selection({
   )
 }
 
+export function ComparisonNotes({
+  history,
+  sort,
+  rows,
+}: {
+  history: MarketContext
+  sort: Comparison
+  rows: Listing[]
+}) {
+  const available = rows.filter((s) =>
+    Number.isFinite(activityMetrics(s, history.activity[s.code])[sort]),
+  ).length
+  return (
+    <div className="board-definitions">
+      {([5, 20, 60] as const)
+        .map((n) => (history.days[n] ? n + '일 전 ' + day(history.days[n]) : n + '일 자료 부족'))
+        .join(' · ')}
+      {rows.length > 0 && (
+        <>
+          {' '}
+          · {sort} 계산 가능 {number(available)}/{number(rows.length)}종목
+        </>
+      )}
+      <br />
+      기간 등락률은 매일의 종가와 등락 기준가로 계산한 누적 변동이에요. 배수는 직전 20거래일 평균
+      대비예요.
+      <details>
+        <summary>기준가 변경과 비교 조건 읽기</summary>
+        기준가 변경은 전일 종가와 다음 거래일의 등락 계산 기준가가 달랐던 종목이에요. 최근 60거래일
+        안에 마지막으로 달라진 날을 표시해요. 분할·병합 등으로 가격 단위가 달라질 수 있어 기준가
+        변경이 포함된 20일 구간은 거래량 배수와 고가·저가 돌파 비교에서 제외해요. 돌파는 기준일
+        종가와 직전 20거래일 고가·저가를 비교해요. 누적 등락률은 현금배당을 포함하지 않으며, 자료가
+        부족하면 —로 표시해요.
+      </details>
+    </div>
+  )
+}
+
 export function Results({
   rows,
   order,
@@ -104,7 +142,9 @@ export function Results({
         <tbody>
           {rows.slice(0, limit).map((stock) => {
             const rate = listedChange(stock)
-            const values = context && activityMetrics(stock, context.activity[stock.code])
+            const activity = context?.activity[stock.code]
+            const values = context && activityMetrics(stock, activity)
+            const changed = activity?.rebase
             const amount = rankValue(stock, '거래대금')
             const count = rankValue(stock, '거래량')
             return (
@@ -126,6 +166,14 @@ export function Results({
                       <small>
                         {stock.market} · {stock.code}
                       </small>
+                      {changed && (
+                        <small
+                          className="changed-basis"
+                          title={won(changed.previous) + ' → ' + won(changed.base)}
+                        >
+                          기준가 변경 · {day(changed.time).slice(5)}
+                        </small>
+                      )}
                     </Button>
                   </div>
                 </td>

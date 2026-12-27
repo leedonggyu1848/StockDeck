@@ -4,7 +4,10 @@ import { resource } from './resource.ts'
 import type { Listing } from './catalog.ts'
 import type { Market } from './rankings.ts'
 
+export type Rebase = { time: number; previous: number; base: number }
 export type Activity = {
+  changes: Record<5 | 20 | 60, number | null>
+  rebase: Rebase | null
   close5: number | null
   close20: number | null
   close60: number | null

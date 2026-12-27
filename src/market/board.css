@@ -272,6 +272,9 @@
   color: var(--dim);
 }
 .board-definitions {
+  color: var(--dim);
+  font-size: var(--font-sm);
+  word-break: keep-all;
   line-height: 1.6;
 }
 .board-results .data-table th.compare-key,
@@ -336,4 +339,12 @@ button.watch-star[aria-pressed='true'] {
 .past-day {
   color: var(--gold);
   line-height: 1.45;
+}
+
+.board-results .changed-basis {
+  color: var(--gold);
+}
+.board-definitions summary {
+  cursor: pointer;
+  color: var(--accent);
 }

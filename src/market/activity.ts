@@ -1,6 +1,6 @@
 import { median } from './breadth.ts'
 import type { Listing } from './catalog.ts'
-import { multiple, priceChange, type Activity, type MarketContext } from './context.ts'
+import { multiple, type Activity, type MarketContext } from './context.ts'
 import { listedChange, type Market } from './rankings.ts'
 
 export const comparisons = [
@@ -17,17 +17,17 @@ export const conditions = [
   '거래대금 2배 이상',
   '20일 고가 돌파',
   '20일 저가 이탈',
+  '기준가 변경 이력',
 ] as const
 export type Condition = (typeof conditions)[number]
 
 export function activityMetrics(stock: Listing, history: Activity | undefined) {
   const q = stock.quote
   const row = q?.volume ? history : undefined
-  const price = stock.price
   return {
-    '5일 등락률': priceChange(price, row?.close5),
-    '20일 등락률': priceChange(price, row?.close20),
-    '60일 등락률': priceChange(price, row?.close60),
+    '5일 등락률': row?.changes?.[5] ?? Number.NaN,
+    '20일 등락률': row?.changes?.[20] ?? Number.NaN,
+    '60일 등락률': row?.changes?.[60] ?? Number.NaN,
     '거래량 배수': multiple(q?.volume, row?.meanVolume),
     '거래대금 배수': multiple(q?.amount, row?.meanAmount),
   }
@@ -42,6 +42,8 @@ function matches(stock: Listing, history: Activity | undefined, filter: Conditio
       return multiple(stock.quote.amount, history.meanAmount) >= 2
     case '20일 고가 돌파':
       return history.high20 != null && stock.price > history.high20
+    case '기준가 변경 이력':
+      return !!history.rebase
     case '20일 저가 이탈':
       return history.low20 != null && stock.price < history.low20
   }
@@ -110,7 +112,7 @@ export function peerReturns(stock: Listing, list: readonly Listing[], context: M
   )
   return ([1, 5, 20, 60] as const).map((n) => {
     const value = (s: Listing) =>
-      n === 1 ? listedChange(s) : priceChange(s.price, context.activity[s.code]?.[`close${n}`])
+      n === 1 ? listedChange(s) : (context.activity[s.code]?.changes?.[n] ?? Number.NaN)
     const rates = peers.map(value).filter(Number.isFinite)
     const rate = value(stock)
     const mid = median(rates)
