@@ -1,3 +1,4 @@
+import { measureGuide, measureOrder } from '../src/market/measureGuide.ts'
 import {
   annualComparison,
   comparisonYears,
@@ -123,4 +124,17 @@ test('매출 100원 환산은 실제 매출액과 같은 단위의 금액을 사
   assert.equal(measurement(12.357, 'perHundred'), '12.36원')
   const large = annualComparison([{ sales: 20, profit: 30 }], true)
   assert.equal(large.rows[1].values[0], 150)
+})
+
+test('비교표의 모든 항목에 풀이가 있고 결측과 동률은 원래의 상대 순서를 유지한다', () => {
+  const rows = [
+    ...priceMeasures(stocks, context, false),
+    ...priceMeasures(stocks, context, true),
+    ...annualComparison([]).rows,
+    ...annualComparison([], true).rows,
+  ]
+  for (const row of rows) assert.ok(measureGuide(row, '삼성전자').length > 20, row.name)
+  const values = [-0.3, Number.NaN, 0, 1, Number.NaN, -0.3, 1]
+  assert.deepEqual(measureOrder(values, true), [3, 6, 2, 0, 5, 1, 4])
+  assert.deepEqual(measureOrder(values, false), [0, 1, 2, 3, 4, 5, 6])
 })
