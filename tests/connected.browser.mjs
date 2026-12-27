@@ -4619,3 +4619,52 @@ test('종목 요약은 시세일까지의 자료를 담고 크기를 바꿔도 �
   await p.keyboard.press('Escape')
   await dlg.waitFor({ state: 'hidden' })
 })
+
+test('목록만 보기에서 작은 화면의 당일·기간 지표와 차트 버튼은 가로로 잘리지 않고 검색과 비교 선택이 유지된다', async (t) => {
+  const p = await browser.newPage({ viewport: { width: 375, height: 830 } })
+  t.after(() => p.close())
+  p.setDefaultTimeout(6000)
+  await p.goto(root)
+  await p.getByRole('button', { name: '시장 한눈에', exact: true }).click()
+  const d = p.getByRole('dialog', { name: '시장 한눈에' })
+  const click = (name) => d.getByRole('button', { name, exact: true }).click()
+  const list = d.locator('.board-results')
+  const query = d.getByLabel('시장 목록 검색')
+  const fit = async (width, metrics) => {
+    await p.setViewportSize({ width, height: 800 })
+    await p.waitForFunction(
+      () => getComputedStyle(document.querySelector('.board-results tbody tr')).display === 'grid',
+    )
+    assert.ok(await list.evaluate((el) => el.scrollWidth <= el.clientWidth))
+    const row = list.locator('tbody tr').first()
+    assert.deepEqual(
+      await row.locator('td[data-label]').evaluateAll((els) => els.map((el) => el.dataset.label)),
+      metrics,
+    )
+    assert.ok(
+      await row.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        return [...el.querySelectorAll('td,button')].every((item) => {
+          const v = item.getBoundingClientRect()
+          return v.left >= r.left && v.right <= r.right && item.scrollWidth <= item.clientWidth + 1
+        })
+      }),
+    )
+  }
+  await query.fill('005930')
+  await click('목록만')
+  assert.equal(await d.locator('.board-overview').count(), 0)
+  await fit(375, ['거래대금', '거래량', '시가총액'])
+  await click('종목 비교')
+  await list.getByRole('checkbox', { name: '삼성전자 비교 선택' }).check()
+  await click('기간 비교')
+  await list.locator('td[data-label="20일 등락률"]').first().waitFor()
+  await fit(320, ['5일 등락률', '20일 등락률', '60일 등락률', '거래량 배수', '거래대금 배수'])
+  await d.getByText(/비교 날짜와 계산 방법/).click()
+  await d.getByText(/기준가 변경과 비교 조건 읽기/).waitFor()
+  await click('등락 분포')
+  assert.equal(await query.inputValue(), '005930')
+  assert.equal(await list.getByRole('checkbox', { name: '삼성전자 비교 선택' }).isChecked(), true)
+  await click('삼성전자 차트 열기')
+  await d.waitFor({ state: 'hidden' })
+})
