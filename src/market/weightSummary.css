@@ -1,0 +1,32 @@
+.weight-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-10) var(--space-18);
+  justify-content: space-between;
+  align-items: center;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--space-12);
+  word-break: keep-all;
+  line-height: 1.45;
+}
+.weight-summary small {
+  display: block;
+  color: var(--dim);
+  margin-top: var(--space-3);
+}
+.weight-summary dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+  text-align: right;
+}
+.weight-summary dt {
+  font-size: var(--font-sm);
+  color: var(--dim);
+}
+.weight-summary dd {
+  font-size: var(--font-xl);
+  font-weight: var(--weight-emphasis);
+}

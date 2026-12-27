@@ -3990,3 +3990,72 @@ test('이익과 현금은 연결 기준이 같은 연도만 합산하고 선택 
   await choose('분기')
   await dlg.getByRole('table', { name: '분기별 실적표' }).waitFor()
 })
+
+test('종목별 기여도는 전날 시총으로 계산하고 비중을 바꾸는 경우와 단순 검색을 구분한다', async (t) => {
+  const p = await browser.newPage({ viewport: { width: 1250, height: 820 } })
+  t.after(() => p.close())
+  p.setDefaultTimeout(5400)
+  await p.route('**/api/v1/market', async (r) => {
+    const json = await (await r.fetch()).json()
+    for (const s of json.listings) {
+      const main = s.code === '005930'
+      s.capitalization = main ? 10 : 90
+      s.previous = 100
+      s.price = main ? 90 : 120
+      s.rate = main ? -10 : 20
+    }
+    await r.fulfill({ json })
+  })
+  const previous = latest - dayMs
+  let requests = 0
+  await p.route('**/api/v1/market/day/' + previous, async (r) => {
+    if (++requests === 1)
+      return r.fulfill({ status: 503, json: { message: '전일 시총 응답 없음' } })
+    const json = await (await r.fetch()).json()
+    for (const s of json) s.capitalization = s.code === '005930' ? 80 : 20
+    await r.fulfill({ json })
+  })
+  await p.goto(root)
+  await p.getByRole('button', { name: '시장 한눈에', exact: true }).click()
+  const board = p.getByRole('dialog', { name: '시장 한눈에' })
+  await board.getByRole('button', { name: '시총별' }).click()
+  await board.getByRole('alert').waitFor()
+  await board.getByRole('button', { name: '다시 시도' }).click()
+  const summary = board.getByRole('region', { name: '시장 평균 등락률' })
+  await summary.getByText('-4.00%').waitFor()
+  await summary.getByText('+5.00%').waitFor()
+  await summary.getByRole('button', { name: '종목별 기여도' }).click()
+  const d = p.getByRole('dialog', { name: '종목별 등락 기여도' })
+  const testGroup = d.getByRole('region', { name: '상위 종목 제외 비교' })
+  const selection = d.getByRole('region', { name: '선택 종목 기여도' })
+  await testGroup.getByText('+20.00%').waitFor()
+  await selection.getByText(/≈ -8.0000%p/).waitFor()
+  assert.equal(await testGroup.getByRole('button').count(), 1)
+  assert.match(await d.locator('.weight-omissions').innerText(), /미거래 1/)
+  const ranks = d.getByRole('group', { name: '종목별 기여도 순위' })
+  await ranks.locator('[aria-pressed=true]').press('ArrowDown')
+  await selection.getByText('테스트기업').waitFor()
+  await d.getByRole('button', { name: '단순 평균 +5.00%' }).click()
+  await selection.getByText(/≈ \+10.0000%p/).waitFor()
+  await d.getByRole('button', { name: '차이 -9.00%p' }).click()
+  await testGroup.getByText('0.00%p', { exact: true }).waitFor()
+  await d.getByLabel('기여도 정렬').selectOption({ label: '낮은 순' })
+  await d.getByLabel('기여도 종목 검색').fill('ㅅㅅㅈㅈ')
+  await selection.getByText('삼성전자').waitFor()
+  await selection.getByText(/≈ -3.0000%p/).waitFor()
+  assert.equal(await ranks.getByRole('button').count(), 1)
+  assert.equal(requests, 2)
+  await p.setViewportSize({ width: 320, height: 765 })
+  assert.ok(await d.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  // 검색 입력에서 첫 Escape는 검색어만 지운다.
+  await d.getByLabel('기여도 종목 검색').press('Escape')
+  assert.equal(await d.getByLabel('기여도 종목 검색').inputValue(), '')
+  await p.keyboard.press('Escape')
+  await d.waitFor({ state: 'hidden' })
+  await board.getByRole('button', { name: 'KOSDAQ', exact: true }).click()
+  await summary.getByText('0.00%p', { exact: true }).waitFor()
+  await summary.getByRole('button', { name: '종목별 기여도' }).click()
+  await selection.getByText('테스트기업').waitFor()
+  assert.equal(await testGroup.count(), 0)
+  assert.equal(requests, 2)
+})

@@ -23,6 +23,7 @@ import { resource } from './resource.ts'
 import { loadDay } from './sessions.ts'
 import { MarketMap } from './MarketMap.tsx'
 import { SizeSummary } from './SizeSummary.tsx'
+import { WeightSummary } from './WeightSummary.tsx'
 import { BreadthStrip } from './MarketSummary.tsx'
 import { BaselineSummary } from './BaselineSummary.tsx'
 import { TradingCalendar } from './TradingCalendar.tsx'
@@ -261,7 +262,17 @@ export default function Board({
           {selection}
         </>
       ) : view === '시총별' ? (
-        <SizeSummary stocks={s.stocks} selected={size} select={(size) => change({ size })} />
+        <>
+          {!historical && <Notice source="저장된 시장 시세" state={context} />}
+          <WeightSummary
+            stocks={source}
+            time={time}
+            history={context.data}
+            market={market}
+            chart={(stock) => open(stock, 'chart')}
+          />
+          <SizeSummary stocks={s.stocks} selected={size} select={(size) => change({ size })} />
+        </>
       ) : view === '최근 흐름' ? (
         <>
           <Notice source="저장된 시장 시세" state={context} />

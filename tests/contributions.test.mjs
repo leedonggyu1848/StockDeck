@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { dayListings } from '../src/market/catalog.ts'
+import { describeWeight, impactText } from '../src/market/impactReading.ts'
 import { contributions, contributionFields, leaveOut } from '../src/market/contributions.ts'
 
 const stocks = (time, entries) =>
@@ -120,4 +121,14 @@ test('여러 종목을 뺄 때 제외 그룹 기여도와 나머지 재산출값
     same(data.totals['시총 가중'], removed['시총 가중'] + (1 - weight) * remaining['시총 가중'])
     same(data.totals['단순 평균'], removed['단순 평균'] + (count / 210) * remaining['단순 평균'])
   }
+})
+
+test('반대 방향의 평균과 작은 기여도, 0, 자료 부재를 구분해 설명한다', () => {
+  const data = contributions(today, yesterday, '전체', 20, 10)
+  assert.match(describeWeight(data), /절반 넘는 종목이 올랐지만/)
+  assert.match(describeWeight({ ...data, up: 1 }), /방향이 바뀌어요/)
+  assert.equal(impactText(1e-14), '0.0000%p')
+  assert.equal(impactText(-0.00001), '−(0.0001%p 미만)')
+  assert.equal(impactText(0.00001, '%', 2, false), '0.01% 미만')
+  assert.equal(impactText(Number.NaN), '—')
 })
