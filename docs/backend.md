@@ -117,6 +117,7 @@ docker exec stockdeck-postgres pg_dump -U stockdeck -Fc -n stockdeck stockdeck >
 | `GET /market/quality` | 전체 저장 내역의 날짜별 이상, 미확인 평일, 일봉 제외 내역과 최근 등락률 검산 결과 |
 | `GET /market/calendar?oldest=…&latest=…` | 지정 기간의 거래일별·시장별 상승·보합·하락 수와 거래대금(원). 날짜·시장 오름차순 |
 | `GET /market/weights?oldest=…&latest=…` | 최근 최대 61거래일(`days`, 최신순)과 전체·KOSPI·KOSDAQ별 하루 시총 가중·단순 평균 등락률(%, `points`). 중간에 미확인 평일이 있으면 `missingWeekday` 포함 |
+| `GET /market/moves?oldest=…&latest=…` | 최대 60거래일(`days`, 최신순)과 코드·시장별 `rows[].bps`(0.01%p 단위). `null`은 해당 시장에 시세 없음, `idle`은 미거래, `unknown`은 등락률 미제공. `publishedDay`는 공표 등락률 기준일, `missingWeekday`는 비교를 멈춘 미확인 평일 |
 | `GET /market/sessions` | 확인한 날짜별 기준 시각, 종목 수와 마지막 확인 시각(밀리초). 0건은 미공개 또는 휴장입니다. |
 | `GET /market/day/{day}` | 해당 거래일(밀리초)의 종목·종가·거래량·시장별 순위. 종가와 전일 대비 금액으로 등락률을 계산하며 기준 가격이 0 이하면 비워 둡니다. |
 | `GET /market/context?oldest=…&latest=…` | 최근 최대 80거래일과 시장별 집계, 종목별 5·20·60거래일 전 종가·누적 등락률, 기준가 변경, 직전 20일 평균 거래량·거래대금, 고가·저가와 추세선 |
