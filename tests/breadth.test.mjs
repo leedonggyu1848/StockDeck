@@ -1,3 +1,4 @@
+import { coverage, recentSessions } from '../src/market/sessions.ts'
 import { compareActivity, marketPosition, peerReturns } from '../src/market/activity.ts'
 import { marketSeries, multiple, priceChange } from '../src/market/context.ts'
 import { test } from 'node:test'
@@ -121,4 +122,21 @@ test('비교 기간마다 실제 양 끝 가격이 있는 같은 시장 종목�
   assert.equal(rows[1].median, 10)
   assert.ok(Number.isNaN(rows[3].gap))
   assert.deepEqual(peerReturns(list[4], list, data), [])
+})
+
+test('수집 현황은 주말·오늘을 건너뛰며 미조회와 정상 0건을 구분한다', () => {
+  const today = Date.UTC(2026, 0, 5)
+  const rows = [
+    { time: Date.UTC(2026, 0, 2), count: 100 },
+    { time: Date.UTC(2026, 0, 1), count: 0 },
+    { time: Date.UTC(2025, 11, 31), count: 50 },
+  ]
+  assert.deepEqual(
+    recentSessions(rows, today).map((r) => r.session?.count),
+    [undefined, undefined, 50, 0, 100],
+  )
+  assert.deepEqual(coverage(rows), [
+    ['2026', { active: 1, empty: 1, rows: 100 }],
+    ['2025', { active: 1, empty: 0, rows: 50 }],
+  ])
 })

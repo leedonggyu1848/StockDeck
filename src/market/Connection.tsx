@@ -1,3 +1,4 @@
+import { Coverage } from './Coverage.tsx'
 import { Button, Select, FormStack, FormActions, Dialog } from '@/ui'
 import { useEffect, useState, type ReactNode } from 'react'
 import { api, message, type Catalog, type Status } from './api.ts'
@@ -300,6 +301,7 @@ export function MarketStatus() {
                 </Button>
               )}
             </FormActions>
+            {sync && <Coverage key={String(sync.running)} running={sync.running} />}
             <hr />
             <div className="field">
               토스증권
