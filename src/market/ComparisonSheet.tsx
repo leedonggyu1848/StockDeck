@@ -1,3 +1,4 @@
+import { PeriodSheet } from './PeriodSheet.tsx'
 import { AnnualSheet } from './AnnualSheet.tsx'
 import { comparisonYears } from '../company/annualComparison.ts'
 import { useState, type ReactNode } from 'react'
@@ -76,34 +77,40 @@ export function ComparisonSheet({
   children: ReactNode
 }) {
   const time = stocks[0]!.quote!.time
-  const [mode, setMode] = useState<'시세' | '연간 실적'>('시세')
+  const [mode, setMode] = useState<'시세' | '기간 흐름' | '연간 실적'>('시세')
   const years = comparisonYears(time)
   const [year, setYear] = useState(years[0])
   return (
     <Dialog title="종목 비교표" wide close={close}>
       <div className="comparison-sheet">
         <div className="row wrap">
-          {year != null && (
-            <Segmented
-              label="비교 자료"
-              options={['시세', '연간 실적'] as const}
-              value={mode}
-              onChange={setMode}
-            />
-          )}
+          <Segmented
+            label="비교 자료"
+            options={
+              year == null
+                ? (['시세', '기간 흐름'] as const)
+                : (['시세', '기간 흐름', '연간 실적'] as const)
+            }
+            value={mode}
+            onChange={setMode}
+          />
           <b>{day(time)} KRX 종가</b>
           <span className="push" />
           {children}
         </div>
-        {mode === '연간 실적' && year != null ? (
+        {mode === '기간 흐름' ? (
+          <PeriodSheet time={time} stocks={stocks} />
+        ) : mode === '연간 실적' && year != null ? (
           <AnnualSheet stocks={stocks} year={year} years={years} time={time} select={setYear} />
         ) : (
           <QuoteComparison stocks={stocks} source={source} />
         )}
-        <small>
-          {mode === '시세' && '막대 길이는 같은 행 안에서만 비교해요. '}값이 없거나 계산할 수 없으면
-          —로 표시해요.
-        </small>
+        {mode !== '기간 흐름' && (
+          <small>
+            {mode === '시세' && '막대 길이는 같은 행 안에서만 비교해요. '}값이 없거나 계산할 수
+            없으면 —로 표시해요.
+          </small>
+        )}
       </div>
     </Dialog>
   )

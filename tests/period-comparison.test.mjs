@@ -1,3 +1,4 @@
+import { percentAxis } from '../src/market/percentAxis.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { dayMs } from '../src/market/series.ts'
@@ -81,5 +82,24 @@ test('250일 누적 등락은 기준가를 여러 차례 변경한 일별 배율
     peak = Math.max(peak, value)
     assert.ok(Math.abs(line.changes[i] - (value - 1) * 100) < 1e-9)
     assert.ok(Math.abs(line.drawdown.values[i] - (value / peak - 1) * 100) < 1e-9)
+  }
+})
+
+test('퍼센트 축은 표시 중인 모든 선과 0을 포함하고 범위에 맞게 눈금 간격을 고른다', () => {
+  for (const rates of [
+    [0],
+    [0.00197, 0.007],
+    [-95.7, -0.2],
+    [50, 0, 120000],
+    [-7.87, 8.45, 0],
+    [-0.037, 0.09],
+  ]) {
+    const { ticks, y } = percentAxis(rates)
+    assert.ok(ticks.includes(0))
+    assert.ok(ticks.length >= 3 && ticks.length <= 7)
+    assert.equal(new Set(ticks).size, ticks.length)
+    assert.ok(Math.abs(y(ticks.at(-1))) < 1e-9)
+    assert.ok(Math.abs(y(ticks[0]) - 100) < 1e-9)
+    for (const rate of rates) assert.ok(y(rate) >= 0 && y(rate) <= 100)
   }
 })
