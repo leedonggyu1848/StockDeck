@@ -3547,3 +3547,80 @@ test('제목별 공시 묶음은 제출인별 원문을 보존하고 주제·단
   await p.getByRole('button', { name: /같은 제목 45건/ }).waitFor()
   assert.equal(await links.count(), 0)
 })
+
+test('공시 전후 시세는 접수일을 묶고 첫날 포함 여부를 바꾸며 좁은 화면에서도 KRX 거래일을 연다', async (t) => {
+  const p = await browser.newPage({ viewport: { width: 1380, height: 880 } })
+  t.after(() => p.close())
+  p.setDefaultTimeout(5500)
+  const event = 209
+  const date = (i) => new Date(daily[i].time).toISOString().slice(0, 10).replaceAll('-', '.')
+  const rate = (i, j) => {
+    const value = 100 * (daily[j].close / daily[i].close - 1)
+    return (value > 0 ? '+' : '') + value.toFixed(2) + '%'
+  }
+  await p.route('**/api/v1/stocks/005930/company', async (r) => {
+    const json = await (await r.fetch()).json()
+    json.data.filings = [239, event, event, 172].map((n, i) => ({
+      time: daily[n].time,
+      title: i === 3 ? '반기보고서' : '현금배당결정',
+      receipt: String(20250901000100 + i),
+      filer: '제출인' + i,
+    }))
+    json.data.filingCount = 4
+    await r.fulfill({ json })
+  })
+  await p.goto(root)
+  await p.getByRole('tab', { name: '공시', exact: true }).click()
+  await p.getByLabel('공시 주제').selectOption('배당·자사주')
+  const trigger = p.getByRole('button', { name: '공시 전후 시세' })
+  await trigger.click()
+  const d = p.getByRole('dialog', { name: /공시 전후 시세/ })
+  const grid = d.getByRole('table', { name: '접수일별 등락률' })
+  const selected = d.getByLabel('선택 공시')
+  await d.getByText('공시 3건 · 접수일 2일').waitFor()
+  assert.equal(await grid.getByRole('row').count(), 3)
+  await grid.getByRole('button', { name: /20일 뒤 이후 시세 부족/ }).click()
+  await selected.getByText('이후 시세 부족').waitFor()
+  await p.keyboard.press('ArrowDown')
+  await selected.getByText(rate(event, event + 20), { exact: true }).waitFor()
+  await selected.locator('summary').click()
+  assert.equal(await selected.getByRole('link').count(), 2)
+  assert.match(await selected.getByRole('link').last().getAttribute('href'), /rcpNo=20250901000102/)
+  await selected.locator('summary').click()
+  await d.getByRole('button', { name: '직전 종가' }).click()
+  await selected.getByText(rate(event - 1, event + 20), { exact: true }).waitFor()
+  await p.setViewportSize({ width: 320, height: 740 })
+  await p.locator('.desk > .pane').waitFor()
+  const active = grid.getByRole('button', { pressed: true })
+  await active.focus()
+  for (let i = 0; i < 4; i++) await p.keyboard.press('ArrowLeft')
+  await selected.getByText(rate(event - 6, event - 1), { exact: true }).waitFor()
+  assert.ok(
+    await active.evaluate(
+      (el) =>
+        el === document.activeElement &&
+        el.getBoundingClientRect().left >=
+          el.closest('tr').firstElementChild.getBoundingClientRect().right - 1,
+    ),
+  )
+  for (let i = 0; i < 4; i++) await p.keyboard.press('ArrowRight')
+  assert.ok(
+    await active.evaluate(
+      (el) =>
+        el === document.activeElement &&
+        el.getBoundingClientRect().right <=
+          el.closest('.event-rows').getBoundingClientRect().right + 1,
+    ),
+  )
+  assert.ok(await d.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  await p.keyboard.press('Escape')
+  await d.waitFor({ state: 'hidden' })
+  await trigger.click()
+  await selected.getByText(rate(event - 1, event + 20), { exact: true }).waitFor()
+  await d.getByRole('button', { name: '첫날 KRX 차트' }).click()
+  await d.waitFor({ state: 'hidden' })
+  await p
+    .locator('.target-caption')
+    .getByText('시장 기준일 ' + date(event))
+    .waitFor()
+})

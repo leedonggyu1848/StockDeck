@@ -10,6 +10,7 @@ import {
 } from 'react'
 import type { Workspace } from '../workspace/state.ts'
 import type { TabId } from '../workspace/layout.ts'
+import type { EventPeriod, AfterBasis } from './filingPrices.ts'
 import type { FilingTopic } from './filingList.ts'
 import type { CompanyState } from './model.ts'
 import type { Basis as ReportBasis } from './earningsComparison.ts'
@@ -18,6 +19,10 @@ import type { Basis, Key } from './indicators.ts'
 type Settings = {
   scroll: number
   filing: string
+  eventOpen: boolean
+  eventBasis: AfterBasis
+  eventTime: number
+  eventColumn: EventPeriod
   filingTopic: FilingTopic
   filingShown: Record<string, number>
   query: string

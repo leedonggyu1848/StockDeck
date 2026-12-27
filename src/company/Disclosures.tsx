@@ -6,6 +6,7 @@ import type { Bar } from '../market/series.ts'
 import type { Profile } from '../market/api.ts'
 import { CsvButton } from '../market/CsvButton.tsx'
 import { filingList, filingTopics, filingsCsv, indexFilings } from './filingList.ts'
+import { FilingWindow } from './FilingWindow.tsx'
 import { FilingRow } from './FilingRow.tsx'
 import './filings.css'
 import { hasMoreFilings, resources, today } from '../market/data.ts'
@@ -29,8 +30,9 @@ export function Disclosures({
   profile: Profile
   bars: readonly Bar[]
   loading: boolean
-  openChart: (time: number) => void
+  openChart: (time: number, kind?: '시장 기준일') => void
 }) {
+  const [eventOpen, setEventOpen] = useVisitState('eventOpen', false)
   const [query, setQuery] = useVisitState('query', '')
   const [year, setYear] = useVisitState('year', 0)
   const [topic, setTopic] = useVisitState('filingTopic', '전체')
@@ -151,6 +153,14 @@ export function Disclosures({
             </option>
           ))}
         </Select>
+        <Button
+          size="sm"
+          icon="chart"
+          disabled={loading || !filtered.length}
+          onClick={() => setEventOpen(true)}
+        >
+          공시 전후 시세
+        </Button>
         <CsvButton
           label="공시 목록"
           title="현재 조건에 맞는 개별 공시와 원문 주소를 모두 저장해요."
@@ -167,6 +177,21 @@ export function Disclosures({
           contents={() => filingsCsv(code, filtered)}
         />
       </div>
+      {eventOpen && (
+        <FilingWindow
+          code={code}
+          name={profile.name}
+          filters={[year ? year + '년' : '최근 1년', activeTopic?.name, term]
+            .filter(Boolean)
+            .join(' · ')}
+          filings={filtered}
+          close={() => setEventOpen(false)}
+          openChart={(time) => {
+            setEventOpen(false)
+            openChart(time, '시장 기준일')
+          }}
+        />
+      )}
       {activeTopic && (
         <div className="filing-topic">
           <Button

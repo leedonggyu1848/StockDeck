@@ -15,7 +15,7 @@ import type { CompanyState } from './model.ts'
 import { RelativePerformance } from './RelativePerformance.tsx'
 import { Metrics } from './Metrics.tsx'
 
-type OpenChart = (item: Listing, time?: number, kind?: RangeTarget) => void
+type OpenChart = (item: Listing, time?: number, kind?: RangeTarget | '시장 기준일') => void
 function Overview({
   stock,
   quote,
@@ -198,7 +198,7 @@ export function CompanyData({
             profile={profile}
             bars={data.candles.data?.get('일') ?? []}
             loading={data.candles.loading}
-            openChart={(time) => openChart(stock, time)}
+            openChart={(time, kind) => openChart(stock, time, kind)}
           />
         ))}
     </>

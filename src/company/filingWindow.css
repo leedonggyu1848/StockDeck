@@ -1,0 +1,79 @@
+.dialog.wide:has(.event-window) {
+  width: min(800px, calc(100vw - 16px));
+}
+.event-window {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-10);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+.event-window small {
+  color: var(--dim);
+}
+.event-selected {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  padding: var(--space-10) var(--space-12);
+  display: grid;
+  gap: var(--space-6);
+}
+.event-selected a,
+.event-selected summary,
+.event-selected button {
+  color: var(--accent);
+  cursor: pointer;
+}
+.event-selected a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-5);
+}
+.event-selected strong {
+  font-size: var(--font-heading);
+}
+.event-rows table {
+  min-width: 595px;
+}
+.event-rows tr th:first-child {
+  width: 11em;
+}
+.event-rows tbody th:first-child {
+  text-align: left;
+  padding-left: var(--space-4);
+}
+.event-rows th small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: var(--weight-regular);
+}
+.event-rows tr:has([aria-pressed='true']) th {
+  color: var(--accent);
+}
+.event-rows button {
+  min-height: 40px;
+}
+.event-rows {
+  max-height: min(39vh, 370px);
+}
+@media (max-width: 500px) {
+  .event-rows tr th:first-child {
+    width: 7em;
+  }
+  .event-rows table {
+    min-width: 485px;
+    font-size: var(--font-xs);
+  }
+  .event-selected {
+    padding: var(--space-8);
+  }
+  .event-selected .push {
+    margin-left: 0;
+  }
+}
