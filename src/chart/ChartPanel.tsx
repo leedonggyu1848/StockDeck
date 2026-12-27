@@ -198,6 +198,8 @@ function ChartContent({
   }
   const comparison = useComparisons(state, bars)
   const events = useEvents(state, raw, data, update, jump)
+  const analyzeVisible = (backtest = false) =>
+    analyze(bars.length - view.offset - view.count, bars.length - view.offset - 1, backtest)
   const controls = {
     comparing: hasComparison(comparison.lines),
     selectVwap: () => {
@@ -205,8 +207,8 @@ function ChartContent({
       d.choose('avwap')
     },
     events: () => events.show('filter'),
-    backtest: () =>
-      analyze(bars.length - view.offset - view.count, bars.length - view.offset - 1, true),
+    summary: () => analyzeVisible(),
+    backtest: () => analyzeVisible(true),
     state,
     update,
     changeView,
@@ -341,7 +343,7 @@ function ChartContent({
           </MenuItem>
           <MenuItem
             onClick={() => {
-              analyze(bars.length - view.count - view.offset, bars.length - 1 - view.offset)
+              controls.summary()
               setContext(null)
             }}
           >

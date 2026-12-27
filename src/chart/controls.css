@@ -29,6 +29,17 @@
   color: var(--dim);
   gap: var(--space-4);
 }
+.chart-footer .range-summary {
+  min-width: 0;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.range-summary .chart-range {
+  font-variant-numeric: tabular-nums;
+}
+.range-summary:hover small {
+  color: inherit;
+}
 .chart-range {
   white-space: nowrap;
   overflow: hidden;
@@ -119,6 +130,12 @@
   }
   .chart-footer .scale-button {
     margin-left: auto;
+  }
+}
+@container (max-width:459px) {
+  .range-summary svg,
+  .range-summary span span {
+    display: none;
   }
 }
 @container (max-width:505px) {

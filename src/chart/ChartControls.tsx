@@ -45,6 +45,7 @@ export type Controls = {
   full: boolean
   snapshot: () => void
   events: () => void
+  summary: () => void
   backtest: () => void
   selectVwap: () => void
 }
@@ -203,6 +204,10 @@ export function ChartHeader({
           return (
             <>
               <div className="menu-label">차트</div>
+              <MenuItem onClick={action(controls.summary)}>
+                <Icon name="range" />
+                보이는 구간 분석
+              </MenuItem>
               <MenuItem onClick={action(controls.backtest)}>
                 <Icon name="flask" />
                 구간 백테스트
@@ -265,6 +270,10 @@ export function ChartFooter({
   const view = viewport(state, bars.length)
   const first = bars[bars.length - view.offset - view.count],
     last = bars[bars.length - view.offset - 1]
+  const dates =
+    first &&
+    last &&
+    dateTime(first.time, state.interval) + ' – ' + dateTime(barEnd(last), state.interval)
   const all = view.count === bars.length
   const latest = bars.at(-1)
   const minute = isIntraday(state.interval)
@@ -321,13 +330,23 @@ export function ChartFooter({
           />
         </div>
       )}
-      <small className="push chart-range">
-        {help
-          ? help + ' · Esc로 종료'
-          : first &&
-            last &&
-            dateTime(first.time, state.interval) + ' – ' + dateTime(barEnd(last), state.interval)}
-      </small>
+      {help ? (
+        <small className="push chart-range">{help} · Esc로 종료</small>
+      ) : (
+        <Button
+          className="push range-summary"
+          aria-label="화면 구간 분석"
+          title={(dates ? dates + ' · ' : '') + '수익률·낙폭·거래량 보기'}
+          onClick={controls.summary}
+          disabled={!first || !last}
+        >
+          <small className="chart-range">{dates}</small>
+          <Icon name="range" size={14} />
+          <span>
+            <span>구간 </span>분석
+          </span>
+        </Button>
+      )}
       <Popover
         label="가격 축 표시"
         className={comparing ? 'scale-button comparing' : 'scale-button'}
