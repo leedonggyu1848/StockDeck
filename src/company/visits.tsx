@@ -52,7 +52,8 @@ type Settings = {
   profitOpen: boolean
   profitStep: number
   cashOpen: boolean
-  cashView: boolean
+  reportPane: '기본' | '이익과 현금' | '분기 누적'
+  fiscalView: '개별 분기' | '1분기부터 누적'
   cashMetric: CashMetric
   cashSpan: CashSpan
   cashUnit: '매출 100원당' | '총액'

@@ -1,0 +1,125 @@
+.fiscal-panel,
+.fiscal-summary,
+.fiscal-history {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-9);
+  font-size: var(--font-sm);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.fiscal-panel small {
+  color: var(--dim);
+}
+.fiscal-controls .input-compact {
+  width: auto;
+}
+.fiscal-summary {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: var(--space-12) var(--space-14);
+  border-radius: var(--radius-card);
+  gap: var(--space-5);
+}
+.fiscal-summary strong {
+  font-size: var(--font-heading);
+}
+.fiscal-caption {
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-7);
+  color: var(--dim);
+}
+.fiscal-panel .row {
+  gap: var(--space-4) var(--space-10);
+}
+.fiscal-steps {
+  table-layout: fixed;
+}
+.fiscal-steps :is(td, th) {
+  padding-block: var(--space-7);
+}
+.fiscal-steps th:first-child {
+  width: 12%;
+}
+.fiscal-steps th:last-child {
+  width: 42%;
+}
+.fiscal-steps a {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 3px;
+}
+.fiscal-steps a:hover {
+  color: var(--accent);
+}
+.fiscal-diff {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7.5em;
+  align-items: center;
+  padding-left: var(--space-16);
+}
+.fiscal-diff span {
+  position: relative;
+  height: 13px;
+  border-radius: var(--radius-xs);
+  background: var(--field);
+}
+.fiscal-diff i {
+  position: absolute;
+  height: calc(100% + 8px);
+  top: -4px;
+  width: 1px;
+  background: var(--dim);
+}
+.fiscal-diff span b {
+  position: absolute;
+  background: currentColor;
+  height: 100%;
+  border-radius: var(--radius-xs);
+}
+.fiscal-history {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-12);
+}
+.fiscal-history .financial-bars {
+  margin: 0;
+  min-height: 122px;
+}
+.fiscal-history .financial-plot small {
+  color: var(--text);
+  white-space: nowrap;
+}
+.fiscal-history .financial-plot.negative small {
+  color: var(--blue);
+}
+.fiscal-year {
+  min-height: var(--control-sm);
+}
+@media (width<=620px) {
+  .fiscal-steps th:first-child {
+    width: 15%;
+  }
+  .fiscal-steps th:last-child {
+    width: 28%;
+  }
+  .fiscal-diff {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+    padding-left: var(--space-6);
+  }
+  .fiscal-diff span {
+    height: 7px;
+  }
+  .fiscal-panel .dialog-tabs button {
+    padding-inline: var(--space-5);
+  }
+  .fiscal-panel .push {
+    margin-left: 0;
+  }
+}
+@media (width<=400px) {
+  .fiscal-steps {
+    font-size: var(--font-xs);
+  }
+}
