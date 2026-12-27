@@ -2448,3 +2448,46 @@ test('투자 지표는 기준일 이후 보고서를 제외하고 선택한 지�
     await detail.waitFor({ state: 'detached' })
   }
 })
+
+test('시장 흐름은 60일 첫날부터 비교값을 보여 주고 날짜를 고정하면 마우스가 지나도 움직이지 않는다', async (t) => {
+  const p = await browser.newPage({ viewport: { width: 1160, height: 830 } })
+  t.after(() => p.close())
+  p.setDefaultTimeout(5000)
+  // 이관용 원본에는 공표 등락률이 없어 최신 목록에만 별도 제공한다.
+  await p.route('**/api/v1/market', async (route) => {
+    const json = await (await route.fetch()).json()
+    for (const s of json.listings) s.rate = s.volume ? 1 : 0
+    await route.fulfill({ json })
+  })
+  await p.goto(root)
+  await p.getByLabel('시장 한눈에', { exact: true }).click()
+  const board = p.getByRole('dialog', { name: '시장 한눈에' })
+  await board.getByText(/전일 대비 .*%p/).waitFor()
+  await board.getByText(/20일 평균의 .*배/).waitFor()
+  const button = (name) => board.getByRole('button', { name, exact: true })
+  await button('최근 흐름').click()
+  await button('60일').click()
+  const slider = board.getByRole('slider', { name: '시장 추이 날짜' })
+  await slider.press('Home')
+  assert.match(await slider.getAttribute('aria-valuetext'), /20거래일 평균 대비 [0-9.]+배/)
+  await slider.hover({ position: { x: 350, y: 37 } })
+  assert.equal(await slider.inputValue(), '0')
+  await slider.click({ position: { x: 380, y: 51 } })
+  const fixed = await slider.inputValue()
+  assert.ok(+fixed > 0 && +fixed < 59)
+  await slider.hover({ position: { x: 136, y: 83 } })
+  assert.equal(await slider.inputValue(), fixed)
+  await board.getByText('날짜 고정됨').waitFor()
+  await button('기준일로').click()
+  assert.equal(await slider.inputValue(), '59')
+  await slider.hover({ position: { x: 91, y: 42 } })
+  assert.ok(+(await slider.inputValue()) < 15)
+  for (const width of [375, 320]) {
+    await p.setViewportSize({ width, height: 800 })
+    assert.ok(await board.evaluate((el) => el.scrollWidth <= el.clientWidth))
+    const labels = await board
+      .locator('.history-axis small')
+      .evaluateAll((els) => els.map((el) => el.offsetTop))
+    assert.equal(labels[0], labels[1])
+  }
+})

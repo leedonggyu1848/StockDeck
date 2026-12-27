@@ -19,7 +19,7 @@ import { capGroup } from './size.ts'
 import { SizeSummary } from './SizeSummary.tsx'
 import { MarketSummary, BreadthStrip } from './MarketSummary.tsx'
 import { SessionPicker } from './SessionPicker.tsx'
-import { contextSource, historySource } from './context.ts'
+import { contextSource, historySource, marketSeries, pointDifference } from './context.ts'
 import { useResource } from './useData.ts'
 import { Notice } from './Notice.tsx'
 import { BreadthTrend } from './BreadthTrend.tsx'
@@ -38,10 +38,12 @@ const markets = ['전체', 'KOSPI', 'KOSDAQ'] as const
 const share = (value: number) => (Number.isFinite(value) ? value.toFixed(1) + '%' : '—')
 function Distribution({
   summary: s,
+  previous,
   band,
   select,
 }: {
   summary: Summary
+  previous?: number | null
   band: number | null
   select: (bin: number | null) => void
 }) {
@@ -50,7 +52,15 @@ function Distribution({
     <div className="board-overview">
       <section className="board-breadth">
         <h3>상승 종목 비율</h3>
-        <strong>{share(s.advance)}</strong>
+        <div className="row wrap">
+          <strong>{share(s.advance)}</strong>
+          {previous != null && Number.isFinite(s.advance) && (
+            <span title={'전 거래일 상승 비율 ' + share(previous)}>
+              전일 대비{' '}
+              <b className={tone(s.advance - previous)}>{pointDifference(s.advance - previous)}</b>
+            </span>
+          )}
+        </div>
         <span>
           등락률 중앙값 <b className={tone(s.median)}>{percent(s.median)}</b>
         </span>
@@ -119,10 +129,7 @@ function Board({
   const setBand = (band: number | null) => change({ band })
   const compare = table === '기간 비교'
   const historyRequest = useMemo(() => (past ? historySource(time) : contextSource), [past, time])
-  const context = useResource(
-    historyRequest,
-    live && !!source.length && (view === '최근 흐름' || compare),
-  )
+  const context = useResource(historyRequest, live && !!source.length)
   const history = compare ? context.data : undefined
   const [picks, setPicks] = useState<Listing[] | null>(null)
   function toggle(stock: Listing) {
@@ -150,6 +157,10 @@ function Board({
     [source],
   )
   const s = summaries[market]
+  const point = useMemo(
+    () => (context.data ? marketSeries(context.data, market).at(-1) : null),
+    [context.data, market],
+  )
   const rows = useMemo(() => {
     const eligible = searchStocks(query, source).filter(
       (stock) =>
@@ -234,7 +245,7 @@ function Board({
           )}
         </>
       ) : (
-        <Distribution summary={s} band={band} select={setBand} />
+        <Distribution summary={s} previous={point?.previous} band={band} select={setBand} />
       )}
       <div className="board-footnote row wrap">
         <span>
@@ -248,6 +259,12 @@ function Board({
             <b title={Number.isFinite(s.amount) ? won(s.amount) : undefined}>
               {compactWon(s.amount)}
             </b>
+            {point && Number.isFinite(point.amountRatio) && (
+              <span title={'직전 20거래일 평균 ' + compactWon(point.mean!)}>
+                {' '}
+                · 20일 평균의 {point.amountRatio.toFixed(2)}배
+              </span>
+            )}
             {Number.isFinite(s.concentration) && ' · 상위 5개 비중 ' + share(s.concentration)}
           </span>
         )}

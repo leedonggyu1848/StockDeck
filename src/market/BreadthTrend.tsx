@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button, Slider } from '@/ui'
-import { marketSeries, type MarketContext } from './context.ts'
-import { day, eok, number } from './format.ts'
+import { marketSeries, pointDifference, type MarketContext } from './context.ts'
+import { compactWon, day, number, tone } from './format.ts'
 import type { Market } from './rankings.ts'
 
 export function BreadthTrend({
@@ -15,15 +15,23 @@ export function BreadthTrend({
 }) {
   const [windowSize, setWindowSize] = useState(20)
   const [index, setIndex] = useState<number | null>(null)
+  const [pinned, setPinned] = useState(false)
   const points = marketSeries(data, market).slice(-windowSize)
   const days = data.days.slice(0, windowSize).toReversed()
   const n = points.length
-  const i = index ?? n - 1
+  const i = Math.min(index ?? n - 1, n - 1)
   const current = points[i]
   const peak = Math.max(1, ...points.map((v) => v?.amount ?? 0))
   const reference = points.filter((v) => v !== null)
   const majority = reference.filter((p) => p.advance > 50).length
   const x = (j: number) => (100 * (j + 0.5)) / n
+  const delta = current && pointDifference(current.difference)
+  const ratio =
+    current && Number.isFinite(current.amountRatio) ? current.amountRatio.toFixed(2) + '배' : '—'
+  function reset() {
+    setIndex(null)
+    setPinned(false)
+  }
   return (
     <section className="breadth-history" aria-label="시장 거래일별 추이">
       <div className="row wrap">
@@ -37,15 +45,15 @@ export function BreadthTrend({
           </span>
         )}
         <div className="row push">
-          {[20, 60].map((period) => (
+          <small>{pinned ? '날짜 고정됨' : '눌러 날짜 고정'}</small>
+          {(data.days.length > 20 ? [20, 60] : [20]).map((period) => (
             <Button
               key={period}
               size="sm"
               aria-pressed={windowSize === period}
-              disabled={period === 60 && data.days.length <= 20}
               onClick={() => {
                 setWindowSize(period)
-                setIndex(null)
+                reset()
               }}
             >
               {Math.min(period, data.days.length)}일
@@ -57,13 +65,19 @@ export function BreadthTrend({
         <div className="history-values">
           <span>상승 비율</span>
           <b>{current ? current.advance.toFixed(1) + '%' : '—'}</b>
+          <small className={tone(current?.difference ?? 0)}>전일 {delta ?? '—'}</small>
           <span>거래대금</span>
-          <b>{current ? eok(current.amount / 1e8) + '원' : '—'}</b>
+          <b>{current ? compactWon(current.amount) : '—'}</b>
+          <small
+            title={current?.mean ? '직전 20거래일 평균 ' + compactWon(current.mean) : undefined}
+          >
+            평균의 {ratio}
+          </small>
         </div>
         <div
           className="history-bars"
           onPointerMove={(event) => {
-            if (event.pointerType === 'mouse') {
+            if (!pinned && event.pointerType === 'mouse' && !event.buttons) {
               const rect = event.currentTarget.getBoundingClientRect()
               setIndex(
                 Math.min(
@@ -113,21 +127,29 @@ export function BreadthTrend({
               (current
                 ? ' · 상승 비율 ' +
                   current.advance.toFixed(1) +
-                  '% · 거래대금 ' +
-                  eok(current.amount / 1e8) +
-                  '원'
+                  '% · 전일 대비 ' +
+                  delta +
+                  ' · 거래대금 ' +
+                  compactWon(current.amount) +
+                  ' · 직전 20거래일 평균 대비 ' +
+                  ratio
                 : ' · 자료 없음')
             }
             min={0}
             max={n - 1}
             value={i}
-            onChange={(e) => setIndex(+e.target.value)}
+            onPointerDown={() => setPinned(true)}
+            onChange={(e) => {
+              setIndex(+e.target.value)
+              setPinned(true)
+            }}
           />
         </div>
       </div>
       <div className="row wrap history-axis">
         <small>{day(days[0]!)}</small>
-        <small className="push">{day(days[n - 1]!)}</small>
+
+        <small>{day(days[n - 1]!)}</small>
       </div>
       <div className="row wrap">
         <small>
@@ -138,7 +160,7 @@ export function BreadthTrend({
               majority +
               '일은 거래 종목의 절반 넘게 올랐어요.'
             : '저장된 거래일이 더 필요해요.'}{' '}
-          전일 대비 가격이 오른 종목을 세요.
+          거래대금은 선택일 직전 20거래일 평균과 비교해요.
         </small>
         <Button
           size="sm"
@@ -148,7 +170,7 @@ export function BreadthTrend({
         >
           이 날짜 종목 보기
         </Button>
-        <Button size="sm" disabled={i === n - 1} onClick={() => setIndex(null)}>
+        <Button size="sm" disabled={i === n - 1 && !pinned} onClick={reset}>
           기준일로
         </Button>
       </div>

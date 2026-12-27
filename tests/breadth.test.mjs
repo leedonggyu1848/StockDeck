@@ -7,7 +7,7 @@ import {
   marketPosition,
   peerReturns,
 } from '../src/market/activity.ts'
-import { marketSeries, multiple, priceChange } from '../src/market/context.ts'
+import { marketSeries, multiple, pointDifference, priceChange } from '../src/market/context.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { bandIndex, breadth, median } from '../src/market/breadth.ts'
@@ -225,4 +225,33 @@ test('시총 구간은 정확한 경계에서 한 번씩만 분류하고 거래�
   assert.equal(capGroup(0), '시총 미제공')
   assert.equal(sizeSummary([]).length, 4)
   assert.ok(Number.isNaN(sizeSummary([])[0].amountShare))
+})
+
+test('시장 흐름은 선택일 전날 상승 비율과 직전 20일 평균만 사용하며 결측을 건너뛰지 않는다', () => {
+  const days = Array.from({ length: 80 }, (_, i) => 80 - i)
+  const breadth = days.map((time) => ({
+    market: 'KOSPI',
+    time,
+    up: time === 21 ? 3 : 1,
+    down: 1,
+    flat: 0,
+    amount: time > 21 ? 999999 : time * 100,
+  }))
+  const series = marketSeries({ days, breadth }, '전체')
+  const first = series.slice(-60)[0]
+  assert.equal(first.time, 21)
+  assert.equal(first.previous, 50)
+  assert.equal(first.difference, 25)
+  assert.equal(pointDifference(first.difference), '+25.0%p')
+  assert.equal(pointDifference(-0.001), '0.0%p')
+  assert.equal(pointDifference(Number.NaN), '—')
+  assert.equal(first.mean, 1050)
+  assert.equal(first.amountRatio, 2)
+  assert.equal(series[19].mean, null)
+  const gap = marketSeries({ days, breadth: breadth.filter((b) => b.time !== 20) }, 'KOSPI')
+  assert.equal(gap[19], null)
+  assert.equal(gap[20].previous, null)
+  assert.ok(Number.isNaN(gap[20].difference))
+  assert.ok(Number.isNaN(gap[39].amountRatio))
+  assert.ok(Number.isFinite(gap[40].amountRatio))
 })

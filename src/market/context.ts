@@ -51,12 +51,35 @@ export function marketSeries(data: MarketContext, market: Market) {
     point.amount += row.amount
     byDate.set(row.time, point)
   }
-  return data.days.toReversed().map((time) => {
+  const series = data.days.toReversed().map((time) => {
     const row = byDate.get(time)
     if (!row) return null
     const count = row.up + row.flat + row.down
     return count ? { ...row, advance: (100 * row.up) / count, count } : null
   })
+  // 먼저 전체 범위에서 비교한 뒤 화면을 자른다. 왼쪽 끝에도 선택일 이전의 자료만 쓴다.
+  return series.map((point, i) => {
+    if (!point) return null
+    const previous = series[i - 1]
+    const prior = series.slice(Math.max(i - 20, 0), i)
+    const mean =
+      prior.length === 20 && prior.every((p) => p && Number.isFinite(p.amount))
+        ? prior.reduce((sum, p) => sum + p!.amount, 0) / 20
+        : null
+    return {
+      ...point,
+      previous: previous?.advance ?? null,
+      difference: previous ? point.advance - previous.advance : Number.NaN,
+      mean,
+      amountRatio: multiple(point.amount, mean),
+    }
+  })
+}
+
+export function pointDifference(diff: number) {
+  if (!Number.isFinite(diff)) return '—'
+  const rounded = Math.round(diff * 10) / 10
+  return (rounded > 0 ? '+' : '') + rounded.toFixed(1) + '%p'
 }
 
 export const periods = [5, 20, 60] as const

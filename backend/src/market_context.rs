@@ -129,11 +129,12 @@ fn read(db: &mut Client, bounds: Bounds) -> Result<Context> {
     if bounds.oldest < 0 || bounds.oldest > bounds.latest {
         return Err(Error::BadRequest);
     }
-    // 거래일 목록을 한 번만 결정한다. 개별 종목의 거래 정지로 비교일을 이동시키지 않는다.
+    // 시장 추이 60일의 첫날에도 그 직전 20일 거래대금 평균을 계산할 수 있게 한다.
+    // 개별 종목의 거래 정지로 비교일을 이동시키지 않는다.
     let days: Vec<i64> = db
         .query(
             "SELECT day FROM sessions WHERE count>0 AND day BETWEEN $1 AND $2
-             ORDER BY day DESC LIMIT 61",
+             ORDER BY day DESC LIMIT 80",
             &[&bounds.oldest, &bounds.latest],
         )?
         .into_iter()
@@ -161,6 +162,7 @@ fn read(db: &mut Client, bounds: Bounds) -> Result<Context> {
         })
         .collect();
     // 현재 거래 종목의 이력만 집계한다. 20일 평균과 고저는 기준일을 제외한다.
+    let activity_days = &days[..days.len().min(61)];
     let activity = db
         .query(
             "WITH history AS (
@@ -176,7 +178,7 @@ fn read(db: &mut Client, bounds: Bounds) -> Result<Context> {
            avg(amount::float8) FILTER (WHERE prior),
            max(high) FILTER (WHERE prior), min(low) FILTER (WHERE prior)
          FROM history GROUP BY code HAVING bool_or(day=($1::bigint[])[1] AND traded)",
-            &[&days],
+            &[&activity_days],
         )?
         .into_iter()
         .map(|row| {
@@ -363,6 +365,33 @@ mod tests {
     }
 
     #[test]
+    fn twenty_prior_days_support_the_entire_sixty_day_chart() {
+        let mut db = crate::db::test_client();
+        db.batch_execute(
+            "INSERT INTO sessions SELECT d,1,1 FROM generate_series(1,90) d;
+             INSERT INTO prices SELECT '000001',d,'KOSPI','A',d,d+1,d,d,
+                 CASE WHEN d=29 THEN 2 ELSE 1 END,d,d*10,100,2 FROM generate_series(1,90) d;",
+        )
+        .unwrap();
+        let result = read(
+            &mut db,
+            Bounds {
+                oldest: 1,
+                latest: 90,
+            },
+        )
+        .unwrap();
+        assert_eq!(result.days.len(), 80);
+        assert_eq!(result.days[79], 11);
+        assert_eq!(result.breadth.len(), 80);
+        assert_eq!(result.breadth[0].amount, 110);
+        // 60일보다 앞선 기준가 변경은 종목 비교에 영향을 주지 않는다.
+        let stock = &result.activity["000001"];
+        assert!(stock.rebase.is_none());
+        assert_eq!(stock.changes[&60], Some(200.));
+    }
+
+    #[test]
     fn same_calendar_excludes_current_day_and_does_not_fill_gaps() {
         let mut db = crate::db::test_client();
         db.batch_execute("INSERT INTO sessions SELECT d,2,1 FROM generate_series(1,65) d;
@@ -377,7 +406,7 @@ mod tests {
             },
         )
         .unwrap();
-        assert_eq!(result.days.len(), 61);
+        assert_eq!(result.days.len(), 64);
         assert_eq!(result.days[0], 64);
         let a = &result.activity["000001"];
         assert_eq!(
