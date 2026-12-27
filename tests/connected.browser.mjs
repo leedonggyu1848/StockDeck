@@ -4383,6 +4383,19 @@ test('일별 등락표에서 관심 종목과 같은 날을 키보드로 비교�
   assert.equal(await grid.locator('tbody button').count(), 10)
   await db('20일').click()
   await db('시장과 차이').click()
+  for (const width of [1024, 320]) {
+    await p.setViewportSize({ width, height: 735 })
+    await p.waitForFunction(() => {
+      const grid = document.querySelector('.move-scroll')
+      const button = grid?.querySelector('button[aria-pressed=true]')
+      if (!grid || !button) return false
+      const bounds = button.getBoundingClientRect()
+      return (
+        bounds.left >= grid.querySelector('th').getBoundingClientRect().right &&
+        bounds.right <= grid.getBoundingClientRect().right
+      )
+    })
+  }
   await db('삼성전자 ' + date(0)).click()
   await pressed.press('Home')
   assert.equal(await pressed.getAttribute('aria-label'), '삼성전자 ' + date(19))

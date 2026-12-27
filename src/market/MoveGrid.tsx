@@ -52,7 +52,7 @@ function navigate(
   const target = e.currentTarget.closest('tbody')?.querySelectorAll('button')[
     row * (last + 1) + col
   ]
-  target?.focus()
+  target?.focus({ preventScroll: true })
 }
 
 function HeatRow({ data, view, select, compact, active, index }: Props & { index: number }) {
@@ -111,11 +111,32 @@ export function MoveGrid(props: Props) {
     if (!box) return
     const button = box.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')
     if (!button) return
-    const { left, right } = box.getBoundingClientRect(),
-      bounds = button.getBoundingClientRect()
-    const edge = left + (box.querySelector('th')?.clientWidth ?? 0) + 2
-    if (bounds.right > right - 2) box.scrollLeft += bounds.right - right + 3
-    else if (bounds.left < edge) box.scrollLeft -= edge - bounds.left + 1
+    const sheet = box.closest<HTMLElement>('.move-sheet')
+    const dialog = box.closest('dialog')
+    const title = dialog?.querySelector<HTMLElement>('.dialog-heading')
+    const readout = sheet?.querySelector<HTMLElement>('.move-readout')
+    if (!sheet || !title || !dialog || !readout) return
+    const reveal = () => {
+      sheet.style.setProperty('--move-top', title.offsetHeight + 'px')
+      const { left, right } = box.getBoundingClientRect(),
+        bounds = button.getBoundingClientRect()
+      const edge = left + (box.querySelector('th')?.clientWidth ?? 0) + 2
+      if (active.col === data.columns.length - 1) box.scrollLeft = box.scrollWidth
+      else if (bounds.right > right - 2) box.scrollLeft += bounds.right - right + 3
+      else if (bounds.left < edge) box.scrollLeft -= edge - bounds.left + 1
+      if (document.activeElement !== button) return
+      const top = Math.max(
+        title.getBoundingClientRect().bottom,
+        readout.getBoundingClientRect().bottom,
+      )
+      const bottom = dialog.getBoundingClientRect().bottom
+      if (bounds.top < top + 3) dialog.scrollTop += bounds.top - top - 3
+      else if (bounds.bottom > bottom - 3) dialog.scrollTop += bounds.bottom - bottom + 3
+    }
+    reveal()
+    const resize = new ResizeObserver(reveal)
+    for (const el of [box, title, readout]) resize.observe(el)
+    return () => resize.disconnect()
   }, [active.row, active.col, compact, data])
   return (
     <div className="move-scroll" ref={scroller}>
@@ -134,6 +155,7 @@ export function MoveGrid(props: Props) {
                 key={d.time}
                 className={j === active.col ? 'chosen' : ''}
                 title={day(d.time)}
+                aria-label={day(d.time)}
               >
                 {compact ? day(d.time).slice(8) : day(d.time).slice(5)}
               </th>

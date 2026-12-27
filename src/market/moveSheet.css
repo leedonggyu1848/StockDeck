@@ -37,6 +37,13 @@
 .move-readout strong {
   font-size: var(--font-lg);
 }
+@media (height >= 540px) {
+  .move-readout {
+    position: sticky;
+    top: var(--move-top, 0);
+    z-index: 1;
+  }
+}
 .move-readout .move-stats {
   gap: var(--space-4) var(--space-16);
 }
