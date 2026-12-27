@@ -47,6 +47,7 @@ pub fn router(app: App) -> Router {
         .route("/sync", post(refresh))
         .route("/sync/stop", post(stop))
         .route("/stocks/{code}/candles", get(candles))
+        .route("/stocks/{code}/non-bar-prices", get(non_bar_prices))
         .route("/stocks/{code}/capital-ranks", get(capital_ranks))
         .route("/stocks/{code}/company", get(company))
         .route("/stocks/{code}/filings", get(filings))
@@ -370,6 +371,17 @@ async fn candles(
     Ok(Json(rows))
 }
 
+async fn non_bar_prices(
+    State(app): State<App>,
+    Path(code): Path<String>,
+    Query(bounds): Query<Bounds>,
+) -> Result<Json<Vec<market::NonBarPrice>>> {
+    app.db
+        .run(move |db| market::non_bar_prices(db, &code, bounds))
+        .await
+        .map(Json)
+}
+
 async fn company(
     State(app): State<App>,
     Path(code): Path<String>,
@@ -492,6 +504,9 @@ mod tests {
             ("market/calendar?oldest=2&latest=1", 400),
             ("market/weights?oldest=2&latest=1", 400),
             ("market/weights?oldest=0&latest=1", 409),
+            ("stocks/005930/non-bar-prices?oldest=0&latest=1", 200),
+            ("stocks/005930/non-bar-prices?oldest=2&latest=1", 400),
+            ("stocks/invalid/non-bar-prices?oldest=0&latest=1", 400),
             ("stocks/invalid/price", 400),
             ("stocks/005930/price", 503),
             ("stocks/005930/orderbook", 503),

@@ -124,6 +124,7 @@ docker exec stockdeck-postgres pg_dump -U stockdeck -Fc -n stockdeck stockdeck >
 | `POST /sync?days=365` | 한 번에 하나의 수집 작업을 시작합니다. 기간을 생략하면 서버 기본값을 사용합니다. |
 | `POST /sync/stop` | 현재 날짜의 처리가 끝난 뒤 중지합니다. 두 수집 API 모두 접수 시 202를 반환합니다. |
 | `GET /stocks/{code}/candles` | `oldest`, `latest` 쿼리 범위에 포함된 일봉을 오래된 순으로 반환합니다. 가격, 거래대금과 봉 시가총액 `cap`은 원 단위입니다. `reference`는 종가에서 전일 대비 금액을 뺀 등락 기준가입니다. |
+| `GET /stocks/{code}/non-bar-prices?oldest=…&latest=…` | 일봉에서 빠진 미거래일이나 가격 범위가 없는 날 중 종가와 등락 기준가가 모두 양수인 날짜의 `time`, `close`, `reference`를 반환합니다. 기간 등락률의 중간 날짜만 연결할 수 있습니다. |
 | `GET /stocks/{code}/capital-ranks` | `oldest`와 `latest`를 함께 지정하면 양 끝을 포함한 거래일별 시장 시총 순위를 반환합니다. 둘 다 생략하면 전체 이력을 반환합니다. 같은 시장에서 시총이 더 큰 종목 수에 1을 더해 동순위를 유지합니다. |
 | `GET /benchmarks` | 동일한 범위의 코스피·코스닥 자체 동일가중선. 첫날은 각각 1,000입니다. |
 | `GET /calendar` | 오늘의 KRX·NXT 통합 거래 시간, 이전·다음 영업일과 휴장 여부 |

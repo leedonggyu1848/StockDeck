@@ -181,6 +181,35 @@ pub fn candles(db: &mut Client, code: &str, bounds: Bounds) -> Result<Vec<Candle
         .collect()
 }
 
+// 거래 일봉을 만들 수 없어도 공표된 종가와 등락 기준가는 기간 등락률 중간에 쓰일 수 있다.
+// 거래일 양 끝의 가격이나 거래량 평균, 차트용 봉으로 혼동하지 않도록 분리한다.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct NonBarPrice {
+    time: i64,
+    close: i64,
+    reference: i64,
+}
+
+pub fn non_bar_prices(db: &mut Client, code: &str, bounds: Bounds) -> Result<Vec<NonBarPrice>> {
+    if !valid_code(code) || bounds.oldest < 0 || bounds.oldest > bounds.latest {
+        return Err(Error::BadRequest);
+    }
+    db.query(
+        "SELECT day, close, close-delta FROM prices WHERE code=$1 AND day BETWEEN $2 AND $3
+         AND close>0 AND close>delta AND (volume=0 OR low=0 OR open=0 OR high=0) ORDER BY day",
+        &[&code, &bounds.oldest, &bounds.latest],
+    )?
+    .iter()
+    .map(|r| {
+        Ok(NonBarPrice {
+            time: r.try_get(0)?,
+            close: r.try_get(1)?,
+            reference: r.try_get(2)?,
+        })
+    })
+    .collect()
+}
+
 // 순위는 요청한 종목과 같은 거래일·시장의 전체 상장 종목을 기준으로 계산한다.
 pub fn capital_ranks(db: &mut Client, code: &str, bounds: Bounds) -> Result<Vec<(i64, i64)>> {
     if !valid_code(code) || bounds.oldest < 0 || bounds.oldest > bounds.latest {
@@ -452,6 +481,40 @@ mod tests {
             .is_empty()
         );
         assert!(candles(&mut db, "한글", bounds).is_err());
+    }
+    #[test]
+    fn only_supplies_non_bar_prices_with_valid_bases_in_the_selected_period() {
+        let mut db = crate::db::test_client();
+        let halt = || Quote {
+            volume: 0,
+            low: 0,
+            high: 0,
+            ..quote("000001", 0)
+        };
+        write_session(&mut db, 1, vec![halt()]).unwrap();
+        write_session(&mut db, 2, vec![quote("000001", 100)]).unwrap();
+        write_session(&mut db, 3, vec![halt(), quote("000002", 112)]).unwrap();
+        let mut invalid = halt();
+        invalid.delta = invalid.close;
+        write_session(&mut db, 4, vec![invalid]).unwrap();
+        let bounds = Bounds {
+            oldest: 2,
+            latest: 4,
+        };
+        assert_eq!(
+            non_bar_prices(&mut db, "000001", bounds).unwrap(),
+            vec![NonBarPrice {
+                time: 3,
+                close: 100,
+                reference: 105
+            }]
+        );
+        assert!(
+            non_bar_prices(&mut db, "000002", bounds)
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(candles(&mut db, "000001", bounds).unwrap().len(), 1);
     }
     #[test]
     fn catalog_preserves_only_the_last_quote_at_the_requested_date() {
