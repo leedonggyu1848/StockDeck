@@ -37,6 +37,7 @@ struct Activity {
     close60: Option<i64>,
     mean_volume: Option<f64>,
     mean_amount: Option<f64>,
+    trend_20_bps: Option<[i32; 21]>,
     high20: Option<i64>,
     low20: Option<i64>,
 }
@@ -78,6 +79,30 @@ impl Prices {
         let diff = 100. * (self.closes[0] as f64 * correction - start) / start;
         diff.is_finite()
             .then_some(if diff.abs() < 1e-10 { 0. } else { diff })
+    }
+
+    // 작은 추세선은 시간순으로 20거래일 전을 0으로 둔 누적 등락률(0.01%p 단위)이다.
+    // 중간에 거래가 없거나 유효한 봉이 없으면 선으로 잇지 않는다. 표시용 반올림은 매 지점마다 한 번만 한다.
+    fn trend_20_bps(&self, calendar: &[i64]) -> Option<[i32; 21]> {
+        if self.dates.get(..=20)? != calendar.get(..=20)? || !self.traded[..=20].iter().all(|v| *v)
+        {
+            return None;
+        }
+        let mut result = [0; 21];
+        let mut value = 1.;
+        for i in (0..20).rev() {
+            let (close, base) = (self.closes[i], self.bases[i]);
+            if close <= 0 || base <= 0 {
+                return None;
+            }
+            value *= close as f64 / base as f64;
+            let bps = ((value - 1.) * 10000.).round();
+            if !bps.is_finite() || bps > i32::MAX as f64 {
+                return None;
+            }
+            result[20 - i] = bps as i32;
+        }
+        Some(result)
     }
 
     fn rebase(&self, calendar: &[i64]) -> Option<Rebase> {
@@ -208,6 +233,7 @@ fn read(db: &mut Client, bounds: Bounds) -> Result<Context> {
                     close60: close_at(60),
                     mean_volume: consistent.then(|| row.get(6)),
                     mean_amount: complete.then(|| row.get(7)),
+                    trend_20_bps: prices.trend_20_bps(&days),
                     high20: consistent.then(|| row.get(8)),
                     low20: consistent.then(|| row.get(9)),
                 },
@@ -341,12 +367,42 @@ mod tests {
         assert_eq!(a.changes[&60], Some(10.));
         assert_eq!((a.high20, a.low20, a.mean_volume), (None, None, None));
         assert_eq!(a.mean_amount, Some(11000.));
+        // 41일을 기준으로 두고 55일에 처음 +10%가 된다.
+        let trend = a.trend_20_bps.unwrap();
+        assert_eq!(trend[..14], [0; 14]);
+        assert_eq!(trend[14..], [1000; 7]);
+        assert_eq!(serde_json::to_value(a).unwrap()["trend20Bps"][20], 1000);
         db.batch_execute("DELETE FROM prices WHERE day=45").unwrap();
         let data = read(&mut db, bounds).unwrap();
         let a = &data.activity["000001"];
+        assert!(a.trend_20_bps.is_none());
         assert_eq!(a.close20, Some(100));
         assert_eq!(a.changes[&20], None);
         assert_eq!(a.changes[&5], Some(0.));
+    }
+
+    #[test]
+    fn sparkline_keeps_unrounded_returns_and_rejects_gaps() {
+        let dates = (1..=21).rev().collect::<Vec<_>>();
+        let mut p = Prices {
+            dates: dates.clone(),
+            closes: dates.iter().map(|d| 50000 + 2 * d).collect(),
+            bases: dates.iter().map(|d| 50000 + 2 * (d - 1)).collect(),
+            traded: vec![true; 21],
+        };
+        let curve = p.trend_20_bps(&dates).unwrap();
+        // 일별 0.004%를 반올림해서 더하면 0으로 보인다.
+        assert_eq!((curve[0], curve[1], curve[10], curve[20]), (0, 0, 4, 8));
+        assert_eq!(
+            (p.change(&dates, 20).unwrap() * 100.).round() as i32,
+            curve[20]
+        );
+        assert!(p.trend_20_bps(&dates[..20]).is_none());
+        p.traded[5] = false;
+        assert!(p.trend_20_bps(&dates).is_none());
+        p.traded[5] = true;
+        p.bases[4] = 0;
+        assert!(p.trend_20_bps(&dates).is_none());
     }
 
     #[test]

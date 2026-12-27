@@ -7,6 +7,7 @@ import type { Market } from './rankings.ts'
 export type Rebase = { time: number; previous: number; base: number }
 export type Activity = {
   changes: Record<5 | 20 | 60, number | null>
+  trend20Bps?: number[] | null
   rebase: Rebase | null
   close5: number | null
   close20: number | null
