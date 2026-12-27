@@ -36,7 +36,7 @@ test('손실·0원·자료 없음과 유효하지 않은 종가를 각각 구분
     }
     assert.match(read(label, { eps: null, bps: null }).reason, /확인할 수 없어요/)
   }
-  for (const price of [0, -1, NaN, Infinity]) {
+  for (const price of [0, -1, Number.NaN, Infinity]) {
     for (const label of ['PER', 'PBR', '배당수익률']) {
       const item = read(label, {}, price)
       assert.equal(item.value, '—')
