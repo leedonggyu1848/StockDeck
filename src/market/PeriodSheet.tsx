@@ -15,7 +15,6 @@ import {
   type PeriodView,
 } from './periodComparison.ts'
 import { PeriodResults } from './PeriodResults.tsx'
-import './period.css'
 
 function usePeriodData(stocks: Listing[], time: number, count: number) {
   const sessions = useResource(storedSessions, true)

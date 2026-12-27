@@ -2,13 +2,13 @@ import { useMemo, type PointerEvent } from 'react'
 import { Slider } from '@/ui'
 import { day, percent } from './format.ts'
 import { valueAxis } from './valueAxis.ts'
-import type { PeriodLine } from './periodComparison.ts'
-import type { Listing } from './catalog.ts'
+import './period.css'
 
-export type PlotLine = {
-  stock: Listing
+type PlotLine = {
+  id: string
+  label: string
   color: string
-  line: PeriodLine
+  dashed?: boolean
   values: number[]
 }
 
@@ -17,19 +17,21 @@ export const displayRate = (value: number, gap: boolean) => percent(value) + (ga
 type Props = {
   times: number[]
   lines: PlotLine[]
-  active: Listing
+  active?: string
+  title: string
   gap: boolean
   index: number
   pinned: boolean
   select: (index: number | null, pinned: boolean) => void
 }
 
-export function PeriodPlot({ times, lines, active, gap, index, pinned, select }: Props) {
+export function PeriodPlot({ title, times, lines, active, gap, index, pinned, select }: Props) {
   const end = times.length - 1
   const { axis, paths } = useMemo(() => {
     const axis = valueAxis(lines.flatMap((r) => r.values))
-    const paths = lines.map(({ stock, color, values }) => ({
-      stock,
+    const paths = lines.map(({ id, dashed, color, values }) => ({
+      id,
+      dashed,
       color,
       points: values
         .map((value, i) => ((100 * i) / end).toFixed(3) + ',' + axis.y(value).toFixed(3))
@@ -37,7 +39,7 @@ export function PeriodPlot({ times, lines, active, gap, index, pinned, select }:
     }))
     return { axis, paths }
   }, [lines, end])
-  const order = (stock: Listing) => (stock === active ? 1 : 0)
+  const order = (id: string) => (id === active ? 1 : 0)
   const cursor = (100 * index) / end + '%'
   const choose = (e: PointerEvent<HTMLInputElement>, lock: boolean) => {
     const rect = e.currentTarget.getBoundingClientRect()
@@ -62,26 +64,27 @@ export function PeriodPlot({ times, lines, active, gap, index, pinned, select }:
         ))}
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           {paths
-            .toSorted((a, b) => order(a.stock) - order(b.stock))
-            .map(({ stock, color, points }) => (
+            .toSorted((a, b) => order(a.id) - order(b.id))
+            .map(({ id, dashed, color, points }) => (
               <polyline
-                key={stock.code}
+                key={id}
                 stroke={color}
+                strokeDasharray={dashed ? '5 3' : undefined}
                 points={points}
                 fill="none"
                 strokeLinejoin="round"
                 strokeLinecap="round"
                 vectorEffect="non-scaling-stroke"
-                strokeWidth={stock === active ? 2.65 : 1.9}
-                opacity={stock === active ? 1 : 0.82}
+                strokeWidth={id === active ? 2.65 : 1.9}
+                opacity={id === active ? 1 : 0.82}
               />
             ))}
         </svg>
         <i aria-hidden="true" className="period-guide" style={{ left: cursor }}>
-          {lines.map(({ stock, color, values }) => (
+          {lines.map(({ id, color, values }) => (
             <i
-              key={stock.code}
-              className={stock === active ? 'selected' : ''}
+              key={id}
+              className={id === active ? 'selected' : ''}
               style={{ top: axis.y(values[index]!) + '%', backgroundColor: color }}
             />
           ))}
@@ -90,12 +93,10 @@ export function PeriodPlot({ times, lines, active, gap, index, pinned, select }:
           min={0}
           max={end}
           value={index}
-          aria-label="기간 흐름 날짜"
+          aria-label={title}
           aria-valuetext={[
             day(times[index]!),
-            ...lines.map(
-              ({ stock, values }) => stock.name + ' ' + displayRate(values[index]!, gap),
-            ),
+            ...lines.map(({ label, values }) => label + ' ' + displayRate(values[index]!, gap)),
           ].join(' · ')}
           onPointerMove={(e) => {
             if (e.currentTarget.hasPointerCapture(e.pointerId)) choose(e, true)

@@ -3,10 +3,11 @@ import { Button, Table } from '@/ui'
 import { CsvButton } from './CsvButton.tsx'
 import { periodCsv } from './periodExport.ts'
 import { day, percent, tone, won } from './format.ts'
-import { periodValues, widestGap, type PeriodView } from './periodComparison.ts'
-import { displayRate, PeriodPlot, type PlotLine } from './PeriodPlot.tsx'
+import { periodValues, widestGap, type PeriodLine, type PeriodView } from './periodComparison.ts'
+import type { Listing } from './catalog.ts'
+import { displayRate, PeriodPlot } from './PeriodPlot.tsx'
 
-type Series = Omit<PlotLine, 'values'>
+type Series = { stock: Listing; line: PeriodLine; color: string }
 export type PeriodBasis = { code: string; select: (code: string) => void }
 type Props = {
   basis: PeriodBasis
@@ -28,7 +29,13 @@ export function PeriodResults({ rows, times, view, total, basis }: Props) {
     )
   const base = rows.find((r) => r.stock.code === basis.code) ?? rows[0]!
   const lines = useMemo(
-    () => rows.map((r) => ({ ...r, values: periodValues(r.line, view, base.line) })),
+    () =>
+      rows.map((r) => ({
+        ...r,
+        id: r.stock.code,
+        label: r.stock.name,
+        values: periodValues(r.line, view, base.line),
+      })),
     [rows, view, base],
   )
   const differences = view === '종목 간 차이'
@@ -78,7 +85,8 @@ export function PeriodResults({ rows, times, view, total, basis }: Props) {
       </div>
       <PeriodPlot
         times={times}
-        active={active}
+        active={active.code}
+        title="기간 흐름 날짜"
         lines={lines}
         gap={differences}
         index={index}
