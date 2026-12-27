@@ -343,6 +343,10 @@ impl Market {
         }
     }
 
+    pub async fn verify(&self) -> Result<crate::market_verify::Report> {
+        crate::market_verify::verify(&self.db, &self.portal).await
+    }
+
     pub fn refresh(&self, days: Option<u32>) -> Result<()> {
         let days = days.unwrap_or(self.days);
         if !(7..=3650).contains(&days) {

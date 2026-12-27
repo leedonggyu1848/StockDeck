@@ -36,6 +36,7 @@ pub fn router(app: App) -> Router {
         .route("/market", get(catalog))
         .route("/market/sessions", get(market_sessions))
         .route("/market/quality", get(market_quality))
+        .route("/market/verify", post(verify_market))
         .route("/market/day/{day}", get(market_day))
         .route("/market/context", get(market_context))
         .route("/market/weights", get(market_weights))
@@ -190,6 +191,10 @@ async fn catalog(State(app): State<App>) -> Result<Json<Catalog>> {
         listings,
         archive,
     }))
+}
+
+async fn verify_market(State(app): State<App>) -> Result<Json<crate::market_verify::Report>> {
+    app.market.verify().await.map(Json)
 }
 
 async fn market_quality(State(app): State<App>) -> Result<Json<crate::market_quality::Quality>> {
