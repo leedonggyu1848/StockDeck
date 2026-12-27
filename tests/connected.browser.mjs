@@ -2788,3 +2788,48 @@ test('낙폭 곡선에서 시점별 가격을 살피고 최대 낙폭의 저점�
   await p.reload()
   await target.waitFor()
 })
+
+test('종목 지도는 등락률과 면적을 따로 바꾸고 검색한 종목으로 비교표까지 연다', async (t) => {
+  const p = await browser.newPage({ viewport: { width: 360, height: 810 } })
+  p.setDefaultTimeout(5000)
+  t.after(() => p.close())
+  await p.goto(root)
+  await p.getByRole('button', { name: '시장 한눈에', exact: true }).click()
+  const board = p.getByRole('dialog', { name: '시장 한눈에' })
+  await board.getByRole('button', { name: '종목 지도' }).click()
+  const map = board.getByRole('region', { name: '종목 지도' })
+  await map.getByRole('button', { name: '10개', pressed: true }).waitFor()
+  const tiles = map.locator('.map-tile')
+  await tiles.nth(1).waitFor()
+  assert.equal(await tiles.count(), 2)
+  assert.match(
+    await tiles.first().getAttribute('aria-label'),
+    /삼성전자.*거래대금 1위.*50.00%.*1일 등락률/,
+  )
+  assert.ok(await board.evaluate((n) => n.clientWidth >= n.scrollWidth))
+  await tiles.first().press('ArrowRight')
+  await map.getByLabel('테스트기업 지도에서 비교 추가').click()
+  await map.getByLabel('지도 이전 순위').click()
+  await map.getByLabel('삼성전자 지도에서 비교 추가').click()
+  const area = () =>
+    tiles.evaluateAll((boxes) =>
+      boxes.map((el) => el.getBoundingClientRect().width * el.getBoundingClientRect().height),
+    )
+  await map.getByRole('button', { name: '시가총액' }).click()
+  const cap = await area()
+  assert.ok(Math.abs(cap[0] / cap[1] - 10) < 0.01)
+  await map.getByRole('button', { name: '20일' }).click()
+  await map.getByRole('button', { name: /삼성전자.*20일 등락률 [+-]/ }).waitFor()
+  assert.deepEqual(await area(), cap)
+  await board.getByLabel('시장 목록 검색').fill('01999K')
+  await map.getByText(/목록 1종목/).waitFor()
+  assert.equal(await tiles.count(), 1)
+  assert.match(await tiles.first().getAttribute('aria-label'), /테스트기업.*100.00%/)
+  await board.getByRole('button', { name: '비교표 보기' }).click()
+  const sheet = p.getByRole('dialog', { name: '종목 비교표' })
+  await sheet.getByRole('table').waitFor()
+  assert.match(await sheet.locator('thead').innerText(), /테스트기업[\s\S]*삼성전자/)
+  await p.keyboard.press('Escape')
+  await map.getByRole('button', { name: '일봉' }).click()
+  await p.locator('.chart-legend').getByText('테스트기업', { exact: true }).waitFor()
+})

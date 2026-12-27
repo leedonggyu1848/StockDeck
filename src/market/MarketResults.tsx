@@ -13,7 +13,7 @@ import { live } from './mode.ts'
 import { listedChange, rankValue, type Ranking } from './rankings.ts'
 import { comparisons, activityMetrics, type Comparison } from './activity.ts'
 
-const pickLimit = comparisonColors.length + 1
+export const pickLimit = comparisonColors.length + 1
 
 export type OpenStock = (stock: Listing, kind: 'company' | 'chart', codes?: string[]) => void
 export function Selection({

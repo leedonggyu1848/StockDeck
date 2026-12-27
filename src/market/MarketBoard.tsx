@@ -16,6 +16,7 @@ import { currentPeriod } from './connectionState.ts'
 import { resource } from './resource.ts'
 import { loadDay } from './sessions.ts'
 import { capGroup } from './size.ts'
+import { MarketMap } from './MarketMap.tsx'
 import { SizeSummary } from './SizeSummary.tsx'
 import { MarketSummary, BreadthStrip } from './MarketSummary.tsx'
 import { SessionPicker } from './SessionPicker.tsx'
@@ -35,6 +36,7 @@ import {
 import './board.css'
 
 type Summary = ReturnType<typeof breadth>
+const views = ['등락 분포', '종목 지도', '최근 흐름', '시총별'] as const
 const markets = ['전체', 'KOSPI', 'KOSDAQ'] as const
 const share = (value: number) => (Number.isFinite(value) ? value.toFixed(1) + '%' : '—')
 function Distribution({
@@ -121,7 +123,7 @@ function Board({
   const open: OpenStock = (stock, kind, codes) =>
     present(findListing(stock.code) ?? stock, kind, codes, past ? time : undefined)
 
-  const [view, setView] = useState<'등락 분포' | '최근 흐름' | '시총별'>('등락 분포')
+  const [view, setView] = useState<(typeof views)[number]>('등락 분포')
   const [options, setOptions] = useState<ListOptions>(listDefaults)
   const { table, sort, ascending, filter, order, query, onlyStars, band, size } = options
   function change(next: Partial<ListOptions>) {
@@ -195,6 +197,9 @@ function Board({
         <Notice source={day(time) + ' 시세'} state={daily} />
       </div>
     )
+  const selection = picks && (
+    <Selection source={historyRequest} picks={picks} toggle={toggle} open={open} />
+  )
   return (
     <div className="market-board">
       <div className="row wrap">
@@ -221,12 +226,7 @@ function Board({
           }}
         />
         {live && (
-          <Segmented
-            label="시장 요약 보기"
-            options={['등락 분포', '최근 흐름', '시총별'] as const}
-            value={view}
-            onChange={setView}
-          />
+          <Segmented label="시장 요약 보기" options={views} value={view} onChange={setView} />
         )}
         {picker}
       </div>
@@ -236,7 +236,20 @@ function Board({
           계산해요. 회사정보는 최신 자료로 열려요.
         </small>
       )}
-      {view === '시총별' ? (
+      {view === '종목 지도' ? (
+        <>
+          {!compare && <Notice source="저장된 시장 시세" state={context} />}
+          <MarketMap
+            stocks={rows}
+            context={context.data}
+            watch={watch}
+            open={open}
+            picks={picks}
+            toggle={toggle}
+          />
+          {selection}
+        </>
+      ) : view === '시총별' ? (
         <SizeSummary stocks={s.stocks} selected={size} select={(size) => change({ size })} />
       ) : view === '최근 흐름' ? (
         <>
@@ -296,7 +309,7 @@ function Board({
       )}
       {compare && view !== '최근 흐름' && <Notice source="저장된 시장 시세" state={context} />}
       {history && <ComparisonNotes history={history} sort={sort} rows={rows} />}
-      {picks && <Selection source={historyRequest} picks={picks} toggle={toggle} open={open} />}
+      {view !== '종목 지도' && selection}
       {(!compare || history) && (
         <Results
           key={JSON.stringify([market, time, options])}
