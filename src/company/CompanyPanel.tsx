@@ -15,6 +15,7 @@ import { annualResults, flows, flowTotal, fundamentals, reports } from '../marke
 import { change, day, eok, number, signed, tone, volume, won } from '../market/format.ts'
 import { Button, Table, Tabs, Mark, PriceChange, StockToolbar, Trend } from '@/ui'
 import type { ViewProps } from '../workspace/commands.tsx'
+import { selectPricing } from '../chart/options.ts'
 import { chartState } from '../chart/model.ts'
 import { atDate } from '../chart/geometry.ts'
 import { createPanel } from '../workspace/state.ts'
@@ -297,7 +298,9 @@ export function CompanyPanel({
     open({
       ...chart,
       ...atDate((useUnified ? data : base).candles.data?.get('일') ?? [], 60, time),
-      display: { ...chart.display, adjusted: false, unified: useUnified },
+      display: item.quote
+        ? selectPricing(chart.display, useUnified ? 'toss-raw' : 'krx-raw')
+        : { ...chart.display, adjusted: false, unified: useUnified },
       target: { kind, time },
     })
   }

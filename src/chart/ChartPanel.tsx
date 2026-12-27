@@ -124,7 +124,7 @@ export function ChartPanel(props: Props) {
                   <Button onClick={candles.retry}>다시 시도</Button>
                 </>
               ) : (
-                sourceLabel(interval, display) + ' 불러오는 중… ' + (candles.progress ?? '')
+                sourceLabel(interval, display, stock) + ' 불러오는 중… ' + (candles.progress ?? '')
               )}
             </p>
           )}

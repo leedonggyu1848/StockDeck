@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Button, Dialog, Segmented } from '@/ui'
 import type { TabId } from '../workspace/layout.ts'
 import { createPanel, newTab } from '../workspace/state.ts'
-import { changeSeries } from '../chart/transitions.ts'
+import { selectPricing } from '../chart/options.ts'
 import { useCommands } from '../workspace/commands.tsx'
 import { findListing, listings, searchStocks, type Listing } from './catalog.ts'
 import { bandIndex, bands, breadth, limits } from './breadth.ts'
@@ -352,7 +352,7 @@ export function MarketBoard({ anchor }: { anchor: TabId | null }) {
             present={(stock, kind, codes, time) => {
               let panel = createPanel(kind, stock)
               if (panel.kind === 'chart' && live) {
-                panel = changeSeries(panel, { basis: 'krx-raw' })
+                panel = { ...panel, display: selectPricing(panel.display, 'krx-raw') }
                 if (time !== undefined) panel.target = { kind: '시장 기준일', time, pending: true }
               }
               if (panel.kind === 'chart' && codes) panel.compare = { codes, anchor: null }

@@ -43,7 +43,7 @@ export function PricePreview({
       <canvas ref={canvas} aria-label={state.stock.name + ' 기초 시세 미리보기'} role="img" />
       <div className="chart-legend" role="status">
         <div>
-          {sourceLabel(interval, display)} · {interval}봉 미리보기 · {won(last.close)}
+          {sourceLabel(interval, display, state.stock)} · {interval}봉 미리보기 · {won(last.close)}
         </div>
         <div>
           {day(first.time)} – {day(barEnd(last))}

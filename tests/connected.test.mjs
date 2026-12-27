@@ -181,6 +181,7 @@ test('최신 시세 목록에서 빠진 종목도 차트, 비교와 채팅을 �
 test('토스 연결 뒤 새 차트와 이전 기본 차트는 수정주가로 열고 직접 고른 원주가는 보존한다', async (t) => {
   const { chartSummary } = await import('../src/chat/chartData.ts')
   const { workspacePresets } = await import('../src/workspace/presets.ts')
+  const { selectPricing } = await import('../src/chart/options.ts')
   const { priceSource, sourceLabel } = await import('../src/market/data.ts')
   const { intervals } = await import('../src/market/series.ts')
   const range = { oldest: 0, latest: dayMs }
@@ -221,6 +222,18 @@ test('토스 연결 뒤 새 차트와 이전 기본 차트는 수정주가로 �
       priceSource(stock.code, '일', { adjusted: false, unified: true }),
     )
   }
+  const explicit = selectPricing(restored.display, 'krx-raw')
+  const pinned = restoreChart({ ...chart, display: JSON.parse(JSON.stringify(explicit)) }, stock)
+  assert.deepEqual(pinned.display, explicit)
+  assert.equal(sourceLabel('일', pinned.display, stock), 'KRX 원주가')
+  assert.equal(sourceLabel('1분', pinned.display, stock), '토스 통합 원주가')
+  assert.notEqual(
+    priceSource(stock.code, '일', pinned.display),
+    priceSource(stock.code, '일', { adjusted: false, unified: true }),
+  )
+  assert.equal(selectPricing(explicit, 'toss-raw').keepKrx, undefined)
+  assert.equal(selectPricing(explicit, 'toss-adjusted').keepKrx, undefined)
+  assert.equal(restoreChart({ ...chart, display: { ...explicit, keepKrx: 'false' } }, stock), null)
   const source = priceSource(stock.code, '일', true)
   t.mock.method(globalThis, 'fetch', async (path) => {
     const params = new URL(path, 'http://localhost').searchParams
