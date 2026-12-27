@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { fiscalCsv } from '../src/company/fiscalExport.ts'
 import {
   fiscalProgress,
   progressDetails,
@@ -131,4 +132,29 @@ test('연속 5개 사업연도에서 숨은 기간을 채우지 않고 동률과
   assert.equal(info.up, 1)
   assert.equal(info.largest.length, 2)
   assert.equal(info.result.label, '변동 없음')
+})
+
+test('분기 누적 파일이 판정 기준, 전년 금액 차이, 공개일, 분기 원문을 유지하고 미래 분기는 제외한다', () => {
+  const save = (progress) => fiscalCsv({ name: '=X', code: '000123' }, progress, 1797984000)
+  const csv = save(fiscalProgress(data, end))
+  const [head, ...lines] = csv.slice(1).split('\r\n')
+  assert.equal(head.split(',').length, 23)
+  assert.equal(lines.length, 2 * 3 * 4)
+  assert.ok(!csv.includes(data[7].receipt))
+  assert.ok(!csv.includes(data[3].receipt))
+  assert.match(lines.at(-1), /"000123","'=X","연결",2025,3,"영업이익률","%",5,25,20,32.5,"%p"/)
+  assert.match(lines.at(-3), /"영업이익","억원",10,30,100,125,"억원"/)
+  assert.ok(lines.at(-1).includes('rcpNo=' + end.receipt))
+  const annual = save(fiscalProgress(data, data.at(-1)))
+    .split('\r\n')
+    .at(-1)
+  assert.ok(annual.includes('rcpNo=' + end.receipt))
+  assert.ok(annual.includes('rcpNo=' + data[7].receipt))
+  const partial = save(
+    fiscalProgress(
+      data.filter((r) => r !== data[5]),
+      end,
+    ),
+  )
+  assert.match(partial.split('\r\n').at(-3), /"영업이익","억원",10,30,,,"억원",,"2분기 자료 없음"/)
 })
