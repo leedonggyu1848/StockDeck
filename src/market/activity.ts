@@ -119,3 +119,44 @@ export function peerReturns(stock: Listing, list: readonly Listing[], context: M
     return { n, base: context.days[n], rate, median: mid, count: rates.length, gap: rate - mid }
   })
 }
+
+// 필터를 통과한 관심 종목을 같은 시장의 모든 거래 종목과 비교한다.
+// 기간 등락률이 비어 있으면 양쪽 모두 표본에서 제외한다.
+export function watchComparison(
+  selected: readonly Listing[],
+  reference: readonly Listing[],
+  history?: MarketContext,
+  sort?: Comparison,
+) {
+  const period =
+    history && (sort === '5일 등락률' || sort === '20일 등락률' || sort === '60일 등락률')
+      ? sort
+      : null
+  const values = (list: readonly Listing[]) =>
+    list
+      .filter(
+        (s) =>
+          !s.archived && s.quote?.volume !== 0 && (!history || s.quote?.time === history.days[0]),
+      )
+      .map((s) =>
+        period && history ? activityMetrics(s, history.activity[s.code])[period] : listedChange(s),
+      )
+      .filter(Number.isFinite)
+  const rates = values(selected)
+  const market = values(reference)
+  const up = rates.filter((value) => value > 0).length
+  const down = rates.filter((value) => value < 0).length
+  const mid = median(rates)
+  const baseline = median(market)
+  return {
+    period: period ?? '당일 등락률',
+    count: rates.length,
+    up,
+    down,
+    flat: rates.length - up - down,
+    median: mid,
+    baseline,
+    total: market.length,
+    gap: mid - baseline,
+  }
+}

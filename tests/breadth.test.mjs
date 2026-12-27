@@ -6,6 +6,7 @@ import {
   compareActivity,
   marketPosition,
   peerReturns,
+  watchComparison,
 } from '../src/market/activity.ts'
 import { marketSeries, multiple, pointDifference, priceChange } from '../src/market/context.ts'
 import { test } from 'node:test'
@@ -254,4 +255,48 @@ test('시장 흐름은 선택일 전날 상승 비율과 직전 20일 평균만 
   assert.ok(Number.isNaN(gap[20].difference))
   assert.ok(Number.isNaN(gap[39].amountRatio))
   assert.ok(Number.isFinite(gap[40].amountRatio))
+})
+
+test('관심 목록은 필터 결과와 시장 전체의 중앙값을 구분하고 기간에 맞는 표본만 센다', () => {
+  const source = [1, -2, 3, 0, 4, 10].map((rate, i) => ({
+    code: String(i),
+    quote: { volume: i === 4 ? 0 : 100, rate, time: i === 5 ? 1 : 2 },
+    archived: false,
+  }))
+  const history = {
+    days: [2],
+    activity: {
+      0: { changes: { 20: 10 } },
+      1: { changes: { 20: null } },
+      2: { changes: { 20: 5 } },
+      3: { changes: { 20: 0 } },
+      4: { changes: { 20: 90 } },
+      5: { changes: { 20: 6 } },
+    },
+  }
+  const selected = source.slice(0, 2)
+  assert.deepEqual(watchComparison(selected, source, history, '20일 등락률'), {
+    period: '20일 등락률',
+    up: 1,
+    flat: 0,
+    down: 0,
+    count: 1,
+    total: 3,
+    median: 10,
+    baseline: 5,
+    gap: 5,
+  })
+  const day = watchComparison(selected, source, history, '거래대금 배수')
+  assert.deepEqual(day, {
+    period: '당일 등락률',
+    up: 1,
+    flat: 0,
+    down: 1,
+    count: 2,
+    total: 4,
+    median: -0.5,
+    baseline: 0.5,
+    gap: -1,
+  })
+  assert.ok(Number.isNaN(watchComparison(selected, source, history, '60일 등락률').gap))
 })

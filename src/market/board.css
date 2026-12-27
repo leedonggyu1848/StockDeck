@@ -491,3 +491,37 @@ button.size-columns[aria-pressed='true'] {
     display: none;
   }
 }
+.watch-summary {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr 0.7fr;
+  word-break: keep-all;
+  gap: var(--space-12);
+  background: var(--field);
+  padding: var(--space-12);
+  border-radius: var(--radius-md);
+  font-size: var(--font-sm);
+}
+.watch-summary > div {
+  display: grid;
+  gap: var(--space-5);
+  align-content: center;
+}
+.watch-summary > div:not(:first-child) {
+  text-align: right;
+}
+.watch-summary > div > span {
+  font-size: var(--font-xs);
+  color: var(--dim);
+}
+@media (max-width: 720px) {
+  .watch-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .watch-summary > div:first-child {
+    grid-column: 1/-1;
+  }
+  .watch-summary > div:not(:first-child) {
+    align-content: space-between;
+    text-align: left;
+  }
+}

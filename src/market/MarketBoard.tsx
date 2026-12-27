@@ -23,7 +23,7 @@ import { contextSource, historySource, marketSeries, pointDifference } from './c
 import { useResource } from './useData.ts'
 import { Notice } from './Notice.tsx'
 import { BreadthTrend } from './BreadthTrend.tsx'
-import { WatchNotice } from './Watchlist.tsx'
+import { WatchNotice, WatchSummary } from './Watchlist.tsx'
 import { useWatchlist } from './useWatchlist.ts'
 import {
   Results,
@@ -282,7 +282,18 @@ function Board({
         {live && <ExportList rows={rows} time={time} past={past} context={history} />}
       </MarketFilters>
       {watch.error && <small role="alert">관심 종목을 이 브라우저에 저장하지 못했어요.</small>}
-      {onlyStars && <WatchNotice watch={watch} source={source} />}
+      {onlyStars && (
+        <>
+          <WatchSummary
+            rows={rows}
+            reference={s.stocks}
+            market={market}
+            history={history}
+            sort={sort}
+          />
+          <WatchNotice watch={watch} source={source} />
+        </>
+      )}
       {compare && view !== '최근 흐름' && <Notice source="저장된 시장 시세" state={context} />}
       {history && <ComparisonNotes history={history} sort={sort} rows={rows} />}
       {picks && <Selection picks={picks} toggle={toggle} open={open} />}
