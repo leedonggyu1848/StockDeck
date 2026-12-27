@@ -63,18 +63,25 @@ function Selected({ cell, rolling }: { cell: ReportCell; rolling: boolean }) {
 export function ReportGrid({ rows, current, metric, select, rolling }: Props) {
   const [view, setView] = useVisitState('reportView', '실적')
   const delta = view === '전년 대비'
-  const matrix = reportMatrix(rows, metric)
+  const matrix = reportMatrix(rows, metric, current.consolidated)
   const active = matrix.slots.find((c) => c.report === current && c.metric === metric)
   const grid = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const table = grid.current
     const button = table?.querySelector<HTMLElement>('button[aria-pressed=true]')
     if (!table || !button) return
-    const box = table.getBoundingClientRect()
-    const cell = button.getBoundingClientRect()
-    const header = table.querySelector('thead')?.clientHeight ?? 0
-    if (cell.top < box.top + header) table.scrollTop += cell.top - box.top - header
-    else if (cell.bottom > box.bottom) table.scrollTop += cell.bottom - box.bottom
+    // 처음에는 부모 dialog가 아직 닫혀 있어 크기가 0이다.
+    const reveal = () => {
+      const box = table.getBoundingClientRect()
+      const cell = button.getBoundingClientRect()
+      const header = table.querySelector('thead')?.clientHeight ?? 0
+      if (cell.top < box.top + header) table.scrollTop += cell.top - box.top - header
+      else if (cell.bottom > box.bottom) table.scrollTop += cell.bottom - box.bottom
+    }
+    reveal()
+    const observer = new ResizeObserver(reveal)
+    observer.observe(table)
+    return () => observer.disconnect()
   }, [current, metric, view])
   function move(e: KeyboardEvent<HTMLButtonElement>, cell: ReportCell, i: number, j: number) {
     let next: ReportCell | null | undefined
@@ -117,7 +124,7 @@ export function ReportGrid({ rows, current, metric, select, rolling }: Props) {
       ? change?.diff
         ? calendarTint(change.diff > 0 ? 'red' : 'blue', 17)
         : undefined
-      : value && maximum && !matrix.mixed
+      : value && maximum && report.consolidated === current.consolidated
         ? calendarTint(value > 0 ? 'accent' : 'blue', (36 * Math.abs(value)) / maximum)
         : undefined
     return (
@@ -180,9 +187,8 @@ export function ReportGrid({ rows, current, metric, select, rolling }: Props) {
       <small>
         {delta
           ? '빨강은 증가, 파랑은 감소예요. 영업이익률은 %p 차이로 표시해요. 같은 회계 기준의 전년 동기만 비교해요.'
-          : matrix.mixed
-            ? '연결과 별도 실적이 섞여 있어 금액을 색으로 비교하지 않아요.'
-            : '같은 지표에서 절댓값이 클수록 진해요. 음수는 파랑이에요.'}{' '}
+          : (matrix.mixed ? '선택한 ' + scope(current) + ' 기준만 색으로 비교해요. ' : '') +
+            '같은 지표에서 절댓값이 클수록 진해요. 음수는 파랑이에요.'}{' '}
         —는 비교 자료나 공시 값이 없을 때 표시해요.
         {rolling
           ? ' 각 분기까지 연속된 네 분기의 합계예요.'

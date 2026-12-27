@@ -3257,3 +3257,41 @@ test('실적 한눈에는 공시가 빠진 분기를 비우고 표와 차트의 
   assert.equal(await p.getByLabel('비교할 실적').inputValue(), '2025년 1분기')
   await p.locator('.income-selected').getByText('영업이익 2억').waitFor()
 })
+
+test('실적표를 다시 열면 다른 회계 기준의 과거 선택과 누락 연도가 화면 안에 남는다', async (t) => {
+  const p = await browser.newPage()
+  t.after(() => p.close())
+  p.setDefaultTimeout(5000)
+  await p.route('**/api/v1/stocks/005930/financials', async (r) => {
+    const json = await (await r.fetch()).json()
+    json.data = Array.from({ length: 24 }, (_, i) => ({
+      ...json.data[0],
+      year: 2001 + i,
+      consolidated: i > 5,
+    })).filter(({ year }) => year !== 2002)
+    await r.fulfill({ json })
+  })
+  await p.goto(root)
+  await p.getByRole('tab', { name: '재무', exact: true }).click()
+  const trigger = p.getByRole('button', { name: '실적 한눈에', exact: true })
+  await trigger.click()
+  const grid = p.getByRole('table', { name: '연도별 실적표' })
+  const newest = grid.getByRole('button', { name: /2024년 · 연결 · 영업이익률/ })
+  const oldest = grid.getByRole('button', { name: /2001년 · 별도 · 영업이익률/ })
+  const tint = (btn) => btn.evaluate((el) => el.style.backgroundColor)
+  assert.ok(await tint(newest))
+  assert.equal(await tint(oldest), '')
+  await newest.press('End')
+  await p.getByText(/선택한 별도 기준만/).waitFor()
+  assert.ok(await tint(oldest))
+  assert.equal(await tint(newest), '')
+  assert.equal(await grid.getByRole('row', { name: /2002/ }).getByRole('button').count(), 0)
+  await p.keyboard.press('Escape')
+  await trigger.click()
+  assert.equal(await oldest.getAttribute('aria-pressed'), 'true')
+  await p.waitForFunction(() => {
+    const table = document.querySelector('.report-rows')
+    const selected = table.querySelector('[aria-pressed=true]')
+    return selected.getBoundingClientRect().bottom <= table.getBoundingClientRect().bottom + 1
+  })
+})

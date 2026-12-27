@@ -39,9 +39,17 @@ export type ReportCell = ReturnType<typeof result>
 
 // 연간은 열마다 다른 지표, 분기와 최근 4분기는 같은 지표의 1~4분기다.
 // 빠진 분기나 연도 때문에 비교 대상이 한 칸씩 밀리지 않게 실제 회계 기간으로 배치한다.
-export function reportMatrix(reports: readonly Report[], metric: ReportMetric) {
+export function reportMatrix(
+  reports: readonly Report[],
+  metric: ReportMetric,
+  scope = reports.at(-1)?.consolidated,
+) {
   const quarterly = reports.some((r) => r.quarter != null)
-  const years = [...new Set(reports.map((r) => r.year))].sort((a, b) => b - a)
+  const available = reports.map((r) => r.year)
+  const latest = Math.max(...available)
+  const years = reports.length
+    ? Array.from({ length: latest - Math.min(...available) + 1 }, (_, i) => latest - i)
+    : []
   const rows = years.map((year) => {
     const periods = reports.filter((r) => r.year === year)
     const cells = measures.map((field, i) => {
@@ -55,7 +63,13 @@ export function reportMatrix(reports: readonly Report[], metric: ReportMetric) {
     Math.max(
       0,
       ...slots
-        .filter((c) => c.metric === field && c.value != null && Number.isFinite(c.value))
+        .filter(
+          (c) =>
+            c.report.consolidated === scope &&
+            c.metric === field &&
+            c.value != null &&
+            Number.isFinite(c.value),
+        )
         .map((c) => Math.abs(c.value!)),
     )
   const mixed = new Set(reports.map((r) => r.consolidated)).size > 1
