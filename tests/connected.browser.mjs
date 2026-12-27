@@ -602,7 +602,11 @@ test('종목 검색의 KRX 기준일·시장별 순위는 저장된 목록에서
     .getByText('KRX 종가 · ' + new Date(latest).toISOString().slice(0, 10).replaceAll('-', '.'))
     .waitFor()
   assert.equal(await results.getByRole('listbox').getByRole('option').count(), 3)
-  await results.getByText('미제공 1').waitFor()
+  await results.getByText('미거래 1').waitFor()
+  await results
+    .getByRole('option', { name: /거래정지종목/ })
+    .getByText('미거래')
+    .waitFor()
   await input.press('Tab')
   const market = results.getByLabel('순위 시장')
   assert.ok(await market.evaluate((n) => n === document.activeElement))

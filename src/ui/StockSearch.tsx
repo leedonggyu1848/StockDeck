@@ -165,6 +165,7 @@ export function StockSearch({ stock, onSelect, label }: Props) {
                 <span className="up">상승 {number(overview.counts.up)}</span>
                 <span>보합 {number(overview.counts.flat)}</span>
                 <span className="down">하락 {number(overview.counts.down)}</span>
+                {!!overview.counts.idle && <span>미거래 {number(overview.counts.idle)}</span>}
                 {!!overview.counts.missing && <span>미제공 {number(overview.counts.missing)}</span>}
               </div>
             </>
@@ -198,7 +199,11 @@ export function StockSearch({ stock, onSelect, label }: Props) {
                 {overview && <RankValue stock={s} order={order} />}
                 <span className="push price">
                   {number(s.price)}
-                  <small className={tone(listedChange(s))}>{percent(listedChange(s))}</small>
+                  {s.quote?.volume === 0 ? (
+                    <small>미거래</small>
+                  ) : (
+                    <small className={tone(listedChange(s))}>{percent(listedChange(s))}</small>
+                  )}
                 </span>
               </Button>
             ))}

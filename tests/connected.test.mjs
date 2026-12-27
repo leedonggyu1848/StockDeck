@@ -25,10 +25,10 @@ test('시장 상위 목록은 보관 종목과 미제공 등락률을 빼고 0�
     market: i === 3 ? 'KOSDAQ' : 'KOSPI',
     price: 100,
     previous: 100,
-    quote: { rate, amount: 5 - i, volume: i },
+    quote: { rate, amount: 5 - i, volume: i + 1 },
   }))
   const { rows, counts } = marketOverview(stocks, '전체', '상승률')
-  assert.deepEqual(counts, { up: 2, flat: 1, down: 1, missing: 1 })
+  assert.deepEqual(counts, { up: 2, flat: 1, down: 1, missing: 1, idle: 0 })
   assert.deepEqual(
     rows.map((s) => s.code),
     ['0', '4', '1', '3'],
@@ -40,6 +40,26 @@ test('시장 상위 목록은 보관 종목과 미제공 등락률을 빼고 0�
   )
   assert.equal(marketOverview(stocks, '전체', '하락률').rows[0].code, '3')
   assert.equal(marketOverview(stocks, 'KOSDAQ', '거래대금').rows[0].code, '3')
+})
+
+test('거래량이 0인 종목은 검색과 거래량 목록에서 찾을 수 있고 보합·등락 순위에서는 제외한다', () => {
+  const stocks = [0, null, 0, 1].map((rate, i) => ({
+    code: String(i),
+    market: 'KOSPI',
+    quote: { rate, volume: i },
+  }))
+  const base = marketOverview(stocks, '전체', '기본')
+  assert.deepEqual(base.counts, { up: 1, flat: 1, down: 0, missing: 1, idle: 1 })
+  assert.equal(base.rows.length, 4)
+  assert.equal(marketOverview(stocks, '전체', '거래량').rows.at(-1).code, '0')
+  assert.deepEqual(
+    marketOverview(stocks, '전체', '상승률').rows.map((v) => v.code),
+    ['3', '2'],
+  )
+  assert.deepEqual(
+    marketOverview(stocks, '전체', '하락률').rows.map((v) => v.code),
+    ['2', '3'],
+  )
 })
 
 test('실제 종목 검색과 일·주봉이 원주가를 공유하고 예시 이벤트는 섞이지 않는다', async (t) => {
