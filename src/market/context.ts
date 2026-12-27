@@ -17,7 +17,7 @@ export type Activity = {
   high20: number | null
   low20: number | null
 }
-type Daily = {
+export type Daily = {
   time: number
   market: Listing['market']
   up: number
@@ -41,9 +41,9 @@ export function historySource(until?: number) {
 }
 export const contextSource = historySource()
 
-export function marketSeries(data: MarketContext, market: Market) {
+export function dailyTotals(rows: readonly Daily[], market: Market) {
   const byDate = new Map<number, Omit<Daily, 'market'>>()
-  for (const row of data.breadth) {
+  for (const row of rows) {
     if (market !== '전체' && market !== row.market) continue
     const point = byDate.get(row.time) ?? { time: row.time, up: 0, flat: 0, down: 0, amount: 0 }
     point.up += row.up
@@ -52,6 +52,11 @@ export function marketSeries(data: MarketContext, market: Market) {
     point.amount += row.amount
     byDate.set(row.time, point)
   }
+  return byDate
+}
+
+export function marketSeries(data: MarketContext, market: Market) {
+  const byDate = dailyTotals(data.breadth, market)
   const series = data.days.toReversed().map((time) => {
     const row = byDate.get(time)
     if (!row) return null
