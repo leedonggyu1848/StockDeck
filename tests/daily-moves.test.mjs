@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { moveCsv } from '../src/market/moveExport.ts'
 import assert from 'node:assert/strict'
 import { indexMoves, moveTable, moveText, moveValue } from '../src/market/dailyMoves.ts'
 
@@ -118,4 +119,19 @@ test('순서와 시장, 중복 및 시세가 일치하지 않는 등락표는 �
     [],
   ])
     assert.throws(() => moveTable(history, members, 0, 4))
+})
+
+test('등락표 파일은 기준일과 관측일의 시장, 분모와 차이를 따로 남긴다', () => {
+  const [header, ...rows] = moveCsv(table, 10, '거래대금 순').slice(1).split('\r\n')
+  assert.equal(header.split(',').length, 23)
+  assert.equal(rows.length, 8)
+  assert.match(
+    rows[0],
+    /,11,"거래대금 순","A","종목 A","KOSPI","1970-01-01","KOSDAQ",2,,"KOSPI",3,-0.7,2.7,2,2,0.65,1.35,1,0,1,/,
+  )
+  assert.match(rows[1], /,"KOSPI",,"미거래","KOSPI",0,,,2,0,,,0,0,0,/)
+  assert.match(rows[3], /,"KOSPI",0,,"KOSPI",3,0,0,2,2,0.525,0.525,1,1,0,"공표값",/)
+  assert.match(rows[5], /,,,"시세 없음",/)
+  assert.match(rows[6], /,1.01,,"KOSPI",2,1.005,0.005,/)
+  assert.ok(rows.every((r) => !r.includes('NaN')))
 })
