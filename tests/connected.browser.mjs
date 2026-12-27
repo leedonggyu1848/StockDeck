@@ -3025,6 +3025,17 @@ test('시장 탐색은 목록에서 고른 종목을 KRX 일봉과 회사정보�
   await chart.waitFor()
   assert.equal(await page.locator('.pane').count(), 3)
   assert.equal(await row.getAttribute('aria-pressed'), 'true')
+  await page.setViewportSize({ width: 820, height: 780 })
+  await page.locator('.desk > .pane').waitFor()
+  assert.equal(
+    await page.locator('.desk').evaluate((el) => el.clientWidth === el.scrollWidth),
+    true,
+  )
+  assert.equal(await page.getByRole('tablist', { name: '열린 탭' }).getByRole('tab').count(), 3)
+  await chart.click()
+  await page.setViewportSize({ width: 1280, height: 780 })
+  await page.locator('.pane').nth(2).waitFor()
+  assert.equal(await row.getAttribute('aria-pressed'), 'true')
   await manage()
   await button('직전 작업공간 복원').click()
   await page.getByRole('tab', { name: '삼성전자 · AI 채팅', exact: true }).waitFor()

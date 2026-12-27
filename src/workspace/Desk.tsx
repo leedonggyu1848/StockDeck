@@ -1,18 +1,11 @@
 import type { PointerEvent } from 'react'
 import { useCompactDesk } from './useCompactDesk.ts'
-import { locate, tabIds, type Axis, type Layout } from './layout.ts'
+import { locate, tabIds, minimum, splitGap as gap, type Layout } from './layout.ts'
 import type { Workspace } from './state.ts'
 import { useCommands } from './commands.tsx'
 import { TabGroup } from './TabGroup.tsx'
 import { AddButton } from './Menus.tsx'
 
-const gap = 5
-function minimum(node: Layout, axis: Axis): number {
-  if (node.kind === 'group') return axis === 'row' ? 314 : 215
-  const first = minimum(node.first, axis)
-  const second = minimum(node.second, axis)
-  return axis === node.axis ? first + second + gap : Math.max(first, second)
-}
 type BranchProps = { node: Layout; path: string; state: Workspace }
 function Branch({ node, path, state }: BranchProps) {
   const dispatch = useCommands()
@@ -68,7 +61,7 @@ function Branch({ node, path, state }: BranchProps) {
 }
 
 export function Desk({ state }: { state: Workspace }) {
-  const compact = useCompactDesk()
+  const compact = useCompactDesk(state.layout)
   const { layout, current } = state
   if (!layout || !current)
     return (

@@ -20,7 +20,7 @@ function studyLabel(study: string) {
 
 export function ChartScope({ state, update }: Pick<ViewProps<ChatState>, 'state' | 'update'>) {
   const workspace = useContext(ChartWorkspace)
-  const compact = useCompactDesk()
+  const compact = useCompactDesk(workspace?.layout ?? null)
   const [open, setOpen] = useState(false)
   if (!workspace) return null
   const { options, selected } = chatCharts(workspace, state.origin, state.chartIds)
