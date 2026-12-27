@@ -4468,3 +4468,40 @@ test('일별 등락표의 빈칸 사유와 표본 고정, 파일 내보내기를
   assert.equal(await dialog.locator('tbody tr').count(), 2)
   assert.equal(attempts, 2)
 })
+
+test('분기 누적은 같은 분기까지의 실적을 합산하고 기준 연도 이동과 파일 저장을 지원한다', async (t) => {
+  const p = await browser.newPage({ viewport: { width: 1320, height: 840 } })
+  t.after(() => p.close())
+  p.setDefaultTimeout(5000)
+  await p.route('**/api/v1/stocks/005930/quarters', async (r) => {
+    const json = await (await r.fetch()).json()
+    json.data.push(
+      ...json.data.slice(0, 3).map((v) => ({ ...v, year: 2025, profit: v.quarter * 2 })),
+    )
+    await r.fulfill({ json })
+  })
+  await p.goto(root)
+  await p.getByRole('tab', { name: '재무', exact: true }).click()
+  await p.getByRole('button', { name: '실적 한눈에', exact: true }).click()
+  const dlg = p.getByRole('dialog', { name: /삼성전자 · 실적 한눈에/ })
+  const button = (name) => dlg.getByRole('button', { name, exact: true })
+  await button('분기 누적').click()
+  await p.setViewportSize({ width: 375, height: 815 })
+  await p.locator('.desk > .pane').waitFor()
+  await button('영업이익').click()
+  await dlg
+    .getByRole('region', { name: '누적 실적 요약' })
+    .getByText(/\+100\.0%/)
+    .waitFor()
+  await button('1분기부터 누적').click()
+  const table = dlg.getByRole('table', { name: '1분기부터 누적 전년 동기 비교' })
+  assert.match(await table.locator('tbody tr').last().innerText(), /\+6억/)
+  const [file] = await Promise.all([
+    p.waitForEvent('download'),
+    button('분기 누적 CSV 저장').click(),
+  ])
+  assert.equal((await readFile(await file.path(), 'utf8')).split('\r\n').length, 25)
+  await dlg.locator('.financial-column[aria-pressed=true]').press('ArrowLeft')
+  await button('이 연도로 비교').click()
+  assert.equal(await dlg.getByLabel('누적 실적 종료 분기').inputValue(), '2024년 3분기')
+})
