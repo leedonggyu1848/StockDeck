@@ -51,7 +51,7 @@
   font-size: var(--font-xs);
 }
 .valuation [aria-live] {
-  scroll-margin-block: var(--control-lg);
+  scroll-margin-block: var(--space-2);
 }
 .valuation-detail {
   background: var(--field);

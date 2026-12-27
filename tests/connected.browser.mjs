@@ -2484,13 +2484,23 @@ test('투자 지표는 기준일 이후 보고서를 제외하고 선택한 지�
   await detail.getByText(/EPS가 0원 이하/).waitFor()
   await detail.getByText('-30원').waitFor()
   assert.match(await panel.getByRole('link').getAttribute('href'), /rcpNo=20250303000001$/)
-  assert.ok(
-    await detail.evaluate(
-      (el) =>
-        el.getBoundingClientRect().bottom <=
-        el.closest('.company-scroll').getBoundingClientRect().bottom + 1,
-    ),
-  )
+  const fullyVisible = async () =>
+    assert.ok(
+      await detail.evaluate((el) => {
+        const area = el.closest('.company-scroll')
+        const box = el.getBoundingClientRect()
+        return (
+          box.bottom <= area.getBoundingClientRect().bottom + 1 &&
+          box.top >= area.querySelector('.company-nav').getBoundingClientRect().bottom - 1
+        )
+      }),
+    )
+  await fullyVisible()
+  await page.setViewportSize({ width: 1360, height: 695 })
+  await metric(/PBR/).click()
+  await detail.getByText('주가순자산비율').waitFor()
+  await fullyVisible()
+  await page.setViewportSize({ width: 1360, height: 850 })
   await metric(/배당수익률/).click()
   await detail.getByText(/배당금 자료가 없어요/).waitFor()
   await metric(/ROE/).press('Enter')

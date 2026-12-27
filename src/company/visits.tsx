@@ -97,6 +97,16 @@ export function useCompanyVisit(id: TabId, code: string, section: CompanyState['
     }
     const el = scroll.current
     if (!el) return
+    // 창 크기와 글자 밀도에 따라 달라지는 고정 탭 높이만큼만 스크롤 공간을 비운다.
+    const nav = el.querySelector<HTMLElement>('.company-nav')
+    const updateInset = () => {
+      if (nav) el.style.scrollPaddingTop = nav.offsetHeight + 'px'
+    }
+    const navObserver = new ResizeObserver(updateInset)
+    if (nav) {
+      updateInset()
+      navObserver.observe(nav)
+    }
     const position = visit.get('scroll') ?? 0
     el.scrollTop = position
     const remember = () => visit.set('scroll', el.scrollTop)
@@ -114,6 +124,7 @@ export function useCompanyVisit(id: TabId, code: string, section: CompanyState['
     el.addEventListener('keydown', cancel)
     return () => {
       observer.disconnect()
+      navObserver.disconnect()
       el.removeEventListener('scroll', remember)
       el.removeEventListener('wheel', cancel)
       el.removeEventListener('touchstart', cancel)
