@@ -1,6 +1,9 @@
 import { eok, number } from '../market/format.ts'
 import { earningsChange, previousReport, type Report } from './earningsComparison.ts'
 
+export const periods = ['연간', '분기', '최근 4분기'] as const
+export type ReportPeriod = (typeof periods)[number]
+
 export const measures = ['sales', 'profit', 'net', 'margin'] as const
 export type ReportMetric = (typeof measures)[number]
 export const reportLabels = {

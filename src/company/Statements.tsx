@@ -1,13 +1,10 @@
 import type { Listing } from '../market/catalog.ts'
-import { periods, reportCsv } from './reportExport.ts'
-import { CsvButton } from '../market/CsvButton.tsx'
-import { ReportGrid } from './ReportGrid.tsx'
-import { reportLabels as labels, measures, type ReportMetric } from './reportMatrix.ts'
+import { reportLabels as labels, measures, periods, type ReportMetric } from './reportMatrix.ts'
 import { reportLabel, type Report as Row } from './earningsComparison.ts'
 import { EarningsComparison } from './EarningsComparison.tsx'
 import { FinancialHistory } from './FinancialBars.tsx'
-import { Button, Table, Dialog, Segmented } from '@/ui'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Button, Table, Dialog } from '@/ui'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useVisitState } from './visits.tsx'
 import { receiptUrl } from '../market/api.ts'
 import { day, number, tone } from '../market/format.ts'
@@ -15,6 +12,13 @@ import { trailingEarnings } from '../market/earnings.ts'
 import { Notice } from '../market/Notice.tsx'
 import type { StockData } from '../market/useData.ts'
 
+const ReportSheet = lazy(() =>
+  import('./ReportSheet.tsx').catch(() => ({
+    default: () => (
+      <p role="alert">실적표를 불러오지 못했어요. 연결을 확인하고 화면을 새로고침하세요.</p>
+    ),
+  })),
+)
 const metrics = ['sales', 'profit', 'net'] as const
 const amount = (n: number | null) =>
   n == null ? '—' : n !== 0 && Math.abs(n) < 1 ? n.toFixed(2) : number(n)
@@ -160,7 +164,6 @@ export function Statements({ data, stock }: { data: StockData; stock: Listing })
   const [picks, setPicks] = useVisitState('reportSelection', {})
   const annual = period === '연간'
   const source = annual ? data.financials : data.quarters
-  const records = source.data
   const load = source.load
   useEffect(() => {
     load()
@@ -184,50 +187,19 @@ export function Statements({ data, stock }: { data: StockData; stock: Listing })
       </h3>
       {expanded && (
         <Dialog title={stock.name + ' · 실적 한눈에'} close={() => setExpanded(false)} wide>
-          <div className="report-grid">
-            <div className="row wrap">
-              <Segmented
-                label="실적표 집계"
-                options={periods}
-                value={period}
-                onChange={setPeriod}
-              />
-              <small className="push">OpenDART · 사업연도 기준</small>
-              {records && current && (
-                <CsvButton
-                  label={period + ' 실적'}
-                  title={period + ' 전체 기간의 실적, 전년 대비, 보고서 원문 주소를 저장해요.'}
-                  disabled={false}
-                  filename={
-                    'StockDeck-' +
-                    stock.code +
-                    '-' +
-                    period.replace(' ', '') +
-                    '실적-' +
-                    day(records.updated * 1000) +
-                    '.csv'
-                  }
-                  contents={() => reportCsv(stock, period, records)}
-                />
-              )}
-            </div>
-            <Notice state={source} source={'OpenDART ' + period + ' 실적'} />
-            {source.data &&
-              (current ? (
-                <ReportGrid
-                  rows={rows}
-                  current={current}
-                  metric={metric}
-                  select={(r, k) => {
-                    select(r === rows.at(-1) ? '' : reportLabel(r))
-                    setMetric(k)
-                  }}
-                  rolling={period === '최근 4분기'}
-                />
-              ) : (
-                <p>표시할 {period} 실적이 없어요.</p>
-              ))}
-          </div>
+          <Suspense fallback={<p role="status">실적표를 준비하고 있어요.</p>}>
+            <ReportSheet
+              stock={stock}
+              source={source}
+              current={current}
+              rows={rows}
+              metric={metric}
+              period={period}
+              setPeriod={setPeriod}
+              setMetric={setMetric}
+              select={select}
+            />
+          </Suspense>
         </Dialog>
       )}
       <div className="row period-switch">

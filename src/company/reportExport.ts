@@ -4,10 +4,14 @@ import type { Listing } from '../market/catalog.ts'
 import { day } from '../market/format.ts'
 import { trailingEarnings } from '../market/earnings.ts'
 import { cashSummary, reportLabel, type Report } from './earningsComparison.ts'
-import { measures, reportCell, reportLabels, type ReportCell } from './reportMatrix.ts'
+import {
+  measures,
+  reportCell,
+  reportLabels,
+  type ReportCell,
+  type ReportPeriod as Period,
+} from './reportMatrix.ts'
 
-export const periods = ['연간', '분기', '최근 4분기'] as const
-type Period = (typeof periods)[number]
 type Source = Cached<Annual[]> | Cached<Quarter[]>
 const iso = (ms: number) => day(ms).replaceAll('.', '-')
 const dateIndex = (r: Report) => r.year * 4 + (r.quarter ?? 0)
