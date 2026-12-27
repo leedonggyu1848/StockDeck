@@ -78,7 +78,8 @@ export function Desk({ state }: { state: Workspace }) {
         <AddButton anchor={null} global />
       </main>
     )
-  if (compact || state.maximized) {
+  // 한 묶음의 탭은 폭이 바뀌어도 같은 컴포넌트를 유지해 포커스와 분석 창을 보존한다.
+  if (compact || state.maximized || layout.kind === 'group') {
     const single = { kind: 'group', active: current, tabs: tabIds(layout) } as const
     return (
       <main className="desk">

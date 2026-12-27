@@ -149,6 +149,7 @@ export function TabGroup({ group, state, compact }: Props) {
                   onKeyDown={(e) => {
                     if (e.key === 'Delete') dispatch({ type: 'close', id: tab })
                     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                      e.preventDefault()
                       const next =
                         (index + (e.key === 'ArrowRight' ? 1 : -1) + group.tabs.length) %
                         group.tabs.length

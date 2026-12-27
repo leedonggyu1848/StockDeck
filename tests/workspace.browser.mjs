@@ -1406,9 +1406,15 @@ test('같은 종목 차트의 주기·시세 기준과 대화 탭 이름이 좁�
     'SK하이닉스 · AI 채팅',
   ]
   const tabs = p.getByRole('tablist', { name: '열린 탭', exact: true })
-  for (const width of [1440, 320]) {
+  const focused = tabs.getByRole('tab', { name: expected[0], exact: true })
+  await focused.focus()
+  for (const width of [1440, 320, 900, 320]) {
     await p.setViewportSize({ width, height: 780 })
-    await tabs.getByRole('tab', { name: expected[0], exact: true }).waitFor()
+    await tabs
+      .locator('.tab[draggable="' + (width > 760) + '"]')
+      .first()
+      .waitFor()
+    assert.ok(await focused.evaluate((el) => el === document.activeElement))
     assert.deepEqual(
       await tabs.getByRole('tab').evaluateAll((all) => all.map((tab) => tab.title)),
       expected,
@@ -1419,7 +1425,6 @@ test('같은 종목 차트의 주기·시세 기준과 대화 탭 이름이 좁�
       expected.map((name) => name + ' 닫기'),
     )
   }
-  await tabs.getByRole('tab', { name: expected[0], exact: true }).focus()
   for (const title of expected.slice(1)) {
     await p.keyboard.press('ArrowRight')
     const current = tabs.getByRole('tab', { name: title, exact: true, selected: true })
