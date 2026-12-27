@@ -1,3 +1,4 @@
+import { movePoint } from '../ui/movePoint.ts'
 import { Button } from '@/ui'
 import { number } from '../market/format.ts'
 
@@ -44,30 +45,7 @@ export function FinancialBars({ entries, choice }: { entries: Entry[]; choice?: 
             aria-label={title}
             title={title}
             onClick={() => choice.select(i)}
-            onKeyDown={(e) => {
-              let next = i
-              switch (e.key) {
-                case 'ArrowLeft':
-                  next--
-                  break
-                case 'ArrowRight':
-                  next++
-                  break
-                case 'Home':
-                  next = 0
-                  break
-                case 'End':
-                  next = entries.length - 1
-                  break
-                default:
-                  return
-              }
-              e.preventDefault()
-              if (!entries[next]) return
-              choice.select(next)
-              const buttons = e.currentTarget.parentElement?.querySelectorAll('button')
-              buttons?.[next]?.focus()
-            }}
+            onKeyDown={(e) => movePoint(e, i, choice.select)}
           >
             {content}
           </Button>

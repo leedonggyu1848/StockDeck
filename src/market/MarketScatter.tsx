@@ -1,4 +1,5 @@
-import { useState, type KeyboardEvent } from 'react'
+import { movePoint } from '../ui/movePoint.ts'
+import { useState } from 'react'
 import { Button, IconButton, Select } from '@/ui'
 import { compactWon, day, number, won } from './format.ts'
 import type { Baseline } from './marketBaseline.ts'
@@ -13,20 +14,6 @@ export function MarketScatter({ data, open }: { data: Baseline; open: (time: num
   const selected = points[index]!
   const axis = valueAxis([1, ...points.map((p) => p.amount)])
   const y = (value: number) => axis.y(value) + '%'
-  function move(e: KeyboardEvent<HTMLButtonElement>) {
-    let next = index
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') next--
-    else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') next++
-    else if (e.key === 'Home') next = 0
-    else if (e.key === 'End') next = n
-    else return
-    e.preventDefault()
-    if (next >= 0 && next <= n) {
-      setIndex(next)
-      const dots = e.currentTarget.parentElement?.querySelectorAll('button')
-      dots?.[next]?.focus({ preventScroll: true })
-    }
-  }
   return (
     <section aria-label="상승 종목 비율과 거래대금 분포" className="baseline-scatter">
       <div className="row wrap">
@@ -59,7 +46,7 @@ export function MarketScatter({ data, open }: { data: Baseline; open: (time: num
               title={label}
               aria-pressed={i === index}
               onClick={() => setIndex(i)}
-              onKeyDown={move}
+              onKeyDown={(e) => movePoint(e, i, setIndex)}
             />
           )
         })}
