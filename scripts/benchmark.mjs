@@ -18,8 +18,7 @@ try {
     const { mergeMinutes } = await import('/src/market/data.ts')
     const { rollingComparison, comparisons, alignCloses } =
       await import('/src/chart/analysis/compare.ts')
-    const { timeline } = await import('/src/chart/timeline.ts')
-    const { geometry } = await import('/src/chart/geometry.ts')
+    const { geometry, indexForTime } = await import('/src/chart/geometry.ts')
     const { paintChart } = await import('/src/chart/paint.ts')
     const { palette } = await import('/src/chart/canvas.ts')
     const c = document.createElementNS('http://www.w3.org/1999/xhtml', 'canvas')
@@ -50,7 +49,8 @@ try {
       const last = bars.at(-1)
       const next = Math.floor((last.time + 32400000) / 86400000) * 86400000 + 86400000
       run('refresh', () => mergeMinutes([{ ...last, time: next, endTime: next }], data, next))
-      run('timeline', () => timeline(bars.slice(), '1분'))
+      const samples = Array.from({ length: 1000 }, (_, i) => bars[Math.floor((i * n) / 1000)].time)
+      run('lookup1000', () => samples.map((time) => indexForTime(bars, time, '1분')))
       run('align', () => alignCloses(bars, bars, '1분'))
       run('pan3', () =>
         comparisons(
