@@ -19,7 +19,7 @@ export function reportValue(field: ReportMetric, value: number | null, full = fa
   return eok(value)
 }
 
-function result(reports: readonly Report[], report: Report, metric: ReportMetric) {
+export function reportCell(reports: readonly Report[], report: Report, metric: ReportMetric) {
   const previous = previousReport(reports, report, '전년 동기')
   const comparable = previous && previous.consolidated === report.consolidated
   const value = report[metric]
@@ -35,7 +35,7 @@ function result(reports: readonly Report[], report: Report, metric: ReportMetric
         : ''
   return { report, metric, previous, value, change, reason }
 }
-export type ReportCell = ReturnType<typeof result>
+export type ReportCell = ReturnType<typeof reportCell>
 
 // 연간은 열마다 다른 지표, 분기와 최근 4분기는 같은 지표의 1~4분기다.
 // 빠진 분기나 연도 때문에 비교 대상이 한 칸씩 밀리지 않게 실제 회계 기간으로 배치한다.
@@ -54,7 +54,7 @@ export function reportMatrix(
     const periods = reports.filter((r) => r.year === year)
     const cells = measures.map((field, i) => {
       const report = periods.find((r) => r.quarter === (quarterly ? i + 1 : undefined))
-      return report ? result(reports, report, quarterly ? metric : field) : null
+      return report ? reportCell(reports, report, quarterly ? metric : field) : null
     })
     return { year, cells }
   })

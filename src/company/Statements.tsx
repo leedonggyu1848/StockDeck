@@ -1,4 +1,6 @@
 import type { Listing } from '../market/catalog.ts'
+import { periods, reportCsv } from './reportExport.ts'
+import { CsvButton } from '../market/CsvButton.tsx'
 import { ReportGrid } from './ReportGrid.tsx'
 import { reportLabels as labels, measures, type ReportMetric } from './reportMatrix.ts'
 import { reportLabel, type Report as Row } from './earningsComparison.ts'
@@ -14,7 +16,6 @@ import { Notice } from '../market/Notice.tsx'
 import type { StockData } from '../market/useData.ts'
 
 const metrics = ['sales', 'profit', 'net'] as const
-const periods = ['연간', '분기', '최근 4분기'] as const
 const amount = (n: number | null) =>
   n == null ? '—' : n !== 0 && Math.abs(n) < 1 ? n.toFixed(2) : number(n)
 const valueLabel = (r: Row, key: keyof typeof labels, unit = false) => {
@@ -184,6 +185,7 @@ export function Statements({ data, stock }: { data: StockData; stock: Listing })
   const [picks, setPicks] = useVisitState('reportSelection', {})
   const annual = period === '연간'
   const source = annual ? data.financials : data.quarters
+  const records = source.data
   const load = source.load
   useEffect(() => {
     load()
@@ -216,6 +218,23 @@ export function Statements({ data, stock }: { data: StockData; stock: Listing })
                 onChange={setPeriod}
               />
               <small className="push">OpenDART · 사업연도 기준</small>
+              {records && current && (
+                <CsvButton
+                  label={period + ' 실적'}
+                  title={period + ' 전체 기간의 실적, 전년 대비, 보고서 원문 주소를 저장해요.'}
+                  disabled={false}
+                  filename={
+                    'StockDeck-' +
+                    stock.code +
+                    '-' +
+                    period.replace(' ', '') +
+                    '실적-' +
+                    day(records.updated * 1000) +
+                    '.csv'
+                  }
+                  contents={() => reportCsv(stock, period, records)}
+                />
+              )}
             </div>
             <Notice state={source} source={'OpenDART ' + period + ' 실적'} />
             {source.data &&

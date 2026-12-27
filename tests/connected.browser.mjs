@@ -3245,6 +3245,14 @@ test('실적 한눈에는 공시가 빠진 분기를 비우고 표와 차트의 
   await button('최근 4분기').click()
   await selected.getByText(/2025년 1분기까지/).waitFor()
   assert.equal(await grid.getByRole('button').count(), 2)
+  const [file] = await Promise.all([
+    p.waitForEvent('download'),
+    button('최근 4분기 실적 CSV 저장').click(),
+  ])
+  const csv = await readFile(await file.path(), 'utf8')
+  assert.match(file.suggestedFilename(), /005930-최근4분기실적-/)
+  assert.equal(csv.split('\r\n').length, 3)
+  assert.match(csv, /"2024년 2분기","2025년 1분기"/)
   await button('분기').click()
   await button('영업이익').click()
   await p.setViewportSize({ width: 320, height: 740 })
