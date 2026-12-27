@@ -3,7 +3,7 @@ import { Button, Dialog, Segmented } from '@/ui'
 import { currentPeriod } from './connectionState.ts'
 import type { MarketContext } from './context.ts'
 import { compactWon, day } from './format.ts'
-import { marketBaseline, type Baseline } from './marketBaseline.ts'
+import { marketBaseline, type Baseline, type DailyCounts } from './marketBaseline.ts'
 import { MarketScatter } from './MarketScatter.tsx'
 import { Notice } from './Notice.tsx'
 import type { Market } from './rankings.ts'
@@ -15,7 +15,7 @@ import './baseline.css'
 type Props = {
   time: number
   market: Market
-  summary: { up: number; count: number; amount: number }
+  summary: DailyCounts
   source: Resource<MarketContext>
   open: (time: number) => void
 }
@@ -87,23 +87,14 @@ export function BaselineSummary({ time, market, summary, source, open }: Props) 
   const n = period === periods[0] ? 20 : 60
   const result = useMemo(() => {
     if (!context.data || !sessions.data || context.error || sessions.error) return
-    const result = marketBaseline(
+    return marketBaseline(
       context.data,
       sessions.data,
       { oldest: currentPeriod().oldest, latest: time },
       market,
       n,
+      summary,
     )
-    const point = result.baseline?.today
-    if (
-      point &&
-      (point.up !== summary.up || point.count !== summary.count || point.amount !== summary.amount)
-    )
-      return {
-        issue: '선택일의 시장 요약과 종목별 시세가 달라요. 시세를 다시 확인하세요.',
-        baseline: null,
-      }
-    return result
   }, [n, context.data, context.error, sessions.data, sessions.error, time, market, summary])
   return (
     <>

@@ -61,3 +61,12 @@ test('평소와 비교는 미확인 평일, 거래일 부족, 기준일 불일�
   assert.match(marketBaseline(missing, records, bounds, '전체', 4).issue, /요약이 부족/)
   assert.equal(marketBaseline(data, records, { ...bounds, latest: t(3) }, '전체', 3).baseline, null)
 })
+
+test('기준일 시세가 집계와 다르면 평소 대비 변화를 표시하지 않는다', () => {
+  const expected = { up: 6, flat: 3, down: 1, count: 10, amount: 300 }
+  const calculate = (summary) =>
+    marketBaseline({ days, breadth }, records, bounds, '전체', 4, summary)
+  assert.ok(calculate(expected).baseline)
+  assert.match(calculate({ ...expected, flat: 2, down: 2 }).issue, /종목별 시세가 달라요/)
+  assert.match(calculate({ ...expected, amount: 310 }).issue, /종목별 시세가 달라요/)
+})

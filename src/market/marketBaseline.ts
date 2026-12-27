@@ -6,6 +6,7 @@ import type { Market } from './rankings.ts'
 import { periodDates, type Session } from './sessions.ts'
 
 export type MarketPoint = NonNullable<ReturnType<typeof marketSeries>[number]>
+export type DailyCounts = Pick<MarketPoint, 'count' | 'up' | 'down' | 'flat' | 'amount'>
 
 function distribution(values: number[], current: number) {
   const mean = values.reduce((sum, v) => sum + v, 0) / values.length
@@ -46,6 +47,7 @@ export function marketBaseline(
   bounds: Bounds,
   market: Market,
   n: number,
+  observed?: DailyCounts,
 ) {
   const fail = (issue: string) => ({ issue, baseline: null })
   if (!Number.isInteger(n) || n < 1) return fail('비교 기간을 확인하세요.')
@@ -76,6 +78,14 @@ export function marketBaseline(
     points.push(p)
   }
   const today = points.at(-1)!
+  if (
+    observed &&
+    (['up', 'flat', 'down', 'count', 'amount'] as const).some(
+      (field) => today[field] !== observed[field],
+    )
+  ) {
+    return fail('선택일의 시장 요약과 종목별 시세가 달라요. 시세를 다시 확인하세요.')
+  }
   const previous = points.slice(0, -1)
   const advance = distribution(
     previous.map((p) => p.advance),
