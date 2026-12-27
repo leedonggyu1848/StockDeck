@@ -118,11 +118,27 @@ impl Prices {
 }
 
 // 최근에 본 네 구간만 공유한다. 수집이 진행되면 같은 기준일이라도 비교 자료가 달라질 수 있다.
-#[derive(Default)]
-pub struct HistoryCache(Mutex<VecDeque<(i64, Bounds, Context)>>);
+pub struct HistoryCache<T = Context>(Mutex<VecDeque<(i64, Bounds, T)>>);
+
+impl<T> Default for HistoryCache<T> {
+    fn default() -> Self {
+        Self(Mutex::default())
+    }
+}
 
 impl HistoryCache {
     pub fn load(&self, db: &mut Client, bounds: Bounds) -> Result<Context> {
+        self.cached(db, bounds, |tx| read(tx, bounds))
+    }
+}
+
+impl<T: Clone> HistoryCache<T> {
+    pub fn cached(
+        &self,
+        db: &mut Client,
+        bounds: Bounds,
+        read: impl FnOnce(&mut postgres::Transaction<'_>) -> Result<T>,
+    ) -> Result<T> {
         crate::db::read_snapshot(db, |db| {
             let version = crate::analysis::revision(db, false)?;
             if let Some((_, _, data)) = self
@@ -135,7 +151,7 @@ impl HistoryCache {
                 return Ok(data.clone());
             }
             // 느린 집계 동안 다른 날짜의 조회까지 막지 않는다.
-            let data = read(db, bounds)?;
+            let data = read(db)?;
             let mut cache = self.0.lock().unwrap();
             cache.retain(|(v, b, _)| *v != version || *b != bounds);
             cache.push_front((version, bounds, data.clone()));
@@ -145,13 +161,21 @@ impl HistoryCache {
     }
 }
 
-fn read(db: &mut impl GenericClient, bounds: Bounds) -> Result<Context> {
+pub(crate) struct RecentDays {
+    pub days: Vec<i64>,
+    pub missing_weekday: Option<i64>,
+}
+
+pub(crate) fn recent_days(
+    db: &mut impl GenericClient,
+    bounds: Bounds,
+    limit: usize,
+) -> Result<RecentDays> {
     if bounds.oldest < 0 || bounds.oldest > bounds.latest {
         return Err(Error::BadRequest);
     }
-    // 시장 추이 60일의 첫날에도 그 직전 20일 거래대금 평균을 계산할 수 있게 한다.
     // 개별 종목의 거래 정지로 비교일을 이동시키지 않는다.
-    let mut days = Vec::with_capacity(80);
+    let mut days = Vec::with_capacity(limit);
     let mut missing_weekday = None;
     let mut last = None;
     for row in db.query(
@@ -169,7 +193,7 @@ fn read(db: &mut impl GenericClient, bounds: Bounds) -> Result<Context> {
         last = Some(day);
         if row.try_get::<_, i64>(1)? > 0 {
             days.push(day);
-            if days.len() == 80 {
+            if days.len() == limit {
                 break;
             }
         }
@@ -177,6 +201,18 @@ fn read(db: &mut impl GenericClient, bounds: Bounds) -> Result<Context> {
     if days.first() != Some(&bounds.latest) {
         return Err(Error::Changed);
     }
+    Ok(RecentDays {
+        days,
+        missing_weekday,
+    })
+}
+
+fn read(db: &mut impl GenericClient, bounds: Bounds) -> Result<Context> {
+    // 시장 추이 60일의 첫날에도 그 직전 20일 거래대금 평균을 계산할 수 있게 한다.
+    let RecentDays {
+        days,
+        missing_weekday,
+    } = recent_days(db, bounds, 80)?;
     let breadth = crate::market_calendar::breadth(
         db,
         Bounds {
