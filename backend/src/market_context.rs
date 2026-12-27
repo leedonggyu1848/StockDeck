@@ -27,6 +27,8 @@ struct Breadth {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Activity {
+    changes: BTreeMap<usize, Option<f64>>,
+    rebase: Option<Rebase>,
     close5: Option<i64>,
     close20: Option<i64>,
     close60: Option<i64>,
@@ -34,6 +36,64 @@ struct Activity {
     mean_amount: Option<f64>,
     high20: Option<i64>,
     low20: Option<i64>,
+}
+
+#[derive(Serialize)]
+struct Rebase {
+    time: i64,
+    previous: i64,
+    base: i64,
+}
+
+// 역순 거래일마다 전일 종가와 오늘의 등락 기준가를 대조한다.
+// 둘이 다른 날의 비율만 따로 곱하면 일별 (종가 / 기준가)의 누적과 같다.
+// 무거래일도 공표된 종가와 기준가가 있으면 사용하되 종목 시세가 누락된 날은 건너뛰지 않는다.
+struct Prices {
+    dates: Vec<i64>,
+    closes: Vec<i64>,
+    bases: Vec<i64>,
+    traded: Vec<bool>,
+}
+
+impl Prices {
+    fn change(&self, calendar: &[i64], n: usize) -> Option<f64> {
+        if self.dates.get(..=n)? != calendar.get(..=n)? || !self.traded[n] {
+            return None;
+        }
+        let mut correction = 1.;
+        for i in 0..n {
+            let previous = self.closes[i + 1];
+            let base = self.bases[i];
+            if previous <= 0 || base <= 0 {
+                return None;
+            }
+            if previous != base {
+                correction *= previous as f64 / base as f64;
+            }
+        }
+        let start = self.closes[n] as f64;
+        let diff = 100. * (self.closes[0] as f64 * correction - start) / start;
+        diff.is_finite()
+            .then_some(if diff.abs() < 1e-10 { 0. } else { diff })
+    }
+
+    fn rebase(&self, calendar: &[i64]) -> Option<Rebase> {
+        for i in 1..self.dates.len() {
+            if self.dates[i] != calendar[i] {
+                break;
+            }
+            let previous = self.closes[i];
+            let base = self.bases[i - 1];
+            if previous > 0 && base > 0 && previous != base {
+                return Some(Rebase {
+                    time: self.dates[i - 1],
+                    previous,
+                    base,
+                });
+            }
+        }
+        None
+    }
 }
 
 pub fn read(db: &mut Client, bounds: Bounds) -> Result<Context> {
@@ -71,38 +131,54 @@ pub fn read(db: &mut Client, bounds: Bounds) -> Result<Context> {
             amount: row.get(5),
         })
         .collect();
-    // 평균과 고저 범위는 기준일을 뺀 직전 20일이 모두 거래된 경우에만 제공한다.
+    // 현재 거래 종목의 이력만 집계한다. 20일 평균과 고저는 기준일을 제외한다.
     let activity = db
         .query(
             "WITH history AS (
-           SELECT code, day, close, volume, amount, high, low,
+           SELECT code, day, close, close-delta AS base, volume, amount, high, low,
+                  volume>0 AND low>0 AND close>0 AS traded,
                   day = ANY(($1::bigint[])[2:21]) AS prior
-           FROM prices WHERE day=ANY($1) AND volume>0 AND low>0 AND close>0
+           FROM prices WHERE day=ANY($1)
          )
-         SELECT code,
-           max(close) FILTER (WHERE day=($1::bigint[])[6]),
-           max(close) FILTER (WHERE day=($1::bigint[])[21]),
-           max(close) FILTER (WHERE day=($1::bigint[])[61]),
-           count(*) FILTER (WHERE prior),
+         SELECT code, array_agg(day ORDER BY day DESC), array_agg(close ORDER BY day DESC),
+           array_agg(base ORDER BY day DESC), array_agg(traded ORDER BY day DESC),
+           count(*) FILTER (WHERE prior AND traded),
            avg(volume::float8) FILTER (WHERE prior),
            avg(amount::float8) FILTER (WHERE prior),
            max(high) FILTER (WHERE prior), min(low) FILTER (WHERE prior)
-         FROM history GROUP BY code HAVING bool_or(day=($1::bigint[])[1])",
+         FROM history GROUP BY code HAVING bool_or(day=($1::bigint[])[1] AND traded)",
             &[&days],
         )?
         .into_iter()
         .map(|row| {
-            let complete = row.get::<_, i64>(4) == 20;
+            let prices = Prices {
+                dates: row.get(1),
+                closes: row.get(2),
+                bases: row.get(3),
+                traded: row.get(4),
+            };
+            let close_at = |n| {
+                let i = prices.dates.iter().position(|t| Some(t) == days.get(n))?;
+                prices.traded[i].then_some(prices.closes[i])
+            };
+            let complete = row.get::<_, i64>(5) == 20;
+            let rebase = prices.rebase(&days);
+            let consistent = complete && rebase.as_ref().is_none_or(|r| r.time <= days[20]);
             (
                 row.get(0),
                 Activity {
-                    close5: row.get(1),
-                    close20: row.get(2),
-                    close60: row.get(3),
-                    mean_volume: complete.then(|| row.get(5)),
-                    mean_amount: complete.then(|| row.get(6)),
-                    high20: complete.then(|| row.get(7)),
-                    low20: complete.then(|| row.get(8)),
+                    changes: [5, 20, 60]
+                        .into_iter()
+                        .map(|n| (n, prices.change(&days, n)))
+                        .collect(),
+                    rebase,
+                    close5: close_at(5),
+                    close20: close_at(20),
+                    close60: close_at(60),
+                    mean_volume: consistent.then(|| row.get(6)),
+                    mean_amount: complete.then(|| row.get(7)),
+                    high20: consistent.then(|| row.get(8)),
+                    low20: consistent.then(|| row.get(9)),
                 },
             )
         })
@@ -165,6 +241,59 @@ mod tests {
             (calendar[0].time, calendar[0].count, calendar[0].checked),
             (3, 0, 20000)
         );
+    }
+
+    #[test]
+    fn compounds_day_changes_through_a_new_base_and_rejects_missing_prices() {
+        let mut db = crate::db::test_client();
+        db.batch_execute(
+            "INSERT INTO sessions SELECT d,1,1 FROM generate_series(1,61) d;
+             INSERT INTO prices
+              SELECT '000001', d, 'KOSPI','A', p,p,p,p,CASE WHEN d=55 THEN 100 ELSE 0 END,
+              10,11000,100,2 FROM (
+                SELECT d, CASE WHEN d<55 THEN 100 ELSE 1100 END AS p
+                FROM generate_series(1,61) d
+              ) x;",
+        )
+        .unwrap();
+        let bounds = Bounds {
+            oldest: 1,
+            latest: 61,
+        };
+        let data = read(&mut db, bounds).unwrap();
+        let a = &data.activity["000001"];
+        let changed = a.rebase.as_ref().unwrap();
+        assert_eq!(
+            (changed.time, changed.previous, changed.base),
+            (55, 100, 1000)
+        );
+        assert_eq!(a.changes[&5], Some(0.));
+        // 100원에서 1100원으로 바뀌었지만 당일 기준가는 1000원이다.
+        assert_eq!(a.changes[&20], Some(10.));
+        assert_eq!(a.changes[&60], Some(10.));
+        assert_eq!((a.high20, a.low20, a.mean_volume), (None, None, None));
+        assert_eq!(a.mean_amount, Some(11000.));
+        db.batch_execute("DELETE FROM prices WHERE day=45").unwrap();
+        let data = read(&mut db, bounds).unwrap();
+        let a = &data.activity["000001"];
+        assert_eq!(a.close20, Some(100));
+        assert_eq!(a.changes[&20], None);
+        assert_eq!(a.changes[&5], Some(0.));
+    }
+
+    #[test]
+    fn multiple_rebases_and_unchanged_halt_days_are_linked_without_rounding() {
+        let dates = vec![6, 5, 4, 3, 2, 1];
+        let mut p = Prices {
+            dates: dates.clone(),
+            closes: vec![110, 100, 100, 500, 500, 100],
+            bases: vec![100, 100, 100, 500, 500, 90],
+            traded: vec![true, true, true, false, true, true],
+        };
+        assert_eq!(p.change(&dates, 5), Some(10.));
+        assert_eq!(p.rebase(&dates).unwrap().time, 4);
+        p.bases[2] = 0;
+        assert_eq!(p.change(&dates, 5), None);
     }
 
     #[test]
