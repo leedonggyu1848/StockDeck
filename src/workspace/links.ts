@@ -66,7 +66,8 @@ function synchronize(
     source.stock.code !== previous?.stock.code &&
     target.stock !== source.stock
   const stock = changed ? source.stock : target.stock
-  if (target.kind === 'company') return changed ? { ...target, stock } : target
+  if (target.kind === 'company' || target.kind === 'market')
+    return changed ? { ...target, stock } : target
   let next = changed ? changeSeries(target, { stock }) : target
   if (source.kind !== 'chart') return next
   const prev = previous?.kind === 'chart' ? previous : undefined

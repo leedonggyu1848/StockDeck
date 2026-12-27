@@ -1,3 +1,4 @@
+import { live } from '../market/mode.ts'
 import { WorkspaceDialog } from './WorkspaceDialog.tsx'
 import { type Workspace, createPanel, labels, newTab, type Panel } from './state.ts'
 import { useState } from 'react'
@@ -26,23 +27,25 @@ export function AddButton({ anchor, active, global = false }: AddProps) {
       {(close) => (
         <>
           <div className="menu-label">새 탭 열기</div>
-          {(['chart', 'company', 'chat'] as const).map((kind) => (
-            <MenuItem
-              key={kind}
-              onClick={() => {
-                dispatch({
-                  type: 'open',
-                  anchor,
-                  id: newTab(),
-                  panel: createPanel(kind, active?.stock),
-                })
-                close()
-              }}
-            >
-              <Icon name={kind} size={17} />
-              {labels[kind]}
-            </MenuItem>
-          ))}
+          {(['chart', 'company', 'market', 'chat'] as const)
+            .filter((kind) => live || kind !== 'market')
+            .map((kind) => (
+              <MenuItem
+                key={kind}
+                onClick={() => {
+                  dispatch({
+                    type: 'open',
+                    anchor,
+                    id: newTab(),
+                    panel: createPanel(kind, active?.stock),
+                  })
+                  close()
+                }}
+              >
+                <Icon name={kind} size={17} />
+                {labels[kind]}
+              </MenuItem>
+            ))}
         </>
       )}
     </Popover>

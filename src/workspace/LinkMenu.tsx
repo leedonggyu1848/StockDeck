@@ -3,8 +3,8 @@ import { useCommands } from './commands.tsx'
 import type { TabId } from './layout.ts'
 import { colorHex, colors, defaults, properties, type Links } from './links.ts'
 
-type Props = { id: TabId; links: Links; company: boolean }
-export function LinkMenu({ id, links, company }: Props) {
+type Props = { id: TabId; links: Links; stockOnly: boolean }
+export function LinkMenu({ id, links, stockOnly }: Props) {
   const dispatch = useCommands()
   const color = links.members[id]
   const checked = color ? (links.groups[color] ?? defaults) : defaults
@@ -54,7 +54,7 @@ export function LinkMenu({ id, links, company }: Props) {
                 {Object.values(links.members).filter((v) => v === color).length}개 탭
               </div>
               {properties
-                .filter((item) => !company || item === '종목')
+                .filter((item) => !stockOnly || item === '종목')
                 .map((item) => (
                   <CheckItem
                     menu
@@ -69,8 +69,8 @@ export function LinkMenu({ id, links, company }: Props) {
             </>
           )}
           <small className="hint">
-            {company
-              ? '회사정보는 같은 색 창과 종목을 공유해요.'
+            {stockOnly
+              ? '같은 색 창과 선택한 종목을 공유해요.'
               : '같은 색으로 연결한 모든 탭에 적용돼요. 그룹에 참여하면 연결된 항목을 가져와요.'}
           </small>
         </>

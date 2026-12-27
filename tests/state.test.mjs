@@ -216,3 +216,40 @@ test('같은 주기에서는 거래소와 주가 기준을 밝히고 중복된 �
   )
   assert.equal(tabTitles(['tab-b'], panels).get('tab-b').title, '삼성전자 · 일봉')
 })
+
+test('종목 목록의 선택만 연결하고 검색·페이지는 탭별로 복원한다', () => {
+  let state = initialWorkspace()
+  const dispatch = (change) => {
+    state = reduceWorkspace(state, change)
+  }
+  const id = 'tab-market'
+  dispatch({ type: 'open', anchor: 'tab-company', id, panel: createPanel('market') })
+  for (const tab of ['tab-chart', 'tab-company', id])
+    dispatch({ type: 'join', id: tab, color: '파랑' })
+  const chart = state.panels['tab-chart']
+  const list = state.panels[id]
+  const options = {
+    ...list.options,
+    table: '기간 비교',
+    sort: '5일 등락률',
+    query: 'ㅅ',
+    onlyStars: true,
+  }
+  dispatch({ type: 'edit', id, panel: { ...list, page: 2, options } })
+  assert.equal(state.panels['tab-chart'], chart)
+  dispatch({ type: 'edit', id, panel: { ...state.panels[id], stock: listings[1] } })
+  assert.equal(state.panels['tab-chart'].stock, listings[1])
+  assert.equal(state.panels['tab-company'].stock, listings[1])
+  dispatch({
+    type: 'edit',
+    id: 'tab-chart',
+    panel: { ...chart, stock: listings[2], interval: '주' },
+  })
+  assert.deepEqual(state.panels[id], { ...list, stock: listings[2], options, page: 2 })
+  dispatch({ type: 'arrange' })
+  assert.deepEqual(tabIds(state.layout), ['tab-chart', 'tab-company', id, 'tab-chat'])
+  assert.deepEqual(deserialize(serialize(state)), state)
+  dispatch({ type: 'close', id })
+  assert.equal(state.links.members[id], undefined)
+  assert.equal(tabIds(state.layout).includes(id), false)
+})

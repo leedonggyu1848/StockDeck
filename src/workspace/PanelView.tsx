@@ -1,5 +1,6 @@
 import { Result } from '../chat/Results.tsx'
 import type { Color } from './links.ts'
+import { StockListPanel } from '../market/StockListPanel.tsx'
 import { CompanyPanel } from '../company/CompanyPanel.tsx'
 import { memo } from 'react'
 import { ChartPanel } from '../chart/ChartPanel.tsx'
@@ -8,17 +9,27 @@ import { useCommands } from './commands.tsx'
 import type { TabId } from './layout.ts'
 import { newTab, type Panel, type Theme } from './state.ts'
 
-type Props = { canMaximize: boolean; crosshair?: Color; id: TabId; panel: Panel; theme: Theme }
+type Props = {
+  linked: boolean
+  canMaximize: boolean
+  crosshair?: Color
+  id: TabId
+  panel: Panel
+  theme: Theme
+}
 export const PanelView = memo(function PanelView({
   id,
   panel,
   theme,
   crosshair,
   canMaximize,
+  linked,
 }: Props) {
   const dispatch = useCommands()
   const update = (next: Panel) => dispatch({ type: 'edit', id, panel: next })
   const open = (next: Panel) => dispatch({ type: 'open', id: newTab(), anchor: id, panel: next })
+  if (panel.kind === 'market')
+    return <StockListPanel state={panel} open={open} update={update} linked={linked} />
   if (panel.kind === 'company')
     return (
       <CompanyPanel

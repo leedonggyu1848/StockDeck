@@ -27,6 +27,7 @@ const paths = {
   check: 'm4 12 5 5L20 6',
   search: 'M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0Zm-2 5 5 6',
   chart: 'M6 2v4m0 11v5M3 6h6v11H3zM17 2v8m0 9v3m-3-12h6v9h-6z',
+  market: 'M3 5h2m4 0h12M3 12h2m4 0h9M3 19h2m4 0h12',
   company:
     'M3 21h18M5 21V4a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v17m0-12h4v12M8 7h1m3 0h1m-5 4h1m3 0h1m-5 4h1m3 0h1M10 21v-3h1v3',
   report: 'M5 2h10l4 4v16H5zM8 11h8M8 15h8M8 7h3',

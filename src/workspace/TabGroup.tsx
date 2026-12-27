@@ -220,7 +220,7 @@ export function TabGroup({ group, state, compact }: Props) {
           )}
 
           {panel.kind !== 'chat' && panel.kind !== 'report' && (
-            <LinkMenu id={id} links={state.links} company={panel.kind === 'company'} />
+            <LinkMenu id={id} links={state.links} stockOnly={panel.kind !== 'chart'} />
           )}
           {!compact && (
             <IconButton
@@ -246,6 +246,12 @@ export function TabGroup({ group, state, compact }: Props) {
         <PanelView
           canMaximize={!compact && !state.maximized}
           crosshair={crosshair}
+          linked={
+            panel.kind === 'market' &&
+            !!color &&
+            (state.links.groups[color] ?? defaults).includes('종목') &&
+            Object.values(state.links.members).filter((member) => member === color).length > 1
+          }
           key={id}
           id={id}
           panel={panel}
