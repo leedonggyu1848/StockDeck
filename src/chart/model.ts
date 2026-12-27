@@ -27,6 +27,7 @@ const rangeMarkers = [
   '낙폭 전 고점',
   '최대 낙폭 저점',
   '이전 고점 회복',
+  '등락 기준가 변경',
 ] as const
 export type RangeMarker = (typeof rangeMarkers)[number]
 const targetKinds = ['공시 접수', ...rangeMarkers, '시장 기준일'] as const

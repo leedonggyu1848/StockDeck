@@ -2264,6 +2264,34 @@ test('KRX 일봉은 전일 대비 기준가로 등락을 표시하고 구간 분
   const note = p.locator('dialog .basis-alert')
   await note.getByText(/종가가 다른 날 1개/).click()
   await note.getByText(/등락 기준가 10,000원/).waitFor()
+  const period = (daily.at(-2).close / daily.at(-120).open) * (daily.at(-1).close / 10000)
+  const result = ((period - 1) * 100).toFixed(2) + '%'
+  await p.locator('.basis-comparison').getByText(result, { exact: true }).waitFor()
+  await note.getByRole('button', { name: /등락 기준가 변경일로 이동/ }).click()
+  const date = new Date(latest).toISOString().slice(0, 10).replaceAll('-', '.')
+  await p
+    .locator('.target-caption')
+    .getByText('등락 기준가 변경 ' + date)
+    .waitFor()
+})
+
+test('시장 거래일에 유효한 봉이 없으면 날짜를 설명하고 일별 누적값을 비운다', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 360, height: 810 } })
+  t.after(() => page.close())
+  page.setDefaultTimeout(5000)
+  await page.route('**/api/v1/stocks/005930/candles?*', async (r) => {
+    const json = await (await r.fetch()).json()
+    json.splice(-2, 1)
+    await r.fulfill({ json })
+  })
+  await page.goto(root)
+  await page.getByRole('button', { name: '화면 구간 분석' }).click()
+  const note = page.getByRole('region', { name: '원주가와 일별 누적 비교' })
+  await note.getByText(/유효 일봉 없음 1일 · 일별 누적 계산 보류/).click()
+  await note.getByText('—', { exact: true }).waitFor()
+  const date = new Date(latest - dayMs).toISOString().slice(0, 10).replaceAll('-', '.')
+  await note.getByText(date, { exact: true }).waitFor()
+  assert.ok(await note.evaluate((el) => el.scrollWidth <= el.clientWidth))
 })
 
 test('월별 시세 달력은 선택한 달의 관측일과 거래대금 단위를 확인하고 해당 일봉으로 이동한다', async (t) => {

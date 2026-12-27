@@ -130,3 +130,30 @@
 .sector-picker select {
   max-width: 100%;
 }
+.basis-comparison {
+  display: grid;
+  word-break: keep-all;
+  gap: var(--space-6);
+  padding: var(--space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  font-size: var(--font-sm);
+  line-height: 1.5;
+}
+.basis-comparison > .row {
+  gap: var(--space-12);
+  row-gap: var(--space-3);
+}
+.basis-comparison b {
+  font-size: var(--font-md);
+  font-variant-numeric: tabular-nums;
+}
+.basis-comparison .basis-alert .row {
+  padding-block: var(--space-4);
+  color: var(--text);
+}
+.basis-comparison details small {
+  display: block;
+  max-height: 120px;
+  overflow: auto;
+}
