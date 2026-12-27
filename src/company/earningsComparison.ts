@@ -1,5 +1,7 @@
 import type { Annual, Earnings, Quarter } from '../market/api.ts'
 export type Report = Earnings & Pick<Annual, 'details'> & { quarter?: Quarter['quarter'] }
+export const reportLabel = (r: Report) =>
+  r.year + '년' + (r.quarter ? ' ' + r.quarter + '분기' : '')
 export type Basis = '전년 동기' | '직전 분기'
 export function previousReport(rows: readonly Report[], target: Report, basis: Basis) {
   const previousQuarter = basis === '직전 분기' && target.quarter != null

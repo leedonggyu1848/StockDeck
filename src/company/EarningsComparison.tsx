@@ -1,12 +1,18 @@
+import type { ChangeEvent } from 'react'
+import { ProfitSteps } from './ProfitSteps.tsx'
 import { AnnualDetails } from './AnnualDetails.tsx'
-import { useState, type ChangeEvent } from 'react'
+import { useVisitState } from './visits.tsx'
 import { Select, Segmented } from '@/ui'
 import { day, number, tone } from '../market/format.ts'
 import { receiptUrl } from '../market/api.ts'
-import { earningsChange, previousReport, type Report, type Basis } from './earningsComparison.ts'
+import {
+  earningsChange,
+  previousReport,
+  reportLabel as label,
+  type Report,
+} from './earningsComparison.ts'
 import './earnings.css'
 
-const label = (r: Report) => r.year + '년' + (r.quarter ? ' ' + r.quarter + '분기' : '')
 const fields = [
   ['sales', '매출액'],
   ['profit', '영업이익'],
@@ -27,10 +33,19 @@ function ReportLink({ row }: { row: Report }) {
   )
 }
 
-export function EarningsComparison({ rows, rolling }: { rows: Report[]; rolling: boolean }) {
-  const [selected, setSelected] = useState('')
-  const [basis, setBasis] = useState<Basis>('전년 동기')
-  const current = rows.find((r) => label(r) === selected) ?? rows.at(-1)!
+export function EarningsComparison({
+  rows,
+  current,
+  select,
+  rolling,
+}: {
+  rows: Report[]
+  current: Report
+  select: (label: string) => void
+  rolling: boolean
+}) {
+  const [quarterBasis, setBasis] = useVisitState('reportBasis', '전년 동기')
+  const basis = rolling ? '전년 동기' : quarterBasis
   const prior = previousReport(rows, current, basis)
   const basisLabel = current.quarter ? basis : '전년'
   const accounting = current.consolidated ? '연결' : '별도'
@@ -41,8 +56,8 @@ export function EarningsComparison({ rows, rolling }: { rows: Report[]; rolling:
         <Select
           variant="compact"
           aria-label="비교할 실적"
-          value={selected}
-          onChange={(e: ChangeEvent<HTMLSelectElement>) => setSelected(e.target.value)}
+          value={current === rows.at(-1) ? '' : label(current)}
+          onChange={(e: ChangeEvent<HTMLSelectElement>) => select(e.target.value)}
         >
           <option value="">최신 · {label(rows.at(-1)!)}</option>
           {rows
@@ -104,6 +119,7 @@ export function EarningsComparison({ rows, rolling }: { rows: Report[]; rolling:
               )
             })}
           </dl>
+          <ProfitSteps prior={prior} current={current} />
           {rolling && (
             <small>각 분기까지의 4분기 합계예요. 링크는 마지막 분기 보고서를 열어요.</small>
           )}

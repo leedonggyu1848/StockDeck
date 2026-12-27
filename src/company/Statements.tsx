@@ -1,3 +1,4 @@
+import { reportLabel } from './earningsComparison.ts'
 import { EarningsComparison } from './EarningsComparison.tsx'
 import { FinancialBars } from './FinancialBars.tsx'
 import { Button, Table } from '@/ui'
@@ -115,6 +116,7 @@ function IncomeTable({ rows }: { rows: Row[] }) {
 
 export function Statements({ data }: { data: StockData }) {
   const [period, setPeriod] = useVisitState('statement', '연간')
+  const [picks, setPicks] = useVisitState('reportSelection', {})
   const annual = period === '연간'
   const source = annual ? data.financials : data.quarters
   const load = source.load
@@ -127,6 +129,8 @@ export function Statements({ data }: { data: StockData }) {
     : period === '분기'
       ? quarters
       : trailingEarnings(quarters)
+  const current = rows.find((r) => reportLabel(r) === picks[period]) ?? rows.at(-1)
+  const select = (label: string) => setPicks({ ...picks, [period]: label })
   return (
     <section>
       <h3>
@@ -141,9 +145,14 @@ export function Statements({ data }: { data: StockData }) {
       </div>
       <Notice state={source} source={'OpenDART ' + period + ' 실적'} />
       {source.data &&
-        (rows.length ? (
+        (current ? (
           <>
-            <EarningsComparison key={period} rows={rows} rolling={period === '최근 4분기'} />
+            <EarningsComparison
+              rows={rows}
+              current={current}
+              select={select}
+              rolling={period === '최근 4분기'}
+            />
             <Results rows={rows} />
           </>
         ) : (

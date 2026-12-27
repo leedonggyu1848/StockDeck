@@ -11,6 +11,7 @@ import {
 import type { Workspace } from '../workspace/state.ts'
 import type { TabId } from '../workspace/layout.ts'
 import type { CompanyState } from './model.ts'
+import type { Basis as ReportBasis } from './earningsComparison.ts'
 import type { Basis, Key } from './indicators.ts'
 
 type Settings = {
@@ -30,6 +31,11 @@ type Settings = {
   demoMetric: 'sales' | 'profit'
   metric: 'sales' | 'profit' | 'net'
   statement: '연간' | '분기' | '최근 4분기'
+  reportSelection: Partial<Record<Settings['statement'], string>>
+  reportBasis: ReportBasis
+  profitOpen: boolean
+  profitStep: number
+  cashOpen: boolean
   period: number
   scope: '종목' | 'KOSPI' | 'KOSDAQ' | '금액 순위'
   detail: boolean

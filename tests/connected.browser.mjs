@@ -3124,3 +3124,56 @@ test('시장 달력의 일평균·거래일·시장 범위를 고르고 해당�
   assert.equal(await board.isVisible(), true)
   assert.equal(requests, 2)
 })
+
+test('영업이익 분해는 매출과 이익률 변화분을 더하고 창 너비와 보고서 주기를 바꿔도 선택을 보존한다', async (t) => {
+  const p = await browser.newPage({ viewport: { width: 1320, height: 840 } })
+  t.after(() => p.close())
+  p.setDefaultTimeout(5000)
+  await p.route('**/api/v1/stocks/005930/financials', async (r) => {
+    const json = await (await r.fetch()).json()
+    const base = json.data[0]
+    json.data = [
+      { ...base, year: 2022, sales: 100, profit: 10, margin: 10 },
+      { ...base, year: 2023, sales: 120, profit: 24, margin: 20 },
+      { ...base, year: 2024, sales: 150, profit: -15, margin: -10 },
+    ]
+    await r.fulfill({ json })
+  })
+  await p.goto(root)
+  await p.getByRole('tab', { name: '재무', exact: true }).click()
+  const panel = p.locator('.company-panel')
+  const select = panel.getByLabel('비교할 실적')
+  await panel.getByText('영업이익 변화 나눠 보기').click()
+  const graph = panel.getByRole('group', { name: '영업이익 증감 계산' })
+  assert.equal(await graph.getByRole('button').count(), 4)
+  assert.match(await graph.innerText(), /-45억/)
+  await select.selectOption('2023년')
+  const detail = panel.locator('.profit-note')
+  await detail
+    .getByText(/이번|24억|12억원/)
+    .first()
+    .waitFor()
+  await graph.getByRole('button', { name: /매출 변화 \+2억/ }).click()
+  assert.match(await detail.innerText(), /이전 이익률.*12억원/)
+  await graph.getByRole('button', { name: /이익률 변화 \+12억/ }).click()
+  assert.match(await detail.innerText(), /120억 × \(20.00% − 10.00%\)/)
+  await graph.getByRole('button', { name: /이번 이익 24억/ }).click()
+  assert.match(await detail.innerText(), /≈ \+14억/)
+  await p.setViewportSize({ width: 320, height: 740 })
+  await p.locator('.desk > .pane').waitFor()
+  await detail.getByText('두 변화분의 합계').waitFor()
+  assert.equal(await select.inputValue(), '2023년')
+  assert.equal(await graph.evaluate((el) => el.scrollWidth <= el.clientWidth), true)
+  await panel.getByRole('button', { name: '분기', exact: true }).click()
+  await panel.getByRole('button', { name: '직전 분기' }).click()
+  await select.selectOption('2024년 3분기')
+  await panel.getByRole('button', { name: '연간', exact: true }).click()
+  assert.equal(await select.inputValue(), '2023년')
+  await detail.getByText('두 변화분의 합계').waitFor()
+  await panel.getByRole('button', { name: '분기', exact: true }).click()
+  assert.equal(await select.inputValue(), '2024년 3분기')
+  assert.equal(
+    await panel.getByRole('button', { name: '직전 분기' }).getAttribute('aria-pressed'),
+    'true',
+  )
+})

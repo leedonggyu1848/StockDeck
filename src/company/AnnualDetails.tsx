@@ -1,5 +1,6 @@
 import type { Annual } from '../market/api.ts'
 import { number } from '../market/format.ts'
+import { useVisitState } from './visits.tsx'
 import { Metrics } from './Metrics.tsx'
 import { cashSummary } from './earningsComparison.ts'
 
@@ -12,6 +13,7 @@ const ratio = (v: Value) => (v == null ? '—' : v.toFixed(1) + '%')
 const signed = (v: Value) => (v != null && v > 0 ? '+' : '') + amount(v)
 
 export function AnnualDetails({ report }: { report: Pick<Annual, 'year' | 'details' | 'net'> }) {
+  const [open, setOpen] = useVisitState('cashOpen', false)
   const d = report.details
   if (!d) return null
   const flows = [
@@ -22,7 +24,7 @@ export function AnnualDetails({ report }: { report: Pick<Annual, 'year' | 'detai
   const max = Math.max(1, ...flows.map(([, v]) => Math.abs(v ?? 0)))
   const { free, liabilityRatio } = cashSummary(d)
   return (
-    <details className="annual-details">
+    <details className="annual-details" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>{report.year}년 현금흐름과 재무상태</summary>
       <div className="annual-columns">
         <div>
