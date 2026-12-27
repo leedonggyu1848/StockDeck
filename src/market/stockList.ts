@@ -11,6 +11,7 @@ import {
 import type { MarketContext } from './context.ts'
 import { live } from './mode.ts'
 import { rankingKeys, marketOverview, listedChange, type Market, type Ranking } from './rankings.ts'
+import { applyRanges, restoreRanges, type NumericRange } from './numericFilters.ts'
 import { capGroups, capGroup, type CapGroup } from './size.ts'
 
 export type ListOptions = {
@@ -23,6 +24,7 @@ export type ListOptions = {
   onlyStars: boolean
   band: number | null
   size: CapGroup | null
+  ranges: NumericRange[]
 }
 
 export const listDefaults: ListOptions = {
@@ -35,6 +37,7 @@ export const listDefaults: ListOptions = {
   onlyStars: false,
   band: null,
   size: null,
+  ranges: [],
 }
 
 export function listRows(
@@ -52,9 +55,12 @@ export function listRows(
       stock.quote?.volume !== 0 &&
       (band === null || bandIndex(listedChange(stock)) === band),
   )
+  const filtered = options.ranges.length
+    ? applyRanges(eligible, options.ranges, history).rows
+    : eligible
   if (table === '기간 비교')
-    return history ? compareActivity(eligible, history, market, sort, ascending, filter) : []
-  return marketOverview(eligible, market, order).rows
+    return history ? compareActivity(filtered, history, market, sort, ascending, filter) : []
+  return marketOverview(filtered, market, order).rows
 }
 
 export const markets = ['전체', 'KOSPI', 'KOSDAQ'] as const
@@ -88,7 +94,9 @@ export function restoreStockList(
   )
     return null
   const { table, sort, ascending, order, filter, query, onlyStars, band, size } = o
+  const ranges = restoreRanges(o.ranges)
   if (
+    !ranges ||
     (table !== '당일 시세' && table !== '기간 비교') ||
     !oneOf(sort, comparisons) ||
     !oneOf(order, rankingKeys) ||
@@ -108,6 +116,6 @@ export function restoreStockList(
     stock,
     market,
     page,
-    options: { table, sort, ascending, order, filter, query, onlyStars, band, size },
+    options: { table, sort, ascending, order, filter, query, onlyStars, band, size, ranges },
   }
 }

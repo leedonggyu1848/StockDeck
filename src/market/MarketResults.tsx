@@ -1,3 +1,4 @@
+import type { NumericRange } from './numericFilters.ts'
 import { ComparisonSheet } from './ComparisonSheet.tsx'
 import type { Resource } from './resource.ts'
 import { useState } from 'react'
@@ -247,7 +248,9 @@ export function ExportList({
   time,
   past,
   context,
+  ranges,
 }: {
+  ranges: NumericRange[]
   rows: Listing[]
   time: number
   past: boolean
@@ -260,7 +263,7 @@ export function ExportList({
       title={'검색·필터 결과 전체 ' + number(rows.length) + '종목을 저장해요.'}
       disabled={!rows.length}
       filename={`StockDeck-${day(time)}-${kind}-${rows.length}종목.csv`}
-      contents={() => marketCsv(rows, past, context)}
+      contents={() => marketCsv(rows, past, context, ranges)}
     />
   )
 }

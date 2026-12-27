@@ -6,6 +6,7 @@ import { compactWon, day, number, percent, tone, won } from './format.ts'
 import { sampleEnd } from './mock.ts'
 import { live } from './mode.ts'
 import type { Market } from './rankings.ts'
+import { needsHistory } from './numericFilters.ts'
 import { MarketFilters } from './MarketFilters.tsx'
 import {
   markets,
@@ -138,6 +139,8 @@ export default function Board({
   const historyRequest = useMemo(() => (past ? historySource(time) : contextSource), [past, time])
   const context = useResource(historyRequest, live && !!source.length)
   const history = compare ? context.data : undefined
+  const historical = compare || needsHistory(options.ranges)
+  const filterHistory = historical ? context.data : undefined
   const [picks, setPicks] = useState<Listing[] | null>(null)
   function toggle(stock: Listing) {
     setPicks((current) =>
@@ -169,8 +172,8 @@ export default function Board({
     [context.data, market],
   )
   const rows = useMemo(
-    () => listRows(source, market, options, codes, history),
-    [source, market, options, codes, history],
+    () => listRows(source, market, options, codes, filterHistory),
+    [source, market, options, codes, filterHistory],
   )
   if (past && !daily.data)
     return (
@@ -244,7 +247,7 @@ export default function Board({
       )}
       {view === '종목 지도' ? (
         <>
-          {!compare && <Notice source="저장된 시장 시세" state={context} />}
+          {!historical && <Notice source="저장된 시장 시세" state={context} />}
           <MarketMap
             stocks={rows}
             context={context.data}
@@ -309,7 +312,15 @@ export default function Board({
             목록 창 열기
           </Button>
         )}
-        {live && <ExportList rows={rows} time={time} past={past} context={history} />}
+        {live && (
+          <ExportList
+            rows={rows}
+            time={time}
+            past={past}
+            context={filterHistory}
+            ranges={options.ranges}
+          />
+        )}
       </MarketFilters>
       {watch.error && <small role="alert">관심 종목을 이 브라우저에 저장하지 못했어요.</small>}
       {onlyStars && (
@@ -324,10 +335,10 @@ export default function Board({
           <WatchNotice watch={watch} source={source} />
         </>
       )}
-      {compare && view !== '최근 흐름' && <Notice source="저장된 시장 시세" state={context} />}
+      {historical && view !== '최근 흐름' && <Notice source="저장된 시장 시세" state={context} />}
       {history && <ComparisonNotes history={history} sort={sort} rows={rows} />}
       {view !== '종목 지도' && selection}
-      {(!compare || history) && (
+      {(!historical || filterHistory) && (
         <Results
           key={JSON.stringify([market, time, options])}
           rows={rows}

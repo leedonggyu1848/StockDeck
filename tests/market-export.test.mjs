@@ -55,3 +55,13 @@ test('과거 기간 비교 CSV는 실제 비교일과 기준가 변경, 누적 �
   assert.match(partial, /"2025-07-21"$/)
   assert.throws(() => marketCsv(stocks, false, { ...context, days: days.slice(1) }))
 })
+test('수치 조건에 따른 시장 CSV는 조건과 계산값을 함께 남기고 불일치는 거절한다', () => {
+  const ranges = [
+    { field: '거래대금', min: 0, max: 1, exclusive: true },
+    { field: '당일 등락률', min: null, max: 0, exclusive: false },
+  ]
+  const text = marketCsv(stocks.slice(1, 2), false, undefined, ranges)
+  assert.match(text, /조건값 거래대금\(억원\).*조건값 당일 등락률\(%\)/)
+  assert.match(text, /"거래대금 0억원 이상 1억원 미만 · 당일 등락률 0% 이하",0.00012347,-8.33$/)
+  assert.throws(() => marketCsv(stocks, false, undefined, ranges))
+})

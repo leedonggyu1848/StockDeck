@@ -61,3 +61,31 @@ test('저장한 목록의 검색·정렬·페이지 조건만 복원하고 유�
   assert.equal(restoreStockList({ ...saved, page: -1 }, stocks[0]), null)
   assert.equal(restoreStockList({ ...saved, market: '모든 시장' }, stocks[0]), null)
 })
+test('수치 조건은 당일·기간 목록에 동일하게 적용되며 이전 배치에는 빈 조건을 채운다', () => {
+  const current = {
+    ...state,
+    options: {
+      ...state.options,
+      ranges: [
+        { field: '당일 등락률', min: 0, max: null, exclusive: false },
+        { field: '20일 등락률', min: 2, max: 5, exclusive: true },
+      ],
+    },
+  }
+  const history = { days: [1], activity: { 0: { changes: { 20: 5 } }, 3: { changes: { 20: 2 } } } }
+  for (const table of ['당일 시세', '기간 비교']) {
+    const options = { ...current.options, table }
+    assert.deepEqual(listRows(stocks, '전체', options, stars), [])
+    assert.deepEqual(listRows(stocks, '전체', options, stars, history), [stocks[3]])
+    assert.deepEqual(listRows(stocks, '전체', { ...options, onlyStars: true }, stars, history), [])
+  }
+  assert.deepEqual(restoreStockList(current, stocks[0]), current)
+  assert.deepEqual(
+    restoreStockList({ ...state, options: { ...state.options, ranges: undefined } }, stocks[0]),
+    state,
+  )
+  assert.equal(
+    restoreStockList({ ...state, options: { ...state.options, ranges: 'x' } }, stocks[0]),
+    null,
+  )
+})

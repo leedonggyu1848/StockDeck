@@ -3,6 +3,14 @@ import type { Listing } from './catalog.ts'
 import { activityMetrics, comparisons } from './activity.ts'
 import { periods, type MarketContext } from './context.ts'
 import { day } from './format.ts'
+import {
+  numericUnit,
+  rangeText,
+  readValue,
+  rangePrecision,
+  inRange,
+  type NumericRange,
+} from './numericFilters.ts'
 import { listedChange } from './rankings.ts'
 
 const iso = (time: number | undefined) => (time == null ? null : day(time).replaceAll('.', '-'))
@@ -13,7 +21,12 @@ export function rateSource(stock: Listing, past: boolean) {
 }
 
 // 표의 접힌 행까지 같은 정렬 순서로 저장한다. 요약 단위(억·조)로 반올림하기 전 값이다.
-export function marketCsv(rows: readonly Listing[], past: boolean, context?: MarketContext) {
+export function marketCsv(
+  rows: readonly Listing[],
+  past: boolean,
+  context?: MarketContext,
+  ranges: readonly NumericRange[] = [],
+) {
   const time = context?.days[0] ?? rows[0]?.quote?.time
   const columns = [
     '기준일(KST)',
@@ -43,6 +56,12 @@ export function marketCsv(rows: readonly Listing[], past: boolean, context?: Mar
       '변경 전일 종가(원)',
       '변경일 등락 기준가(원)',
       '기간 비교 중단일(미확인 평일)',
+    )
+  const summary = ranges.map(rangeText).join(' · ')
+  if (ranges.length)
+    columns.push(
+      '적용한 수치 조건',
+      ...ranges.map((r) => '조건값 ' + r.field + '(' + numericUnit(r.field) + ')'),
     )
   return csv({
     columns,
@@ -77,6 +96,14 @@ export function marketCsv(rows: readonly Listing[], past: boolean, context?: Mar
           changed?.base ?? null,
           iso(context.missingWeekday),
         )
+      }
+      if (ranges.length) {
+        const metrics = ranges.map((r) => {
+          const value = readValue(stock, r.field, context)
+          if (!inRange(value, r)) throw Error('종목의 수치 조건과 표시된 값이 다릅니다.')
+          return rangePrecision(value)
+        })
+        fields.push(summary, ...metrics)
       }
       return fields
     }),

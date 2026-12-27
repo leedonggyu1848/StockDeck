@@ -26,13 +26,19 @@ export function MarketFilters({
   const { table, sort, ascending, filter, order, query, onlyStars, band, size } = options
   const compare = table === '기간 비교'
   const applied =
-    !!query || onlyStars || size !== null || band !== null || (compare && filter !== '모든 종목')
+    !!options.ranges.length ||
+    !!query ||
+    onlyStars ||
+    size !== null ||
+    band !== null ||
+    (compare && filter !== '모든 종목')
   const clear = {
     query: '',
     band: null,
     size: null,
     filter: '모든 종목' as const,
     onlyStars: false,
+    ranges: [],
   }
   return (
     <div className="board-filters row wrap">
