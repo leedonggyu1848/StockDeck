@@ -35,6 +35,7 @@ pub fn router(app: App) -> Router {
         .route("/status", get(status))
         .route("/market", get(catalog))
         .route("/market/sessions", get(market_sessions))
+        .route("/market/quality", get(market_quality))
         .route("/market/day/{day}", get(market_day))
         .route("/market/context", get(market_context))
         .route("/benchmarks", get(benchmarks))
@@ -176,6 +177,22 @@ async fn catalog(state: State<App>) -> Result<Json<Catalog>> {
         listings,
         archive,
     }))
+}
+
+async fn market_quality(State(app): State<App>) -> Result<Json<crate::market_quality::Quality>> {
+    // 전체 시세를 순회하는 검사끼리만 직렬화한다.
+    static CHECKS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+    let permit = CHECKS
+        .acquire()
+        .await
+        .map_err(|_| crate::error::Error::Internal)?;
+    app.db
+        .run(move |db| {
+            let _permit = permit;
+            crate::market_quality::inspect(db)
+        })
+        .await
+        .map(Json)
 }
 
 async fn market_sessions(
@@ -433,6 +450,7 @@ mod tests {
             assert_eq!(blocked.status(), 403);
         }
         for (path, expected) in [
+            ("market/quality", 200),
             ("stocks/invalid/price", 400),
             ("stocks/005930/price", 503),
             ("stocks/005930/orderbook", 503),

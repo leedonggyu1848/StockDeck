@@ -10,6 +10,7 @@ mod db;
 mod error;
 mod market;
 mod market_context;
+mod market_quality;
 mod migration;
 mod net;
 mod toss;
