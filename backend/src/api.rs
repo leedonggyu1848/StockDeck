@@ -198,8 +198,9 @@ async fn market_context(
     State(app): State<App>,
     Query(bounds): Query<Bounds>,
 ) -> Result<Json<crate::market_context::Context>> {
+    let cache = app.cache.clone();
     app.db
-        .run(move |db| crate::market_context::read(db, bounds))
+        .run(move |db| cache.context.load(db, bounds))
         .await
         .map(Json)
 }

@@ -5,16 +5,19 @@ use crate::{
 };
 use postgres::Client;
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::{
+    collections::{BTreeMap, VecDeque},
+    sync::Mutex,
+};
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Context {
     days: Vec<i64>,
     breadth: Vec<Breadth>,
     activity: BTreeMap<String, Activity>,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 struct Breadth {
     time: i64,
     market: String,
@@ -24,7 +27,7 @@ struct Breadth {
     amount: i64,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Activity {
     changes: BTreeMap<usize, Option<f64>>,
@@ -38,7 +41,7 @@ struct Activity {
     low20: Option<i64>,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 struct Rebase {
     time: i64,
     previous: i64,
@@ -96,7 +99,33 @@ impl Prices {
     }
 }
 
-pub fn read(db: &mut Client, bounds: Bounds) -> Result<Context> {
+// 최근에 본 네 구간만 공유한다. 수집이 진행되면 같은 기준일이라도 비교 자료가 달라질 수 있다.
+#[derive(Default)]
+pub struct HistoryCache(Mutex<VecDeque<(i64, Bounds, Context)>>);
+
+impl HistoryCache {
+    pub fn load(&self, db: &mut Client, bounds: Bounds) -> Result<Context> {
+        let version = crate::analysis::revision(db, false)?;
+        if let Some((_, _, data)) = self
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|(v, b, _)| *v == version && *b == bounds)
+        {
+            return Ok(data.clone());
+        }
+        // 느린 집계 동안 다른 날짜의 조회까지 막지 않는다.
+        let data = read(db, bounds)?;
+        let mut cache = self.0.lock().unwrap();
+        cache.retain(|(v, b, _)| *v != version || *b != bounds);
+        cache.push_front((version, bounds, data.clone()));
+        cache.truncate(4);
+        Ok(data)
+    }
+}
+
+fn read(db: &mut Client, bounds: Bounds) -> Result<Context> {
     if bounds.oldest < 0 || bounds.oldest > bounds.latest {
         return Err(Error::BadRequest);
     }
@@ -190,7 +219,7 @@ pub fn read(db: &mut Client, bounds: Bounds) -> Result<Context> {
     })
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Session {
     time: i64,
     count: i64,
@@ -241,6 +270,43 @@ mod tests {
             (calendar[0].time, calendar[0].count, calendar[0].checked),
             (3, 0, 20000)
         );
+    }
+
+    #[test]
+    fn recent_history_respects_both_bounds_and_database_revision() {
+        let mut db = crate::db::test_client();
+        db.batch_execute("INSERT INTO sessions SELECT d,1,1 FROM generate_series(1,5) d;")
+            .unwrap();
+        let cache = HistoryCache::default();
+        let bounds = Bounds {
+            oldest: 2,
+            latest: 5,
+        };
+        assert_eq!(cache.load(&mut db, bounds).unwrap().days, [5, 4, 3, 2]);
+        db.batch_execute("UPDATE sessions SET count=0 WHERE day=3;")
+            .unwrap();
+        assert_eq!(cache.load(&mut db, bounds).unwrap().days, [5, 4, 3, 2]);
+        assert_eq!(
+            cache
+                .load(
+                    &mut db,
+                    Bounds {
+                        oldest: 1,
+                        ..bounds
+                    }
+                )
+                .unwrap()
+                .days,
+            [5, 4, 2, 1]
+        );
+        db.batch_execute("UPDATE revisions SET version=version+1 WHERE kind='krx'")
+            .unwrap();
+        assert_eq!(cache.load(&mut db, bounds).unwrap().days, [5, 4, 2]);
+        for latest in [1, 2, 4, 5] {
+            let result = cache.load(&mut db, Bounds { oldest: 1, latest }).unwrap();
+            assert_eq!(result.days[0], latest);
+        }
+        assert_eq!(cache.0.lock().unwrap().len(), 4);
     }
 
     #[test]

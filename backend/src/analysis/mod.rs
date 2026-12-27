@@ -78,6 +78,7 @@ type Catalog = (i64, Option<i64>, Vec<market::Listing>);
 pub struct Cache {
     series: Mutex<Option<(SeriesKey, Loaded)>>,
     pub catalog: Mutex<Option<Catalog>>,
+    pub context: crate::market_context::HistoryCache,
     universe: Mutex<Option<patterns::Universe>>,
 }
 
