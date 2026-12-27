@@ -33,6 +33,7 @@ import { contextSource, historySource, marketSeries, pointDifference } from './c
 import { useResource } from './useData.ts'
 import { HistoryGap, Notice } from './Notice.tsx'
 import { BreadthTrend } from './BreadthTrend.tsx'
+import { DirectionButton } from './DirectionButton.tsx'
 import { WatchNotice, WatchSummary } from './Watchlist.tsx'
 import { useWatchlist } from './useWatchlist.ts'
 import {
@@ -53,11 +54,13 @@ const views = ['등락 분포', '종목 지도', '최근 흐름', '시총별'] a
 const share = (value: number) => (Number.isFinite(value) ? value.toFixed(1) + '%' : '—')
 function Distribution({
   summary: s,
+  compare,
   previous,
   band,
   select,
 }: {
   summary: Summary
+  compare: ReactNode
   previous?: number | null
   band: number | null
   select: (bin: number | null) => void
@@ -66,7 +69,10 @@ function Distribution({
   return (
     <div className="board-overview">
       <section className="board-breadth">
-        <h3>상승 종목 비율</h3>
+        <div className="row wrap">
+          <h3>상승 종목 비율</h3>
+          {compare}
+        </div>
         <div className="row wrap">
           <strong>{share(s.advance)}</strong>
           {previous != null && Number.isFinite(s.advance) && (
@@ -375,34 +381,36 @@ export default function Board({
         <>
           <Notice source="저장된 시장 시세" state={context} />
           {context.data && (
-            <BreadthTrend data={context.data} market={market} selectDay={selectDay} />
+            <BreadthTrend
+              data={context.data}
+              market={market}
+              selectDay={selectDay}
+              chart={openChart}
+              stocks={source}
+            />
           )}
         </>
       ) : (
-        <Distribution summary={s} previous={point?.previous} band={band} select={setBand} />
+        <Distribution
+          summary={s}
+          previous={point?.previous}
+          band={band}
+          select={setBand}
+          compare={
+            live &&
+            context.data && (
+              <DirectionButton
+                context={context.data}
+                stocks={source}
+                market={market}
+                time={time}
+                chart={openChart}
+              />
+            )
+          }
+        />
       )}
-      <div className="board-footnote row wrap">
-        <span>
-          {live ? '금융위 KRX' : '예시'} · {day(time)} 종가 · {number(s.count)}종목
-          {!!s.idle && ' · 미거래 ' + number(s.idle) + '종목 제외'}
-          {!!s.missing && ' · 등락률 미제공 ' + number(s.missing) + '종목 제외'}
-        </span>
-        {live && (
-          <span className="push">
-            거래대금{' '}
-            <b title={Number.isFinite(s.amount) ? won(s.amount) : undefined}>
-              {compactWon(s.amount)}
-            </b>
-            {point && Number.isFinite(point.amountRatio) && (
-              <span title={'직전 20거래일 평균 ' + compactWon(point.mean!)}>
-                {' '}
-                · 20일 평균의 {point.amountRatio.toFixed(2)}배
-              </span>
-            )}
-            {Number.isFinite(s.concentration) && ' · 상위 5개 비중 ' + share(s.concentration)}
-          </span>
-        )}
-      </div>
+      <BoardFootnote summary={s} time={time} point={point} />
       <MarketFilters
         options={options}
         change={change}
@@ -491,6 +499,41 @@ export default function Board({
         종목명을 누르면 회사정보가 열려요.{' '}
         {live && '차트 아이콘은 같은 기준의 KRX 원주가 일봉을 열어요.'}
       </small>
+    </div>
+  )
+}
+
+function BoardFootnote({
+  summary: s,
+  time,
+  point,
+}: {
+  summary: Summary
+  time: number
+  point: ReturnType<typeof marketSeries>[number] | undefined
+}) {
+  return (
+    <div className="board-footnote row wrap">
+      <span>
+        {live ? '금융위 KRX' : '예시'} · {day(time)} 종가 · {number(s.count)}종목
+        {!!s.idle && ' · 미거래 ' + number(s.idle) + '종목 제외'}
+        {!!s.missing && ' · 등락률 미제공 ' + number(s.missing) + '종목 제외'}
+      </span>
+      {live && (
+        <span className="push">
+          거래대금{' '}
+          <b title={Number.isFinite(s.amount) ? won(s.amount) : undefined}>
+            {compactWon(s.amount)}
+          </b>
+          {point && Number.isFinite(point.amountRatio) && (
+            <span title={'직전 20거래일 평균 ' + compactWon(point.mean!)}>
+              {' '}
+              · 20일 평균의 {point.amountRatio.toFixed(2)}배
+            </span>
+          )}
+          {Number.isFinite(s.concentration) && ' · 상위 5개 비중 ' + share(s.concentration)}
+        </span>
+      )}
     </div>
   )
 }

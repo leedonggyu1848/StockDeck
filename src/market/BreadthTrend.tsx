@@ -3,14 +3,20 @@ import { Button, Slider } from '@/ui'
 import { marketSeries, pointDifference, type MarketContext } from './context.ts'
 import { compactWon, day, number, tone } from './format.ts'
 import type { Market } from './rankings.ts'
+import type { Listing } from './catalog.ts'
+import { DirectionButton } from './DirectionButton.tsx'
 
 export function BreadthTrend({
   data,
   market,
+  stocks,
+  chart,
   selectDay,
 }: {
   data: MarketContext
   market: Market
+  stocks: readonly Listing[]
+  chart: (stock: Listing, time: number) => void
   selectDay: (day: number) => void
 }) {
   const [windowSize, setWindowSize] = useState(20)
@@ -162,12 +168,16 @@ export function BreadthTrend({
             : '저장된 거래일이 더 필요해요.'}{' '}
           거래대금은 선택일 직전 20거래일 평균과 비교해요.
         </small>
-        <Button
-          size="sm"
-          className="push"
-          disabled={i === n - 1}
-          onClick={() => selectDay(days[i]!)}
-        >
+        <div className="push">
+          <DirectionButton
+            context={data}
+            stocks={stocks}
+            market={market}
+            chart={chart}
+            time={days[i]!}
+          />
+        </div>
+        <Button size="sm" disabled={i === n - 1} onClick={() => selectDay(days[i]!)}>
           이 날짜 종목 보기
         </Button>
         <Button size="sm" disabled={i === n - 1 && !pinned} onClick={reset}>

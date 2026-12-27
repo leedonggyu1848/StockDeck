@@ -1,0 +1,215 @@
+.dialog.wide:has(.directions) {
+  width: min(904px, calc(100vw - 16px));
+}
+.directions,
+.direction-main,
+.direction-main > div,
+.direction-list,
+.direction-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-10);
+  align-content: start;
+}
+.directions {
+  font-size: var(--font-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.directions small {
+  color: var(--dim);
+}
+.direction-toolbar {
+  justify-content: space-between;
+}
+.direction-toolbar > .row {
+  gap: var(--space-3);
+  max-width: 100%;
+}
+.direction-toolbar select {
+  min-width: 0;
+}
+.direction-prev svg {
+  transform: rotate(180deg);
+}
+.direction-main {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--space-20);
+}
+.direction-caption {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: var(--space-7);
+}
+.direction-summary,
+.direction-reading {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: var(--space-12);
+  border-radius: var(--radius-card);
+}
+.direction-summary > div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5) var(--space-9);
+  flex-wrap: wrap;
+  justify-content: space-between;
+  color: var(--dim);
+}
+.direction-summary strong {
+  font-size: var(--font-xl);
+  color: var(--text);
+}
+.direction-summary span b {
+  margin-left: var(--space-6);
+}
+.direction-reading b {
+  color: var(--accent);
+}
+.direction-grid {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: var(--space-3);
+}
+.direction-grid :is(th, td) {
+  border: none;
+  padding: 0;
+  text-align: center;
+}
+.direction-grid :is(th, td):first-child,
+.direction-grid :is(th, td):last-child {
+  width: 14%;
+}
+.direction-grid th small {
+  display: block;
+}
+.direction-grid tfoot td {
+  padding-top: var(--space-5);
+}
+.direction-grid [data-basis='true'] {
+  color: var(--accent);
+  font-weight: var(--weight-bold);
+}
+.direction-grid button {
+  width: 100%;
+  display: grid;
+  gap: 0;
+  padding: var(--space-8) 0;
+  position: relative;
+  background: var(--field);
+  border: 1px solid var(--line);
+}
+.direction-grid button:hover:enabled {
+  border-color: var(--accent);
+}
+.direction-grid button[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.direction-grid button i {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--muted);
+}
+.direction-grid button.up i {
+  background: var(--red);
+}
+.direction-grid button.down i {
+  background: var(--blue);
+}
+.direction-grid button b,
+.direction-grid button small {
+  position: relative;
+  color: var(--text);
+}
+.direction-grid button b {
+  font-size: var(--font-title);
+}
+.direction-list {
+  gap: var(--space-7);
+}
+.direction-list .input {
+  max-width: 144px;
+  margin-left: auto;
+  font-size: var(--font-sm);
+}
+.direction-list .data-table {
+  table-layout: fixed;
+}
+.direction-list .data-table :is(th, td) {
+  padding: var(--space-4) 0;
+}
+.direction-list .data-table :is(th, td):not(:first-child) {
+  width: 25%;
+}
+.direction-list th b {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text);
+}
+.direction-list th small {
+  display: block;
+  font-size: var(--font-xs);
+}
+.direction-list td .button-sm {
+  padding-inline: 0;
+  width: 100%;
+  justify-content: flex-end;
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: var(--space-4);
+}
+@media (max-width: 800px) {
+  .direction-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .direction-list {
+    padding-top: var(--space-10);
+    border-top: 1px solid var(--line);
+  }
+}
+@media (max-width: 580px) {
+  .direction-caption {
+    gap: var(--space-3);
+  }
+  .direction-caption small {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 400px) {
+  .direction-grid :is(th, td):first-child,
+  .direction-grid :is(th, td):last-child {
+    width: 15%;
+  }
+  .direction-grid thead th:first-child {
+    font-size: var(--font-xs);
+  }
+
+  .direction-list .input {
+    max-width: 116px;
+  }
+  .direction-toolbar > .row {
+    gap: 0;
+  }
+  .direction-toolbar select {
+    font-size: var(--font-sm);
+  }
+
+  .direction-summary {
+    padding: var(--space-8);
+  }
+  .direction-summary > div:first-child {
+    gap: var(--space-3);
+  }
+  .direction-summary strong {
+    font-size: var(--font-md);
+  }
+  .direction-grid button small {
+    font-size: var(--font-xs);
+  }
+}
