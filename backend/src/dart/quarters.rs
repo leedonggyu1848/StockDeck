@@ -107,6 +107,7 @@ mod tests {
         assert_eq!(third.margin, Some(-10.0));
         assert_eq!(third.income.net, None);
         let annual = Annual {
+            equity_basis: None,
             details: None,
             year: 2025,
             time: third.time + 100,

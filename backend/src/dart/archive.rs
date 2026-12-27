@@ -255,6 +255,7 @@ fn summary(xml: &str, year: i32, receipt: String) -> Option<Annual> {
     }
     sales?;
     Some(Annual {
+        equity_basis: None,
         year,
         time: dates::stamp(dates::parse(receipt.get(..8)?).ok()?),
         receipt,

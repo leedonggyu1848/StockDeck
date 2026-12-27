@@ -128,6 +128,14 @@ export type Earnings = {
 }
 export type Quarter = Earnings & { quarter: number }
 export type Annual = Earnings & {
+  // ROE와 BPS에 실제 사용된 자본과 순이익은 원 단위, shares는 주 단위다.
+  equityBasis?: {
+    parent: boolean
+    current: number | null
+    previous: number | null
+    earnings: number | null
+    shares: number | null
+  }
   details?: Partial<
     Record<
       | 'assets'

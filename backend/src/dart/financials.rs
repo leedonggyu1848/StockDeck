@@ -21,6 +21,19 @@ pub struct Annual {
     pub margin: Option<f64>,
     pub roe: Option<f64>,
     pub details: Option<Details>,
+    #[serde(rename = "equityBasis", skip_serializing_if = "Option::is_none")]
+    pub equity_basis: Option<EquityBasis>,
+}
+
+// 원 단위 자기자본·순이익과 유통주식 수를 그대로 보낸다.
+// 자본총계와 지배기업 자본을 섞어 화면에서 역산하지 않도록 한다.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct EquityBasis {
+    parent: bool,
+    current: Option<f64>,
+    previous: Option<f64>,
+    earnings: Option<f64>,
+    shares: Option<f64>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -256,7 +269,15 @@ pub fn summarize(
         )
         .map(f64::abs),
     };
+    let shares = count("distb_stock_co");
     Ok(Annual {
+        equity_basis: Some(EquityBasis {
+            parent: parent.is_some(),
+            current,
+            previous,
+            earnings,
+            shares,
+        }),
         details: Some(details),
         time,
         receipt,
@@ -266,7 +287,7 @@ pub fn summarize(
         profit,
         net,
         eps,
-        bps: ratio(current, count("distb_stock_co")),
+        bps: ratio(current, shares),
         dividend,
         margin: ratio(profit, sales).map(|v| v * 100.),
         roe,
@@ -309,6 +330,35 @@ mod tests {
         assert_eq!(details.capex, Some(3.5));
         assert_eq!(details.gross_margin, Some(25.));
         assert_eq!(details.operating, None);
+    }
+
+    #[test]
+    fn equity_basis_tracks_inputs_without_mixing_parent_and_group() {
+        let mut rows = vec![
+            json!({"rcept_no":"20260310000001","currency":"KRW","sj_div":"IS","account_id":"ifrs-full_ProfitLoss","thstrm_amount":"800"}),
+            json!({"currency":"KRW","sj_div":"BS","account_id":"ifrs-full_Equity","thstrm_amount":"1200","frmtrm_amount":"1000"}),
+            json!({"currency":"KRW","sj_div":"BS","account_id":"ifrs-full_EquityAttributableToOwnersOfParent","thstrm_amount":"600","frmtrm_amount":"400"}),
+        ];
+        let partial = summarize(2025, true, &rows, &[], &[]).unwrap();
+        assert_eq!(partial.roe, None);
+        assert_eq!(partial.bps, None);
+        rows.push(json!({"currency":"KRW","sj_div":"IS","account_id":"ifrs-full_ProfitLossAttributableToOwnersOfParent","thstrm_amount":"50"}));
+        let stocks = [json!({"se":"합계","distb_stock_co":"30"})];
+        let report = summarize(2025, true, &rows, &stocks, &[]).unwrap();
+        assert_eq!(report.roe, Some(10.));
+        assert_eq!(report.bps, Some(20.));
+        let mut data = serde_json::to_value(report).unwrap();
+        assert_eq!(
+            data["equityBasis"],
+            json!({"parent":true, "current":600., "previous":400., "earnings":50., "shares":30.})
+        );
+        data.as_object_mut().unwrap().remove("equityBasis");
+        assert!(
+            serde_json::from_value::<Annual>(data)
+                .unwrap()
+                .equity_basis
+                .is_none()
+        );
     }
 
     #[test]
