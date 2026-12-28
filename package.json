@@ -22,6 +22,7 @@
     "preview": "node scripts/launch.mjs",
     "test": "node --test tests/*.test.mjs",
     "test:ui": "npm run build && node --test tests/*.browser.mjs",
+    "data:check": "node scripts/inspect-market.mjs",
     "test:rust": "node scripts/test-rust.mjs",
     "ai": "node scripts/ai/start.mjs",
     "ai:stop": "node scripts/ai/stop.mjs",

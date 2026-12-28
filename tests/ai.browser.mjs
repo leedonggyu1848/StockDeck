@@ -1,5 +1,4 @@
 import { test, before, after } from 'node:test'
-import { setTimeout as delay } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
@@ -78,8 +77,7 @@ after(async () => {
 const button = (area, name) => area.getByRole('button', { name, exact: true })
 const chat = (p) => p.locator('.chat-panel')
 const input = (p) => p.getByLabel('AI 메시지')
-const pause = () => delay(350)
-async function open(t) {
+async function open(t, reply) {
   const p = await browser.newPage({ viewport: { width: 1500, height: 990 } })
   const url = server.resolvedUrls.local[0]
   const errors = []
@@ -109,7 +107,7 @@ async function open(t) {
       { type: 'session', session: 'a'.repeat(64) },
       { type: 'answer', answer: result },
     ]
-    if (data.question === '대기') await pause()
+    if (data.question === '대기') await reply
     await route.fulfill({
       contentType: 'application/x-ndjson',
       body: events.map((e) => JSON.stringify(e) + '\n').join(''),
@@ -321,12 +319,16 @@ test('복합 동작을 선택하거나 질문 한 건에 바로 적용하고 기
   )
 })
 test('다른 채팅으로 전환한 뒤에도 원래 탭에만 답하고 미허용 동작은 거부한다', async (t) => {
-  const p = await open(t)
-  await ask(p, '대기')
+  const reply = Promise.withResolvers()
+  t.after(() => reply.resolve())
+  const p = await open(t, reply.promise)
+  await Promise.all([p.waitForRequest((r) => r.url().endsWith('/chat')), ask(p, '대기')])
   await button(chat(p), '새 대화').click()
+  await chat(p).getByText('Codex').waitFor()
   await ask(p, '위험')
   await chat(p).getByRole('alert').waitFor()
   assert.equal(await chat(p).locator('.ai-answer').count(), 0)
+  reply.resolve()
   await p.locator('.pane[data-kind=chat] .tab-main').first().click()
   await chat(p).locator('.ai-answer').waitFor()
   assert.equal(await chat(p).getByText('대기', { exact: true }).count(), 1)
@@ -388,7 +390,9 @@ test('서버 연결이 끊긴 상태에서는 사용자가 명시한 경우에�
 })
 
 test('질문별로 고른 모델을 표시하고 같은 대화에서 모델을 바꾸고 복원한다', async (t) => {
-  const p = await open(t)
+  const reply = Promise.withResolvers()
+  t.after(() => reply.resolve())
+  const p = await open(t, reply.promise)
   const picker = button(chat(p), 'AI 모델 선택')
   const [models] = await Promise.all([
     p.waitForRequest((r) => r.url().endsWith('/chat/models')),
@@ -403,6 +407,7 @@ test('질문별로 고른 모델을 표시하고 같은 대화에서 모델을 �
   ])
   assert.equal(first.postDataJSON().model, 'test-light')
   assert.ok(await picker.isDisabled())
+  reply.resolve()
   await chat(p).locator('.ai-answer').waitFor()
   await picker.click()
   assert.equal(await button(p, 'Test Light').getAttribute('aria-pressed'), 'true')

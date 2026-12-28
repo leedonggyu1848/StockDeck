@@ -43,6 +43,11 @@ export function readLinks(value: unknown, panels: Workspace['panels']): Links | 
 function sharedIds(state: Workspace, color: Color) {
   return tabIds(state.layout).filter((id) => state.links.members[id] === color)
 }
+export function stockPeers(state: Workspace, id: TabId) {
+  const color = state.links.members[id]
+  if (!color || !(state.links.groups[color] ?? defaults).includes('종목')) return []
+  return sharedIds(state, color).filter((tab) => tab !== id)
+}
 function rightEdge(panel: ChartState) {
   const bars = marketBars(panel.stock, panel.interval, panel.display, panel.minutePeriod)
   return bars[bars.length - viewport(panel, bars.length).offset - 1]?.time
@@ -66,7 +71,8 @@ function synchronize(
     source.stock.code !== previous?.stock.code &&
     target.stock !== source.stock
   const stock = changed ? source.stock : target.stock
-  if (target.kind === 'company') return changed ? { ...target, stock } : target
+  if (target.kind === 'company' || target.kind === 'market')
+    return changed ? { ...target, stock } : target
   let next = changed ? changeSeries(target, { stock }) : target
   if (source.kind !== 'chart') return next
   const prev = previous?.kind === 'chart' ? previous : undefined

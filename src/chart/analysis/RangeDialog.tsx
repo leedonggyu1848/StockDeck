@@ -1,3 +1,6 @@
+import { drawdowns } from './drawdown.ts'
+import { DrawdownChart } from './DrawdownChart.tsx'
+import { PriceBasisNotice } from './PriceBasisNotice.tsx'
 import { PeriodPicker } from './PeriodPicker.tsx'
 import { PatternSearch } from './PatternSearch.tsx'
 import type { Match } from './patterns.ts'
@@ -12,9 +15,9 @@ import { marketBars } from '../../market/history.ts'
 import type { StockData } from '../../market/useData.ts'
 import { barEnd, isIntraday, usesToss, type Bar } from '../../market/series.ts'
 import { Button, Checkbox, FormStack, Segmented, Dialog, Icon, download } from '@/ui'
-import type { ChartState } from '../model.ts'
+import type { ChartState, RangeMarker } from '../model.ts'
 import { barIndex } from '../geometry.ts'
-import { statistics, csvBlob, rangeDetails, tradingSpan, type Period } from './stats.ts'
+import { rate, statistics, csvBlob, rangeDetails, tradingSpan, type Period } from './stats.ts'
 import './analysis.css'
 
 import { Metrics } from './Metrics.tsx'
@@ -30,7 +33,8 @@ function Summary({
   close,
 }: Pick<Props, 'bars' | 'chart' | 'highlight' | 'close'> & { raw: readonly Bar[] }) {
   const { interval } = chart
-  const info = useMemo(() => statistics(bars), [bars])
+  const track = useMemo(() => drawdowns(bars), [bars])
+  const info = useMemo(() => statistics(bars, track), [bars, track])
   const extra = useMemo(() => rangeDetails(bars, raw), [bars, raw])
   if (!info || !extra) return null
   function extreme(key: 'high' | 'low', { bar, time }: { bar: Bar; time: number | undefined }) {
@@ -70,6 +74,19 @@ function Summary({
           ['최대 상승폭', percent(info.rally), 'up'],
           ['최대 낙폭 (MDD)', percent(info.mdd), 'down'],
           ['봉별 변동성', info.volatility.toFixed(2) + '%'],
+        ]}
+      />
+      <DrawdownChart
+        bars={bars}
+        interval={interval}
+        track={track}
+        open={(time, kind) => {
+          highlight(time, kind)
+          close()
+        }}
+      />
+      <Metrics
+        rows={[
           ['첫 시가', won(info.open)],
           ['마지막 종가', won(info.close)],
           ['최고가', extreme('high', extra.high)],
@@ -97,8 +114,9 @@ function Summary({
 }
 
 type Props = {
-  highlight: (time: number, kind: '구간 고가' | '구간 저가') => void
+  highlight: (time: number, kind: RangeMarker) => void
   testFirst: boolean
+  basisDay?: number
   locate: (m: Match) => void
   events: readonly ChartEvent[]
   data: StockData
@@ -120,6 +138,7 @@ function capture(chart: ChartState, bars: readonly Bar[]) {
 export function RangeDialog({
   highlight,
   testFirst,
+  basisDay,
   chart,
   bars: latest,
   range: initial,
@@ -232,8 +251,28 @@ export function RangeDialog({
         {chart.display.type === '하이킨 아시' && (
           <small>분석과 CSV에는 하이킨 아시로 변환하기 전의 시세를 사용해요.</small>
         )}
-        {!chart.display.adjusted && (
-          <small>원주가에서는 주식 분할과 배당락에 따른 가격 변화도 수익률에 포함돼요.</small>
+        {exchange(chart) === 'KRX' ? (
+          <PriceBasisNotice
+            key={a + '-' + b}
+            stock={chart.stock}
+            focus={
+              basisDay != null && first.time <= basisDay && through >= basisDay
+                ? basisDay
+                : undefined
+            }
+            daily={raw}
+            from={first.time}
+            through={through}
+            rawRate={rate(first.open, last.close)}
+            jump={(time) => {
+              highlight(time, '등락 기준가 변경')
+              close()
+            }}
+          />
+        ) : (
+          !chart.display.adjusted && (
+            <small>원주가에서는 주식 분할과 배당락에 따른 가격 변화도 수익률에 포함돼요.</small>
+          )
         )}
         <Segmented
           label="구간 분석 항목"
@@ -254,7 +293,14 @@ export function RangeDialog({
           </Button>
         </Segmented>
         {tab === '통계' && (
-          <Summary bars={selected} raw={raw} chart={chart} highlight={highlight} close={close} />
+          <Summary
+            key={a + '-' + b}
+            bars={selected}
+            raw={raw}
+            chart={chart}
+            highlight={highlight}
+            close={close}
+          />
         )}
         <div hidden={tab !== '백테스트'}>
           <Backtest

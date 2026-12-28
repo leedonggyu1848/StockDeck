@@ -1,9 +1,9 @@
 import { LinkMenu } from './LinkMenu.tsx'
-import { defaults } from './links.ts'
+import { defaults, stockPeers } from './links.ts'
 import { useRef, useState, useLayoutEffect, type DragEvent } from 'react'
 import { Button, IconButton, MenuItem, Icon, Popover } from '@/ui'
 import { isTabId, type Group, type Destination, type TabId } from './layout.ts'
-import type { Workspace } from './state.ts'
+import { labels, type Workspace } from './state.ts'
 import { tabTitles } from './tabTitles.ts'
 import { AddButton, TabOptions } from './Menus.tsx'
 import { useCommands } from './commands.tsx'
@@ -31,6 +31,16 @@ function dropArea(e: DragEvent<HTMLElement>): Area {
   if (y < 0.23) return 'top'
   if (y > 0.77) return 'bottom'
   return 'center'
+}
+
+function linkedTabs(state: Workspace, id: TabId) {
+  const peers = stockPeers(state, id)
+  return (['chart', 'company', 'market'] as const)
+    .flatMap((kind) => {
+      const count = peers.filter((t) => state.panels[t]?.kind === kind).length
+      return count ? [labels[kind] + ' ' + count + '개'] : []
+    })
+    .join(', ')
 }
 
 type Props = { group: Group; state: Workspace; compact: boolean }
@@ -149,6 +159,7 @@ export function TabGroup({ group, state, compact }: Props) {
                   onKeyDown={(e) => {
                     if (e.key === 'Delete') dispatch({ type: 'close', id: tab })
                     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                      e.preventDefault()
                       const next =
                         (index + (e.key === 'ArrowRight' ? 1 : -1) + group.tabs.length) %
                         group.tabs.length
@@ -219,7 +230,7 @@ export function TabGroup({ group, state, compact }: Props) {
           )}
 
           {panel.kind !== 'chat' && panel.kind !== 'report' && (
-            <LinkMenu id={id} links={state.links} company={panel.kind === 'company'} />
+            <LinkMenu id={id} links={state.links} stockOnly={panel.kind !== 'chart'} />
           )}
           {!compact && (
             <IconButton
@@ -245,6 +256,7 @@ export function TabGroup({ group, state, compact }: Props) {
         <PanelView
           canMaximize={!compact && !state.maximized}
           crosshair={crosshair}
+          linked={panel.kind === 'market' ? linkedTabs(state, id) : ''}
           key={id}
           id={id}
           panel={panel}

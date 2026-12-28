@@ -1,0 +1,111 @@
+.board-results {
+  container-type: inline-size;
+  container-name: market-results;
+}
+@container market-results (max-width: 740px) {
+  .board-results .data-table,
+  .board-results tbody {
+    display: block;
+    width: 100%;
+  }
+  .board-results thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .board-results tbody tr {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    align-items: center;
+    row-gap: var(--space-3);
+    padding: var(--space-9) var(--space-8);
+    border-bottom: 1px solid var(--border);
+  }
+  .board-results tbody tr:is(:hover, :focus-within) {
+    background: var(--hover);
+  }
+  .board-results .data-table[data-variant='sticky'] tbody tr td {
+    padding: 0;
+    text-align: center;
+    border: 0;
+    position: static;
+    background: transparent;
+  }
+  .board-results tbody td:first-child {
+    grid-column: 1 / 4;
+    grid-row: 1 / 3;
+    min-width: 0;
+  }
+  .board-results tbody td:first-child button:not(.watch-star) {
+    min-width: 0;
+  }
+  .board-results tbody td:first-child button :is(b, small) {
+    max-width: 100%;
+    font-size: var(--font-xs);
+    white-space: normal;
+    line-height: 1.45;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .board-results tbody td:first-child button b {
+    font-size: var(--font-md);
+  }
+  .board-results tbody td:last-child {
+    grid-column: 6 / 7;
+    grid-row: 1 / 3;
+  }
+  .board-results .data-table tbody td:is(:nth-child(2), :nth-child(3)) {
+    grid-column: 4/6;
+    font-size: var(--font-md);
+    font-weight: var(--weight-semibold);
+  }
+  .board-results tbody td:nth-child(2) {
+    grid-row: 1;
+  }
+  .board-results tbody td:nth-child(3) {
+    grid-row: 2;
+  }
+  .board-results tbody td[data-label] {
+    grid-column: span 2;
+    font-size: var(--font-sm);
+    font-weight: var(--weight-semibold);
+    line-height: 1.55;
+    margin-top: var(--space-4);
+  }
+  .board-results .data-table tbody td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--dim);
+    font-size: var(--font-xs);
+    font-weight: var(--weight-regular);
+  }
+  .board-results .data-table tbody td[data-ordered='true']::before {
+    color: var(--accent);
+    font-weight: var(--weight-bold);
+  }
+  .board-results[data-columns='2'] td[data-label],
+  .board-results[data-columns='5'] td:is(:nth-child(7), :nth-child(8)) {
+    grid-column: span 3;
+  }
+}
+@media (max-width: 780px) {
+  .board-results {
+    max-height: clamp(270px, 58dvh, 640px);
+  }
+  .market-board[data-list-only='true'] .board-footnote .push {
+    display: none;
+  }
+  .market-board[data-list-only='true'] {
+    gap: var(--space-8);
+  }
+}
+.market-board[data-list-only='true'] .board-results {
+  max-height: clamp(330px, calc(100dvh - 328px), 940px);
+}
+@media (max-width: 420px) {
+  .market-board .dialog-tabs[aria-label='시장 요약 보기'] button {
+    padding-inline: var(--space-5);
+  }
+}

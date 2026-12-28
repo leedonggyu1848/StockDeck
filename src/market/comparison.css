@@ -1,0 +1,170 @@
+.dialog.wide:has(.comparison-sheet) {
+  width: min(960px, calc(100vw - 16px));
+}
+.comparison-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-10);
+  font-variant-numeric: tabular-nums;
+}
+.comparison-sheet small {
+  color: var(--dim);
+  font-size: var(--font-xs);
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.measure-scroll {
+  --measure-width: 116px;
+  max-height: clamp(245px, calc(100dvh - 286px), 660px);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}
+.measure-scroll .data-table {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.measure-scroll .data-table :is(th, td) {
+  padding: var(--space-7) var(--space-10);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.measure-scroll th {
+  background: var(--field);
+}
+.measure-scroll th[scope='row'],
+.measure-scroll thead th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: var(--measure-width);
+  border-right: 1px solid var(--line);
+}
+.measure-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.measure-scroll thead th:first-child {
+  z-index: 2;
+}
+.measure-scroll thead b {
+  display: block;
+  white-space: normal;
+  margin-left: auto;
+  max-width: 180px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  font-size: var(--font-md);
+  color: var(--text);
+}
+.measure-scroll small {
+  display: block;
+}
+.measure-scroll tbody tr:hover td {
+  background: var(--field);
+}
+.measure-bar {
+  display: block;
+  height: 5px;
+  position: relative;
+  background: var(--line);
+  margin-top: var(--space-5);
+  border-radius: var(--radius-xs);
+}
+.measure-bar i {
+  position: absolute;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.measure-bar.signed-bar::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  bottom: -2px;
+  border-left: 1px solid var(--muted);
+}
+.signed-bar i {
+  background: currentColor;
+}
+@media (max-width: 440px) {
+  .measure-scroll {
+    --measure-width: 96px;
+  }
+  .measure-scroll .data-table :is(th, td) {
+    padding: var(--space-6) var(--space-4);
+    font-size: var(--font-xs);
+  }
+  .measure-scroll thead small {
+    white-space: normal;
+  }
+}
+@media (max-width: 345px) {
+  .measure-scroll {
+    --measure-width: 91px;
+  }
+}
+.measure-scroll td a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: var(--space-2);
+}
+.comparison-sheet .mixed-scope {
+  background: var(--field);
+  border-left: 2px solid var(--gold);
+  padding: var(--space-8);
+  color: var(--text);
+}
+.measure-scroll .measure-label {
+  display: flex;
+  padding: 0;
+  gap: var(--space-4);
+  color: var(--text);
+  font-size: inherit;
+  white-space: normal;
+  text-align: left;
+}
+.measure-label svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.measure-focus {
+  display: grid;
+  gap: var(--space-10);
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.measure-focus p {
+  margin: 0;
+  padding: var(--space-10);
+  background: var(--field);
+  line-height: 1.55;
+  border-radius: var(--radius-md);
+}
+.measure-focus ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.measure-focus li {
+  padding-block: var(--space-10);
+  border-top: 1px solid var(--line);
+}
+.measure-focus li > small {
+  display: block;
+  text-align: right;
+  margin-top: var(--space-4);
+}
+.measure-focus .measure-bar {
+  height: 10px;
+  margin-top: var(--space-8);
+  background: var(--border);
+}
+.measure-focus .mixed-scope {
+  color: var(--gold);
+}

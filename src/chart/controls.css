@@ -29,6 +29,17 @@
   color: var(--dim);
   gap: var(--space-4);
 }
+.chart-footer .range-summary {
+  min-width: 0;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.range-summary .chart-range {
+  font-variant-numeric: tabular-nums;
+}
+.range-summary:hover small {
+  color: inherit;
+}
 .chart-range {
   white-space: nowrap;
   overflow: hidden;
@@ -121,6 +132,12 @@
     margin-left: auto;
   }
 }
+@container (max-width:459px) {
+  .range-summary svg,
+  .range-summary span span {
+    display: none;
+  }
+}
 @container (max-width:505px) {
   .chart-tools .quick-full,
   .chart-tools .chart-type,
@@ -180,4 +197,13 @@
   .chart-tools .quick-test {
     display: none;
   }
+}
+
+.chart-footer .range-basis {
+  color: var(--gold);
+}
+.chart-footer .range-basis > span::before {
+  content: '▼';
+  font-size: var(--font-2xs);
+  margin-right: var(--space-4);
 }

@@ -1,3 +1,4 @@
+import { restoreStockList } from '../market/stockList.ts'
 import { localKey } from '../market/mode.ts'
 import { readLinks, unlinked } from './links.ts'
 import { restoreChart } from '../chart/model.ts'
@@ -21,6 +22,8 @@ export function restorePanel(value: unknown): Panel | null {
       return restoreReport(value, stock)
     case 'chat':
       return restoreChat(value, stock)
+    case 'market':
+      return restoreStockList(value, stock)
     case 'company':
       return oneOf(value.section, sections)
         ? { kind: 'company', stock, section: value.section }

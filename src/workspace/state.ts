@@ -1,5 +1,7 @@
+import { dockList } from './dockList.ts'
 import { unlinked, linkedEdit, linkChange, type Links, type LinkAction } from './links.ts'
 import { type ChartState, chartState } from '../chart/model.ts'
+import { newStockList, type StockListState } from '../market/stockList.ts'
 import type { CompanyState } from '../company/model.ts'
 import { applyReply, type ReplyUpdate, type ReportState, type ChatState } from '../chat/model.ts'
 import { samsung, type Listing } from '../market/catalog.ts'
@@ -19,10 +21,11 @@ import {
   type TabId,
 } from './layout.ts'
 
-export type Panel = ChartState | CompanyState | ChatState | ReportState
+export type Panel = ChartState | CompanyState | ChatState | ReportState | StockListState
 export type Kind = Panel['kind']
 export const labels = {
   chart: '차트',
+  market: '종목 목록',
   company: '회사정보',
   chat: 'AI 채팅',
   report: 'AI 보고서',
@@ -41,6 +44,8 @@ export function createPanel(kind: Exclude<Kind, 'report'>, stock: Listing = sams
   switch (kind) {
     case 'chart':
       return chartState(stock)
+    case 'market':
+      return newStockList(stock)
     case 'company':
       return { kind, stock, section: '개요' }
     case 'chat':
@@ -70,6 +75,7 @@ export type Action =
   | { type: 'restore'; state: Workspace }
   | { type: 'select' | 'close' | 'maximize'; id: TabId }
   | { type: 'edit'; id: TabId; panel: Panel }
+  | { type: 'dockList'; id: TabId; panel: StockListState }
   | { type: 'open'; id: TabId; anchor: TabId | null; panel: Panel }
   | { type: 'move'; id: TabId; anchor: TabId; where: Destination }
   | { type: 'resize'; path: string; ratio: number }
@@ -84,7 +90,9 @@ function arrange(state: Workspace): Workspace {
   const ids = tabIds(state.layout)
   const byKind = (kind: Kind) => ids.filter((id) => panels[id]?.kind === kind)
   function forKind(kind: Exclude<Kind, 'report'>): Group {
-    const related = kind === 'chat' ? [...byKind(kind), ...byKind('report')] : byKind(kind)
+    const related = byKind(kind)
+    if (kind === 'chat') related.push(...byKind('report'))
+    if (kind === 'company') related.push(...byKind('market'))
     const id: TabId = `tab-${kind}`
     if (!related.length) {
       panels[id] = createPanel(kind)
@@ -128,6 +136,8 @@ export function reduceWorkspace(state: Workspace, action: Action): Workspace {
     case 'edit':
       if (state.panels[action.id]?.kind !== action.panel.kind) return state
       return linkedEdit(state, action.id, action.panel)
+    case 'dockList':
+      return dockList(state, action.id, action.panel)
     case 'open': {
       const anchor = action.anchor && state.panels[action.anchor]
       let panel = action.panel

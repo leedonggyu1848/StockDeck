@@ -1,0 +1,50 @@
+@media print {
+  .market-board:has(.daily-brief) > .brief-controls,
+  .daily-brief header button,
+  .daily-brief .brief-guide button,
+  .brief-market > .row button,
+  .brief-market .weight-summary > .row,
+  .brief-leaders > div > small.push {
+    display: none;
+  }
+  .daily-brief > header::before {
+    content: 'StockDeck  ·  하루 요약';
+    font: var(--weight-bold) var(--font-heading) var(--font-family);
+    margin-bottom: var(--space-12);
+    border-bottom: 2px solid var(--text);
+    padding-bottom: var(--space-8);
+  }
+  .daily-brief .brief-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-8);
+  }
+  .daily-brief .brief-market {
+    padding: var(--space-10);
+  }
+  .daily-brief .brief-guide dl {
+    display: grid;
+    margin-bottom: var(--space-6);
+  }
+  .daily-brief .brief-measure {
+    grid-template-columns: 1fr 1.3fr 1fr;
+  }
+  .daily-brief .brief-leaders > button {
+    padding-block: var(--space-8);
+  }
+  .daily-brief .brief-leaders > button > span:first-of-type {
+    white-space: normal;
+  }
+  .daily-brief .brief-market .weight-summary {
+    display: grid;
+  }
+  .daily-brief .weight-summary dl {
+    gap: var(--space-6);
+  }
+  .daily-brief .brief-figures {
+    gap: var(--space-12);
+  }
+  .daily-brief footer {
+    padding-top: var(--space-10);
+    border-top: 1px solid var(--border);
+  }
+}

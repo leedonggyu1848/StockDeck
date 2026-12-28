@@ -1,0 +1,89 @@
+import { drawdownPath } from './drawdown.ts'
+import { linkedCloses } from './dailyChange.ts'
+import { day } from './format.ts'
+import { referenceChanges, type Bar } from './series.ts'
+import { periodDates, type Session } from './sessions.ts'
+import type { Quote } from './catalog.ts'
+import type { Bounds } from './api.ts'
+
+export const horizons = [5, 20, 60, 120, 250] as const
+export const periodViews = ['누적 등락률', '종목 간 차이', '고점 대비'] as const
+export type PeriodView = (typeof periodViews)[number]
+
+const clean = (v: number) => (Math.abs(v) < 1e-10 ? 0 : v)
+
+export function periodLine(
+  times: readonly number[],
+  daily: readonly Bar[],
+  quote: Pick<Quote, 'time' | 'price'>,
+) {
+  const fail = (issue: string) => ({ issue, line: null })
+  const from = times[0],
+    through = times.at(-1)
+  if (from == null || through == null || through !== quote.time || times.length < 2)
+    return fail('시세 기준일 불일치')
+  const byTime = new Map<number, Bar>()
+  for (const bar of daily) {
+    if (bar.time < from || bar.time > through) continue
+    if (byTime.has(bar.time)) return fail(day(bar.time) + ' 일봉 중복')
+    byTime.set(bar.time, bar)
+  }
+  if (!byTime.has(from)) {
+    const observed = daily.filter((b) => b.time <= through && b.volume > 0 && b.close > 0)
+    if (!observed.length) return fail('기준일까지 거래 일봉 없음')
+    const first = Math.min(...observed.map((r) => r.time))
+    if (first > from)
+      return fail('저장된 첫 거래 일봉 ' + day(first) + ' · 기준일까지 ' + observed.length + '개')
+  }
+  const bars: Bar[] = []
+  for (const time of times) {
+    const bar = byTime.get(time)
+    if (!bar) return fail(day(time) + ' 거래 일봉 없음')
+    bars.push(bar)
+  }
+  if (byTime.size !== bars.length) return fail('시장 거래일과 일봉 날짜 불일치')
+  const { prices, issue } = linkedCloses(bars)
+  if (!prices) return fail(issue)
+  if (bars.at(-1)?.close !== quote.price) return fail('기준일 종가 불일치')
+  const start = prices[0]!
+  const changes = prices.map((v) => clean((100 * (v - start)) / start))
+  const drawdown = drawdownPath(prices.length, (i) => prices[i]!)
+  const rebased = referenceChanges(bars, from, through)
+  return { issue: '', line: { bars, changes, drawdown, rebased } }
+}
+export type PeriodLine = NonNullable<ReturnType<typeof periodLine>['line']>
+
+export function periodValues(line: PeriodLine, view: PeriodView, base: PeriodLine) {
+  if (view === '고점 대비') return line.drawdown.values
+  if (view === '종목 간 차이') return line.changes.map((v, i) => clean(v - base.changes[i]!))
+  return line.changes
+}
+
+export function widestGap(lines: readonly PeriodLine[]) {
+  if (lines.length < 2) return null
+  let widest: { index: number; gap: number; high: number; low: number } | null = null
+  for (let i = 1; i < lines[0]!.changes.length; i++) {
+    const rates = lines.map((r) => r.changes[i]!)
+    const max = Math.max(...rates),
+      min = Math.min(...rates)
+    const gap = clean(max - min)
+    if (gap > (widest?.gap ?? 0))
+      widest = { index: i, gap, high: rates.indexOf(max), low: rates.indexOf(min) }
+  }
+  return widest
+}
+
+// 선택한 종목을 전부 유지할 수 있을 때만 짧은 기간을 제안한다.
+export function shorterPeriod(
+  records: readonly Session[],
+  bounds: Bounds,
+  count: number,
+  series: readonly { daily: readonly Bar[]; quote: Pick<Quote, 'time' | 'price'> }[],
+) {
+  if (!series.length) return
+  return horizons.findLast((n) => {
+    if (n >= count) return false
+    const { times, issue } = periodDates(records, bounds, n)
+    return !issue && series.every(({ daily, quote }) => periodLine(times, daily, quote).line)
+  })
+}

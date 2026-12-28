@@ -1406,9 +1406,15 @@ test('같은 종목 차트의 주기·시세 기준과 대화 탭 이름이 좁�
     'SK하이닉스 · AI 채팅',
   ]
   const tabs = p.getByRole('tablist', { name: '열린 탭', exact: true })
-  for (const width of [1440, 320]) {
+  const focused = tabs.getByRole('tab', { name: expected[0], exact: true })
+  await focused.focus()
+  for (const width of [1440, 320, 900, 320]) {
     await p.setViewportSize({ width, height: 780 })
-    await tabs.getByRole('tab', { name: expected[0], exact: true }).waitFor()
+    await tabs
+      .locator('.tab[draggable="' + (width > 760) + '"]')
+      .first()
+      .waitFor()
+    assert.ok(await focused.evaluate((el) => el === document.activeElement))
     assert.deepEqual(
       await tabs.getByRole('tab').evaluateAll((all) => all.map((tab) => tab.title)),
       expected,
@@ -1419,7 +1425,6 @@ test('같은 종목 차트의 주기·시세 기준과 대화 탭 이름이 좁�
       expected.map((name) => name + ' 닫기'),
     )
   }
-  await tabs.getByRole('tab', { name: expected[0], exact: true }).focus()
   for (const title of expected.slice(1)) {
     await p.keyboard.press('ArrowRight')
     const current = tabs.getByRole('tab', { name: title, exact: true, selected: true })
@@ -1446,4 +1451,26 @@ test('같은 종목 차트의 주기·시세 기준과 대화 탭 이름이 좁�
   await p.locator('.chart-panel').waitFor()
   await button(p, expected[1] + ' 닫기').click()
   await tabs.getByRole('tab', { name: '삼성전자 · 일봉', exact: true }).waitFor()
+})
+
+test('차트 아래 날짜와 작은 화면의 메뉴에서 현재 보이는 봉의 통계를 연다', async (t) => {
+  const p = await openPage(t)
+  const footer = chart(p).locator('.chart-footer')
+  await button(footer, '30봉').click()
+  const dates = await footer.locator('.chart-range').textContent()
+  await button(footer, '화면 구간 분석').click()
+  const dialog = p.getByRole('dialog')
+  await dialog.getByText(dates, { exact: true }).waitFor()
+  await dialog.getByText(/일봉 30개/).waitFor()
+  await dialog.getByText('최대 낙폭 (MDD)').waitFor()
+  await p.keyboard.press('Escape')
+  await p.setViewportSize({ width: 360, height: 810 })
+  assert.ok(await footer.evaluate((el) => el.clientWidth >= el.scrollWidth))
+  await button(footer, '화면 구간 분석').click()
+  await dialog.getByText(dates, { exact: true }).waitFor()
+  await p.keyboard.press('Escape')
+  await button(chart(p), '차트 메뉴').click()
+  await p.getByText('보이는 구간 분석', { exact: true }).click()
+  await dialog.getByText(dates, { exact: true }).waitFor()
+  assert.ok(await dialog.evaluate((el) => el.clientWidth >= el.scrollWidth))
 })

@@ -33,7 +33,8 @@ export function seriesPeriod(interval: Interval, choice: boolean | Pricing, sele
   return usesToss(interval, choice) ? { oldest: 0, latest: today } : period
 }
 
-export function sourceLabel(_interval: Interval, choice: boolean | Pricing, stock?: Listing) {
+export function sourceLabel(interval: Interval, choice: boolean | Pricing, stock?: Listing) {
   if (stock && !stock.quote) return pricing(choice).adjusted ? '예시 수정주가' : '예시 원주가'
-  return pricing(choice).adjusted ? '수정주가' : '원주가'
+  const label = pricing(choice).adjusted ? '수정주가' : '원주가'
+  return stock ? (usesToss(interval, choice) ? '토스 통합 ' : 'KRX ') + label : label
 }

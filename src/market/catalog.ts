@@ -329,21 +329,25 @@ export function sampleDetails(stock: Listing) {
   return sample
 }
 
-export function installCatalog(quotes: Quote[], archive: Quote[] = []) {
-  if (!quotes.length) throw Error('저장된 KRX 시세가 없어요.')
-  const all = [...quotes, ...archive].map((quote, i) => {
+export function dayListings(quotes: readonly Quote[], active = quotes.length): Listing[] {
+  return quotes.map((quote, i) => {
     const logo = samples.find((s) => s.code === quote.code)
     return {
       ...quote,
       quote,
-      archived: i >= quotes.length,
+      archived: i >= active,
       alias: logo?.alias ?? '',
       mark: logo?.mark ?? quote.name.charAt(0),
       color: logo?.color ?? markColors[i % markColors.length] ?? markColors[0],
       sector: '',
     }
   })
-  // 검색과 전체 종목 분석은 최신 거래일 기준, 과거 시세는 저장한 탭의 복원에만 사용한다.
+}
+
+// 전역 목록과 검색 색인은 최신 거래일을 유지한다. 과거 시장 탐색은 별도의 목록을 쓴다.
+export function installCatalog(quotes: Quote[], archive: Quote[] = []) {
+  if (!quotes.length) throw Error('저장된 KRX 시세가 없어요.')
+  const all = dayListings([...quotes, ...archive], quotes.length)
   listings = all.slice(0, quotes.length)
   byCode = new Map(all.map((stock) => [stock.code, stock]))
   samsung = listings.find((s) => s.code === '005930') ?? listings[0]!
@@ -362,8 +366,8 @@ function initialSound(text: string) {
   )
 }
 
-function makeIndex() {
-  return listings.map((stock) => {
+function makeIndex(source = listings) {
+  return source.map((stock) => {
     const { code, name, alias, market } = stock
     return {
       stock,
@@ -372,13 +376,13 @@ function makeIndex() {
   })
 }
 let index = makeIndex()
-export function searchStocks(text: string) {
+export function searchStocks(text: string, source = listings) {
   const query = normalize(text)
-  if (!query) return listings
+  if (!query) return source
   const exact: Listing[] = [],
     prefix: Listing[] = [],
     other: Listing[] = []
-  for (const { stock, terms } of index) {
+  for (const { stock, terms } of source === listings ? index : makeIndex(source)) {
     if (terms.includes(query)) exact.push(stock)
     else if (terms.some((v) => v.startsWith(query))) prefix.push(stock)
     else if (terms.some((v) => v.includes(query))) other.push(stock)

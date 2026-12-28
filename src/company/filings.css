@@ -1,0 +1,64 @@
+.filing-tools {
+  padding-bottom: var(--space-8);
+}
+.filing-tools select {
+  max-width: 100%;
+}
+.filing-tools button,
+.filing-topic button {
+  color: var(--accent);
+  background: var(--tint);
+}
+.filing-topic,
+.filing-help {
+  display: block;
+  margin-block: var(--space-6);
+  line-height: 1.65;
+  color: var(--dim);
+  word-break: keep-all;
+}
+.filing-topic button {
+  margin-right: var(--space-7);
+}
+button.filing-set {
+  padding: 0;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  font-size: inherit;
+  font-weight: inherit;
+}
+button.filing-set[aria-expanded='true'] {
+  background: transparent;
+}
+.filing-set small {
+  color: var(--accent);
+}
+.filing-set svg {
+  display: inline;
+  vertical-align: middle;
+}
+.filing-set[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.filing-links {
+  margin-top: var(--space-8);
+  background: var(--field);
+  padding: 0 var(--space-10);
+  border-radius: var(--radius-md);
+  max-height: 240px;
+  overflow: auto;
+}
+.filing-links a {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding-block: var(--space-8);
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.filing-links a small {
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}

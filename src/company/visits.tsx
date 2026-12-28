@@ -10,12 +10,29 @@ import {
 } from 'react'
 import type { Workspace } from '../workspace/state.ts'
 import type { TabId } from '../workspace/layout.ts'
+import type { EventPeriod, AfterBasis } from './filingPrices.ts'
+import type { FilingTopic } from './filingList.ts'
 import type { CompanyState } from './model.ts'
+import type { Basis as ReportBasis } from './earningsComparison.ts'
+import type { CashMetric, CashSpan } from './cashWindows.ts'
+import type { PositionField } from './stockPosition.ts'
 import type { Basis, Key } from './indicators.ts'
 
 type Settings = {
   scroll: number
+  positionOpen: boolean
+  companyBriefOpen: boolean
+  companyBriefUnit: '총액' | '매출 100원당'
+  positionSpan: '60일' | '250일'
+  positionField: PositionField
   filing: string
+  eventOpen: boolean
+  eventBasis: AfterBasis
+  eventTime: number
+  eventDay: { time: number; column: EventPeriod; offset: number } | null
+  eventColumn: EventPeriod
+  filingTopic: FilingTopic
+  filingShown: Record<string, number>
   query: string
   year: number
   limit: number
@@ -28,8 +45,20 @@ type Settings = {
   comparison: string
   custom: Key[]
   demoMetric: 'sales' | 'profit'
-  metric: 'sales' | 'profit' | 'net'
+  metric: 'sales' | 'profit' | 'net' | 'margin'
   statement: '연간' | '분기' | '최근 4분기'
+  reportSelection: Partial<Record<Settings['statement'], string>>
+  reportBasis: ReportBasis
+  reportOpen: boolean
+  reportView: '실적' | '전년 대비'
+  profitOpen: boolean
+  profitStep: number
+  cashOpen: boolean
+  reportPane: '기본' | '이익과 현금' | '분기 누적'
+  fiscalView: '개별 분기' | '1분기부터 누적'
+  cashMetric: CashMetric
+  cashSpan: CashSpan
+  cashUnit: '매출 100원당' | '총액'
   period: number
   scope: '종목' | 'KOSPI' | 'KOSDAQ' | '금액 순위'
   detail: boolean
@@ -89,6 +118,16 @@ export function useCompanyVisit(id: TabId, code: string, section: CompanyState['
     }
     const el = scroll.current
     if (!el) return
+    // 창 크기와 글자 밀도에 따라 달라지는 고정 탭 높이만큼만 스크롤 공간을 비운다.
+    const nav = el.querySelector<HTMLElement>('.company-nav')
+    const updateInset = () => {
+      if (nav) el.style.scrollPaddingTop = nav.offsetHeight + 'px'
+    }
+    const navObserver = new ResizeObserver(updateInset)
+    if (nav) {
+      updateInset()
+      navObserver.observe(nav)
+    }
     const position = visit.get('scroll') ?? 0
     el.scrollTop = position
     const remember = () => visit.set('scroll', el.scrollTop)
@@ -106,6 +145,7 @@ export function useCompanyVisit(id: TabId, code: string, section: CompanyState['
     el.addEventListener('keydown', cancel)
     return () => {
       observer.disconnect()
+      navObserver.disconnect()
       el.removeEventListener('scroll', remember)
       el.removeEventListener('wheel', cancel)
       el.removeEventListener('touchstart', cancel)

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ChangeEvent } from 'react'
 import { MenuItem, Input, FormStack, Dialog, Icon } from '@/ui'
 import { historyList, loadChat } from './history.ts'
 import { useChat } from './runtime.tsx'
@@ -34,7 +34,7 @@ export function History({ id, close }: { id: TabId; close: () => void }) {
           aria-label="대화 기록 검색"
           placeholder="종목명, 코드, 첫 질문 검색"
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
+          onChange={(e: ChangeEvent<HTMLInputElement>) => setFilter(e.target.value)}
         />
         <small>
           이 브라우저에 저장한 대화예요. 대화를 열면 이어서 질문하거나 삭제할 수 있어요.

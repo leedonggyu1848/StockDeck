@@ -103,3 +103,23 @@
 .search-results .price {
   text-align: right;
 }
+.search-results .search-watch {
+  width: auto;
+  padding: var(--space-4) var(--space-6);
+  gap: var(--space-3);
+  color: var(--dim);
+  background: var(--field);
+}
+.search-results .search-watch[aria-pressed='true'],
+.search-star {
+  color: var(--gold);
+}
+.search-star svg,
+.search-watch[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+.search-star {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-right: var(--space-4);
+}

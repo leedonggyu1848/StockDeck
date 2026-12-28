@@ -1,3 +1,5 @@
+import { StockStar } from '../market/Watchlist.tsx'
+import type { BasisMark } from './basisMarkers.ts'
 import { changeSeries, displayChange } from './transitions.ts'
 import { LivePrice, type CandleStatus } from '../market/LivePrice.tsx'
 import { MinutePeriod } from './MinutePeriod.tsx'
@@ -9,7 +11,8 @@ import {
   barEnd,
   intervals as allIntervals,
   isIntraday,
-  toPricingParams,
+  resolvePriceBasis,
+  type PriceBasis,
   usesToss,
   type Bar,
 } from '../market/series.ts'
@@ -25,7 +28,14 @@ import {
   Timeframes,
 } from '@/ui'
 import type { ChartState, Point, Study } from './model.ts'
-import { priceOptions, autoPrice, chartTypes, scales, comparisonScaleNote } from './options.ts'
+import {
+  priceOptions,
+  selectPricing,
+  autoPrice,
+  chartTypes,
+  scales,
+  comparisonScaleNote,
+} from './options.ts'
 import { Studies } from './Studies.tsx'
 import { viewport, zoom, type Location } from './geometry.ts'
 import { resetView, type ViewChange } from './navigation.ts'
@@ -44,6 +54,7 @@ export type Controls = {
   full: boolean
   snapshot: () => void
   events: () => void
+  summary: () => void
   backtest: () => void
   selectVwap: () => void
 }
@@ -53,6 +64,23 @@ function ChartTypes({
   changeView,
   close,
 }: Pick<Controls, 'state' | 'changeView'> & { close: () => void }) {
+  const current = resolvePriceBasis(state.interval, state.display)
+  function choice(basis: PriceBasis, label: string) {
+    const active = current === basis
+    return (
+      <MenuItem
+        key={basis}
+        aria-pressed={active}
+        onClick={() => {
+          changeView(displayChange(state, selectPricing(state.display, basis)))
+          close()
+        }}
+      >
+        {label}
+        {active && <Icon name="check" size={13} />}
+      </MenuItem>
+    )
+  }
   return (
     <>
       <div className="menu-label">차트 유형</div>
@@ -73,28 +101,17 @@ function ChartTypes({
       <hr />
       {live && hasToss && (
         <>
-          <div className="menu-label">시세 기준</div>
-          {priceOptions.map(({ basis, label }) => {
-            const active = state.display.adjusted === (basis === 'toss-adjusted')
-            return (
-              <MenuItem
-                key={basis}
-
-                aria-pressed={active}
-                onClick={() => {
-                  const price = toPricingParams(basis)
-                  changeView(displayChange(state, { ...state.display, ...price }))
-                  close()
-                }}
-              >
-                {label}
-                {active && <Icon name="check" size={13} />}
-              </MenuItem>
-            )
-          })}
+          <div className="menu-label">토스 통합 시세</div>
+          {priceOptions.map(({ basis, label }) => choice(basis, label))}
+          {!isIntraday(state.interval) && (
+            <>
+              <div className="menu-label">공공데이터포털 · 원주가</div>
+              {choice('krx-raw', 'KRX 일봉 기준')}
+            </>
+          )}
         </>
       )}
-      {live && !hasToss && <div className="menu-label">원주가 · 일봉 기준</div>}
+      {live && !hasToss && <div className="menu-label">KRX 원주가 · 일봉 기준</div>}
       {!live && (
         <CheckItem
           menu
@@ -133,6 +150,7 @@ export function ChartHeader({
       stock={stock}
       onSelect={(stock) => update(changeSeries(state, { stock }))}
     >
+      <StockStar stock={stock} />
       <Timeframes options={intervals} value={interval} onChange={selectInterval} />
       {live && isIntraday(interval) && (
         <MinutePeriod
@@ -201,6 +219,10 @@ export function ChartHeader({
           return (
             <>
               <div className="menu-label">차트</div>
+              <MenuItem onClick={action(controls.summary)}>
+                <Icon name="range" />
+                보이는 구간 분석
+              </MenuItem>
               <MenuItem onClick={action(controls.backtest)}>
                 <Icon name="flask" />
                 구간 백테스트
@@ -248,6 +270,7 @@ export function ChartHeader({
 }
 
 export function ChartFooter({
+  basisMarks,
   controls,
   candleStatus,
   bars,
@@ -257,12 +280,27 @@ export function ChartFooter({
   candleStatus: CandleStatus
   bars: readonly Bar[]
   help: string
+  basisMarks: readonly BasisMark[]
 }) {
   const { state, changeView, show, comparing } = controls
   const currentScale = comparing ? '백분율' : state.display.scale
   const view = viewport(state, bars.length)
   const first = bars[bars.length - view.offset - view.count],
     last = bars[bars.length - view.offset - 1]
+  const dates =
+    first &&
+    last &&
+    dateTime(first.time, state.interval) + ' – ' + dateTime(barEnd(last), state.interval)
+  const basisHint = basisMarks.length
+    ? '직전 일봉 종가와 등락 기준가가 다른 날 ' +
+      number(basisMarks.length) +
+      '개 · ' +
+      basisMarks
+        .slice(0, 3)
+        .map((m) => day(m.time))
+        .join(', ') +
+      ' · 원주가와 일별 누적 비교'
+    : undefined
   const all = view.count === bars.length
   const latest = bars.at(-1)
   const minute = isIntraday(state.interval)
@@ -319,13 +357,32 @@ export function ChartFooter({
           />
         </div>
       )}
-      <small className="push chart-range">
-        {help
-          ? help + ' · Esc로 종료'
-          : first &&
-            last &&
-            dateTime(first.time, state.interval) + ' – ' + dateTime(barEnd(last), state.interval)}
-      </small>
+      {help ? (
+        <small className="push chart-range">{help} · Esc로 종료</small>
+      ) : (
+        <Button
+          className={'push range-summary' + (basisHint ? ' range-basis' : '')}
+          aria-label="화면 구간 분석"
+          aria-description={basisHint}
+          title={(dates ? dates + ' · ' : '') + (basisHint ?? '수익률·낙폭·거래량 보기')}
+          onClick={controls.summary}
+          disabled={!first || !last}
+        >
+          <small className="chart-range">{dates}</small>
+          {basisHint ? (
+            <span>
+              기준가<span> 차이 {number(basisMarks.length)}일 ·</span> 분석
+            </span>
+          ) : (
+            <>
+              <Icon name="range" size={14} />
+              <span>
+                <span>구간 </span>분석
+              </span>
+            </>
+          )}
+        </Button>
+      )}
       <Popover
         label="가격 축 표시"
         className={comparing ? 'scale-button comparing' : 'scale-button'}

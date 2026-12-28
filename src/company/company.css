@@ -21,6 +21,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  scroll-padding-top: calc(var(--control-height) + var(--space-16));
   padding: 0 var(--inset) var(--inset);
 }
 .company-price {
@@ -137,10 +138,11 @@
   border-radius: var(--radius-round);
 }
 .income-history {
+  position: relative;
   overflow-x: auto;
 }
 .income-history .financial-column {
-  min-width: 10ch;
+  min-width: var(--column-width, 10ch);
 }
 .financial-bars {
   display: flex;
@@ -153,6 +155,7 @@
   text-align: center;
 }
 .financial-plot {
+  display: block;
   position: relative;
   height: 76px;
   margin-block: var(--space-24);
@@ -639,4 +642,86 @@
   padding: var(--space-2) 0;
   height: auto;
   white-space: normal;
+}
+
+.company-range {
+  display: grid;
+  gap: var(--space-7);
+  margin-top: var(--space-12);
+  padding-top: var(--space-10);
+  border-top: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+}
+.company-range .price-range {
+  margin: var(--space-5) var(--space-6);
+}
+.company-range small {
+  line-height: 1.45;
+}
+.range-extremes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+.range-extremes > div {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  color: var(--dim);
+}
+.range-extremes > div:last-child {
+  justify-items: end;
+  text-align: right;
+}
+.range-extremes button {
+  color: var(--accent);
+  padding-inline: 0;
+}
+.range-extremes span:first-child b {
+  color: var(--text);
+}
+.company-range .range-warning {
+  color: var(--gold);
+}
+@container (max-width:510px) {
+  .company-tools .calendar-trigger span {
+    display: none;
+  }
+  .company-tools .calendar-trigger {
+    padding-inline: var(--space-4);
+  }
+  .company-tools .search {
+    min-width: 80px;
+    flex: 1;
+  }
+}
+.income-metrics {
+  gap: var(--space-3);
+}
+button.financial-column {
+  display: block;
+  padding: var(--space-3) 0;
+  outline-offset: -2px;
+}
+button.financial-column[aria-pressed='true'] {
+  box-shadow: inset 0 -2px var(--accent);
+}
+.financial-column[aria-pressed='true'] .financial-plot i {
+  opacity: 1;
+}
+.income-selected {
+  gap: var(--space-6);
+  font-size: var(--font-sm);
+}
+.income-selected button {
+  color: var(--accent);
+}
+.income-table tr[aria-current='true'] td {
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+}
+@container (max-width:360px) {
+  .income-metrics button {
+    padding-inline: var(--space-5);
+  }
 }

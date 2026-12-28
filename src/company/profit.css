@@ -1,0 +1,79 @@
+.profit-steps {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-8);
+  margin-top: var(--space-6);
+  line-height: 1.6;
+  word-break: keep-all;
+}
+.profit-steps summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+.profit-description {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin: var(--space-10) 0 var(--space-6);
+  font-size: var(--font-sm);
+}
+.profit-graph {
+  display: grid;
+  gap: var(--space-2);
+}
+.profit-graph button {
+  display: grid;
+  grid-template-columns: 5.2em minmax(0, 1fr) 8em;
+  width: 100%;
+  text-align: left;
+  color: var(--text);
+  font-size: var(--font-sm);
+  padding: var(--space-4) var(--space-5);
+}
+.profit-graph button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.profit-graph button b {
+  text-align: right;
+}
+.profit-track {
+  position: relative;
+  height: 15px;
+  color: var(--accent);
+}
+.profit-track i {
+  position: absolute;
+}
+.profit-zero {
+  width: 1px;
+  top: calc(0px - var(--space-7));
+  bottom: calc(0px - var(--space-7));
+  background-color: var(--muted);
+}
+.profit-fill {
+  top: 0;
+  height: 100%;
+  border-radius: var(--radius-xs);
+  background: currentColor;
+}
+.profit-end {
+  top: 100%;
+  height: calc(var(--space-12) + var(--space-2));
+  border-left: 1px dashed var(--muted);
+}
+.profit-note {
+  font-size: var(--font-sm);
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-8) 0;
+  border-radius: var(--radius-lg);
+  padding: var(--space-10);
+  background: var(--panel);
+  color: var(--dim);
+}
+.profit-note b,
+.profit-note span:first-of-type {
+  color: var(--text);
+}
+.profit-note span {
+  overflow-wrap: anywhere;
+}

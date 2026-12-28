@@ -34,6 +34,14 @@ pub fn router(app: App) -> Router {
     let api = Router::new()
         .route("/status", get(status))
         .route("/market", get(catalog))
+        .route("/market/sessions", get(market_sessions))
+        .route("/market/quality", get(market_quality))
+        .route("/market/verify", post(verify_market))
+        .route("/market/day/{day}", get(market_day))
+        .route("/market/context", get(market_context))
+        .route("/market/weights", get(market_weights))
+        .route("/market/moves", get(market_moves))
+        .route("/market/calendar", get(market_calendar))
         .route("/benchmarks", get(benchmarks))
         .route("/backtest", post(simulate))
         .route("/backtest/verify", post(verify_selection))
@@ -41,6 +49,7 @@ pub fn router(app: App) -> Router {
         .route("/sync", post(refresh))
         .route("/sync/stop", post(stop))
         .route("/stocks/{code}/candles", get(candles))
+        .route("/stocks/{code}/non-bar-prices", get(non_bar_prices))
         .route("/stocks/{code}/capital-ranks", get(capital_ranks))
         .route("/stocks/{code}/company", get(company))
         .route("/stocks/{code}/filings", get(filings))
@@ -132,12 +141,16 @@ struct Status {
 async fn status(State(app): State<App>) -> Result<Json<Status>> {
     let sync = app.market.progress();
     let snapshot = app.db.run(market::snapshot).await?;
-    Ok(Json(Status {
+    Ok(Json(status_for(&app, snapshot, sync)))
+}
+
+fn status_for(app: &App, snapshot: market::Snapshot, sync: market::Progress) -> Status {
+    Status {
         snapshot,
         sync,
         dart_configured: app.dart.configured(),
         toss_configured: app.toss.configured(),
-    }))
+    }
 }
 
 #[derive(Serialize)]
@@ -147,32 +160,125 @@ struct Catalog {
     archive: Vec<market::Listing>,
 }
 
-async fn catalog(state: State<App>) -> Result<Json<Catalog>> {
-    let Json(status) = status(state.clone()).await?;
-    let latest = status.snapshot.latest;
-    let cache = state.cache.clone();
-    let rows = state
+async fn catalog(State(app): State<App>) -> Result<Json<Catalog>> {
+    let sync = app.market.progress();
+    let cache = app.cache.clone();
+    let (snapshot, rows) = app
         .db
         .run(move |db| {
-            let version = crate::analysis::revision(db, false)?;
             let mut slot = cache.catalog.lock().unwrap();
-            if let Some((v, day, rows)) = &*slot
-                && *v == version
-                && *day == latest
-            {
-                return Ok(rows.clone());
-            }
-            let rows = market::catalog(db, latest)?;
-            *slot = Some((version, latest, rows.clone()));
-            Ok(rows)
+            crate::db::read_snapshot(db, |db| {
+                let snapshot = market::snapshot(db)?;
+                let latest = snapshot.latest;
+                let version = crate::analysis::revision(db, false)?;
+                if let Some((v, day, rows)) = &*slot
+                    && *v == version
+                    && *day == latest
+                {
+                    return Ok((snapshot, rows.clone()));
+                }
+                let rows = market::catalog(db, latest)?;
+                *slot = Some((version, latest, rows.clone()));
+                Ok((snapshot, rows))
+            })
         })
         .await?;
+    let latest = snapshot.latest;
+    let status = status_for(&app, snapshot, sync);
     let (listings, archive) = rows.into_iter().partition(|row| Some(row.time) == latest);
     Ok(Json(Catalog {
         status,
         listings,
         archive,
     }))
+}
+
+async fn verify_market(State(app): State<App>) -> Result<Json<crate::market_verify::Report>> {
+    app.market.verify().await.map(Json)
+}
+
+async fn market_quality(State(app): State<App>) -> Result<Json<crate::market_quality::Quality>> {
+    // 전체 시세를 순회하는 검사끼리만 직렬화한다.
+    static CHECKS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+    let permit = CHECKS
+        .acquire()
+        .await
+        .map_err(|_| crate::error::Error::Internal)?;
+    app.db
+        .run(move |db| {
+            let _permit = permit;
+            crate::market_quality::inspect(db)
+        })
+        .await
+        .map(Json)
+}
+
+async fn market_sessions(
+    State(app): State<App>,
+) -> Result<Json<Vec<crate::market_context::Session>>> {
+    app.db.run(crate::market_context::sessions).await.map(Json)
+}
+
+async fn market_day(
+    State(app): State<App>,
+    Path(day): Path<i64>,
+) -> Result<Json<Vec<market::Listing>>> {
+    app.db
+        .run(move |db| market::on_day(db, day))
+        .await
+        .map(Json)
+}
+
+async fn market_calendar(
+    State(app): State<App>,
+    Query(bounds): Query<Bounds>,
+) -> Result<Json<Vec<crate::market_calendar::Breadth>>> {
+    let cache = app.cache.clone();
+    app.db
+        .run(move |db| cache.calendar.load(db, bounds))
+        .await
+        .map(Json)
+}
+
+async fn market_context(
+    State(app): State<App>,
+    Query(bounds): Query<Bounds>,
+) -> Result<Json<crate::market_context::Context>> {
+    let cache = app.cache.clone();
+    app.db
+        .run(move |db| cache.context.load(db, bounds))
+        .await
+        .map(Json)
+}
+
+async fn market_weights(
+    State(app): State<App>,
+    Query(bounds): Query<Bounds>,
+) -> Result<Json<crate::market_weights::Weights>> {
+    let cache = app.cache.clone();
+    app.db
+        .run(move |db| {
+            cache
+                .weights
+                .cached(db, bounds, |tx| crate::market_weights::read(tx, bounds))
+        })
+        .await
+        .map(Json)
+}
+
+async fn market_moves(
+    State(app): State<App>,
+    Query(bounds): Query<Bounds>,
+) -> Result<Json<crate::market_moves::Moves>> {
+    let cache = app.cache.clone();
+    app.db
+        .run(move |db| {
+            cache
+                .moves
+                .cached(db, bounds, |tx| crate::market_moves::read(tx, bounds))
+        })
+        .await
+        .map(Json)
 }
 
 async fn benchmarks(
@@ -286,6 +392,17 @@ async fn candles(
     Ok(Json(rows))
 }
 
+async fn non_bar_prices(
+    State(app): State<App>,
+    Path(code): Path<String>,
+    Query(bounds): Query<Bounds>,
+) -> Result<Json<Vec<market::NonBarPrice>>> {
+    app.db
+        .run(move |db| market::non_bar_prices(db, &code, bounds))
+        .await
+        .map(Json)
+}
+
 async fn company(
     State(app): State<App>,
     Path(code): Path<String>,
@@ -294,14 +411,14 @@ async fn company(
 }
 
 #[derive(Deserialize)]
-struct FilingQuery {
+struct YearQuery {
     year: Option<i32>,
 }
 
 async fn filings(
     State(app): State<App>,
     Path(code): Path<String>,
-    Query(query): Query<FilingQuery>,
+    Query(query): Query<YearQuery>,
 ) -> Result<Json<Cached<Vec<Filing>>>> {
     app.dart.filings(&code, query.year).await.map(Json)
 }
@@ -316,8 +433,12 @@ async fn quarters(
 async fn financials(
     State(app): State<App>,
     Path(code): Path<String>,
+    Query(query): Query<YearQuery>,
 ) -> Result<Json<Cached<Vec<Annual>>>> {
-    app.dart.financials(&code).await.map(Json)
+    match query.year {
+        Some(year) => app.dart.annual_for(&code, year).await.map(Json),
+        None => app.dart.financials(&code).await.map(Json),
+    }
 }
 
 #[cfg(test)]
@@ -399,6 +520,16 @@ mod tests {
             assert_eq!(blocked.status(), 403);
         }
         for (path, expected) in [
+            ("market/quality", 200),
+            ("market/calendar?oldest=0&latest=1", 200),
+            ("market/calendar?oldest=2&latest=1", 400),
+            ("market/weights?oldest=2&latest=1", 400),
+            ("market/weights?oldest=0&latest=1", 409),
+            ("market/moves?oldest=2&latest=1", 400),
+            ("market/moves?oldest=0&latest=1", 409),
+            ("stocks/005930/non-bar-prices?oldest=0&latest=1", 200),
+            ("stocks/005930/non-bar-prices?oldest=2&latest=1", 400),
+            ("stocks/invalid/non-bar-prices?oldest=0&latest=1", 400),
             ("stocks/invalid/price", 400),
             ("stocks/005930/price", 503),
             ("stocks/005930/orderbook", 503),
@@ -406,6 +537,10 @@ mod tests {
             ("stocks/005930/filings?year=1800", 400),
             ("stocks/005930/filings", 503),
             ("stocks/005930/quarters", 503),
+            ("stocks/005930/financials?year=2020", 503),
+            ("stocks/005930/financials?year=2014", 400),
+            ("stocks/005930/financials?year=9999", 400),
+            ("stocks/INVALID/financials?year=2020", 400),
             ("markets/KOSPI/investors", 503),
             ("calendar", 503),
             ("sectors", 503),

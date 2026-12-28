@@ -1,0 +1,115 @@
+.relative-performance,
+.relative-note {
+  grid-column: 1/-1;
+}
+.relative-performance {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-12);
+  font-variant-numeric: tabular-nums;
+}
+.relative-grid {
+  display: grid;
+  grid-template-columns: auto auto auto minmax(60px, 1.5fr);
+  text-align: right;
+  align-items: center;
+  gap: var(--space-9) 4%;
+}
+.relative-grid > span {
+  color: var(--muted);
+  font-size: var(--font-xs);
+}
+.relative-row {
+  display: contents;
+}
+.relative-grid > span:first-child,
+.relative-row > span:first-child {
+  text-align: left;
+}
+.relative-gap {
+  display: grid;
+  grid-template-columns: 1fr 6.5ch;
+  align-items: center;
+  gap: var(--space-5);
+}
+.relative-gap > i {
+  position: relative;
+  height: 7px;
+  background: var(--line);
+  border-radius: var(--radius-xs);
+}
+.relative-gap > i::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  height: 11px;
+  border-left: 1px solid var(--muted);
+}
+.relative-gap > i > i {
+  position: absolute;
+  height: 100%;
+  background: currentColor;
+  border-radius: var(--radius-xs);
+}
+.relative-detail {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-content: center;
+  gap: var(--space-7) var(--space-16);
+  background: var(--field);
+  border-radius: var(--radius-lg);
+  padding: var(--space-12);
+  color: var(--dim);
+}
+.relative-detail > div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.relative-detail b {
+  color: var(--text);
+}
+.relative-detail > div:first-child,
+.relative-detail > small,
+.relative-detail > details {
+  grid-column: 1/-1;
+}
+.relative-detail summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.relative-detail details {
+  line-height: 1.65;
+}
+@container (min-width:780px) {
+  .relative-performance {
+    grid-template-columns: minmax(0, 1.6fr) minmax(255px, 1fr);
+    gap: var(--space-24);
+  }
+}
+@container (max-width:345px) {
+  .relative-grid {
+    gap: var(--space-8) var(--space-5);
+    font-size: var(--font-xs);
+  }
+  .relative-gap {
+    display: block;
+  }
+  .relative-gap > i {
+    display: none;
+  }
+}
+
+.relative-detail .rebase-note summary {
+  color: var(--gold);
+}
+
+.relative-performance h3 {
+  gap: var(--space-4);
+}
+.relative-performance .position-trigger {
+  color: var(--accent);
+  background: var(--tint);
+  font-size: var(--font-xs);
+}

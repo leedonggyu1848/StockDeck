@@ -70,11 +70,16 @@ export function parseStamp(raw: string) {
 }
 
 export function chartSummary(chart: ChartState) {
+  return summarizeChart(chart, false)
+}
+
+// 차트 선택과 질문 맥락은 한 줄로, 시세 조회 결과는 거래소를 별도 필드로 전달한다.
+function summarizeChart(chart: ChartState, separateVenue: boolean) {
   const { stock, interval, display, minutePeriod } = chart
   const all = marketBars(stock, interval, display, minutePeriod)
   const view = viewport(chart, all.length)
   const end = all.length - view.offset
-  const source = sourceLabel(interval, display, stock)
+  const source = sourceLabel(interval, display, separateVenue && stock.quote ? undefined : stock)
   return {
     code: stock.code,
     interval,
@@ -181,7 +186,7 @@ export async function candleData(
   const stats = statistics(underlying.slice(start, end))
   const displayStats = synthetic ? statistics(bars) : stats
   const data = {
-    ...chartSummary(target),
+    ...summarizeChart(target, true),
     venue: !stock.quote
       ? '예시 데이터'
       : usesToss(interval, target.display)

@@ -1,0 +1,53 @@
+.dialog.wide:has(.report-grid) {
+  width: min(780px, calc(100vw - 16px));
+}
+.report-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-10);
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  line-height: 1.5;
+}
+.report-selected {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--space-10) var(--space-12);
+  display: grid;
+  gap: var(--space-7);
+}
+.report-selected a {
+  color: var(--accent);
+}
+.report-selected strong {
+  font-size: var(--font-heading);
+}
+.report-selected > :last-child {
+  font-size: var(--font-sm);
+  color: var(--dim);
+}
+@media (max-width: 500px) {
+  .report-rows table {
+    font-size: var(--font-xs);
+  }
+  .report-rows tr th:first-child {
+    width: 3.1em;
+  }
+  .report-selected .push,
+  .report-tools .push {
+    margin-left: 0;
+  }
+  .report-tools .dialog-tabs button {
+    padding-inline: var(--space-5);
+  }
+}
+button.report-trigger {
+  color: var(--accent);
+  background: var(--tint);
+}
+@container (max-width:360px) {
+  button.report-trigger svg {
+    display: none;
+  }
+}

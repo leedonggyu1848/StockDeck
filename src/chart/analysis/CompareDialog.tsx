@@ -1,3 +1,4 @@
+import { useWatchlist } from '../../market/useWatchlist.ts'
 import { isSector, sectorList, sectorLine } from '../../market/sectors.ts'
 import { useResource, usePrices } from '../../market/useData.ts'
 import { hasToss } from '../../market/data.ts'
@@ -289,8 +290,15 @@ type PickerProps = { active: readonly string[]; toggle: (code: string) => void; 
 
 function ComparisonSearch({ active, toggle, stock }: PickerProps) {
   const [query, setQuery] = useState('')
+  const { codes } = useWatchlist()
+  const [onlyStars, setOnlyStars] = useState(false)
   return (
     <>
+      {codes.size > 0 && (
+        <Button icon="star" aria-pressed={onlyStars} onClick={() => setOnlyStars(!onlyStars)}>
+          관심 종목만 보기
+        </Button>
+      )}
       <Input
         aria-label="비교 종목 검색"
         type="search"
@@ -300,7 +308,7 @@ function ComparisonSearch({ active, toggle, stock }: PickerProps) {
       />
       <div className="compare-picks">
         {searchStocks(query)
-          .filter((s) => s.code !== stock)
+          .filter((s) => s.code !== stock && (!onlyStars || codes.has(s.code)))
           .slice(0, 40)
           .map((s) => (
             <Button

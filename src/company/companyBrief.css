@@ -1,0 +1,266 @@
+.dialog.wide:has(.company-brief) {
+  width: min(874px, calc(100vw - 16px));
+}
+.company-brief,
+.company-brief section,
+.company-brief footer,
+.company-line,
+.company-year-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-7);
+  align-content: start;
+}
+.company-brief {
+  gap: var(--space-14);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  font-size: var(--font-sm);
+}
+.company-brief header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8) var(--space-16);
+  flex-wrap: wrap;
+}
+.company-brief header > div:first-child {
+  margin-right: auto;
+}
+.company-brief header strong {
+  font-size: var(--font-heading);
+}
+.company-brief header small {
+  display: block;
+}
+.company-brief small,
+.company-brief dt,
+.company-brief footer {
+  color: var(--dim);
+}
+.company-brief h3 {
+  font-size: var(--font-lg);
+}
+.company-brief .row {
+  gap: var(--space-4) var(--space-9);
+}
+.company-stats,
+.company-year-summary {
+  background: var(--panel);
+  border-radius: var(--radius-card);
+  padding: var(--space-10) var(--space-12);
+  border: 1px solid var(--border);
+}
+.company-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-9);
+}
+.company-stats dd,
+.company-line strong {
+  font-size: var(--font-xl);
+  font-weight: var(--weight-bold);
+}
+.company-compare-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr);
+  align-items: center;
+  gap: var(--space-16);
+}
+.company-line {
+  gap: var(--space-4);
+}
+.company-line svg {
+  display: block;
+  width: 100%;
+  height: 74px;
+}
+.company-line-plot {
+  position: relative;
+}
+.company-line-plot input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: crosshair;
+  opacity: 0;
+}
+.company-line-plot:focus-within {
+  outline: 2px solid var(--edge);
+}
+.company-line .button-sm {
+  padding: 0;
+  gap: var(--space-3);
+  font-size: inherit;
+}
+.company-line .button-sm b {
+  color: var(--text);
+}
+@media screen {
+  .company-line .button-sm {
+    text-decoration: underline;
+    text-decoration-color: var(--border);
+    text-underline-offset: var(--space-3);
+  }
+}
+.company-brief .data-table :is(th, td) {
+  padding: var(--space-5) var(--space-3);
+}
+.company-brief .data-table th {
+  color: var(--dim);
+}
+.company-compare-body .data-table {
+  white-space: nowrap;
+}
+.company-compare-body tbody tr:nth-child(3) {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  font-weight: var(--weight-semibold);
+}
+.company-brief small.company-change {
+  color: var(--accent);
+}
+.company-brief .company-span,
+.company-brief .company-accounts,
+.company-brief footer {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-10);
+}
+.company-span .price-range {
+  margin: var(--space-4) var(--space-6);
+}
+.company-year-summary {
+  gap: var(--space-5);
+}
+.company-year-summary > div {
+  display: flex;
+  gap: var(--space-2) var(--space-12);
+  flex-wrap: wrap;
+}
+.company-year-summary > div > b {
+  min-width: 145px;
+}
+.company-year-summary span {
+  color: var(--dim);
+}
+.company-year-summary span b:not(.up, .down) {
+  color: var(--text);
+}
+.company-accounts tbody tr:last-child {
+  font-weight: var(--weight-bold);
+}
+.company-accounts .data-table td {
+  position: relative;
+}
+.company-accounts td i {
+  position: absolute;
+  inset: var(--space-3) 0 var(--space-3) auto;
+  background: var(--accent);
+  opacity: 0.17;
+  border-radius: var(--radius-xs);
+}
+.company-accounts td span {
+  position: relative;
+}
+.company-accounts a {
+  color: var(--accent);
+}
+.company-brief footer {
+  gap: 0;
+}
+@media screen and (max-width: 740px) {
+  .company-compare-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media screen and (max-width: 640px) {
+  .company-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .company-accounts .data-table :is(tbody, tr, th, td) {
+    display: block;
+  }
+  .company-accounts .data-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .company-accounts .data-table tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: center;
+    border-top: 1px solid var(--line);
+  }
+  .company-accounts .data-table tr :is(td, th) {
+    border: 0;
+    text-align: center;
+  }
+  .company-accounts td[colspan] {
+    grid-column: span 2;
+  }
+  .company-accounts td::before {
+    content: attr(data-title);
+    display: block;
+    font-size: var(--font-xs);
+    font-weight: var(--weight-regular);
+    color: var(--dim);
+  }
+  .company-year-summary > div > b {
+    flex-basis: 100%;
+  }
+}
+@media screen and (max-width: 450px) {
+  .company-brief header {
+    justify-content: space-between;
+  }
+  .company-brief header > div:first-child {
+    flex-basis: 100%;
+  }
+  .company-compare-body .data-table :is(td, th) {
+    padding-inline: 0;
+    font-size: var(--font-xs);
+    white-space: normal;
+  }
+  .company-span .push {
+    margin-left: 0;
+  }
+  .company-span .row:last-of-type {
+    justify-content: space-between;
+  }
+  .company-span .row:last-of-type small {
+    display: block;
+  }
+  .company-accounts .push {
+    margin-left: 0;
+  }
+}
+@media print {
+  .company-brief::before {
+    content: 'StockDeck  ·  종목 요약';
+    font: var(--weight-bold) var(--font-heading) var(--font-family);
+    border-bottom: 2px solid var(--text);
+    padding-bottom: var(--space-8);
+  }
+  .company-brief header button,
+  .company-brief p button,
+  .company-line-plot input,
+  .company-brief .dialog-tabs {
+    display: none;
+  }
+  .company-brief {
+    gap: var(--space-12);
+  }
+  .company-brief .data-table :is(td, th) {
+    padding-block: var(--space-4);
+  }
+  .company-brief footer {
+    font-size: var(--font-xs);
+  }
+  .company-brief section {
+    break-inside: avoid;
+  }
+}

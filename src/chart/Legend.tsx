@@ -1,6 +1,6 @@
 import { LegendStrip } from './studies/LegendStrip.tsx'
 import { useRef, type PointerEvent } from 'react'
-import { barEnd, type Bar, type Interval } from '../market/series.ts'
+import { barEnd, candleChange, type Bar, type Interval } from '../market/series.ts'
 import type { Listing } from '../market/catalog.ts'
 import { dateTime, day, number, tone, won } from '../market/format.ts'
 import { sourceLabel } from '../market/data.ts'
@@ -141,8 +141,8 @@ export function Legend({ g, stock, bars, raw, index, interval, actions, editDraw
   const base = raw[index]
   const synthetic = g.display.type === '하이킨 아시'
   const source = sourceLabel(interval, g.display, stock)
-  const previous = bars[index - 1]?.close ?? bar.open
-  const delta = bar.close - previous
+  const prior = bars[index - 1]
+  const { delta, rate, changed } = candleChange(bar, prior, synthetic)
   return (
     <>
       {g.priceBottom > 0 && (
@@ -182,7 +182,7 @@ export function Legend({ g, stock, bars, raw, index, interval, actions, editDraw
               </Popover>
             )}
             <b>{won(bar.close)}</b>
-            <PriceChange rate={(delta / previous) * 100} />
+            <PriceChange rate={rate} />
             {synthetic && base && <span className="ha-original">변환 전 {won(base.close)}</span>}
           </div>
           <div className="row ohlc">
@@ -192,6 +192,11 @@ export function Legend({ g, stock, bars, raw, index, interval, actions, editDraw
               </span>
             ))}
           </div>
+          {changed && prior && bar.reference && (
+            <div className="basis-alert">
+              직전 봉 {won(prior.close)} · 등락 기준가 {won(bar.reference)}
+            </div>
+          )}
           <LegendStrip className="overlay-labels">
             {[...g.avwaps].map(([d, line]) => (
               <span key={d.id} className="study-label row avwap-label">

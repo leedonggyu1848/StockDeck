@@ -25,10 +25,10 @@ test('시장 상위 목록은 보관 종목과 미제공 등락률을 빼고 0�
     market: i === 3 ? 'KOSDAQ' : 'KOSPI',
     price: 100,
     previous: 100,
-    quote: { rate, amount: 5 - i, volume: i },
+    quote: { rate, amount: 5 - i, volume: i + 1 },
   }))
   const { rows, counts } = marketOverview(stocks, '전체', '상승률')
-  assert.deepEqual(counts, { up: 2, flat: 1, down: 1, missing: 1 })
+  assert.deepEqual(counts, { up: 2, flat: 1, down: 1, missing: 1, idle: 0 })
   assert.deepEqual(
     rows.map((s) => s.code),
     ['0', '4', '1', '3'],
@@ -40,6 +40,26 @@ test('시장 상위 목록은 보관 종목과 미제공 등락률을 빼고 0�
   )
   assert.equal(marketOverview(stocks, '전체', '하락률').rows[0].code, '3')
   assert.equal(marketOverview(stocks, 'KOSDAQ', '거래대금').rows[0].code, '3')
+})
+
+test('거래량이 0인 종목은 검색과 거래량 목록에서 찾을 수 있고 보합·등락 순위에서는 제외한다', () => {
+  const stocks = [0, null, 0, 1].map((rate, i) => ({
+    code: String(i),
+    market: 'KOSPI',
+    quote: { rate, volume: i },
+  }))
+  const base = marketOverview(stocks, '전체', '기본')
+  assert.deepEqual(base.counts, { up: 1, flat: 1, down: 0, missing: 1, idle: 1 })
+  assert.equal(base.rows.length, 4)
+  assert.equal(marketOverview(stocks, '전체', '거래량').rows.at(-1).code, '0')
+  assert.deepEqual(
+    marketOverview(stocks, '전체', '상승률').rows.map((v) => v.code),
+    ['3', '2'],
+  )
+  assert.deepEqual(
+    marketOverview(stocks, '전체', '하락률').rows.map((v) => v.code),
+    ['2', '3'],
+  )
 })
 
 test('실제 종목 검색과 일·주봉이 원주가를 공유하고 예시 이벤트는 섞이지 않는다', async (t) => {
@@ -161,6 +181,7 @@ test('최신 시세 목록에서 빠진 종목도 차트, 비교와 채팅을 �
 test('토스 연결 뒤 새 차트와 이전 기본 차트는 수정주가로 열고 직접 고른 원주가는 보존한다', async (t) => {
   const { chartSummary } = await import('../src/chat/chartData.ts')
   const { workspacePresets } = await import('../src/workspace/presets.ts')
+  const { selectPricing } = await import('../src/chart/options.ts')
   const { priceSource, sourceLabel } = await import('../src/market/data.ts')
   const { intervals } = await import('../src/market/series.ts')
   const range = { oldest: 0, latest: dayMs }
@@ -201,6 +222,18 @@ test('토스 연결 뒤 새 차트와 이전 기본 차트는 수정주가로 �
       priceSource(stock.code, '일', { adjusted: false, unified: true }),
     )
   }
+  const explicit = selectPricing(restored.display, 'krx-raw')
+  const pinned = restoreChart({ ...chart, display: JSON.parse(JSON.stringify(explicit)) }, stock)
+  assert.deepEqual(pinned.display, explicit)
+  assert.equal(sourceLabel('일', pinned.display, stock), 'KRX 원주가')
+  assert.equal(sourceLabel('1분', pinned.display, stock), '토스 통합 원주가')
+  assert.notEqual(
+    priceSource(stock.code, '일', pinned.display),
+    priceSource(stock.code, '일', { adjusted: false, unified: true }),
+  )
+  assert.equal(selectPricing(explicit, 'toss-raw').keepKrx, undefined)
+  assert.equal(selectPricing(explicit, 'toss-adjusted').keepKrx, undefined)
+  assert.equal(restoreChart({ ...chart, display: { ...explicit, keepKrx: 'false' } }, stock), null)
   const source = priceSource(stock.code, '일', true)
   t.mock.method(globalThis, 'fetch', async (path) => {
     const params = new URL(path, 'http://localhost').searchParams

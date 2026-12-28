@@ -190,7 +190,7 @@ test('부분 복구는 유효 탭과 초안, 테마, 배치를 보존하고 선�
   assert.deepEqual(planRecovery('broken').recover({}), initialWorkspace())
 })
 
-test('같은 주기의 원주가·수정주가 탭은 시세 기준별로 번호를 붙인다', async () => {
+test('같은 주기에서는 거래소와 주가 기준을 밝히고 중복된 탭에만 번호를 붙인다', async () => {
   const { tabTitles } = await import('../src/workspace/tabTitles.ts')
   const chart = initialWorkspace().panels['tab-chart']
   const variant = (adjusted, unified) => ({
@@ -208,11 +208,94 @@ test('같은 주기의 원주가·수정주가 탭은 시세 기준별로 번호
   assert.deepEqual(
     [...titles.values()].map((entry) => entry.title),
     [
-      '삼성전자 · 일봉 · 원주가 1',
-      '삼성전자 · 일봉 · 원주가 2',
-      '삼성전자 · 일봉 · 수정주가 1',
-      '삼성전자 · 일봉 · 수정주가 2',
+      '삼성전자 · 일봉 · KRX 원주가',
+      '삼성전자 · 일봉 · 토스 통합 원주가',
+      '삼성전자 · 일봉 · 토스 통합 수정주가 1',
+      '삼성전자 · 일봉 · 토스 통합 수정주가 2',
     ],
   )
   assert.equal(tabTitles(['tab-b'], panels).get('tab-b').title, '삼성전자 · 일봉')
+})
+
+test('종목 목록의 선택만 연결하고 검색·페이지는 탭별로 복원한다', () => {
+  let state = initialWorkspace()
+  const dispatch = (change) => {
+    state = reduceWorkspace(state, change)
+  }
+  const id = 'tab-market'
+  dispatch({ type: 'open', anchor: 'tab-company', id, panel: createPanel('market') })
+  for (const tab of ['tab-chart', 'tab-company', id])
+    dispatch({ type: 'join', id: tab, color: '파랑' })
+  const chart = state.panels['tab-chart']
+  const list = state.panels[id]
+  const options = {
+    ...list.options,
+    table: '기간 비교',
+    sort: '5일 등락률',
+    query: 'ㅅ',
+    onlyStars: true,
+  }
+  dispatch({ type: 'edit', id, panel: { ...list, page: 2, options } })
+  assert.equal(state.panels['tab-chart'], chart)
+  dispatch({ type: 'edit', id, panel: { ...state.panels[id], stock: listings[1] } })
+  assert.equal(state.panels['tab-chart'].stock, listings[1])
+  assert.equal(state.panels['tab-company'].stock, listings[1])
+  dispatch({
+    type: 'edit',
+    id: 'tab-chart',
+    panel: { ...chart, stock: listings[2], interval: '주' },
+  })
+  assert.deepEqual(state.panels[id], { ...list, stock: listings[2], options, page: 2 })
+  dispatch({ type: 'arrange' })
+  assert.deepEqual(tabIds(state.layout), ['tab-chart', 'tab-company', id, 'tab-chat'])
+  assert.deepEqual(deserialize(serialize(state)), state)
+  dispatch({ type: 'close', id })
+  assert.equal(state.links.members[id], undefined)
+  assert.equal(tabIds(state.layout).includes(id), false)
+})
+
+test('시장 탐색 배치는 종목만 공유하며 저장 후에도 KRX 일봉을 사용한다', async () => {
+  const { stockBrowser } = await import('../src/workspace/presets.ts')
+  const workspace = stockBrowser(listings[2], 'light')
+  const restored = deserialize(serialize(workspace))
+  assert.deepEqual(restored, workspace)
+  assert.deepEqual(tabIds(restored.layout), ['tab-market', 'tab-chart', 'tab-company'])
+  assert.deepEqual(restored.links.groups.파랑, ['종목'])
+  assert.deepEqual(Object.values(restored.links.members), ['파랑', '파랑', '파랑'])
+  assert.ok(Object.values(restored.panels).every((panel) => panel.stock === listings[2]))
+  const chart = restored.panels['tab-chart']
+  assert.equal(chart.display.keepKrx, true)
+  assert.equal(chart.display.adjusted, false)
+  assert.equal(chart.display.unified, false)
+})
+
+test('시장 필터에서 목록을 열어도 기존 탭·시세 기준·연결 설정은 유지한다', () => {
+  const initial = initialWorkspace()
+  const id = 'tab-list'
+  const panel = createPanel('market', listings[3])
+  const open = { type: 'dockList', id, panel }
+  const first = reduceWorkspace(initial, open)
+  assert.equal(first.current, id)
+  assert.equal(first.layout.second, initial.layout)
+  assert.equal(first.panels[id].stock, initial.panels['tab-chart'].stock)
+  assert.equal(first.panels['tab-chart'], initial.panels['tab-chart'])
+  assert.equal(first.links.members[id], first.links.members['tab-chart'])
+  assert.deepEqual(first.links.groups[first.links.members[id]], ['종목'])
+  const another = reduceWorkspace(first, { ...open, id: 'tab-another' })
+  assert.equal(another.layout.first.kind, 'group')
+  assert.deepEqual(another.layout.first.tabs, [id, 'tab-another'])
+  assert.equal(another.panels[id], first.panels[id])
+  assert.equal(another.links.members['tab-another'], first.links.members[id])
+  assert.deepEqual(deserialize(serialize(another)), another)
+
+  const custom = {
+    ...initial,
+    links: { members: { 'tab-chart': '초록' }, groups: { 초록: ['도형'] } },
+  }
+  const detached = reduceWorkspace(custom, open)
+  assert.equal(detached.links, custom.links)
+  assert.equal(detached.panels[id].stock, panel.stock)
+  const empty = reduceWorkspace({ ...initial, current: null, panels: {}, layout: null }, open)
+  assert.deepEqual(tabIds(empty.layout), [id])
+  assert.deepEqual(deserialize(serialize(empty)), empty)
 })

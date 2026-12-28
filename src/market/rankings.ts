@@ -1,10 +1,13 @@
-import type { Listing } from './catalog.ts'
+import type { Listing, Quote } from './catalog.ts'
 import { change } from './format.ts'
 import { getBars } from './mock.ts'
 
 export const rankingKeys = ['시가총액', '거래대금', '거래량', '상승률', '하락률'] as const
 export type Ranking = (typeof rankingKeys)[number]
 export type Market = '전체' | Listing['market']
+
+export const turnover = (q: Quote | undefined) =>
+  q && q.shares > 0 ? (100 * q.volume) / q.shares : Number.NaN
 
 // 보합(0)과 KRX가 등락률을 제공하지 않은 종목을 구분한다.
 export function listedChange(stock: Listing) {
@@ -20,16 +23,17 @@ export function rankValue(stock: Listing, key: Ranking) {
       return stock.quote?.amount ?? Number.NaN
     case '상승률':
     case '하락률':
-      return listedChange(stock)
+      return stock.quote?.volume === 0 ? Number.NaN : listedChange(stock)
   }
 }
 
 export function marketOverview(list: readonly Listing[], market: Market, order: Ranking | '기본') {
   const active = list.filter((s) => !s.archived && (market === '전체' || s.market === market))
-  const counts = { up: 0, flat: 0, down: 0, missing: 0 }
+  const counts = { up: 0, flat: 0, down: 0, missing: 0, idle: 0 }
   for (const stock of active) {
     const rate = listedChange(stock)
-    if (!Number.isFinite(rate)) counts.missing++
+    if (stock.quote?.volume === 0) counts.idle++
+    else if (!Number.isFinite(rate)) counts.missing++
     else if (rate > 0) counts.up++
     else if (rate < 0) counts.down++
     else counts.flat++

@@ -10,6 +10,7 @@ time = { version = "0.3.55", features = ["formatting", "parsing", "macros"] }
 dotenvy = "0.15"
 encoding_rs = "0.8"
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
+percent-encoding = "2"
 postgres = "0.19.15"
 quick-xml = { version = "0.41", features = ["serialize"] }
 r2d2 = "0.8.10"

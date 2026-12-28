@@ -1,3 +1,6 @@
+import { QualityPanel } from './QualityPanel.tsx'
+import { PortalCheck } from './PortalCheck.tsx'
+import { Coverage } from './Coverage.tsx'
 import { Button, Select, FormStack, FormActions, Dialog } from '@/ui'
 import { useEffect, useState, type ReactNode } from 'react'
 import { api, message, type Catalog, type Status } from './api.ts'
@@ -8,6 +11,9 @@ import { currentPeriod, initializeMarket, calendar, hasToss, today } from './dat
 import { day, clock } from './format.ts'
 import './connection.css'
 
+function progressDate(sync: Status['sync']) {
+  return sync.date == null ? '' : day(sync.date) + ' · '
+}
 const refresh = () => api<void>('sync', { method: 'POST' })
 
 export function Connection({ children }: { children: ReactNode }) {
@@ -28,9 +34,9 @@ export function Connection({ children }: { children: ReactNode }) {
         if (oldest === null || latest === null || !listings.length) {
           setWaiting(status)
           if (!sync.running) {
-            if (sync.error) throw Error(sync.error)
+            if (sync.error) throw Error(progressDate(sync) + sync.error)
             if (sync.stopped) throw Error('시세 수집을 중지했어요. 다시 연결하면 수집을 재개해요.')
-            throw Error('표시할 종목이 없어요. KRX 이용 승인과 수집 기간을 확인하세요.')
+            throw Error('표시할 종목이 없어요. 공공데이터포털 활용 승인과 수집 기간을 확인하세요.')
           }
           timer = window.setTimeout(load, 1500)
           return
@@ -61,7 +67,12 @@ export function Connection({ children }: { children: ReactNode }) {
           {sync?.stopped
             ? 'KRX 시세 수집을 중지하고 있어요…'
             : sync?.total
-              ? 'KRX 수집 대상 날짜 ' + sync.completed + '/' + sync.total + ' 확인'
+              ? progressDate(sync) +
+                'KRX 수집 대상 날짜 ' +
+                sync.completed +
+                '/' +
+                sync.total +
+                ' 확인'
               : 'KRX 수집 대상 날짜를 준비하고 있어요…'}
         </p>
       )}
@@ -98,6 +109,48 @@ export function Connection({ children }: { children: ReactNode }) {
         <a href="?demo=1">예시 데이터로 열기</a>
       </div>
     </main>
+  )
+}
+
+function SyncStatus({ warning, sync }: { warning?: string | null; sync?: Status['sync'] }) {
+  return (
+    <>
+      {' '}
+      {warning && (
+        <div role="alert" className="status-error">
+          {warning}
+          {sync?.error && sync.total > 0 && (
+            <div>
+              대상 {sync.total}일 중 {sync.completed}일 확인 · 시세 갱신을 누르면 저장된 거래일을
+              건너뛰고 다시 시도해요.
+            </div>
+          )}
+        </div>
+      )}
+      {!warning && sync && (
+        <>
+          <div className="field" role="status">
+            <span>
+              {sync.running
+                ? sync.stopped
+                  ? '중지 중…'
+                  : progressDate(sync) + '수집 중'
+                : sync.stopped
+                  ? '수집을 중지했어요'
+                  : sync.total
+                    ? '수집 완료'
+                    : '추가로 확인할 날짜가 없어요'}
+            </span>
+            <small>
+              최근 {sync.days}일 · {sync.completed}/{sync.total}일 확인
+            </small>
+          </div>
+          {sync.running && (
+            <progress className="sync-progress" max={sync.total || 1} value={sync.completed} />
+          )}
+        </>
+      )}
+    </>
   )
 }
 
@@ -141,11 +194,13 @@ export function MarketStatus() {
     }
   }, [attempt])
   const sync = status?.sync
-  const warning = error || sync?.error
+  const warning = error || (sync?.error && progressDate(sync) + sync.error)
   const changed = status?.oldest != null && (status.oldest < oldest || status.latest !== latest)
   const hint =
     warning ||
-    (status?.dartConfigured === false ? 'OpenDART 인증키 미설정' : 'KRX 일별매매정보 · 비수정 종가')
+    (status?.dartConfigured === false
+      ? 'OpenDART 인증키 미설정'
+      : '금융위원회 주식시세정보 · KRX 비수정 종가')
   async function syncRequest(path: string) {
     setBusy(true)
     try {
@@ -216,8 +271,8 @@ export function MarketStatus() {
               </>
             )}
             <small>
-              코스피·코스닥 일별매매정보를 저장해요. 차트를 그리거나 백테스트하는 동안에는 적용된
-              기간이 바뀌지 않아요.
+              공공데이터포털의 금융위원회 주식시세정보를 사용해요. 코스피·코스닥 일봉은 다음 영업일
+              오후 1시 이후에 공개돼요.
             </small>
             <hr />
             <Select
@@ -235,41 +290,10 @@ export function MarketStatus() {
               ))}
             </Select>
             <small>
-              저장하지 않은 평일마다 KRX에 두 시장을 각각 요청해요. 긴 기간은 시간이 더 걸리고 API
-              호출 한도를 사용할 수 있어요. 기간을 줄여도 기존 자료는 유지돼요.
+              2020년 1월 2일부터 제공되는 자료 중 아직 저장하지 않은 평일을 조회해요. 기간을 줄여도
+              기존 자료는 유지돼요.
             </small>
-            {warning && (
-              <div role="alert" className="status-error">
-                {warning}
-              </div>
-            )}
-            {!warning && sync && (
-              <>
-                <div className="field" role="status">
-                  <span>
-                    {sync.running
-                      ? sync.stopped
-                        ? '중지 중…'
-                        : '수집 중'
-                      : sync.stopped
-                        ? '수집을 중지했어요'
-                        : sync.total
-                          ? '수집 완료'
-                          : '추가로 확인할 날짜가 없어요'}
-                  </span>
-                  <small>
-                    최근 {sync.days}일 · {sync.completed}/{sync.total}일 확인
-                  </small>
-                </div>
-                {sync.running && (
-                  <progress
-                    className="sync-progress"
-                    max={sync.total || 1}
-                    value={sync.completed}
-                  />
-                )}
-              </>
-            )}
+            <SyncStatus warning={warning} sync={sync} />
             <FormActions>
               {sync?.running ? (
                 <Button
@@ -298,6 +322,9 @@ export function MarketStatus() {
                 </Button>
               )}
             </FormActions>
+            {sync && <Coverage key={String(sync.running)} running={sync.running} />}
+            <QualityPanel />
+            {status?.latest != null && <PortalCheck key={status.latest} />}
             <hr />
             <div className="field">
               토스증권

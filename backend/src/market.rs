@@ -1,8 +1,8 @@
 use crate::{
+    data_go_kr::{self, Quote},
     dates::{self, stamp},
     db::{Db, valid_code},
     error::{Error, Result},
-    krx::{self, Quote},
     net::Provider,
 };
 use postgres::Client;
@@ -17,7 +17,7 @@ use tracing::{debug, info, warn};
 #[derive(Clone)]
 pub struct Market {
     db: Db,
-    krx: Provider,
+    portal: Provider,
     days: u32,
     progress: Arc<RwLock<Progress>>,
 }
@@ -30,6 +30,8 @@ pub struct Progress {
     completed: usize,
     total: usize,
     error: Option<&'static str>,
+    // 처리 중인 기준일은 요청이나 DB 저장이 실패하면 진단을 위해 유지한다.
+    date: Option<i64>,
 }
 
 #[derive(Serialize)]
@@ -74,6 +76,9 @@ pub struct Candle {
     pub cap: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shares: Option<i64>,
+    // KRX 일봉의 등락 기준가. 바로 전 봉의 종가와 다를 수 있다.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reference: Option<i64>,
 }
 
 #[derive(Clone, Copy, Deserialize, PartialEq)]
@@ -82,7 +87,7 @@ pub struct Bounds {
     pub latest: i64,
 }
 
-pub fn snapshot(db: &mut Client) -> Result<Snapshot> {
+pub fn snapshot(db: &mut impl postgres::GenericClient) -> Result<Snapshot> {
     let row=db.query_one("SELECT min(day),max(day),count(*),pg_database_size(current_database()) FROM sessions WHERE count>0",&[])?;
     Ok(Snapshot {
         oldest: row.get(0),
@@ -92,7 +97,7 @@ pub fn snapshot(db: &mut Client) -> Result<Snapshot> {
     })
 }
 
-pub fn catalog(db: &mut Client, latest: Option<i64>) -> Result<Vec<Listing>> {
+pub fn catalog(db: &mut impl postgres::GenericClient, latest: Option<i64>) -> Result<Vec<Listing>> {
     let rows=db.query("SELECT p.code, name, market, close, close-delta, cap::float8/1e8, volume, amount, shares, p.day,
             m.division,m.rate,
             CASE WHEN p.day=$1 THEN rank() OVER(PARTITION BY market, p.day ORDER BY cap DESC) END,
@@ -106,6 +111,28 @@ pub fn catalog(db: &mut Client, latest: Option<i64>) -> Result<Vec<Listing>> {
          ) p
          LEFT JOIN krx_listing_info m ON m.code=p.code AND m.day=p.day
          ORDER BY p.day DESC, cap DESC, p.code",&[&latest])?;
+    listings(&rows)
+}
+
+// 당시 거래된 종목과 명칭을 그대로 보여준다. 과거 일별 공표 등락률은 저장하지
+// 않았으므로 가격과 전일 대비로 복원할 수 있을 때만 등락률을 계산한다.
+pub fn on_day(db: &mut Client, day: i64) -> Result<Vec<Listing>> {
+    if day < 0 {
+        return Err(Error::BadRequest);
+    }
+    let rows=db.query(
+        "SELECT code, name, market, close, close-delta, cap::float8/1e8, volume, amount, shares, day,
+           NULL::text, CASE WHEN close>delta THEN round(100 * delta::numeric/(close-delta),2)::float8 END,
+           rank() OVER(PARTITION BY market ORDER BY cap DESC),
+           CASE WHEN amount>0 THEN rank() OVER(PARTITION BY market ORDER BY amount DESC) END
+         FROM prices WHERE day=$1 ORDER BY cap DESC, code",&[&day])?;
+    if rows.is_empty() {
+        return Err(Error::NotFound);
+    }
+    listings(&rows)
+}
+
+fn listings(rows: &[postgres::Row]) -> Result<Vec<Listing>> {
     rows.iter()
         .map(|r| {
             Ok(Listing {
@@ -133,7 +160,7 @@ pub fn candles(db: &mut Client, code: &str, bounds: Bounds) -> Result<Vec<Candle
     if !valid_code(code) || bounds.oldest > bounds.latest {
         return Err(Error::BadRequest);
     }
-    let rows=db.query("SELECT day,open::float8,high::float8,low::float8,close::float8,volume,amount,cap,shares
+    let rows=db.query("SELECT day,open::float8,high::float8,low::float8,close::float8,volume,amount,cap,shares,close-delta
         FROM prices WHERE code=$1 AND day BETWEEN $2 AND $3 AND open>0 AND low>0 AND high>0 AND close>0 AND volume>0 ORDER BY day",
         &[&code,&bounds.oldest,&bounds.latest])?;
     rows.iter()
@@ -148,9 +175,39 @@ pub fn candles(db: &mut Client, code: &str, bounds: Bounds) -> Result<Vec<Candle
                 amount: r.try_get(6)?,
                 cap: r.try_get(7)?,
                 shares: r.try_get(8)?,
+                reference: r.try_get(9)?,
             })
         })
         .collect()
+}
+
+// 거래 일봉을 만들 수 없어도 공표된 종가와 등락 기준가는 기간 등락률 중간에 쓰일 수 있다.
+// 거래일 양 끝의 가격이나 거래량 평균, 차트용 봉으로 혼동하지 않도록 분리한다.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct NonBarPrice {
+    time: i64,
+    close: i64,
+    reference: i64,
+}
+
+pub fn non_bar_prices(db: &mut Client, code: &str, bounds: Bounds) -> Result<Vec<NonBarPrice>> {
+    if !valid_code(code) || bounds.oldest < 0 || bounds.oldest > bounds.latest {
+        return Err(Error::BadRequest);
+    }
+    db.query(
+        "SELECT day, close, close-delta FROM prices WHERE code=$1 AND day BETWEEN $2 AND $3
+         AND close>0 AND close>delta AND (volume=0 OR low=0 OR open=0 OR high=0) ORDER BY day",
+        &[&code, &bounds.oldest, &bounds.latest],
+    )?
+    .iter()
+    .map(|r| {
+        Ok(NonBarPrice {
+            time: r.try_get(0)?,
+            close: r.try_get(1)?,
+            reference: r.try_get(2)?,
+        })
+    })
+    .collect()
 }
 
 // 순위는 요청한 종목과 같은 거래일·시장의 전체 상장 종목을 기준으로 계산한다.
@@ -242,7 +299,7 @@ fn write_session(db: &mut Client, day: i64, quotes: Vec<Quote>) -> Result<()> {
     Ok(())
 }
 
-// 같은 날의 장 마감 전 빈 응답은 15분 후 재조회한다. 해당 날짜로부터 일주일 뒤에
+// 최근 날짜의 공표 전 빈 응답은 15분 후 재조회한다. 해당 날짜로부터 일주일 뒤에
 // 확인한 빈 응답만 휴장으로 확정해, 오랜만에 재실행해도 미공개 거래일이 누락되지 않게 한다.
 fn known_days(db: &mut Client, now: i64) -> Result<HashSet<i64>> {
     let rows = db.query(
@@ -257,11 +314,20 @@ fn known_days(db: &mut Client, now: i64) -> Result<HashSet<i64>> {
     Ok(known)
 }
 
+fn pending_dates(today: Date, days: u32, known: &HashSet<i64>) -> Vec<Date> {
+    // 금융위원회는 다음 영업일에 공표하므로 오늘 시세는 요청하지 않는다.
+    (1..days)
+        .map(|i| today - Duration::days(i.into()))
+        .take_while(|d| *d >= data_go_kr::FIRST_DAY)
+        .filter(|d| d.weekday().number_from_monday() <= 5 && !known.contains(&stamp(*d)))
+        .collect()
+}
+
 impl Market {
-    pub fn new(db: Db, krx: Provider, days: u32) -> Self {
+    pub fn new(db: Db, portal: Provider, days: u32) -> Self {
         Self {
             db,
-            krx,
+            portal,
             days,
             progress: Default::default(),
         }
@@ -275,6 +341,10 @@ impl Market {
         if progress.running {
             progress.stopped = true
         }
+    }
+
+    pub async fn verify(&self) -> Result<crate::market_verify::Report> {
+        crate::market_verify::verify(&self.db, &self.portal).await
     }
 
     pub fn refresh(&self, days: Option<u32>) -> Result<()> {
@@ -297,12 +367,20 @@ impl Market {
             let mut progress = task.progress.write().unwrap();
             progress.running = false;
             if let Err(e) = result {
-                warn!(error=?e,completed=progress.completed,"KRX sync paused");
-                progress.error = Some(e.message());
+                warn!(error=?e,completed=progress.completed,"data.go.kr sync paused");
+                progress.error = Some(match e {
+                    Error::MissingKey => {
+                        ".env에 공공데이터포털 인증키(DATA_GO_KR_API_KEY)를 설정한 뒤 서버를 다시 실행하세요."
+                    }
+                    Error::Unauthorized => {
+                        "공공데이터포털 인증키와 금융위원회_주식시세정보 활용 승인을 확인하세요."
+                    }
+                    _ => e.message(),
+                });
             } else if progress.stopped {
-                info!(completed = progress.completed, "KRX sync stopped")
+                info!(completed = progress.completed, "data.go.kr sync stopped")
             } else {
-                info!(completed = progress.completed, "KRX sync complete");
+                info!(completed = progress.completed, "data.go.kr sync complete");
             }
         });
         Ok(())
@@ -313,35 +391,37 @@ impl Market {
             .db
             .run(move |db| known_days(db, dates::now_seconds()))
             .await?;
-        Ok((0..days)
-            .map(|i| today - Duration::days(i.into()))
-            .filter(|d| d.weekday().number_from_monday() <= 5 && !known.contains(&stamp(*d)))
-            .collect())
+        Ok(pending_dates(today, days, &known))
     }
 
     async fn import(&self, days: u32) -> Result<()> {
-        if !self.krx.configured() {
+        if !self.portal.configured() {
             return Err(Error::MissingKey);
         }
         let dates = self.missing_days(dates::today(), days).await?;
         self.progress.write().unwrap().total = dates.len();
-        info!(pending = dates.len(), days, "KRX sync started");
+        info!(pending = dates.len(), days, "data.go.kr sync started");
         for (i, date) in dates.into_iter().enumerate() {
             if self.progress().stopped {
                 break;
             }
-            let quotes = krx::quotes(&self.krx, date)
+            self.progress.write().unwrap().date = Some(stamp(date));
+            let quotes = data_go_kr::quotes(&self.portal, date)
                 .await
-                .inspect_err(|error| warn!(%date,?error,"KRX daily quotes failed"))?;
+                .inspect_err(|error| warn!(%date,?error,"data.go.kr daily quotes failed"))?;
             let count = quotes.len();
             self.db
                 .run(move |db| write_session(db, stamp(date), quotes))
                 .await?;
-            self.progress.write().unwrap().completed = i + 1;
+            {
+                let mut progress = self.progress.write().unwrap();
+                progress.completed = i + 1;
+                progress.date = None;
+            }
             if i % 25 == 0 || i < 3 {
-                info!(%date,count,completed=i+1,"KRX daily quotes stored")
+                info!(%date,count,completed=i+1,"data.go.kr daily quotes stored")
             } else {
-                debug!(%date,count,"KRX daily quotes stored")
+                debug!(%date,count,"data.go.kr daily quotes stored")
             }
         }
         Ok(())
@@ -388,7 +468,9 @@ mod tests {
             oldest: 1,
             latest: 2,
         };
-        assert_eq!(candles(&mut db, "000001", bounds).unwrap()[0].open, 123.);
+        let bars = candles(&mut db, "000001", bounds).unwrap();
+        assert_eq!(bars[0].open, 123.);
+        assert_eq!(bars[0].reference, Some(105));
         assert!(candles(&mut db, "000002", bounds).unwrap().is_empty());
         assert!(
             candles(
@@ -403,6 +485,40 @@ mod tests {
             .is_empty()
         );
         assert!(candles(&mut db, "한글", bounds).is_err());
+    }
+    #[test]
+    fn only_supplies_non_bar_prices_with_valid_bases_in_the_selected_period() {
+        let mut db = crate::db::test_client();
+        let halt = || Quote {
+            volume: 0,
+            low: 0,
+            high: 0,
+            ..quote("000001", 0)
+        };
+        write_session(&mut db, 1, vec![halt()]).unwrap();
+        write_session(&mut db, 2, vec![quote("000001", 100)]).unwrap();
+        write_session(&mut db, 3, vec![halt(), quote("000002", 112)]).unwrap();
+        let mut invalid = halt();
+        invalid.delta = invalid.close;
+        write_session(&mut db, 4, vec![invalid]).unwrap();
+        let bounds = Bounds {
+            oldest: 2,
+            latest: 4,
+        };
+        assert_eq!(
+            non_bar_prices(&mut db, "000001", bounds).unwrap(),
+            vec![NonBarPrice {
+                time: 3,
+                close: 100,
+                reference: 105
+            }]
+        );
+        assert!(
+            non_bar_prices(&mut db, "000002", bounds)
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(candles(&mut db, "000001", bounds).unwrap().len(), 1);
     }
     #[test]
     fn catalog_preserves_only_the_last_quote_at_the_requested_date() {
@@ -514,6 +630,18 @@ mod tests {
                 .open,
             100.
         );
+    }
+
+    #[test]
+    fn portal_dates_skip_today_weekends_cached_and_unsupported_days() {
+        use time::macros::date;
+        let known = HashSet::from([stamp(date!(2020 - 01 - 06))]);
+        let today = date!(2020 - 01 - 07);
+        assert_eq!(
+            pending_dates(today, 3650, &known),
+            [date!(2020 - 01 - 03), date!(2020 - 01 - 02)]
+        );
+        assert!(pending_dates(today, 4, &known).is_empty());
     }
 
     #[test]

@@ -133,6 +133,7 @@ impl Row {
             amount: None,
             cap: None,
             shares: None,
+            reference: None,
         }))
     }
 }
@@ -448,6 +449,7 @@ mod tests {
             amount: None,
             cap: None,
             shares: None,
+            reference: None,
         });
         attach_krx(&mut db, "005930", &mut bars).unwrap();
         assert_eq!(bars[0].volume, 50);

@@ -4,11 +4,17 @@ mod benchmarks;
 mod chat;
 mod config;
 mod dart;
+mod data_go_kr;
 mod dates;
 mod db;
 mod error;
-mod krx;
 mod market;
+mod market_calendar;
+mod market_context;
+mod market_moves;
+mod market_quality;
+mod market_verify;
+mod market_weights;
 mod migration;
 mod net;
 mod toss;
@@ -45,16 +51,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .connect_timeout(Duration::from_secs(8))
         .build()
         .map_err(|_| "HTTPS 초기화에 실패했습니다.")?;
-    let krx = Provider::new(client.clone(), "KRX", config.krx, 350);
+    let data_go_kr = Provider::new(client.clone(), "data.go.kr", config.data_go_kr, 350);
     let dart = Provider::new(client.clone(), "OpenDART", config.dart, 200);
     let toss = toss::Toss::new(db.clone(), client, config.toss);
     println!("http://{}/", listener.local_addr()?);
-    info!(address=%listener.local_addr()?,krx=krx.configured(),opendart=dart.configured(),toss=toss.configured(),"StockDeck ready");
+    info!(address=%listener.local_addr()?,data_go_kr=data_go_kr.configured(),opendart=dart.configured(),toss=toss.configured(),"StockDeck ready");
     if !dart.configured() {
         warn!("OPENDART_API_KEY missing")
     }
     let dart = dart::Dart::new(db.clone(), dart);
-    let market = Market::new(db.clone(), krx, config.days);
+    let market = Market::new(db.clone(), data_go_kr, config.days);
     market.refresh(None).map_err(|e| e.message())?;
     let streams = toss.clone();
     let app = api::router(api::App {

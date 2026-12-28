@@ -1,0 +1,148 @@
+.cash-panel,
+.cash-reading,
+.cash-bridge {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-10);
+}
+.cash-panel small {
+  color: var(--dim);
+}
+.cash-panel .financial-plot small {
+  white-space: nowrap;
+  color: var(--text);
+}
+.cash-panel .financial-plot.negative small {
+  color: var(--blue);
+}
+.cash-panel .financial-bars {
+  margin-block: 0;
+}
+.cash-tools .input-compact {
+  width: auto;
+}
+.cash-tools > .row {
+  gap: var(--space-2);
+}
+.cash-reading {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  padding: var(--space-14);
+  overflow-wrap: anywhere;
+}
+.cash-reading strong {
+  display: block;
+  margin-top: var(--space-4);
+  font-size: var(--font-title);
+}
+.cash-step {
+  display: grid;
+  grid-template-columns: 8em 1fr 10em 10em;
+  place-items: center end;
+  column-gap: var(--space-10);
+  text-align: right;
+  padding: var(--space-9) var(--space-8);
+  white-space: normal;
+  word-break: keep-all;
+}
+.cash-step > :first-child {
+  justify-self: start;
+}
+.cash-step:first-child {
+  padding-block: 0;
+}
+.cash-step:nth-child(2) {
+  margin-block: var(--space-4) var(--space-8);
+}
+.cash-step:nth-child(3) {
+  border-top: 1px solid var(--border);
+}
+.cash-track {
+  width: 100%;
+  display: block;
+  background: var(--line);
+  height: 12px;
+  position: relative;
+}
+.cash-track i {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: 1px;
+  background: var(--muted);
+}
+.cash-track .cash-from,
+.cash-track .cash-to {
+  height: calc(100% + var(--space-20));
+  border-left: 1px dashed var(--dim);
+  background: none;
+}
+.cash-track .cash-from {
+  top: auto;
+  bottom: 100%;
+}
+.cash-track .cash-to {
+  top: 100%;
+}
+.cash-track span {
+  position: absolute;
+  height: 100%;
+  inset-block: 0;
+  background: var(--muted);
+  border-radius: var(--radius-xs);
+}
+.cash-track [data-metric='operating'] {
+  background: var(--mint);
+}
+.cash-track [data-metric='capex'] {
+  background: var(--gold);
+}
+.cash-track [data-metric='free'] {
+  background: var(--accent);
+}
+.cash-bridge {
+  gap: 0;
+}
+.cash-receipts {
+  font-size: var(--font-sm);
+  gap: var(--space-5) var(--space-10);
+}
+.cash-receipts a {
+  color: var(--accent);
+}
+@media (max-width: 650px) {
+  .cash-step {
+    grid-template-columns: 8em minmax(0, 1fr) 9em;
+    padding-inline: var(--space-4);
+  }
+  .cash-step > :last-child {
+    display: none;
+  }
+  .cash-reading {
+    padding: var(--space-8);
+  }
+  .cash-panel .push {
+    margin-left: 0;
+  }
+}
+@media (max-width: 480px) {
+  .cash-step {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    row-gap: var(--space-5);
+  }
+  .cash-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .cash-track .cash-from,
+  .cash-track .cash-to {
+    display: none;
+  }
+  .cash-step:first-child > :nth-child(2) {
+    display: none;
+  }
+  .cash-panel .financial-plot {
+    height: 65px;
+  }
+}

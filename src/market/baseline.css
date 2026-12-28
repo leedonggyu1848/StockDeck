@@ -1,0 +1,193 @@
+button.baseline-trigger {
+  white-space: normal;
+  word-break: keep-all;
+  text-align: left;
+  gap: var(--space-9);
+  background: var(--field);
+  font-size: var(--font-sm);
+  line-height: 1.5;
+}
+.baseline-trigger b {
+  color: var(--accent);
+  flex: none;
+}
+.dialog.wide:has(.baseline-dialog) {
+  width: min(760px, calc(100vw - 16px));
+}
+.baseline-dialog {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-12);
+  line-height: 1.5;
+  word-break: keep-all;
+  font-variant-numeric: tabular-nums;
+}
+.baseline-dialog small {
+  color: var(--dim);
+  font-size: var(--font-xs);
+}
+.baseline-summary {
+  font-size: var(--font-lg);
+}
+.baseline-stats {
+  display: grid;
+  gap: var(--space-10);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.baseline-stats section,
+.baseline-scatter {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--space-12);
+}
+.baseline-stats strong {
+  color: var(--accent);
+  font-size: var(--font-heading);
+}
+.baseline-stats dl {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  border-block: 1px solid var(--line);
+  padding: var(--space-8) 0;
+  margin: var(--space-7) 0;
+  font-size: var(--font-sm);
+}
+.baseline-stats dt {
+  color: var(--dim);
+  font-size: var(--font-xs);
+}
+.baseline-stats dd {
+  margin: 0;
+}
+.baseline-scatter {
+  font-size: var(--font-sm);
+}
+.scatter-plane {
+  position: relative;
+  margin: var(--space-16) var(--space-18) var(--space-30) calc(68 * var(--space-1));
+  height: clamp(160px, 26vh, 260px);
+  font-size: var(--font-xs);
+  color: var(--dim);
+}
+.scatter-plane i {
+  position: absolute;
+  font-style: normal;
+  pointer-events: none;
+}
+.scatter-scale-x,
+.scatter-average-x {
+  top: 0;
+  height: 100%;
+  border-left: 1px solid var(--line);
+}
+.scatter-scale-y,
+.scatter-average-y {
+  left: 0;
+  width: 100%;
+  border-top: 1px solid var(--line);
+}
+.scatter-scale-x span {
+  position: absolute;
+  top: calc(100% + var(--space-4));
+  transform: translateX(-50%);
+}
+.scatter-scale-y span {
+  position: absolute;
+  right: calc(100% + var(--space-8));
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+.scatter-average-x {
+  border-left: 1px dashed var(--muted);
+}
+.scatter-average-y {
+  border-top: 1px dashed var(--muted);
+}
+button.scatter-day {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border-radius: var(--radius-round);
+}
+button.scatter-day:enabled:is([aria-pressed], :hover) {
+  background: transparent;
+}
+.scatter-day::before,
+.scatter-key > span::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-round);
+  background: var(--muted);
+  border: 1px solid var(--panel);
+}
+.scatter-day.anchor {
+  z-index: 1;
+}
+.scatter-day.anchor::before,
+.scatter-day:hover::before,
+.scatter-key > span:first-child::before {
+  width: 12px;
+  height: 12px;
+  background: var(--accent);
+}
+.scatter-day[aria-pressed='true'],
+.scatter-day:focus-visible {
+  z-index: 2;
+}
+.scatter-day[aria-pressed='true']::before,
+.scatter-key > span:nth-child(2)::before {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+.scatter-key > span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-7);
+  margin-right: var(--space-7);
+  color: var(--dim);
+}
+.scatter-readout {
+  display: grid;
+  gap: var(--space-8);
+  padding: var(--space-10) var(--space-12);
+  margin-top: var(--space-10);
+  border-radius: var(--radius-md);
+  background: var(--field);
+}
+.scatter-readout select {
+  min-width: 0;
+}
+.scatter-readout .back svg {
+  transform: rotate(180deg);
+}
+.scatter-readout span {
+  color: var(--dim);
+}
+@media (max-width: 690px) {
+  .baseline-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .baseline-scatter,
+  .baseline-stats section {
+    padding: var(--space-9);
+  }
+  .baseline-dialog {
+    gap: var(--space-8);
+  }
+  .baseline-trigger span {
+    display: none;
+  }
+  .scatter-plane {
+    margin-inline: calc(57 * var(--space-1)) var(--space-14);
+  }
+  .scatter-readout {
+    padding: var(--space-7);
+  }
+}

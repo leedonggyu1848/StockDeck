@@ -32,7 +32,7 @@ export function exportChart(
     state.interval + '봉',
     dateTime(barEnd(last), state.interval),
     state.display.type,
-    source,
+    source + (g.basisMarks.length ? ' · 기준가 차이 ' + g.basisMarks.length + '일' : ''),
   ].join(' · ')
   const base = raw[i]
   const price =

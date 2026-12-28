@@ -33,6 +33,25 @@ function drawDates(c: Pen, g: Geometry, p: Palette, interval: Interval) {
   line(c, p.border, 0, g.plotHeight + 0.5, g.width, g.plotHeight + 0.5)
   line(c, p.border, g.plotWidth + 0.5, 0, g.plotWidth + 0.5, g.plotHeight)
 }
+function paintBases(c: Pen, g: Geometry, p: Palette) {
+  if (!g.basisMarks.length || g.priceBottom - g.priceTop < 15) return
+  c.save()
+  c.fillStyle = p.gold
+  c.setLineDash([3, 5])
+  const columns = new Set(g.basisMarks.map((m) => Math.floor(g.x(m.index)) + 0.5))
+  for (const x of columns) {
+    const y = g.priceTop + 2
+    line(c, p.gold, x, y + 6, x, g.priceBottom)
+    c.beginPath()
+    c.moveTo(x - 4, y)
+    c.lineTo(x + 4, y)
+    c.lineTo(x, y + 6)
+    c.closePath()
+    c.fill()
+  }
+  c.restore()
+}
+
 function prices(c: Pen, g: Geometry, p: Palette) {
   const latest = g.visible.at(-1)
   if (!latest || !g.priceBottom) return
@@ -114,6 +133,7 @@ function prices(c: Pen, g: Geometry, p: Palette) {
       g.y(v * (other.factor ?? 1)),
     )
   paintMarks(c, g, false, p.markFont)
+  paintBases(c, g, p)
   const color = latest.close >= latest.open ? p.red : p.blue
   const y = g.y(latest.close)
   if (g.display.lastPrice) {

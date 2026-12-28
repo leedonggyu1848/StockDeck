@@ -67,3 +67,77 @@
   border-radius: var(--radius-lg);
   font-variant-numeric: tabular-nums;
 }
+.market-coverage {
+  display: grid;
+  gap: var(--space-7);
+  line-height: 1.5;
+}
+.coverage-days {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.coverage-days button {
+  padding-inline: 0;
+  font-size: var(--font-sm);
+  flex-direction: column;
+  background: var(--field);
+  gap: var(--space-2);
+}
+.coverage-days small {
+  font-size: var(--font-xs);
+}
+.market-coverage summary {
+  color: var(--accent);
+  cursor: pointer;
+  font-size: var(--font-sm);
+}
+.market-quality,
+.quality-report {
+  display: grid;
+  gap: var(--space-7);
+  font-size: var(--font-sm);
+  line-height: 1.55;
+  word-break: keep-all;
+}
+.quality-report {
+  background: var(--field);
+  padding: var(--space-12);
+  border-radius: var(--radius-md);
+  font-variant-numeric: tabular-nums;
+}
+.quality-report .quality-ok {
+  color: var(--mint);
+}
+.portal-check {
+  overflow-wrap: anywhere;
+}
+.quality-report dl > div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+}
+.quality-report dl > div:last-child {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-4);
+  margin-top: var(--space-4);
+  font-weight: var(--weight-semibold);
+}
+.quality-report summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.quality-report details div {
+  margin-top: var(--space-4);
+}
+
+.history-gap {
+  display: block;
+  padding: var(--space-6) var(--space-8);
+  color: var(--dim);
+  background: var(--field);
+  border-left: 2px solid var(--accent);
+  line-height: 1.5;
+  word-break: keep-all;
+}

@@ -1,4 +1,8 @@
-import { Button } from '@/ui'
+import { turnover } from '../market/rankings.ts'
+import { ValuationPanel } from './ValuationPanel.tsx'
+import { Button, Dialog } from '@/ui'
+import { lazy, Suspense } from 'react'
+import { useVisitState } from './visits.tsx'
 import { Statements } from './Statements.tsx'
 import { OrderBook } from './OrderBook.tsx'
 import { useResource, type StockData } from '../market/useData.ts'
@@ -6,57 +10,81 @@ import { Investors } from './Investors.tsx'
 import { Disclosures } from './Disclosures.tsx'
 import type { Profile } from '../market/api.ts'
 import type { Listing, Quote } from '../market/catalog.ts'
-import { getBars, resources, hasToss } from '../market/data.ts'
-import { day, eok, number, won } from '../market/format.ts'
-import { dayMs } from '../market/series.ts'
+import { resources, hasToss } from '../market/data.ts'
+import { compactWon, day, eok, number, won } from '../market/format.ts'
+import { PriceRange, type RangeTarget } from './PriceRange.tsx'
 import { Notice } from '../market/Notice.tsx'
 import type { CompanyState } from './model.ts'
+import { RelativePerformance } from './RelativePerformance.tsx'
 import { Metrics } from './Metrics.tsx'
 
-function Overview({ stock, quote, data }: { stock: Listing; quote: Quote; data: StockData }) {
+const Brief = lazy(() =>
+  import('./CompanyBrief.tsx').catch(() => ({
+    default: () => <p role="alert">종목 요약을 열지 못했어요. 새로고침 후 다시 시도하세요.</p>,
+  })),
+)
+
+type OpenChart = (item: Listing, time?: number, kind?: RangeTarget | '시장 기준일') => void
+function Overview({
+  stock,
+  quote,
+  data,
+  openChart,
+}: {
+  stock: Listing
+  quote: Quote
+  data: StockData
+  openChart: OpenChart
+}) {
   const latest = quote.time
-  const bars = getBars(stock).filter((b) => b.time > latest - 364 * dayMs)
-  const low = Math.min(...bars.map((b) => b.low))
-  const high = Math.max(...bars.map((b) => b.high))
-  const position =
-    high === low ? 50 : Math.min(100, Math.max(0, (100 * (stock.price - low)) / (high - low)))
+  const [summary, setSummary] = useVisitState('companyBriefOpen', false)
+  const bars = data.candles.data?.get('일')
   const annual = data.financials.data?.data.findLast((r) => r.time <= latest)
-  const multiple = (value: number | null) =>
-    value !== null && value > 0 ? (stock.price / value).toFixed(2) + '배' : '—'
   return (
     <div className="company-overview">
+      <RelativePerformance stock={stock} />
       <div className="company-block">
-        <h3>
+        <h3 className="wrap">
           거래 정보{' '}
           <small>
             KRX · {quote.market} · {day(latest)} 종가
           </small>
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-haspopup="dialog"
+            onClick={() => setSummary(true)}
+          >
+            종목 요약
+          </Button>
         </h3>
+        {summary && (
+          <Dialog wide title={stock.name + ' · 종목 요약'} close={() => setSummary(false)}>
+            <Suspense fallback={<small role="status">종목 요약을 준비하고 있어요.</small>}>
+              <Brief stock={stock} quote={quote} data={data} />
+            </Suspense>
+          </Dialog>
+        )}
         <Metrics
           items={[
             ['시가총액', eok(stock.capitalization) + '원'],
             ['거래량', number(quote.volume) + '주'],
-            ['거래대금', eok(quote.amount / 1e8) + '원'],
+            ['거래대금', compactWon(quote.amount)],
             ['상장주식', number(quote.shares) + '주'],
             ['시총 순위', quote.capRank ? number(quote.capRank) + '위' : '—'],
             ['거래대금 순위', quote.amountRank ? number(quote.amountRank) + '위' : '—'],
-            ['거래량 회전율', quote.shares > 0 ? ratio((100 * quote.volume) / quote.shares) : '—'],
+            ['거래량 회전율', quote.shares > 0 ? ratio(turnover(quote)) : '—'],
             ['평균 체결가', quote.volume > 0 ? won(quote.amount / quote.volume) : '—'],
           ]}
         />
         {quote.division && <p>코스닥 소속부 · {quote.division}</p>}
         <Notice state={data.candles} source="KRX" />
-        {bars.length > 0 && (
-          <>
-            <div className="price-range">
-              <i style={{ left: position + '%' }} />
-            </div>
-            <div className="row">
-              <span className="down">{won(low)}</span>
-              <small className="push">{day(bars[0]!.time)} 이후</small>
-              <span className="push up">{won(high)}</span>
-            </div>
-          </>
+        {bars && (
+          <PriceRange
+            daily={bars}
+            through={latest}
+            open={(time, kind) => openChart(stock, time, kind)}
+          />
         )}
       </div>
       <div className="company-block">
@@ -70,34 +98,15 @@ function Overview({ stock, quote, data }: { stock: Listing; quote: Quote; data: 
         </h3>
         <Notice state={data.financials} />
         {annual ? (
-          <Metrics
-            items={[
-              ['PER', multiple(annual.eps)],
-              ['PBR', multiple(annual.bps)],
-              ['EPS', money(annual.eps)],
-              ['BPS', money(annual.bps)],
-              ['ROE', ratio(annual.roe)],
-              ['영업이익률', ratio(annual.margin)],
-              ['주당배당금', money(annual.dividend)],
-              [
-                '배당수익률',
-                ratio(
-                  annual.dividend === null || stock.price <= 0
-                    ? null
-                    : (annual.dividend * 100) / stock.price,
-                ),
-              ],
-            ]}
-          />
+          <ValuationPanel key={stock.code} annual={annual} quote={quote} />
         ) : (
-          data.financials.data && <p>해당 종목의 연간 재무자료가 없어요.</p>
+          data.financials.data && <p>시세 기준일까지 공시된 연간 재무자료가 없어요.</p>
         )}
       </div>
     </div>
   )
 }
 
-const money = (n: number | null) => (n === null ? '—' : won(n))
 const ratio = (n: number | null) => (n === null ? '—' : n.toFixed(2) + '%')
 function ListingDetails({ code }: { code: string }) {
   const { data, error, retry } = useResource(resources(code).info, true)
@@ -188,7 +197,7 @@ export function CompanyData({
   data,
   openChart,
 }: {
-  openChart: (item: Listing, filingTime?: number) => void
+  openChart: OpenChart
   stock: Listing
   quote: Quote
   section: CompanyState['section']
@@ -196,8 +205,9 @@ export function CompanyData({
 }) {
   if (section === '호가') return <OrderBook code={stock.code} />
   if (section === '수급') return <Investors stock={stock} openChart={openChart} />
-  if (section === '개요') return <Overview stock={stock} quote={quote} data={data} />
-  if (section === '재무') return <Statements data={data} />
+  if (section === '개요')
+    return <Overview stock={stock} quote={quote} data={data} openChart={openChart} />
+  if (section === '재무') return <Statements data={data} stock={stock} />
   const profile = data.profile.data?.data
   return (
     <>
@@ -213,7 +223,7 @@ export function CompanyData({
             profile={profile}
             bars={data.candles.data?.get('일') ?? []}
             loading={data.candles.loading}
-            openChart={(time) => openChart(stock, time)}
+            openChart={(time, kind) => openChart(stock, time, kind)}
           />
         ))}
     </>

@@ -1,3 +1,4 @@
+import { drawdowns } from './drawdown.ts'
 import { clock, dateTime, day } from '../../market/format.ts'
 import { barEnd, bucket, isIntraday, type Interval, type Bar } from '../../market/series.ts'
 
@@ -36,15 +37,13 @@ export function tradingSpan(first: Bar, last: Bar, interval: Interval, daily: re
   return { days, through }
 }
 
-export function statistics(bars: readonly Bar[]) {
+export function statistics(bars: readonly Bar[], track = drawdowns(bars)) {
   const first = bars[0],
     last = bars.at(-1)
   if (!first || !last) return null
-  let peak = first.open,
-    trough = first.open,
+  let trough = first.open,
     low = first.low,
     high = first.high,
-    mdd = 0,
     rally = 0
   const changes: number[] = []
   let previous = first.open
@@ -53,9 +52,7 @@ export function statistics(bars: readonly Bar[]) {
     previous = bar.close
     low = Math.min(low, bar.low)
     high = Math.max(high, bar.high)
-    peak = Math.max(peak, bar.close)
     trough = Math.min(trough, bar.close)
-    mdd = Math.min(mdd, rate(peak, bar.close))
     rally = Math.max(rally, rate(trough, bar.close))
   }
   const positive = changes.filter((n) => n > 0)
@@ -68,7 +65,7 @@ export function statistics(bars: readonly Bar[]) {
     low,
     high,
     profit: rate(first.open, last.close),
-    mdd,
+    mdd: track.worst?.depth ?? 0,
     rally,
     volatility: Math.sqrt(mean(changes.map((v) => (v - average) ** 2))),
     up: positive.length,

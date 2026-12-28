@@ -1,4 +1,5 @@
 import type { Rule } from './analysis/rules.ts'
+import type { BasisMark } from './basisMarkers.ts'
 import type { ChartEvent } from './events/events.ts'
 import { standard, type Display } from './options.ts'
 import { studyLayout } from './studies/lanes.ts'
@@ -69,6 +70,7 @@ export const hasComparison = (lines: readonly Comparison[]) =>
       line.prices.length > 0 && (line.factor != null || line.prices.some((price) => price != null)),
   )
 type Options = {
+  basisMarks?: readonly BasisMark[]
   display?: Display
   focus?: string
   comparisons?: Comparison[]
@@ -182,6 +184,7 @@ export function geometry(
     height,
     bars,
     interval: options.interval,
+    basisMarks: options.basisMarks ?? [],
     avwaps,
     events,
     signals: options.signals,

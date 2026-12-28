@@ -6,6 +6,14 @@ export type Layout =
   Group | { kind: 'split'; axis: Axis; ratio: number; first: Layout; second: Layout }
 export type Destination = 'center' | 'before' | 'after' | 'left' | 'top' | 'right' | 'bottom'
 
+export const splitGap = 5
+export function minimum(node: Layout, axis: Axis): number {
+  if (node.kind === 'group') return axis === 'row' ? 314 : 215
+  const first = minimum(node.first, axis)
+  const second = minimum(node.second, axis)
+  return axis === node.axis ? first + second + splitGap : Math.max(first, second)
+}
+
 export function group(id: TabId): Group {
   return { kind: 'group', tabs: [id], active: id }
 }

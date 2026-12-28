@@ -2,7 +2,7 @@ import { live } from '../../market/mode.ts'
 import type { Bounds } from '../../market/api.ts'
 import { selection } from './selection.ts'
 import { useAnalysis } from './useAnalysis.ts'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ChangeEvent } from 'react'
 import { clock, day, percent, tone, won } from '../../market/format.ts'
 import { isIntraday, type Bar, type Interval, type Pricing } from '../../market/series.ts'
 import { Button, Input, FormStack, Trend } from '@/ui'
@@ -113,7 +113,7 @@ export function Backtest({
             max="99.9999"
             step=".01"
             value={cost}
-            onChange={(e) => setCost(e.target.value)}
+            onChange={(e: ChangeEvent<HTMLInputElement>) => setCost(e.target.value)}
           />
         </label>
       </div>
@@ -124,7 +124,9 @@ export function Backtest({
             className="flex-input"
             maxLength={300}
             value={rules[side]}
-            onChange={(e) => setRules({ ...rules, [side]: e.target.value })}
+            onChange={(e: ChangeEvent<HTMLInputElement>) =>
+              setRules({ ...rules, [side]: e.target.value })
+            }
           />
         </label>
       ))}

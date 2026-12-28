@@ -2,7 +2,7 @@ import { hasToss } from '../market/data.ts'
 import { live } from '../market/mode.ts'
 import { useState } from 'react'
 import { day } from '../market/format.ts'
-import { toPricingParams, type Bar } from '../market/series.ts'
+import { isIntraday, resolvePriceBasis, type Bar } from '../market/series.ts'
 import {
   Button,
   Checkbox,
@@ -18,7 +18,14 @@ import { findListing } from '../market/catalog.ts'
 import { isRecord } from '../validation.ts'
 import { palette } from './canvas.ts'
 import { defaultDisplay, restoreChart, type ChartState } from './model.ts'
-import { priceOptions, scales, comparisonScaleNote, chartTypes, type Display } from './options.ts'
+import {
+  priceOptions,
+  selectPricing,
+  scales,
+  comparisonScaleNote,
+  chartTypes,
+  type Display,
+} from './options.ts'
 
 type SettingsProps = {
   chart: ChartState
@@ -29,6 +36,7 @@ type SettingsProps = {
 export function ChartSettings({ chart, comparing, save, close }: SettingsProps) {
   const [draft, setDraft] = useState(chart.display)
   const p = palette()
+  const krx = resolvePriceBasis(chart.interval, draft) === 'krx-raw'
   return (
     <Dialog title="차트 설정" close={close}>
       <Form
@@ -59,22 +67,53 @@ export function ChartSettings({ chart, comparing, save, close }: SettingsProps) 
           {comparing && <small>{comparisonScaleNote(draft.scale)}</small>}
         </div>
         {live && hasToss && (
-          <Select
-            label="시세 기준"
-            value={draft.adjusted ? 'toss-adjusted' : 'toss-raw'}
-            onChange={(e) => {
-              const option = priceOptions.find(({ basis }) => basis === e.target.value)
-              if (option) setDraft({ ...draft, ...toPricingParams(option.basis) })
-            }}
-          >
-            {priceOptions.map(({ basis, label }) => (
-              <option key={basis} value={basis}>
-                {label}
-              </option>
-            ))}
-          </Select>
+          <>
+            {!isIntraday(chart.interval) && (
+              <div className="field">
+                시세 출처
+                <Segmented
+                  label="시세 출처"
+                  options={['토스 통합', '공공데이터 KRX'] as const}
+                  value={krx ? '공공데이터 KRX' : '토스 통합'}
+                  onChange={(next) =>
+                    setDraft(
+                      selectPricing(
+                        draft,
+                        next === '공공데이터 KRX'
+                          ? 'krx-raw'
+                          : draft.adjusted
+                            ? 'toss-adjusted'
+                            : 'toss-raw',
+                      ),
+                    )
+                  }
+                />
+              </div>
+            )}
+            <Select
+              label="시세 기준"
+              disabled={krx}
+              value={draft.adjusted ? 'toss-adjusted' : 'toss-raw'}
+              onChange={(e) => {
+                const option = priceOptions.find(({ basis }) => basis === e.target.value)
+                if (option) setDraft(selectPricing(draft, option.basis))
+              }}
+            >
+              {priceOptions.map(({ basis, label }) => (
+                <option key={basis} value={basis}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+            {isIntraday(chart.interval) && <small>분봉은 토스 통합 시세를 사용해요.</small>}
+          </>
         )}
-        {live && !hasToss && <small>원주가로 표시해요. 분할·배당락이 그대로 반영돼요.</small>}
+        {live && krx && (
+          <small>
+            공공데이터포털에서 받은 KRX 원주가예요. 주식 분할 전 가격을 보정하지 않아요. 토스 통합
+            시세와 기준일·가격이 다를 수 있어요.
+          </small>
+        )}
         {!live && (
           <label className="field">
             분할·배당 반영 수정주가
@@ -85,8 +124,8 @@ export function ChartSettings({ chart, comparing, save, close }: SettingsProps) 
           </label>
         )}
         <small>
-          현재 보이는 첫 봉의 종가를 기준으로 등락률을 표시해요. 하이킨 아시에서는 합성 시세와 그에
-          따른 지표가 표시돼요.
+          백분율 축은 보이는 첫 봉의 종가를 기준으로 등락률을 표시해요. 하이킨 아시에서는 합성
+          시세와 그에 따른 지표가 표시돼요.
         </small>
         <hr />
         <div className="row wrap">

@@ -1,7 +1,10 @@
+import { StockStar } from '../market/Watchlist.tsx'
 import { FinancialBars } from './FinancialBars.tsx'
 import { Indicators } from './Indicators.tsx'
 import { LivePrice } from '../market/LivePrice.tsx'
 import { Metrics } from './Metrics.tsx'
+import { MonthlyCalendar } from './MonthlyCalendar.tsx'
+import type { RangeTarget } from './PriceRange.tsx'
 import { CompanyData } from './CompanyData.tsx'
 import { useResource, useStock } from '../market/useData.ts'
 import { sampleDetails, type Listing } from '../market/catalog.ts'
@@ -12,6 +15,7 @@ import { annualResults, flows, flowTotal, fundamentals, reports } from '../marke
 import { change, day, eok, number, signed, tone, volume, won } from '../market/format.ts'
 import { Button, Table, Tabs, Mark, PriceChange, StockToolbar, Trend } from '@/ui'
 import type { ViewProps } from '../workspace/commands.tsx'
+import { selectPricing } from '../chart/options.ts'
 import { chartState } from '../chart/model.ts'
 import { atDate } from '../chart/geometry.ts'
 import { createPanel } from '../workspace/state.ts'
@@ -22,9 +26,11 @@ type Props = { stock: Listing }
 
 function Quote({ stock }: Props) {
   const delta = stock.price - stock.previous
-  const trend = getBars(stock)
-    .slice(-45)
-    .map((bar) => bar.close)
+  const recent = getBars(stock).slice(-45)
+  const trend = recent.map((bar) => bar.close)
+  const label = recent.length
+    ? day(recent[0]!.time) + ' – ' + day(recent.at(-1)!.time) + ' · ' + recent.length + '개 일봉'
+    : ''
   return (
     <div className="company-price row">
       <Mark stock={stock} />
@@ -43,14 +49,19 @@ function Quote({ stock }: Props) {
         {stock.quote && hasToss && !stock.archived && <LivePrice code={stock.code} />}
       </div>
       {trend.length > 1 && (
-        <div className="spark push" title="최근 45거래일">
+        <div className="spark push" title={label}>
           <Trend
             fill
-            label={stock.name + ' 45거래일 가격'}
+            label={stock.name + ' 종가 · ' + label}
             lines={[
               {
                 values: trend,
-                color: trend[0] && trend[0] > stock.price ? 'var(--blue)' : 'var(--red)',
+                color:
+                  trend[0] === trend.at(-1)
+                    ? 'var(--muted)'
+                    : trend[0]! > trend.at(-1)!
+                      ? 'var(--blue)'
+                      : 'var(--red)',
               },
             ]}
           />
@@ -276,14 +287,21 @@ export function CompanyPanel({
     preferToss && !unified.error && (!unified.data || !!unified.data.get('일')?.length)
   const data = usingToss ? { ...base, candles: unified } : base
   const { scroll, visit } = useCompanyVisit(id, stock.code, section)
-  function openChart(item: Listing, filingTime?: number) {
-    if (filingTime === undefined) return open(createPanel('chart', item))
+  function openChart(
+    item: Listing,
+    time?: number,
+    kind: RangeTarget | '공시 접수' | '시장 기준일' = '공시 접수',
+  ) {
+    if (time === undefined) return open(createPanel('chart', item))
     const chart = chartState(item)
+    const useUnified = usingToss && kind === '공시 접수'
     open({
       ...chart,
-      ...atDate(data.candles.data?.get('일') ?? [], 60, filingTime),
-      display: { ...chart.display, adjusted: false, unified: usingToss },
-      target: { kind: '공시 접수', time: filingTime },
+      ...atDate((useUnified ? data : base).candles.data?.get('일') ?? [], 60, time),
+      display: item.quote
+        ? selectPricing(chart.display, useUnified ? 'toss-raw' : 'krx-raw')
+        : { ...chart.display, adjusted: false, unified: useUnified },
+      target: { kind, time },
     })
   }
   return (
@@ -294,6 +312,15 @@ export function CompanyPanel({
         stock={stock}
         onSelect={(stock) => update({ ...state, stock })}
       >
+        <StockStar stock={stock} />
+        {stock.quote && (
+          <MonthlyCalendar
+            key={stock.code}
+            quote={stock.quote}
+            candles={base.candles}
+            open={(time) => openChart(stock, time, '시장 기준일')}
+          />
+        )}
         <Button icon="chart" className="push" onClick={() => openChart(stock)}>
           차트 열기
         </Button>

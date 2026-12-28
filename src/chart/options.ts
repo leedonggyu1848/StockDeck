@@ -1,4 +1,4 @@
-import type { PriceBasis, Pricing } from '../market/series.ts'
+import { toPricingParams, type PriceBasis, type Pricing } from '../market/series.ts'
 import { isRecord, oneOf } from '../validation.ts'
 import { between, isColor } from './studies/config.ts'
 
@@ -7,6 +7,8 @@ export const scales = ['일반', '로그', '백분율'] as const
 export const comparisonScaleNote = (saved: Display['scale']) =>
   '비교 중에는 백분율 축을 사용해요. 비교를 종료하면 ' + saved + ' 축으로 돌아가요.'
 export type Display = Pricing & {
+  // 통합 시세 실패로 임시 전환한 경우와 사용자가 고정한 KRX를 구별한다.
+  keepKrx?: true
   type: (typeof chartTypes)[number]
   scale: (typeof scales)[number]
   grid: boolean
@@ -37,6 +39,7 @@ export function isDisplay(v: unknown): v is Display {
     oneOf(v.type, chartTypes) &&
     oneOf(v.scale, scales) &&
     typeof v.adjusted === 'boolean' &&
+    (v.keepKrx === undefined || v.keepKrx === true) &&
     (v.unified === undefined || typeof v.unified === 'boolean') &&
     typeof v.grid === 'boolean' &&
     typeof v.axis === 'boolean' &&
@@ -52,7 +55,12 @@ export const priceOptions = [
   { basis: 'toss-raw', label: '원주가' },
 ] as const satisfies readonly { basis: PriceBasis; label: string }[]
 
+export function selectPricing(display: Display, basis: PriceBasis): Display {
+  return { ...display, ...toPricingParams(basis), keepKrx: basis === 'krx-raw' ? true : undefined }
+}
+
 export function restorePricing(saved: Display, hasToss: boolean): Display {
+  if (saved.keepKrx && !saved.adjusted && saved.unified === false) return saved
   // 이전 기본값에는 unified가 없고, 직접 고른 원주가에는 true/false가 있다.
   if (hasToss && !saved.adjusted && saved.unified === undefined) return { ...saved, adjusted: true }
   if (hasToss && !saved.adjusted && saved.unified === false) return { ...saved, unified: true }

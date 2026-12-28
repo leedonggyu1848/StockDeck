@@ -1,3 +1,4 @@
+import { useWatchlist } from '../market/useWatchlist.ts'
 import { Input, Select } from './components/Fields.tsx'
 import { Button } from './components/Button.tsx'
 import { useId, useMemo, useRef, useState } from 'react'
@@ -38,6 +39,9 @@ function RankValue({ stock, order }: { stock: Listing; order: Order }) {
 export function StockSearch({ stock, onSelect, label }: Props) {
   const ref = useRef<HTMLInputElement>(null)
   const shell = useRef<HTMLLabelElement>(null)
+  const { codes } = useWatchlist()
+  const [onlyStars, setOnlyStars] = useState(false)
+  const starButton = useRef<HTMLButtonElement>(null)
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [index, setIndex] = useState(0)
@@ -46,15 +50,20 @@ export function StockSearch({ stock, onSelect, label }: Props) {
   const marketSelect = useRef<HTMLSelectElement>(null)
   const id = useId()
   const term = query.trim()
-  const overview = useMemo(
-    () => (open && !term ? marketOverview(listings, market, order) : null),
-    [open, term, market, order],
+  const source = useMemo(
+    () => (onlyStars ? listings.filter((s) => codes.has(s.code)) : listings),
+    [onlyStars, codes],
   )
-  const matches = overview?.rows ?? (open ? searchStocks(term) : [])
+  const overview = useMemo(
+    () => (open && !term ? marketOverview(source, market, order) : null),
+    [open, term, market, order, source],
+  )
+  const matches = overview?.rows ?? (open ? searchStocks(term, source) : [])
   const results = matches.slice(0, 40)
   const positions = overview && order !== '기본' ? ranks(results, order) : null
   const quote = listings[0]?.quote
   function close() {
+    setOnlyStars(false)
     setOpen(false)
     setQuery('')
     setIndex(0)
@@ -97,9 +106,10 @@ export function StockSearch({ stock, onSelect, label }: Props) {
         }}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing) return
-          if (e.key === 'Tab' && !e.shiftKey && overview) {
+          if (e.key === 'Tab' && !e.shiftKey && (overview || starButton.current)) {
             e.preventDefault()
-            marketSelect.current?.focus()
+            const first = starButton.current ?? marketSelect.current
+            first?.focus()
           } else if (e.key === 'Enter') {
             if (!open) setOpen(true)
             else if (results[index]) choose(results[index])
@@ -120,6 +130,30 @@ export function StockSearch({ stock, onSelect, label }: Props) {
             <span className="push" role="status">
               {number(matches.length)}종목{matches.length > results.length && ' · 상위 40개'}
             </span>
+            {(codes.size > 0 || onlyStars) && (
+              <Button
+                ref={starButton}
+                size="sm"
+                icon="star"
+                className="search-watch"
+                aria-label="관심 종목에서 검색"
+                title="관심 종목에서 검색"
+                aria-pressed={onlyStars}
+                onKeyDown={(e) => {
+                  if (e.key === 'Tab' && e.shiftKey) {
+                    e.preventDefault()
+                    ref.current?.focus()
+                  }
+                }}
+                onClick={() => {
+                  setIndex(0)
+                  setOnlyStars(!onlyStars)
+                  ref.current?.focus()
+                }}
+              >
+                관심 {codes.size}
+              </Button>
+            )}
           </div>
           {overview && (
             <>
@@ -130,7 +164,7 @@ export function StockSearch({ stock, onSelect, label }: Props) {
                   aria-label="순위 시장"
                   value={market}
                   onKeyDown={(e) => {
-                    if (e.key === 'Tab' && e.shiftKey) {
+                    if (e.key === 'Tab' && e.shiftKey && !starButton.current) {
                       e.preventDefault()
                       ref.current?.focus()
                     }
@@ -165,11 +199,17 @@ export function StockSearch({ stock, onSelect, label }: Props) {
                 <span className="up">상승 {number(overview.counts.up)}</span>
                 <span>보합 {number(overview.counts.flat)}</span>
                 <span className="down">하락 {number(overview.counts.down)}</span>
+                {!!overview.counts.idle && <span>미거래 {number(overview.counts.idle)}</span>}
                 {!!overview.counts.missing && <span>미제공 {number(overview.counts.missing)}</span>}
               </div>
             </>
           )}
-          <div role="listbox" id={id} aria-label={label} key={[term, market, order].join('-')}>
+          <div
+            role="listbox"
+            id={id}
+            aria-label={label}
+            key={[term, market, order, onlyStars].join('-')}
+          >
             {results.map((s, i) => (
               <Button
                 key={s.code}
@@ -192,20 +232,33 @@ export function StockSearch({ stock, onSelect, label }: Props) {
                 <span className="search-name">
                   <b title={s.name}>{s.name}</b>
                   <small>
+                    {codes.has(s.code) && (
+                      <span className="search-star" title="관심 종목">
+                        <Icon name="star" size={11} />
+                      </span>
+                    )}
                     {s.code} · {s.market}
                   </small>
                 </span>
                 {overview && <RankValue stock={s} order={order} />}
                 <span className="push price">
                   {number(s.price)}
-                  <small className={tone(listedChange(s))}>{percent(listedChange(s))}</small>
+                  {s.quote?.volume === 0 ? (
+                    <small>미거래</small>
+                  ) : (
+                    <small className={tone(listedChange(s))}>{percent(listedChange(s))}</small>
+                  )}
                 </span>
               </Button>
             ))}
           </div>
           {!results.length && (
             <p className="empty-message">
-              {overview ? '해당 시장의 순위 자료가 없어요.' : '일치하는 종목이 없어요.'}
+              {onlyStars
+                ? '조건에 맞는 관심 종목이 없어요.'
+                : overview
+                  ? '해당 시장의 순위 자료가 없어요.'
+                  : '일치하는 종목이 없어요.'}
             </p>
           )}
         </Floating>

@@ -27,6 +27,8 @@ export function Dialog({ title, close, children, wide }: Props) {
       aria-labelledby={id}
       className={'dialog' + (wide ? ' wide' : '')}
       onCancel={(e) => {
+        // 포털이 중첩돼도 React의 취소 이벤트는 부모 창까지 전달된다.
+        e.stopPropagation()
         e.preventDefault()
         close()
       }}

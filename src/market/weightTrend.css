@@ -1,0 +1,97 @@
+.dialog.wide:has(.weight-trend) {
+  width: min(800px, calc(100vw - 16px));
+}
+.weight-trend {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-10);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.weight-trend small {
+  color: var(--dim);
+}
+.weight-trend .weight-controls {
+  padding-bottom: var(--space-7);
+  border-bottom: 1px solid var(--border);
+}
+.weight-trend .period-graph {
+  height: clamp(145px, 21vh, 200px);
+}
+.weight-values {
+  gap: var(--space-7) var(--space-16);
+}
+.weight-values b {
+  font-size: var(--font-lg);
+}
+.weight-values i {
+  display: inline-block;
+  width: 18px;
+  margin-right: var(--space-6);
+  vertical-align: middle;
+  border-top: 2px solid var(--accent);
+}
+.weight-values i.equal {
+  border-top: 2px dashed var(--mint);
+}
+.weight-days {
+  max-height: clamp(130px, 21vh, 210px);
+  overflow: auto;
+}
+.weight-day {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 1fr 1fr 1.3fr;
+  gap: var(--space-6);
+  align-items: center;
+  text-align: right;
+  padding: var(--space-6) var(--space-9);
+  white-space: normal;
+  font-size: var(--font-sm);
+  scroll-margin-top: var(--space-32);
+}
+.weight-day > :first-child {
+  text-align: left;
+}
+.weight-days > div:first-child {
+  color: var(--dim);
+  background: var(--panel);
+  position: sticky;
+  top: 0;
+}
+@media (max-width: 560px) {
+  .weight-trend .push {
+    margin-left: 0;
+  }
+  .weight-day {
+    grid-template-columns: 1.35fr repeat(3, minmax(0, 1fr));
+    padding-inline: var(--space-2);
+    gap: var(--space-3);
+  }
+  .weight-day > :last-child {
+    display: none;
+  }
+  .weight-controls {
+    gap: var(--space-4);
+  }
+  .weight-trend .dialog-tabs button {
+    padding-inline: var(--space-5);
+  }
+  .weight-values {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-6) var(--space-4);
+    font-size: var(--font-sm);
+  }
+  .weight-values > :last-child {
+    grid-area: 1/2;
+  }
+  .weight-values b {
+    font-size: var(--font-md);
+  }
+  .weight-values i {
+    width: 12px;
+  }
+}
